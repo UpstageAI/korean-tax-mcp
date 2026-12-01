@@ -74,38 +74,27 @@ _PROVISO_KW = re.compile(r"제외|포함|한정|해당하는 경우|경우만|�
 _DEF_PAREN_RE = re.compile(r"이하\s+.*?(?:이|라)\s*한다$|이하\s*같다$|\s*말한다$")
 
 
-def expand_paren_units(units: list[Unit]) -> list[Unit]:
-    """각 단위의 원문에서 괄호 안 제외·포함·한정 단서를 가상 단위로 추가.
+def _paren_provisos(text: str):
+    """조건을 담은 괄호 구절의 위치와 내용을 반환한다."""
+    for match in re.finditer(r"\(", text):
+        pair = reading._find_parenthesized(text, match.start())
+        if pair is None:
+            continue
+        start, end = pair
+        content = text[start + 1:end - 1]
+        if _PROVISO_KW.search(content):
+            yield start, end, content
 
-    - reading._find_parenthesized로 짝 맞는 괄호 묶음을 찾고, nested면 바깥 묶음만.
-    - 괄호 안이 정의 괄호('이하 … (이|라) 한다'·'이하 같다'·'말한다'로 끝)이면 제외.
-    - 괄호 안에 제외·포함·한정 단서 키워드가 있으면 그 단위 바로 뒤에 가상 단위 추가.
-    - 가상 단위: (조, 항, ho+'(괄호)', 괄호 묶음 원문). 괄호 묶음 원문은 시행본 원문의
-      부분 문자열(지어내지 않음). 근거·신호·구절 대조도 그 글을 씀.
-    - 중첩 괄호는 바깥 묶음만. 한 단위에 괄호 단서가 여럿이면 각각 별도 단위로.
-    """
-    out: list[Unit] = []
-    for u in units:
-        out.append(u)
-        text = u[3]
-        seen: set[tuple[int, int]] = set()
-        for m in re.finditer(r"\(", text):
-            pair = reading._find_parenthesized(text, m.start())
-            if pair is None:
-                continue
-            s, e = pair
-            if (s, e) in seen:
-                continue
-            seen.add((s, e))
-            content = text[s + 1:e - 1]           # 괄호 안 내용(바깥 괄호 제외 — 시행본 원문의 부분 문자열, _toks가 괄호 안을 버리지 않게)
-            inner = content
-            if _DEF_PAREN_RE.search(content):
-                continue
-            if not _PROVISO_KW.search(content):
-                continue
-            jo, hang, ho, _ = u
-            new_ho = f"{ho}(괄호)" if ho else "(괄호)"
-            out.append((jo, hang, new_ho, inner))
+
+def expand_paren_units(units: list[Unit]) -> list[Unit]:
+    """괄호 안 조건을 원문의 부분 문자열로 대조할 수 있게 한다."""
+    out = []
+    for unit in units:
+        out.append(unit)
+        jo, hang, ho, text = unit
+        for _, _, content in _paren_provisos(text):
+            if not _DEF_PAREN_RE.search(content):
+                out.append((jo, hang, f"{ho}(괄호)", content))
     return out
 
 
@@ -184,7 +173,8 @@ def _same_stem(a: str, b: str) -> bool:
 # ── 반대말·시점 ────────────────────────────────────────────────────────────────
 _ANTONYMS = [("증액", "감액"), ("합산", "구분"), ("이상", "초과"), ("이하", "미만"), ("포함", "제외"), ("가산", "차감"),
              ("직접", "간접"), ("거주자", "비거주자"), ("내국법인", "외국법인"), ("과세", "비과세"), ("익금", "손금"),
-             ("상속", "증여"), ("유보", "사외유출"), ("본다", "보지 아니한다")]
+             ("상속", "증여"), ("유보", "사외유출"), ("본다", "보지 아니한다"),
+             ("준용한다", "준용하지 아니한다"), ("간주한다", "간주하지 아니한다")]
 _TIME_RE = re.compile(r"((?:[가-힣]+\s)?[가-힣]*(?:하는|되는|끝나는|개시되는|취득하는|작성한|확정되는|성립하는|지급하는|발생한))\s*때")
 
 
@@ -255,10 +245,23 @@ def _signals(stmt: str, context: str) -> list[dict]:
     return out
 
 
+_PAREN_QUALIFIER = re.compile(r"제외|포함|한정")
+
+
 def _provisos(ref: str, statement: str) -> list[str]:
-    if any(k in statement for k in ("다만", "제외", "그러하지")):
-        return []
-    return [s for s in _sentences(ref) if "다만" in s or "제외한다" in s or "그러하지 아니하다" in s]
+    warnings = []
+    normalized = _STRIP.sub("", statement)
+    for sentence in _sentences(ref):
+        if (not any(k in statement for k in ("다만", "제외", "그러하지"))
+                and any(k in sentence for k in ("다만", "제외한다", "그러하지 아니하다"))):
+            warnings.append(sentence)
+        if (reading.APPLICATION.search(sentence) or reading.DEEMING.search(sentence)):
+            if _STRIP.sub("", sentence) not in normalized:
+                warnings.append(sentence)
+    for start, end, content in _paren_provisos(ref):
+        if _PAREN_QUALIFIER.search(content) and _STRIP.sub("", content) not in normalized:
+            warnings.append(ref[start:end])
+    return list(dict.fromkeys(warnings))
 
 
 # ── 공개 API ───────────────────────────────────────────────────────────────────
@@ -511,8 +514,15 @@ def compare(statement: str, units: list[Unit]) -> dict:
         verdict = "구절 다름" if diffs else "차이 없음"
     else:
         verdict = "판단 필요"
+    provisos = list(dict.fromkeys(
+        warning
+        for i in dict.fromkeys(best)
+        for warning in _provisos(contexts[i], statement)
+    ))
     out = {"판정": verdict, "근거": {"위치": _location(ref), "원문": ref[3]}, "대조": signals + diffs,
-           "단서": _provisos(ref[3], statement), "겹침": overlap_val}
+           "단서": provisos, "겹침": overlap_val}
+    if verdict == "차이 없음" and provisos:
+        out["안내"] = "글자 대조에서 모순은 찾지 못했지만 빠진 조건이 있을 수 있습니다. 단서의 원문을 함께 확인하세요."
     if verdict == "구절 다름":
         out["안내"] = "숫자·양태 신호는 없지만 진술과 원문 구절이 다름 — '대조'의 진술·조문 구절을 비교해 같은 뜻인지 판단"
     if verdict == "판단 필요":
@@ -565,6 +575,8 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]]) -> dict:
                      "대조": best_result.get("대조", []),
                      "단서": best_result.get("단서", []),
                      "겹침": best_overlap}
+        if best_result["판정"] == "차이 없음" and best_result.get("안내"):
+            res["안내"] = best_result["안내"]
         if best_result["판정"] == "판단 필요":
             res["다음 단계"] = {"도구": "find_article",
                                 "keyword": _next_step_keyword(stmt["text"]),

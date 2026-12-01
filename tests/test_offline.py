@@ -274,8 +274,8 @@ def test_english_translation_modes(monkeypatch):
     monkeypatch.setattr(solar, "chat_json", lambda *a, **k: {"0": "Provisional payment"})
     r = i18n.english({"결과": [{"제목": "가지급금"}]})
     assert r["results"][0]["title"] == "Provisional payment" and r["results"][0]["title_ko"] == "가지급금" and r["translation_mode"] == "solar_cloud"
-    assert "AI 생성 표시" in r, "solar_cloud 영문 번역 결과에 AI 생성 표시 필드가 있어야 함"
-    assert r["AI 생성 표시"] == "Judgments, summaries and translations in this result were written by generative AI (Upstage Solar Pro 4). Check them against the cited sources."
+    assert "ai_generated_notice" in r and "AI 생성 표시" not in r, "solar_cloud 영문 번역 결과에 영문 키 ai_generated_notice가 있어야 함"
+    assert r["ai_generated_notice"] == "Judgments, summaries and translations in this result were written by generative AI (Upstage Solar Pro 4). Check them against the cited sources."
 
 
 # ── 지시서4: 법제처·NTIS mock 테스트 ──

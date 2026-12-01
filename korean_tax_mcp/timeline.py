@@ -68,13 +68,22 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
         f_std = net.submit(ex, ntis.exec_standards, law_name, article)
         f_rul = net.submit(ex, ntis.search, law_name.split()[0], ("해석", "판례"), tax, "최신", n, "", "", article, law_name)
         try:
+            norm, _ = law.normalize_article(article)
+            stage = next((s for s in ("시행령", "시행규칙") if law_name.endswith(" " + s)), "법률")
             tiers = law.tiers(law_name, article, day)
             now = law.article(law_name, article, today)
             out["그 해 조문(3단)"] = tiers
-            then_body = tiers[0].get("본문", "")
-            changed = _norm(then_body) != _norm(now.get("본문", ""))
-            out["현행과 비교"] = {"기준일 시행본": tiers[0].get("적용 시행일"), "현행 시행본": now.get("적용 시행일"),
-                              "조문 변경": "있음 — 현행 조문을 그대로 적용하면 안 됨" if changed else "없음(법률 조문 본문 동일)"}
+            requested = next((t for t in tiers if t.get("단계") == stage and t.get("조") == norm), {})
+            then_body = requested.get("본문")
+            now_body = now.get("본문")
+            if not then_body or not now_body:
+                change = "확인 불가"
+            elif _norm(then_body) == _norm(now_body):
+                change = "없음(요청 조문 본문 동일)"
+            else:
+                change = "있음 — 현행 조문을 그대로 적용하면 안 됨"
+            out["현행과 비교"] = {"기준일 시행본": requested.get("적용 시행일"),
+                              "현행 시행본": now.get("적용 시행일"), "조문 변경": change}
         except law.NoKey as e:
             then_body = None; out["그 해 조문(3단)"] = {"error": str(e)}
         rulings = f_rul.result()
@@ -91,9 +100,9 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
                 except Exception: vers[d] = {}
             v = vers[d]
             if not v.get("본문"): r["기준일 조문과"] = "확인 불가"
-            elif v.get("적용 시행일") == out["그 해 조문(3단)"][0].get("적용 시행일"): r["기준일 조문과"] = "같은 시행본"
+            elif v.get("적용 시행일") == requested.get("적용 시행일"): r["기준일 조문과"] = "같은 시행본"
             elif _norm(v["본문"]) == _norm(then_body): r["기준일 조문과"] = f"다른 시행본({v.get('적용 시행일')})이나 이 조 본문 동일"
             else: r["기준일 조문과"] = f"조문 개정 후({v.get('적용 시행일')}) — 인용 전 차이 확인"
     out["해석·판례"] = rulings
-    out["주의"] = "법률 조문 본문 기준 비교. 시행령·시행규칙 개정 여부는 3단 결과에서 확인. 판정은 사용자 몫"
+    out["주의"] = "요청 조문 본문 기준 비교. 시행령·시행규칙 개정 여부는 3단 결과에서 확인. 판정은 사용자 몫"
     return out

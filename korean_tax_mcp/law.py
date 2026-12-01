@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
 
-from . import _mask_oc, net, scrub_oc
+from . import _mask_oc, net, reading, scrub_oc
 
 DRF = "https://www.law.go.kr/DRF"
 CTX = ssl.create_default_context(); CTX.verify_flags &= ~ssl.VERIFY_X509_STRICT
@@ -631,41 +631,32 @@ def tiers(law, article_no, as_of="", notes=None):
             if s.get("조번호") != no or s.get("조가지번호", "00") != br: continue
         matched_rows.append(r)
 
-    dec, rul = [], []
-    law_no, law_br = None, None
+    parents, dec, rul = [], [], []
     for r in matched_rows:
-        d = r.get("시행령조문") or {}; s = r.get("시행규칙조문") or {}
-        if d.get("조번호"): dec.append(_jo_str(d["조번호"], d.get("조가지번호")))
-        if s.get("조번호") and "서식" not in (s.get("조제목") or ""): rul.append(_jo_str(s["조번호"], s.get("조가지번호")))
-        if law_no is None:
-            law_no = r.get("조번호"); law_br = r.get("조가지번호", "00")
+        d = r.get("시행령조문") or {}
+        s = r.get("시행규칙조문") or {}
+        if r.get("조번호"):
+            parents.append(_jo_str(r["조번호"], r.get("조가지번호")))
+        if d.get("조번호"):
+            dec.append(_jo_str(d["조번호"], d.get("조가지번호")))
+        if s.get("조번호") and "서식" not in (s.get("조제목") or ""):
+            rul.append(_jo_str(s["조번호"], s.get("조가지번호")))
 
-    # 단계 구성
-    steps = []
-    tier_type = "법률"
-    if law.endswith(" 시행령"): tier_type = "시행령"
-    elif law.endswith(" 시행규칙"): tier_type = "시행규칙"
-
-    if tier_type == "법률":
-        steps = [("법률", law, norm)]
-        steps += [("시행령", base_law + " 시행령", a) for a in dict.fromkeys(dec)]
-        steps += [("시행규칙", base_law + " 시행규칙", a) for a in dict.fromkeys(rul)]
-    elif tier_type == "시행령":
-        # 상위: 법률 (3단비교 행의 법률 조문)
-        if law_no:
-            steps = [("법률", base_law, _jo_str(law_no, law_br))]
-        else:
-            steps = [("법률", base_law, norm)]  # fallback: 동일한 조 번호
-        steps += [("시행령", law, norm)]
-        steps += [("시행규칙", base_law + " 시행규칙", a) for a in dict.fromkeys(rul)]
-    elif tier_type == "시행규칙":
-        # 상위: 법률, 시행령
-        if law_no:
-            steps = [("법률", base_law, _jo_str(law_no, law_br))]
-        else:
-            steps = [("법률", base_law, norm)]
-        steps += [("시행령", base_law + " 시행령", norm)]  # 동일한 조 번호 (fallback)
-        steps += [("시행규칙", law, norm)]
+    if law == base_law:
+        parents = [norm]
+    elif law.endswith(" 시행령"):
+        dec = [norm]
+    else:
+        rul = [norm]
+    steps = [
+        (stage, name, jo)
+        for stage, name, articles in (
+            ("법률", base_law, parents),
+            ("시행령", base_law + " 시행령", dec),
+            ("시행규칙", base_law + " 시행규칙", rul),
+        )
+        for jo in dict.fromkeys(articles)
+    ]
 
     def one(x):
         try:
@@ -774,12 +765,18 @@ def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None)
         if promulgated and d != promulgated: continue
         lines = [ln.strip() for ln in u["lines"] if ln.strip()]
         if norm and not promulgated:
-            hit = [ln for ln in lines if _article_mentioned(ln, norm)]
+            hit = [i for i, ln in enumerate(lines) if _article_mentioned(ln, norm)]
             if not hit: continue
-            general = [ln for ln in lines if "일반적 적용례" in ln or ln.startswith("제1조(시행일)")]
-            out.append({"부칙": u["head"], "공포일": d, "이 조 관련": hit[:6], "시행일·일반 적용례": general[:3]})
+            general = [i for i, ln in enumerate(lines)
+                       if "일반적 적용례" in ln or ln.startswith("제1조(시행일)")]
+            row = {"부칙": u["head"], "공포일": d, "이 조 관련": [lines[i] for i in hit[:6]],
+                   "시행일·일반 적용례": [lines[i] for i in general[:3]]}
+            selected = set(hit + general)
         else:
-            out.append({"부칙": u["head"], "공포일": d, "전문": lines[:60]})
+            row = {"부칙": u["head"], "공포일": d, "전문": lines[:60]}
+            selected = None
+        out.append(reading.attach_reading_notes(row, "\n".join(lines), addenda=True,
+                                                selected_lines=selected, compact=True))
         if len(out) >= n: break
     return {"법령": law, **({"조": norm} if norm else {}), "부칙": out,
             "읽는 법": "개정 조문이 언제부터 적용되는지는 ① 이 조를 직접 언급한 적용례·경과조치 ② 없으면 일반 적용례(예: '시행일이 속하는 과세기간에 발생하는 소득분부터') 순으로 본다. "
@@ -1633,7 +1630,7 @@ def _apply_long_article_logic(a, body, limit, prefix=""):
             a["반환 범위"] = parts[0]
 
 
-def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword):
+def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, annotate=None):
     """law_article 본문 반환 — paragraph/keyword 제한, 긴 본문 항 목록 처리.
 
     keyword 지정 시 항 → 호 → 목 순으로 필터링. 일치한 호 단위만 반환하되
@@ -1642,6 +1639,7 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     """
     a = article(law_name, norm, ef)
     body = a.get("본문", "")
+    clipped = False
 
     ho_spec = _호_목록_파싱(paragraph) if paragraph else None
     if ho_spec and (ho_spec[0] is None or len(ho_spec[1]) > 1 or ho_spec[1][0][0] == "구간"):
@@ -1651,7 +1649,8 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
             a.update(got)
         else:
             a["항 목록"] = _parse_paragraphs(body)
-            a["본문"] = body if len(body) <= 4000 else body[:4000]
+            clipped = len(body) > 4000
+            a["본문"] = body[:4000]
             a["반환 범위"] = "전체" if len(body) <= 4000 else "항 목록"
             a["안내"] = f"'{paragraph}'의 호를 이 조문 본문에서 찾지 못함 — 항·호 번호 확인"
     elif paragraph:
@@ -1660,7 +1659,8 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
         if hang is None and ho is None and multi is None:
             # P5: 해석 불가 → 형식 예시 안내
             a["항 목록"] = _parse_paragraphs(body)
-            if len(body) > 4000:
+            clipped = len(body) > 4000
+            if clipped:
                 _apply_long_article_logic(a, body, 4000, prefix="")
             else:
                 a["본문"] = body
@@ -1712,12 +1712,12 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
 
                 # 일반 not-found (P2/P4 실패 시)
                 if not handled:
-                    was_long = len(body) > 4000
+                    clipped = len(body) > 4000
                     prefix = f"'{paragraph}'항은 이 조문 본문에서 확인되지 않음 — 항 번호 확인. "
                     _apply_long_article_logic(a, body, 4000, prefix=prefix)
                     if "항 목록" not in a:
                         a["항 목록"] = _parse_paragraphs(body)
-                    if not was_long:
+                    if not clipped:
                         a["항 목록"] = _parse_paragraphs(body)
                         a["안내"] = f"'{paragraph}'항은 이 조문 본문에서 확인되지 않음 — 항 번호 확인"
                         a["반환 범위"] = "전체"
@@ -1751,9 +1751,11 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                 a["반환 범위"] = "일치 없음 — 전체"
             else:
                 prefix = f"'{keyword}'가 든 항·호·목이 없음. "
+                clipped = True
                 _apply_long_article_logic(a, body, 4000, prefix=prefix)
                 a["반환 범위"] = "일치 없음 — " + a["반환 범위"]
     elif not paragraph and len(body) > 4000:
+        clipped = True
         _apply_long_article_logic(a, body, 4000)
     else:
         a["반환 범위"] = "전체"
@@ -1761,20 +1763,13 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     if hang_from_input:
         a["요청 항"] = hang_from_input
 
-    # 읽기 주의: 돌려준 본문의 단서·우선·제외 구절 원문(최대 3개)
-    if "error" not in a and a.get("본문"):
-        from . import reading
-        notes_list, more = reading.extract_reading_notes(a["본문"])
-        if notes_list:
-            a["읽기 주의"] = notes_list
-            if more:
-                a["읽기 주의 더 있음"] = more
-
     # 그림 링크는 돌려준 본문에 [그림 N] 표시가 남은 것만
     if a.get("그림"):
         a["그림"] = [g for g in a["그림"] if g.split("]")[0] + "]" in a.get("본문", "")]
         if not a["그림"]: del a["그림"]
 
+    if annotate:
+        annotate(a, body if clipped else a.get("본문", ""))
     return a
 
 

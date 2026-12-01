@@ -1,88 +1,37 @@
-"""law_article 읽기 주의 — 돌려준 본문의 단서·우선·제외 구절 원문(최대 3개).
-
-대상 텍스트: 이번 호출에서 실제로 돌려주는 본문(paragraph·keyword로 좁혔으면 좁힌 본문).
-표시 태그(<개정 …>, <신설 …>, <전문개정 …>)는 찾기 전에 지운다.
-본문이 비었거나 error면 아무것도 붙이지 않는다.
-"""
+"""법령 원문에서 읽을 조건의 위치와 발췌를 만든다."""
 import re
+from collections import Counter
 from typing import Optional
-
-from . import law
-
-
-def _clean_body(body: str) -> str:
-    """표시 태그 제거. <개정 …>, <신설 …>, <전문개정 …>, <타법개정 …>."""
-    return re.sub(r"<(?:개정|신설|전문개정|타법개정)(?:[^>]*?|)>", "", body)
+from unicodedata import numeric
 
 
-def _remove_delete_only_lines(body: str) -> str:
-    """'삭제 <…>'만 있는 줄은 건너뛴다."""
-    lines = body.split("\n")
-    out = []
-    for ln in lines:
-        s = ln.strip()
-        if re.match(r"^삭제\s*<", s) and len(s) < 20:
-            continue
-        out.append(ln)
-    return "\n".join(out)
-
-
-def _split_sentences(text: str) -> list[tuple[str, str]]:
-    """문장 분할: 줄바꿈, 그리고 마침표(.) 뒤 공백·줄끝 — 단 마침표 앞이 한글이나 )일 때만.
-
-    반환: [(문장, 문장 앞 항·호·목 표시)] — 항·호·목 표시(③, 1., 가.)는 먼저 떼어 낸다.
-    목 표시(가.)는 문장 끝이 아니다.
-    """
-    if not text:
-        return []
-
-    # 항 표시(①~⑳), 호 표시(N.), 목 표시(가.)를 먼저 떼어 내서 기억
-    marker_re = re.compile(r"^([①-⑳]\s*|(\d+)(?:의\d+)?\.\s*|(?:[가-하])\.\s*)")
-    markers: list[tuple[int, str]] = []  # (시작 위치, 표시 문자열)
-
-    result = []
-    lines = text.split("\n")
-    for line in lines:
-        m = marker_re.match(line)
-        if m:
-            marker = m.group(0)
-            rest = line[m.end():]
-        else:
-            marker = ""
-            rest = line
-
-        # 마침표 기준 문장 분할: 마침표 앞이 한글이나 )일 때만
-        # 숫자 2.9, 호 표시 1.은 경계 아님
-        sentences = []
-        buf = ""
-        i = 0
-        while i < len(rest):
-            ch = rest[i]
-            buf += ch
-            if ch == ".":
-                # 마침표 앞이 한글이나 )인지 확인
-                if buf and len(buf) >= 2:
-                    prev = buf[-2]
-                    is_hangul = ("\uAC00" <= prev <= "\uD7A3") or ("\u3131" <= prev <= "\u318E")
-                    if is_hangul or prev == ")":
-                        if buf.strip():
-                            sentences.append(buf.strip())
-                        buf = ""
-            i += 1
-        if buf.strip():
-            sentences.append(buf.strip())
-
-        for sent in sentences:
-            if sent:
-                result.append((sent, marker))
-
-    return result
+_TAG = re.compile(r"<[^<>]*(?:개정|신설|삭제|제정)[^<>]*>")
+_JO = re.compile(r"^(제\s*\d+(?:-\d+)?\s*조(?:의\s*\d+)?)(?![가-힣\d])\s*")
+_HANG = re.compile(r"^([①-⑳㉑-㉟㊱-㊿])\s*")
+_HO = re.compile(r"^(\d+)(?:의(\d+))?(?:\.(?!\d)|\))\s*")
+_MOK = re.compile(r"^(?:([가-힣]{1,2})\.\s*|\(([가-힣]{1,2})\)\s*)")
+_SENTENCE_END = re.compile(r"(?<=[가-힣)])\.")
+_DEFINITION = re.compile(r"^\s*(?:이하|이 조에서|이 법에서).*?(?:이라|라)\s*한다\.?\s*$")
+APPLICATION = re.compile(r"준용하지\s*아니한다|준용한다|준용하며|준용하여|준용하는")
+DEEMING = re.compile(r"간주(?:하지\s*아니한다|한다|하며|하여|하는|된다|되어)")
+_RULES = (
+    ("단서", r"다만(?=[,\s]|$)|그러하지\s*아니하다"),
+    ("우선", r"불구하고"),
+    ("제외", r"제외(?:한다|하고|하되|하며|하는|된다|되는)"),
+    ("포함", r"포함(?:한다|하지\s*아니한다|하며|하되|되는)"),
+    ("한정", r"한정(?:한다|하여|하는|하며)|에\s*한하(?:여|며|고|는|다)|을\s*한도로"),
+    ("의제", r"로\s*(?:본다|보아|보며|보고|보지\s*아니한다)"),
+    ("준용", APPLICATION),
+    ("간주", DEEMING),
+    ("적용", r"(?:세법을\s*적용한다|실질\s*내용에\s*따라\s*적용한다|부터\s*적용한다|종전의\s*규정에\s*따른다)"),
+)
+_PATTERNS = [(kind, re.compile(pattern)) for kind, pattern in _RULES]
 
 
 def _find_parenthesized(text: str, start: int) -> Optional[tuple[int, int]]:
     """text[start]에서 '('를 찾았을 때 짝 맞는 괄호 묶음 (start, end) 반환.
 
-    중첩이면 그 말을 품은 가장 안쪽 짝을 찾는다.
+    중첩 괄호가 있으면 그 짝이 끝날 때까지 함께 건너뛴다.
     """
     depth = 0
     inner_start = -1
@@ -98,214 +47,127 @@ def _find_parenthesized(text: str, start: int) -> Optional[tuple[int, int]]:
     return None
 
 
-def _extract_exclusion(text: str, match_start: int, match_end: int) -> str:
-    """제외 구절 추출: '제외한다'/'제외하고'가 괄호 안에 있으면 괄호 묶음 전체,
-    괄호 밖이면 그 문장."""
-    # 괄호 안에 있는지 확인
-    before = text[:match_start]
-    last_open = before.rfind("(")
-    if last_open >= 0:
-        # 괄호 짝 확인
-        pair = _find_parenthesized(text, last_open)
-        if pair and pair[0] <= match_start < pair[1]:
-            # 괄호 묶음 전체 추출
-            parens_text = text[pair[0]:pair[1]]
-            if len(parens_text) <= 120:
-                return parens_text
-            else:
-                return "…" + parens_text[-119:]
-    # 괄호 밖이면 문장 전체 (마침표까지)
-    end = text.find(".", match_end)
-    if end == -1:
-        end = len(text)
-    sentence = text[:end + 1] if end < len(text) else text
-    if len(sentence) > 120:
-        return "…" + sentence[-119:]
-    return sentence
+def _parentheses(text):
+    spans = []
+    stack = []
+    for index, char in enumerate(text):
+        if char == "(":
+            stack.append(index)
+        elif char == ")" and stack:
+            spans.append((stack.pop(), index + 1))
+    return spans
 
 
-def _truncate_proviso_priority(text: str, pos: int) -> str:
-    """단서·우선: 문장 처음부터 119자 + …"""
-    truncated = text[:119]
-    return truncated + "…" if len(text) > 119 else text
+def _sentences_with_locations(text, *, addenda=False, selected_lines=None, initial_hang=""):
+    """항·호·목과 부칙 조 번호를 원문 순서대로 추적한다."""
+    jo = ho = mok = ""
+    hang = initial_hang
+    for index, line in enumerate(text.splitlines()):
+        line = line.strip()
+        if match := _JO.match(line):
+            jo = re.sub(r"\s", "", match[1]) if addenda else ""
+            hang = ho = mok = ""
+            line = line[match.end():]
+            if line.startswith("(") and (title := _find_parenthesized(line, 0)):
+                line = line[title[1]:].lstrip()
+        if match := _HANG.match(line):
+            hang, ho, mok = f"제{int(numeric(match[1]))}항", "", ""
+            line = line[match.end():]
+        if match := _HO.match(line):
+            ho, mok = f"제{match[1]}호" + (f"의{match[2]}" if match[2] else ""), ""
+            line = line[match.end():]
+        if match := _MOK.match(line):
+            mok = f"{match[1] or match[2]}목"
+            line = line[match.end():]
+        if selected_lines is not None and index not in selected_lines:
+            continue
+        location = " ".join(filter(None, (jo, hang, ho, mok))) or "본문"
+        spans = _parentheses(line)
+        start = 0
+        for match in _SENTENCE_END.finditer(line):
+            end = match.end()
+            if not any(left < end < right for left, right in spans):
+                yield line[start:end].strip(), location
+                start = end
+        if line[start:].strip():
+            yield line[start:].strip(), location
 
 
-def _truncate_exclusion_limit_legal(text: str, keyword_end: int) -> str:
-    """제외·한정·의제(괄호 밖 문장): … + 찾은 말이 끝나는 곳에서 끝나는 119자"""
-    # 찾은 말 끝에서 119자 전까지 거슬러 올라감
-    start = max(0, keyword_end - 118)
-    chunk = text[start:keyword_end + 1]
-    if len(chunk) > 119:
-        chunk = "…" + chunk[-119:]
-    elif len(text) > 120 and start > 0:
-        chunk = "…" + chunk
-    return chunk
+def _quote(text, start, end, match, limit):
+    if end - start <= limit:
+        return text[start:end].strip()
+    left = max(start, match.start() - (limit - 2) * 2 // 3)
+    left = min(left, end - (limit - 2))
+    left = max(left, match.end() - (limit - 2))
+    right = left + limit - 2
+    return ("…" if left > start else "") + text[left:right].strip() + ("…" if right < end else "")
 
 
-def _find_paragraph_ho(text: str, sentence: str) -> str:
-    """문장이 속한 항·호 위치 파악.
+def extract_reading_notes(body: str, *, addenda=False, selected_lines=None, initial_hang="") -> list[dict]:
+    """조건이 있는 문장 또는 괄호를 발췌한다."""
+    notes = []
+    cleaned = _TAG.sub(lambda match: "\n" * match[0].count("\n"), body)
+    for sentence, location in _sentences_with_locations(
+        cleaned, addenda=addenda, selected_lines=selected_lines, initial_hang=initial_hang
+    ):
+        spans = _parentheses(sentence)
+        definitions = [(left, right) for left, right in spans
+                       if _DEFINITION.fullmatch(sentence[left + 1:right - 1])]
+        clauses = {}
+        for kind, pattern in _PATTERNS:
+            for match in pattern.finditer(sentence):
+                if any(left <= match.start() < right for left, right in definitions):
+                    continue
+                span = next(((left, right) for left, right in spans
+                             if left <= match.start() < right), (0, len(sentence)))
+                quote = _quote(sentence, *span, match, 120)
+                clauses.setdefault(quote, [])
+                if kind not in clauses[quote]:
+                    clauses[quote].append(kind)
+        notes.extend({"위치": location, "종류": "·".join(kinds), "원문": quote}
+                     for quote, kinds in clauses.items())
+    return notes
 
-    항 표시(①~⑳)로 시작하고 그 뒤 호 표시(N. 또는 가.·나.)가 있으면 항+호.
-    항 표시만 있으면 항. 호 표시만 있고 항 표시가 앞에 없으면 호.
-    항·호 표시 모두 없으면 '본문'.
 
-    문장이 항 표시 줄에는 있지만 호 표시보다 앞(항 머리말)이면 호 없이 항만 반환.
-    """
-    lines = text.split("\n")
-    sentence_line_idx = -1
-    for i, line in enumerate(lines):
-        if sentence in line:
-            sentence_line_idx = i
+def attach_reading_notes(result, body, *, addenda=False, selected_lines=None, compact=False):
+    """응답에 조건 건수, 위치별 건수와 길이 예산 안의 발췌를 붙인다."""
+    if result.get("error") or not body:
+        return result
+    scope = re.match(r"^(제\d+항) 제\d+호", result.get("반환 범위", ""))
+    options = {"addenda": addenda, "selected_lines": selected_lines,
+               "initial_hang": scope[1] if scope else ""}
+    notes = extract_reading_notes(body, **options)
+    if not notes:
+        return result
+    locations = Counter(note["위치"] for note in notes)
+    order = {location: index for index, location in enumerate(locations)}
+    result["읽기 주의 전체 건수"] = len(notes)
+    result["읽기 주의 위치별 건수"] = dict(locations)
+    budget = 2300 if compact else 2600
+
+    def cost(note):
+        return sum(map(len, note.values())) + 35
+
+    if sum(map(cost, notes)) <= budget:
+        result["읽기 주의"] = sorted(notes, key=lambda note: order[note["위치"]])
+        return result
+
+    # 위치마다 첫 발췌를 먼저 배정해 본문 뒤쪽의 조건도 보이게 한다.
+    ranks = Counter()
+    ranked = []
+    for note in notes:
+        ranks[note["위치"]] += 1
+        ranked.append((ranks[note["위치"]], note))
+    visible = []
+    for _, note in sorted(ranked, key=lambda entry: entry[0]):
+        budget -= cost(note)
+        if budget < 0:
             break
-
-    if sentence_line_idx < 0:
-        return "본문"
-
-    # 항 표시(①~⑳) 찾기 - 문장보다 앞선 줄에서 가장 최근 것
-    hang_no = None
-    hang_line_idx = -1
-    for i in range(sentence_line_idx, -1, -1):
-        hm = re.search(r"[①-⑳]", lines[i])
-        if hm:
-            hang_no = str(law.hang_num(hm.group(0)))
-            hang_line_idx = i
-            break
-
-    if not hang_no:
-        # 항 표시 없으면 호 표시만 찾기
-        for i in range(sentence_line_idx, -1, -1):
-            hm = _HO.match(lines[i].lstrip())
-            if hm:
-                return _ho(hm)
-        return "본문"
-
-    # 항 표시 이후에 문장보다 앞선 호 표시 찾기('9의2.'도 호 — 빠지면 9의2호 단서가 '제9호'로 표시됐다)
-    ho = None
-    for i in range(hang_line_idx + 1, sentence_line_idx + 1):
-        hm = _HO.match(lines[i].lstrip())
-        if hm:
-            ho = _ho(hm)
-
-    if ho:
-        return f"제{hang_no}항 {ho}"
-    return f"제{hang_no}항"
-
-
-_HO = re.compile(r"^(\d+)(?:의(\d+))?\.\s")
-
-
-def _ho(m):
-    """'9.' → '제9호', '9의2.' → '제9호의2'(법령 인용 표기)."""
-    return f"제{m.group(1)}호" + (f"의{m.group(2)}" if m.group(2) else "")
-
-
-def _classify_sentence(sentence: str, body: str, pos_info: str) -> list[dict]:
-    """문장 분류: 단서, 우선, 제외, 한정, 의제 중 가장 높은 우선순위 반환.
-
-    한 문장에는 가장 높은 종류 하나만. 단, 제외의 괄호 묶음은 별개 단위로 여러 개 가능.
-    같은 위치·원문은 중복 제거.
-    반환: 분류 결과 목록 (한 문장에서 여러 개 나올 수 있음 - 제외 괄호 묶음).
-    """
-    results = []
-
-    # 단서: 다만, 으로 시작 또는 그러하지 아니하다
-    if sentence.startswith("다만,") or sentence.startswith("다만 "):
-        results.append({"종류": "단서", "원문": sentence, "위치": pos_info})
-    elif "그러하지 아니하다" in sentence:
-        results.append({"종류": "단서", "원문": sentence, "위치": pos_info})
-
-    # 우선: 불구하고
-    if "불구하고" in sentence and not any(r["종류"] == "단서" for r in results):
-        results.append({"종류": "우선", "원문": sentence, "위치": pos_info})
-
-    # 제외: 제외한다, 제외하고 - 여러 괄호 묶음 가능
-    for excl_match in re.finditer(r"제외한다|제외하고", sentence):
-        pos = excl_match.start()
-        # 괄호 안인지 확인
-        before = sentence[:pos]
-        last_open = before.rfind("(")
-        if last_open >= 0:
-            pair = _find_parenthesized(sentence, last_open)
-            if pair:
-                parens_text = sentence[pair[0]:pair[1]]
-                results.append({"종류": "제외", "원문": parens_text, "위치": pos_info})
-                continue
-
-        # 괄호 밖
-        end = sentence.find(".", pos)
-        if end == -1:
-            end = len(sentence)
-        full_sentence = sentence[:end + 1] if end < len(sentence) else sentence
-        results.append({"종류": "제외", "원문": full_sentence, "위치": pos_info})
-
-    # 한정: 한정한다, 한정하여, 한정하는
-    if re.search(r"한정한다|한정하여|한정하는", sentence):
-        if not any(r["종류"] in ("단서", "우선", "제외") for r in results):
-            results.append({"종류": "한정", "원문": sentence, "위치": pos_info})
-
-    # 의제: 본다(문장 끝), 보지 아니한다
-    if re.search(r"으로 본다\.$|것으로 본다\.$", sentence):
-        if not any(r["종류"] in ("단서", "우선", "제외", "한정") for r in results):
-            results.append({"종류": "의제", "원문": sentence, "위치": pos_info})
-    elif "보지 아니한다" in sentence:
-        if not any(r["종류"] in ("단서", "우선", "제외", "한정") for r in results):
-            results.append({"종류": "의제", "원문": sentence, "위치": pos_info})
-
-    # 길이 제한 처리
-    for r in results:
-        if r["종류"] in ("단서", "우선"):
-            if len(r["원문"]) > 120:
-                r["원문"] = r["원문"][:119] + "…"
-        elif r["종류"] in ("한정", "의제"):
-            kw_match = re.search(r"한정한다|한정하여|한정하는|으로 본다\.$|것으로 본다\.$|보지 아니한다", r["원문"])
-            if kw_match and len(r["원문"]) > 120:
-                r["원문"] = _truncate_exclusion_limit_legal(r["원문"], kw_match.end())
-
-    return results if results else []
-
-
-def _is_duplicate(existing: list[dict], new: dict) -> bool:
-    """같은 위치·원문이면 중복."""
-    for e in existing:
-        if e["위치"] == new["위치"] and e["원문"] == new["원문"]:
-            return True
-    return False
-
-
-def extract_reading_notes(body: str) -> tuple[list[dict], Optional[int]]:
-    """본문(body)에서 읽기 주의 추출.
-
-    반환: (노트 목록, 더 있음 개수 또는 None).
-    본문은 이미 _article_body_with_scope에서 결정된 최종 본문.
-    """
-    if not body:
-        return [], None
-
-    cleaned = _clean_body(body)
-    cleaned = _remove_delete_only_lines(cleaned)
-
-    if not cleaned.strip():
-        return [], None
-
-    sentences_with_markers = _split_sentences(cleaned)
-    results: list[dict] = []
-
-    for sentence, marker in sentences_with_markers:
-        pos_info = _find_paragraph_ho(cleaned, sentence)
-        notes = _classify_sentence(sentence, cleaned, pos_info)
-        for note in notes:
-            if not _is_duplicate(results, note):
-                # 길이 재확인 (분류 중 이미 잘랐지만 재확인)
-                if len(note["원문"]) > 120:
-                    note["원문"] = note["원문"][:119] + "…"
-                results.append(note)
-
-    # 종류 우선순위 → 본문에 나온 순서로 정렬
-    priority = {"단서": 0, "우선": 1, "제외": 2, "한정": 3, "의제": 4}
-    results.sort(key=lambda x: (priority.get(x["종류"], 99), 0))  # 종류 우선순위 먼저
-
-    # 최대 3개
-    capped = results[:3]
-    remaining = len(results) - 3 if len(results) > 3 else 0
-
-    return capped, remaining if remaining > 0 else None
+        visible.append(note)
+    visible.sort(key=lambda note: order[note["위치"]])
+    result["읽기 주의"] = visible
+    result["읽기 주의 다시 조회"] = (
+        "이 조의 필요한 항·호를 paragraph로 지정하세요."
+        if not addenda else "해당 공포일을 promulgated로 지정해 부칙을 조회하세요."
+    )
+    return result

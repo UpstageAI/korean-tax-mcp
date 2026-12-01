@@ -21,7 +21,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, residency, solar, timeline, tribunal
+from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, residency, solar, timeline, tribunal
 from . import timing_rules as _timing_rules_data
 from . import transfer_pricing as _transfer_pricing
 from . import oecd_tpg as _oecd_tpg
@@ -410,7 +410,7 @@ def law_article(
     조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.
     결과의 '연결'에 상위·하위 조문 위치가 있으니 그 조를 law_article로 이어서 조회.
     행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.
-    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(돌려준 본문의 단서·우선·제외 구절 원문, 최대 3개), 기준일 안내?, 최근 개정?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
+    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
     읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.
     전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.
     """
@@ -421,6 +421,17 @@ def law_article(
 # law_article 전체 시간 예산(초). MCP 클라이언트의 흔한 60초 제한보다 짧게 — 넘기면 받은 부분만 돌려준다.
 try: LAW_ARTICLE_BUDGET = float(os.environ.get("KTM_LAW_ARTICLE_BUDGET") or 45)
 except ValueError: LAW_ARTICLE_BUDGET = 45.0
+
+
+def _reading_body(source, *fields):
+    result = {key: source.get(key) for key in fields}
+    if source.get("error"):
+        result.pop("적용 시행일", None)
+        result["error"] = source["error"]
+        return result
+    body = source.get("본문", "")
+    result["본문"] = _truncate_text(body)
+    return reading.attach_reading_notes(result, body, compact=True)
 
 
 def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph):
@@ -437,19 +448,18 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         if LANG.get() == "en" and not with_delegation:   # 영어: 공식 영문 번역본 + 한국어 원문 시행본
             out = law.article_en(law_name, norm)
             ko = law.article(law_name, norm, ef)
-            out["원문(한국어)"] = {"적용 시행일": ko.get("적용 시행일"), "본문": _truncate_text(ko.get("본문", ""))}
+            out["원문(한국어)"] = _reading_body(ko, "적용 시행일")
+        elif with_delegation:
+            tiers = law.tiers(law_name, norm, ef, notes=partial)
+            if tiers and all(t.get("error") for t in tiers):
+                return {"error": tiers[0]["error"]}
+            out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일")
+                               for t in tiers]}
         else:
-            if with_delegation:
-                tiers = law.tiers(law_name, norm, ef, notes=partial)
-                if tiers and all(t.get("error") for t in tiers): return {"error": tiers[0]["error"]}
-                out = {"위임체계": [{"단계": t["단계"], "법령": t.get("법령"), "조": t.get("조"), "error": t["error"]} if t.get("error") else
-                                    {"단계": t["단계"], "법령": t.get("법령"), "조": t.get("조"),
-                                     "적용 시행일": t.get("적용 시행일"), "본문": _truncate_text(t.get("본문", ""))}
-                                    for t in tiers]}
-            else:
-                a = law._article_body_with_scope(law_name, norm, hang, ef, paragraph, keyword)
-                a["본문"] = _truncate_text(a.get("본문", ""))
-                out = a
+            out = law._article_body_with_scope(
+                law_name, norm, hang, ef, paragraph, keyword, annotate=reading.attach_reading_notes
+            )
+            out["본문"] = _truncate_text(out.get("본문", ""))
         if hang and not paragraph:
             out["요청 항"] = hang
         ho = law.requested_ho(article)                     # '제17조 제2항 제2호' → 그 호 문장을 따로 뽑아 맨 앞에서 보게
@@ -473,6 +483,9 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             if given and "기준일" not in adm:
                 adm["주의"] = adm.get("주의", "") + " / 이름이 정확히 일치하는 연혁을 찾지 못해 현행본으로 답함(as_of 미적용)"
             out = adm
+            body = adm.get("본문", "")
+            reading.attach_reading_notes(out, _admrul_lines(body, split_sentences=False))
+            out["본문"] = _truncate_text(body)
         elif "당시 시행본 없음" in adm["error"]:
             out = adm
         else:
@@ -614,12 +627,13 @@ def find_article(
     return result
 
 
-def _admrul_lines(body):
+def _admrul_lines(body, *, split_sentences=True):
     """행정규칙 조 본문(줄바꿈 없음)을 문장 단위로: <…개정> 이력 태그 제거 → 항 기호(①…) 앞, 호 번호(1. ) 앞, 종결어미+마침표 뒤에서 줄바꿈."""
     t = re.sub(r"<[^<>]{0,80}(?:개정|신설|삭제|제정)>", " ", body)
     t = re.sub(r"\s*([①-⑳])", r"\n\1", t)
     t = re.sub(r"(?<![\d.])\s*(\d{1,2})\.\s(?=\S)", r"\n\1. ", t)
-    t = re.sub(r"([다음함됨임])\.\s*", r"\1.\n", t)
+    if split_sentences:
+        t = re.sub(r"([다음함됨임])\.\s*", r"\1.\n", t)
     return t
 
 
@@ -750,6 +764,10 @@ def research_issue(
     try:
         norm, hang = law.normalize_article(article)
         r = timeline.research(law_name, norm, period, tax, n, event, registered or None)
+        if "그 해 조문(3단)" in r:
+            r["그 해 조문(3단)"] = [
+                {**row, **_reading_body(row)} for row in r["그 해 조문(3단)"]
+            ]
         if hang: r["요청 항"] = hang
         if tax:
             lr = _timing_rules_data.lookup(tax)
