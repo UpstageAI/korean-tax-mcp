@@ -35,8 +35,13 @@ UA = net.USER_AGENT
 
 
 def _act(action, param, timeout=net.TIMEOUT):
+    serialized = json.dumps(param, ensure_ascii=False, sort_keys=True)
     key = hashlib.sha256(json.dumps([action, param], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    f = CACHE / f"{key}.json"
+    return _cached_action(CACHE / f"{key}.json", action, serialized, timeout)
+
+
+@net.ttl_cache(maxsize=0, ttl=0)
+def _cached_action(f, action, serialized, timeout):
     try:
         if f.exists() and time.time() - f.stat().st_mtime < TTL: return json.loads(f.read_text())
     except Exception:
@@ -45,7 +50,7 @@ def _act(action, param, timeout=net.TIMEOUT):
         wait = 0.5 - (time.time() - _last[0])
         if wait > 0: time.sleep(wait)
         _last[0] = time.time()
-    out = _fetch(action, param, timeout)
+    out = _fetch(action, json.loads(serialized), timeout)
     try:
         CACHE.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(out, ensure_ascii=False))
     except Exception:
@@ -80,12 +85,14 @@ def jo_code(article):
     return f"{int(m.group(1)):04d}{int(m.group(2) or 0):02d}5"
 
 
-@lru_cache(maxsize=1)
+@net.ttl_cache(maxsize=1, ttl=TTL)
 def laws():
     """NTIS 조세법령 이름 → ntstBscId. 법률(01)·시행령(02)·시행규칙(03) 목록이 따로 있다."""
     out = {}
-    for code in ("01", "02", "03"):
-        out.update({x["ntstNm"]: x["ntstBscId"] for x in _act("ASISTZ001MR01", {"ntstSysClCd": code})})
+    for rows, error in net.batch(lambda code: _act("ASISTZ001MR01", {"ntstSysClCd": code}), ("01", "02", "03")):
+        if error is not None:
+            raise error
+        out.update({x["ntstNm"]: x["ntstBscId"] for x in rows})
     return out
 
 
@@ -112,9 +119,9 @@ def _keywords(q, k):
     return " ".join(out[:k])
 
 
-def search(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, start="", end="", article=None, law=None):
+def search(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, start="", end="", article=None, law=None, *, notes=None):
     if sort == "정확도" and not article and len(_keywords(query, 9).split()) >= 3:
-        return _pooled(query, kinds, tax, n, start, end)
+        return _pooled(query, kinds, tax, n, start, end, notes=notes)
     out = _search(query, kinds, tax, sort, n, start, end, article, law)
     if not out and not article:   # 긴 문장은 국세청 검색이 모든 단어를 요구해 0건 — 핵심어로 줄여 재시도
         for k in (5, 3):
@@ -175,7 +182,7 @@ def _bigrams(t):
     return {t[i:i + 2] for i in range(len(t) - 1)}
 
 
-def _pooled(query, kinds, tax, n, start, end):
+def _pooled(query, kinds, tax, n, start, end, *, notes=None):
     """긴 쟁점 문장: 원문·핵심어 5·4·3·2개로 각각 정확도 검색해 후보를 모은 뒤, 제목·요지가 질문과 얼마나 겹치는지(글자 2-gram)로 다시 순위.
     국세청 정확도 순위가 오래된 유사 해석을 앞세우는 문제를 줄인다(사례집 96건 기준 Recall@10 90%→95%).
 
@@ -184,13 +191,24 @@ def _pooled(query, kinds, tax, n, start, end):
     일부만 실패하면 성공한 검색어 결과로 계속한다. 검색은 성공했지만 결과가 없으면 빈 목록을 반환한다."""
     pool = {}
     last_exc = None
-    for v in dict.fromkeys(x for x in (query[:80], _keywords(query, 5), _keywords(query, 4), _keywords(query, 3), _keywords(query, 2)) if x):
-        try: rs = _search(v, kinds, tax, "정확도", 30, start, end)
-        except net.Unreachable as e:   # 사이트에 연결이 안 되면 남은 검색어도 마찬가지 — 재시도를 쌓지 않고 멈춤
-            last_exc = e
-            break
-        except Exception as e:
-            last_exc = e
+    variants = list(dict.fromkeys(x for x in (query[:80], _keywords(query, 5), _keywords(query, 4), _keywords(query, 3), _keywords(query, 2)) if x))
+
+    def fetch(variant):
+        return _search(variant, kinds, tax, "정확도", 30, start, end)
+
+    if len(variants) <= 2:
+        responses = net.batch(fetch, variants)
+    else:
+        # 검색어가 많으면 원문 요청으로 먼저 연결을 확인해 장애 시 동시 재시도를 줄인다.
+        first, = net.batch(fetch, variants[:1])
+        if isinstance(first[1], (net.Unreachable, net.BudgetExceeded)):
+            raise first[1]
+        responses = [first, *net.batch(fetch, variants[1:])]
+    for v, (rs, error) in zip(variants, responses):
+        if error is not None:
+            last_exc = error
+            if notes is not None:
+                notes.append(_mask_oc(f"{v}: {_msg(error)}"))
             continue
         for i, r in enumerate(rs):
             k = r["문서번호"] or r["id"]
@@ -250,7 +268,7 @@ def _latest(action, key, lid, years):
     return None, []
 
 
-@lru_cache(maxsize=32)
+@net.ttl_cache(maxsize=32, ttl=TTL)
 def _rules(lid):
     years = [x["rgtYr"] for x in _act("ASISTD001MR03", {"ntstBscId": lid}).get("bscExrDVOList") or []]
     return _latest("ASISTD001MR02", "bscExrDVOList", lid, years)
@@ -273,7 +291,7 @@ def basic_rules(law, article="", keyword=""):
             "링크": f"{BASE}/st/USESTD002M.do?ntstBscId={lid}"}
 
 
-@lru_cache(maxsize=32)
+@net.ttl_cache(maxsize=32, ttl=TTL)
 def _standards(lid):
     return _latest("ASISTE001MR02", "exeBaseDVOList", lid, range(2026, 2014, -1))
 

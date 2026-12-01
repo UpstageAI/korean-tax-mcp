@@ -19,7 +19,8 @@ def _mask_oc(msg: str, literal: bool = True) -> str:
     """문자열(오류 메시지·응답 본문·주소)에서 법제처 OC 키 값을 OC=***로 가린다.
     literal=True(오류 메시지용)면 환경변수 LAW_OC 값(4자 이상)이 OC= 없이 홀로 적힌 곳도 가린다.
     응답 본문에는 literal=False — 짧은 키가 조문 글자와 우연히 겹쳐 본문이 바뀌는 일을 막는다."""
-    msg = _OC_RE.sub(r"\1***", msg)
+    if "oc" in msg.lower():
+        msg = _OC_RE.sub(r"\1***", msg)
     if literal:
         oc = os.environ.get("LAW_OC", "").strip()
         if len(oc) >= 4 and oc in msg: msg = msg.replace(oc, "***")

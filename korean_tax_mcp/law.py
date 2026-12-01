@@ -6,14 +6,12 @@ import json
 import os
 import re
 import ssl
-import threading
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache, wraps
+from functools import partial
 
 from . import _mask_oc, net, reading, scrub_oc
 
@@ -55,45 +53,7 @@ def _get(path, query):
 _CACHE_TTL = int(os.environ.get("KTM_CACHE_TTL", 86400))
 
 
-def _ttl_cache(maxsize=128, ttl=_CACHE_TTL):
-    """TTL 기반 메모리 캐시 데코레이터. 날짜가 바뀌면 시행본 재조회.
-    여러 스레드(net.submit)가 함께 써도 안전 — 캐시 갱신은 잠금 안에서, 같은 키는 한 스레드만 조회하고 나머지는 그 결과를 받는다.
-    clear()와 cache_clear()(lru_cache와 같은 이름) 둘 다 비운다."""
-
-    def decorator(func):
-        cache = {}
-        order = []
-        lock = threading.Lock()
-        inflight = {}   # key → 그 키를 지금 조회 중인 스레드가 잡은 잠금
-
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            key = (args, frozenset(kwargs.items()))
-            with lock:
-                hit = cache.get(key)
-                if hit and time.time() < hit[1]: return hit[0]
-                key_lock = inflight.setdefault(key, threading.Lock())
-            with key_lock:                      # 같은 키를 동시에 부르면 한 번만 조회
-                with lock:
-                    hit = cache.get(key)
-                    if hit and time.time() < hit[1]: return hit[0]
-                result = func(*args, **kwargs)
-                with lock:
-                    if key in cache: order.remove(key)
-                    cache[key] = (result, time.time() + ttl)
-                    order.append(key)
-                    while len(order) > maxsize: cache.pop(order.pop(0), None)
-                    inflight.pop(key, None)
-            return result
-
-        def clear():
-            with lock:
-                cache.clear(); order.clear(); inflight.clear()
-
-        wrapper.clear = wrapper.cache_clear = clear
-        return wrapper
-
-    return decorator
+_ttl_cache = partial(net.ttl_cache, ttl=_CACHE_TTL)
 
 
 def _list(x): return x if isinstance(x, list) else ([x] if x else [])
@@ -219,19 +179,28 @@ def _versions(law):
     # 몇 년 전 시행본이 통째로 빠짐(소득세법 시행령은 2018-02 이전이 안 보였음)
     # 2026-10-30: 법제처 eflaw 검색이 nw 없이는 현행본 1건만 돌려주게 바뀜 → nw=1,2,3(연혁·시행예정·현행) 명시.
     # 빠지면 as_of 과거 시행본 조회·article_history·article_addenda가 전부 현행본으로 답하는 조용한 오류가 난다.
-    out, page = [], 1
-    while True:
-        d = _get("lawSearch.do", f"target=eflaw&display=100&page={page}&nw=1,2,3&query=" + urllib.parse.quote(law))
-        ls = d.get("LawSearch", {})
-        rows = _list(ls.get("law"))
-        # 띄어쓰기만 다른 이름은 같은 법령으로 본다 — '상속세및증여세법'(2005년 이전 옛 이름)만 고르면
-        # 기준일이 2025년이어도 20050114 시행본을 돌려주던 문제(모의 2차 2026-11-04)
-        out += [v for v in rows if _name_key(v.get("법령명한글")) == _name_key(law)]
-        try: total = int(ls.get("totalCnt") or 0)
-        except ValueError: total = 0
-        if len(rows) < 100 or page * 100 >= total or page >= 20: break
-        page += 1
-    return out
+    def fetch(page):
+        data = _get("lawSearch.do", f"target=eflaw&display=100&page={page}&nw=1,2,3&query=" + urllib.parse.quote(law))
+        return data.get("LawSearch", {})
+
+    first = fetch(1)
+    rows = _list(first.get("law"))
+    try:
+        total = int(first.get("totalCnt") or 0)
+    except ValueError:
+        total = 0
+    if len(rows) >= 100:
+        for page_start in range(2, min(20, (total + 99) // 100) + 1, net.MAX_CONCURRENT):
+            pages = range(page_start, min(page_start + net.MAX_CONCURRENT, 21, (total + 99) // 100 + 1))
+            for data, error in net.batch(fetch, pages):
+                if error:
+                    raise error
+                page_rows = _list(data.get("law"))
+                rows += page_rows
+                if len(page_rows) < 100:
+                    return [v for v in rows if _name_key(v.get("법령명한글")) == _name_key(law)]
+    # 띄어쓰기만 다른 이름은 같은 법령으로 본다.
+    return [v for v in rows if _name_key(v.get("법령명한글")) == _name_key(law)]
 
 
 def _name_key(name):
@@ -435,12 +404,18 @@ def _units(law, ef):
     return [u for u in _list(p.get("조문", {}).get("조문단위")) if isinstance(u, dict)] if p else []
 
 
-@_ttl_cache(maxsize=64)
 def _three_tier(law):
     mst, _ = version(law)
-    if not mst: return []
+    return _three_tier_rows(mst) if mst else []
+
+
+@_ttl_cache(maxsize=64)
+def _three_tier_rows(mst):
     d = _get("lawService.do", f"target=thdCmp&MST={mst}&knd=2")
     return _list(d.get("LspttnThdCmpLawXService", {}).get("위임조문삼단비교", {}).get("법률조문"))
+
+
+_three_tier.cache_clear = _three_tier_rows.cache_clear
 
 
 def _jo_str(no, br): return f"제{int(no)}조" + (f"의{int(br)}" if br and br != "00" else "")
@@ -516,8 +491,24 @@ def links(law_name, article_no, as_of=""):
 
     up, down = [], []
 
+    lower_of = {"법률": base_law + " 시행령", "시행령": base_law + " 시행규칙"}
+    definitions = list(dict.fromkeys(
+        [lower_of[tier_type]] if tier_type == "법률" else
+        [law_name, lower_of[tier_type]] if tier_type == "시행령" else [law_name]
+    ))
+    jobs = [lambda: _three_tier(base_law), *(lambda name=name: _phrase_defs(name, ef) for name in definitions)]
+    (tier_rows, error), *definition_rows = net.batch(lambda job: job(), jobs)
+    if error is not None:
+        raise error
+    phrase_rows = dict(zip(definitions, definition_rows))
+
+    def phrases(name):
+        rows, error = phrase_rows[name]
+        if error is not None:
+            raise error
+        return rows
+
     # ── 출처①: 3단비교 공식표 ──
-    tier_rows = _three_tier(base_law)
     for r in tier_rows:
         if tier_type == "법률":
             if not r.get("조번호") or int(r.get("조번호")) != no or int(r.get("조가지번호", "00")) != br: continue
@@ -547,15 +538,14 @@ def links(law_name, article_no, as_of=""):
                 up.append({"법령": base_law + " 시행령", "조": _jo_str(d["조번호"], d.get("조가지번호")), "출처": "공식표"})
 
     # ── 출처②: 하위 법령 원문의 구절 정의 '법(영) 제N조…에서 "…으로 정하는 X"란' (Claude 10-12, 정밀 일치만) ──
-    lower_of = {"법률": base_law + " 시행령", "시행령": base_law + " 시행규칙"}
     if tier_type in lower_of:   # 이 조를 인용해 구절을 정의한 하위 조문 → 하위
-        for dfn in _phrase_defs(lower_of[tier_type], ef):
+        for dfn in phrases(lower_of[tier_type]):
             if dfn["상위조"] == norm:
                 down.append({"법령": lower_of[tier_type], "조": dfn["하위조"], "항": dfn["하위항"],
                              "구절": dfn["구절"], "상위항": dfn["상위항"], "출처": "원문정의"})
     if tier_type in ("시행령", "시행규칙"):   # 이 조 원문이 인용한 상위 조 → 상위
         upper = base_law if tier_type == "시행령" else base_law + " 시행령"
-        for dfn in _phrase_defs(law_name, ef):
+        for dfn in phrases(law_name):
             if dfn["하위조"] == norm:
                 up.append({"법령": upper, "조": dfn["상위조"], "항": dfn["상위항"], "구절": dfn["구절"], "출처": "원문정의"})
 
@@ -672,7 +662,7 @@ def tiers(law, article_no, as_of="", notes=None):
 
 
 # ── 영문 법령(법제처 공식 번역본, 법적 효력 없음) — OC 키에 「영문법령」 사용 신청 필요 ──
-@lru_cache(maxsize=128)
+@_ttl_cache(maxsize=128)
 def _en_versions(law):
     try: d = _get("lawSearch.do", "target=elaw&display=20&query=" + urllib.parse.quote(law))
     except Exception: return []
@@ -821,29 +811,12 @@ _DEFAULT_LAWS = (
     "부가가치세법 시행령", "상속세 및 증여세법 시행령", "조세특례제한법 시행령",
 )
 
-_FIND_CACHE = {}
-_FIND_CACHE_TTL = int(os.environ.get("KTM_CACHE_TTL", 86400))
-
-
-def _find_cache_key(law, ef):
-    return (law, ef)
-
-
-def _fetch_law_articles(law, ef):
-    """한 법령의 조문 전부(제목+본문)를 조문단위 기반으로 조회해 캐시.
-
-    _eflaw로 받은(캐시) '법령.조문.조문단위'를 순회하며
-    조문여부=='조문'인 단위만 쓴다. '전문'(장·절·관 머리)과 삭제 조문은 버린다.
-    같은 응답의 '법령.부칙.부칙단위'도 함께 파싱해 캐시에 저장한다.
-    캐시 항목은 {"articles": [...], "addenda": [...], "expiry": ...} 형태.
-    """
-    key = _find_cache_key(law, ef)
-    if (cached := _FIND_CACHE.get(key)) and time.time() < cached["expiry"]:
-        return cached["articles"]
+@_ttl_cache(maxsize=32)
+def _fetch_law_articles_with_addenda(law, ef):
+    """(법령, 기준일)의 전체 조문과 부칙을 같은 시행본 응답에서 읽는다."""
     mst, actual_ef = version(law, ef)
     if not mst:
-        _FIND_CACHE[key] = {"articles": [], "addenda": [], "expiry": time.time() + _FIND_CACHE_TTL}
-        return []
+        return [], []
     law_obj = _eflaw(mst, actual_ef)   # 전문 다운로드는 _raw_units·_full_units와 같은 캐시에서 1회
     units = [u for u in _list(law_obj.get("조문", {}).get("조문단위")) if isinstance(u, dict)]
     addenda_units = [u for u in _list(law_obj.get("부칙", {}).get("부칙단위")) if isinstance(u, dict)]
@@ -896,22 +869,14 @@ def _fetch_law_articles(law, ef):
             head_line = f"부칙 <제{br_no},{br_date}>"
         addenda.append({"lines": add_lines, "head": head_line, "date": au.get("부칙공포일자", "")})
 
-    _FIND_CACHE[key] = {"articles": articles, "addenda": addenda, "expiry": time.time() + _FIND_CACHE_TTL}
-    return articles
+    return articles, addenda
 
 
-def _fetch_law_articles_with_addenda(law, ef):
-    """_fetch_law_articles와 같지만, 캐시에서 (articles, addenda) 둘 다 반환.
+def _fetch_law_articles(law, ef):
+    return _fetch_law_articles_with_addenda(law, ef)[0]
 
-    _fetch_law_articles가 이미 조문·부칙을 함께 캐시하므로 lawService.do 재호출 없이
-    캐시에서 부칙만 함께 반환한다.
-    """
-    _fetch_law_articles(law, ef)  # 캐시 확보 (없으면 조회 후 저장)
-    key = _find_cache_key(law, ef)
-    cached = _FIND_CACHE.get(key)
-    if cached:
-        return cached["articles"], cached["addenda"]
-    return [], []
+
+_FIND_CACHE = _fetch_law_articles_with_addenda
 
 
 def clear_caches():
@@ -1010,41 +975,36 @@ def find_article(keyword, law_name=None, as_of="", n=5):
 
     target_laws = list(_DEFAULT_LAWS) if law_name is None else ([law_name] if isinstance(law_name, str) else list(law_name))
 
-    # 2. 조문 수집
-    #    - NoKey: law_article과 같은 문구로 즉시 반환 (version()→_oc()에서 발생)
-    #    - 그 외 예외 또는 빈 결과: 건너뛰기
+    def collect(name):
+        mst, _ = version(name, ef)
+        return mst, _fetch_law_articles(name, ef)
+
     all_articles = []
+    failures = {}
     no_key_raised = False
     mst_found_any = False
-    for law in target_laws:
-        # version()을 안전하게 호출해 MST 존재 여부 확인 (NoKey 발생 가능)
-        try:
-            mst, _ = version(law, ef)
-        except NoKey:
+    names = list(dict.fromkeys(target_laws))
+    for name, (result, error) in zip(names, net.batch(collect, names)):
+        if isinstance(error, NoKey):
             no_key_raised = True
-            continue
-        except (net.Unreachable, net.BudgetExceeded):
-            raise                      # 법제처 장애를 '법령을 찾지 못함'으로 잘못 진단하지 않게 그대로 올림
-        except Exception:
-            continue
-        if mst:
-            mst_found_any = True
-        try:
-            arts = _fetch_law_articles(law, ef)
-            for a in arts:
-                all_articles.append({**a, "_law": law})
-        except NoKey:
-            no_key_raised = True
-            continue
-        except (net.Unreachable, net.BudgetExceeded):
-            raise
-        except Exception:
-            continue
+        elif isinstance(error, net.REQUEST_ERRORS):
+            failures[name] = error
+        elif error is not None:
+            raise error
+        else:
+            mst, articles = result
+            mst_found_any |= bool(mst)
+            all_articles.extend({**article, "_law": name} for article in articles)
 
     if no_key_raised:
         return {"error": "법제처 OC 키가 없습니다 — 'LAW_OC' 환경변수 설정 필요 (https://open.law.go.kr). "
                          "OC 키 없이는 law_article/find_article 모두 사용할 수 없습니다.",
                 "다음 단계": "https://open.law.go.kr 에서 무료 OC 키 신청 후 환경변수 LAW_OC로 설정"}
+
+    if failures and not all_articles:
+        raise next(iter(failures.values()))
+
+    partial = {"부분 결과": {name: _mask_oc(str(error)) for name, error in failures.items()}} if failures else {}
 
     if not mst_found_any:
         return {"error": "법령을 찾지 못함 — law_name 확인",
@@ -1121,7 +1081,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
     # 5. 결과 구성 (top이 비었으면 "일치하는 조문 없음" 오류)
     if not top:
         return {"error": "일치하는 조문 없음 — 키워드를 줄이거나 다른 말로",
-                "다음 단계": "law_article(law_name, 조, keyword=...)로 해당 항만 조회"}
+                "다음 단계": "law_article(law_name, 조, keyword=...)로 해당 항만 조회", **partial}
 
     results = []
     for _, a in top:
@@ -1168,6 +1128,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
             raw = json.dumps(out3, ensure_ascii=False)
         out = out2 if len(json.dumps(out2, ensure_ascii=False)) <= 4000 else out3
 
+    out.update(partial)
     return out
 
 

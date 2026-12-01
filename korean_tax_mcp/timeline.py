@@ -7,9 +7,8 @@ AI에 맡기면 자주 틀리는 시점 판단을 코드로 고정한다.
 - 해석 시점: 해석·판례 등록일에 시행되던 조문이 기준일 조문과 같은지 표시(같은 시행본이면 '같음', 본문이 바뀌었으면 '개정 후')
 """
 import re
-from concurrent.futures import ThreadPoolExecutor
 
-from . import law, net, ntis
+from . import _mask_oc, law, net, ntis
 
 
 EVENTS = {   # 세목별 기준일 — 납세의무 성립·적용 법령을 가르는 날
@@ -63,46 +62,70 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
     day, why = base_date(period, tax, event, registered)
     today = law.today()
     out = {"기준일": day, "기준일 근거": why, "법령": law_name, "조": article}
-    with ThreadPoolExecutor(4) as ex:   # net.submit: 작업 스레드에도 시간 예산을 넘김
-        f_rules = net.submit(ex, ntis.basic_rules, law_name, article)
-        f_std = net.submit(ex, ntis.exec_standards, law_name, article)
-        f_rul = net.submit(ex, ntis.search, law_name.split()[0], ("해석", "판례"), tax, "최신", n, "", "", article, law_name)
-        try:
-            norm, _ = law.normalize_article(article)
-            stage = next((s for s in ("시행령", "시행규칙") if law_name.endswith(" " + s)), "법률")
-            tiers = law.tiers(law_name, article, day)
-            now = law.article(law_name, article, today)
-            out["그 해 조문(3단)"] = tiers
-            requested = next((t for t in tiers if t.get("단계") == stage and t.get("조") == norm), {})
-            then_body = requested.get("본문")
-            now_body = now.get("본문")
-            if not then_body or not now_body:
-                change = "확인 불가"
-            elif _norm(then_body) == _norm(now_body):
-                change = "없음(요청 조문 본문 동일)"
-            else:
-                change = "있음 — 현행 조문을 그대로 적용하면 안 됨"
-            out["현행과 비교"] = {"기준일 시행본": requested.get("적용 시행일"),
-                              "현행 시행본": now.get("적용 시행일"), "조문 변경": change}
-        except law.NoKey as e:
-            then_body = None; out["그 해 조문(3단)"] = {"error": str(e)}
-        rulings = f_rul.result()
-        out["기본통칙"] = f_rules.result().get("통칙", [])
-        out["집행기준"] = f_std.result().get("항목", [])
-    # 해석·판례마다 등록일 시행본의 조문이 기준일 조문과 같은지
+    partial = {}
+    tier_notes = []
+    jobs = {
+        "그 해 조문(3단)": lambda: law.tiers(law_name, article, day, tier_notes),
+        "현행과 비교": lambda: law.article(law_name, article, today),
+        "기본통칙": lambda: ntis.basic_rules(law_name, article),
+        "집행기준": lambda: ntis.exec_standards(law_name, article),
+        "해석·판례": lambda: ntis.search(law_name.split()[0], ("해석", "판례"), tax, "최신", n, "", "", article, law_name),
+    }
+
+    def recover(result, key, default):
+        value, error = result
+        if error is None:
+            return value
+        if not isinstance(error, net.REQUEST_ERRORS):
+            raise error
+        partial[key] = _mask_oc(str(error))
+        return default
+
+    results = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
+    tier_result = results["그 해 조문(3단)"]
+    now_result = results["현행과 비교"]
+    tier_error, now_error = tier_result[1], now_result[1]
+    tiers = None if isinstance(tier_error, law.NoKey) else recover(tier_result, "그 해 조문(3단)", None)
+    now = {} if isinstance(now_error, law.NoKey) else recover(now_result, "현행과 비교", {})
+    then_body = None
+    if tiers is None or isinstance(now_error, law.NoKey):
+        out["그 해 조문(3단)"] = {"error": _mask_oc(str(tier_error or now_error))}
+    else:
+        out["그 해 조문(3단)"] = tiers
+        if tier_notes:
+            partial["그 해 조문(3단)"] = ", ".join(tier_notes)
+        norm, _ = law.normalize_article(article)
+        stage = next((s for s in ("시행령", "시행규칙") if law_name.endswith(" " + s)), "법률")
+        requested = next((t for t in tiers if t.get("단계") == stage and t.get("조") == norm), {})
+        then_body = requested.get("본문")
+        now_body = now.get("본문")
+        if not then_body or not now_body:
+            change = "확인 불가"
+        elif _norm(then_body) == _norm(now_body):
+            change = "없음(요청 조문 본문 동일)"
+        else:
+            change = "있음 — 현행 조문을 그대로 적용하면 안 됨"
+        out["현행과 비교"] = {"기준일 시행본": requested.get("적용 시행일"),
+                          "현행 시행본": now.get("적용 시행일"), "조문 변경": change}
+    rulings = recover(results["해석·판례"], "해석·판례", [])
+    out["기본통칙"] = recover(results["기본통칙"], "기본통칙", {}).get("통칙", [])
+    out["집행기준"] = recover(results["집행기준"], "집행기준", {}).get("항목", [])
+    # 등록일이 같은 문서는 시행본 조회를 한 번만 한다.
     if then_body is not None:
-        vers = {}
-        for r in rulings:
-            d = re.sub(r"\D", "", r.get("일자", ""))[:8]
-            if not d: r["기준일 조문과"] = "등록일 미상"; continue
-            if d not in vers:
-                try: vers[d] = law.article(law_name, article, d)
-                except Exception: vers[d] = {}
-            v = vers[d]
-            if not v.get("본문"): r["기준일 조문과"] = "확인 불가"
+        dates = [re.sub(r"\D", "", r.get("일자", ""))[:8] for r in rulings]
+        unique_dates = list(dict.fromkeys(d for d in dates if d))
+        versions = dict(zip(unique_dates, net.batch(lambda d: law.article(law_name, article, d), unique_dates)))
+        for r, d in zip(rulings, dates):
+            if not d:
+                r["기준일 조문과"] = "등록일 미상"
+                continue
+            v = recover(versions[d], d + " 등록일 조문", {})
+            if not v or not v.get("본문"): r["기준일 조문과"] = "확인 불가"
             elif v.get("적용 시행일") == requested.get("적용 시행일"): r["기준일 조문과"] = "같은 시행본"
             elif _norm(v["본문"]) == _norm(then_body): r["기준일 조문과"] = f"다른 시행본({v.get('적용 시행일')})이나 이 조 본문 동일"
             else: r["기준일 조문과"] = f"조문 개정 후({v.get('적용 시행일')}) — 인용 전 차이 확인"
+    if partial:
+        out["부분 결과"] = partial
     out["해석·판례"] = rulings
     out["주의"] = "요청 조문 본문 기준 비교. 시행령·시행규칙 개정 여부는 3단 결과에서 확인. 판정은 사용자 몫"
     return out

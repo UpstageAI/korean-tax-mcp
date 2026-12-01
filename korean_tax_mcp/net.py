@@ -19,6 +19,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+from functools import wraps
 
 from . import __version__
 
@@ -29,6 +32,8 @@ BACKOFF = 1.0           # 1회째 대기 ≈ 1초, 2회째 ≈ 2초 (각각 ×0.
 COOLDOWN = 20.0         # 연결 실패를 기억하는 시간, 초
 MIN_LEFT = 1.0          # 예산이 이보다 적게 남으면 새 요청을 보내지 않음
 _CHUNK = 65536
+MAX_CONCURRENT = 6
+_http_slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 SITES = {   # 이름, 주격(이/가), 방향(으로/로), 영향 없을 수 있는 다른 도구
     "nts": {"name": "국세법령정보시스템(taxlaw.nts.go.kr)", "subj": "이", "to": "으로",
@@ -72,6 +77,10 @@ class BudgetExceeded(RuntimeError):
                          "범위를 좁혀(keyword·paragraph, with_delegation 없이) 조회하세요")
 
 
+# request()의 연결·시간 오류와 그대로 전달되는 urllib 요청 오류.
+REQUEST_ERRORS = (Unreachable, BudgetExceeded, urllib.error.URLError)
+
+
 # ── 시간 예산 ──
 _deadline = contextvars.ContextVar("ktm_deadline", default=None)   # (monotonic 마감, 예산 초)
 
@@ -105,6 +114,102 @@ def _over():
 def submit(ex, fn, *a, **k):
     """ThreadPoolExecutor.submit — 작업 스레드에도 시간 예산(contextvars)을 넘긴다."""
     return ex.submit(contextvars.copy_context().run, fn, *a, **k)
+
+
+def ttl_cache(maxsize, ttl):
+    """TTL·크기 제한이 있는 메모리 캐시. 동시 조회는 같은 키의 응답을 공유한다."""
+    def decorator(func):
+        cache = OrderedDict()
+        lock = threading.Lock()
+        inflight = {}
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            key = (args, frozenset(kwargs.items()))
+            with lock:
+                hit = cache.pop(key, None)
+                if hit and time.monotonic() < hit[1]:
+                    cache[key] = hit
+                    return hit[0]
+                future = inflight.get(key)
+                if future is None:
+                    future = inflight[key] = Future()
+                    owner = True
+                else:
+                    owner = False
+            if not owner:
+                done, _ = wait((future,), timeout=remaining())
+                if not done:
+                    raise _over()
+                return future.result()
+            try:
+                result = func(*args, **kwargs)
+            except BaseException as error:
+                future.set_exception(error)
+                raise
+            else:
+                with lock:
+                    if inflight.get(key) is future:
+                        cache[key] = (result, time.monotonic() + ttl)
+                        if len(cache) > maxsize:
+                            cache.popitem(last=False)
+                future.set_result(result)
+                return result
+            finally:
+                with lock:
+                    if inflight.get(key) is future:
+                        del inflight[key]
+
+        def clear():
+            with lock:
+                cache.clear()
+                inflight.clear()
+
+        wrapper.clear = wrapper.cache_clear = clear
+        return wrapper
+
+    return decorator
+
+
+def batch(fn, items):
+    """독립 작업을 동시에 실행하고 입력 순서대로 (값, 예외)를 반환한다."""
+    items = list(items)
+    if not items:
+        return []
+
+    def run(item):
+        if expired():
+            raise _over()
+        return fn(item)
+
+    ex = ThreadPoolExecutor(min(MAX_CONCURRENT, len(items)))
+    futures = []
+    try:
+        futures = [submit(ex, run, item) for item in items]
+        done, _ = wait(futures, timeout=remaining())
+        results = []
+        for future in futures:
+            if future not in done:
+                results.append((None, _over()))
+            elif (error := future.exception()) is not None:
+                results.append((None, error))
+            else:
+                results.append((future.result(), None))
+        return results
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+
+
+@contextlib.contextmanager
+def _http_slot():
+    if not _http_slots.acquire(timeout=remaining()):
+        raise _over()
+    try:
+        if expired():
+            raise _over()
+        yield
+    finally:
+        _http_slots.release()
 
 
 # ── 연결 실패 잠시 기억 — (사이트, 실패 종류)별 ──
@@ -189,8 +294,10 @@ def request(req, *, site, ctx=None, timeout=TIMEOUT):
             raise _over()
         attempts += 1
         try:
-            with urllib.request.urlopen(req, context=ctx, timeout=timeout if left is None else min(timeout, left)) as r:
-                data = _read(r)
+            with _http_slot():
+                left = remaining()
+                with urllib.request.urlopen(req, context=ctx, timeout=timeout if left is None else min(timeout, left)) as r:
+                    data = _read(r)
             _clear(site)                                 # 이 사이트에 닿았으니 지난 실패 기억은 지움
             return data
         except BudgetExceeded:
