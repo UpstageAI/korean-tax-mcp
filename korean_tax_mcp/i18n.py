@@ -40,7 +40,9 @@ KEYS = {
     "설명": "explanation", "최근 개정": "recent_amendment", "요청 항": "requested_paragraph", "요청 위치": "requested_location",
     "요청 호": "requested_item", "반환 범위": "scope", "항 목록": "paragraph_list", "항 번호": "paragraph_no", "첫 문장": "first_sentence",
     "길이": "length", "잘린 항": "truncated_paragraph", "생략된 항": "omitted_paragraphs", "읽기 주의": "reading_notes", "종류": "kind",
-    "원문": "original_text", "위치": "location", "읽기 주의 더 있음": "more_reading_notes", "일치_위치": "match_locations",
+    "원문": "original_text", "위치": "location", "일치_위치": "match_locations",
+    "읽기 주의 전체 건수": "reading_note_count", "읽기 주의 위치별 건수": "reading_notes_by_location",
+    "읽기 주의 다시 조회": "reading_notes_followup",
     "맥락_위치": "context_locations", "일치 없음": "no_match", "항_호_목록": "paragraph_item_list", "앞30자": "first_30_chars", "그림": "images",
     "법령명 안내": "law_name_note", "법령명 경고": "law_name_warning", "일치 문장": "matching_sentences", "관련 부칙": "related_addenda",
     "부칙": "addenda",
@@ -70,7 +72,8 @@ KEYS = {
     "성격": "nature", "근거 강도": "basis_strength", "출처 구분": "source_types", "키": "key", "값": "value", "뜻": "meaning",
 }
 # 키가 데이터(법령 조문명·세목)인 표 — 영어 결과에선 [{이름, 값}] 목록으로 바꿔 키를 영어로 둔다
-DATA_MAPS = {"확인 시행본": ("provision", "effective_date"), "세목별 건수": ("tax", "count")}
+DATA_MAPS = {"확인 시행본": ("provision", "effective_date"), "세목별 건수": ("tax", "count"),
+             "읽기 주의 위치별 건수": ("location", "count")}
 VALUES = {
     "질의회신": "NTS reply", "사전답변": "advance ruling", "과세기준자문": "tax base advisory", "판례": "court decision",
     "심판청구": "Tax Tribunal decision", "이의신청": "objection decision", "심사청구": "NTS review decision", "판례·결정": "decision",
@@ -108,6 +111,8 @@ PATTERNS = [
     (r"^없음\(법률 조문 본문 동일\)$", "unchanged (Act article text identical)"),
 ]
 NOTES = {
+    "이 조의 필요한 항·호를 paragraph로 지정하세요.": "Set paragraph to the relevant paragraph or item.",
+    "해당 공포일을 promulgated로 지정해 부칙을 조회하세요.": "Set promulgated to the date of promulgation.",
     "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조": "Rulings reflect the law when issued — compare with the statute in force for the relevant year.",
     "확인은 '존재'만 뜻함 — 인용한 내용이 그 문서·조문의 내용과 맞는지는 본문으로 확인": "'verified' means the item exists — check the text to confirm the cited content.",
 }
