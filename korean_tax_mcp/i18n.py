@@ -43,6 +43,7 @@ KEYS = {
     "원문": "original_text", "위치": "location", "일치_위치": "match_locations",
     "읽기 주의 전체 건수": "reading_note_count", "읽기 주의 위치별 건수": "reading_notes_by_location",
     "읽기 주의 다시 조회": "reading_notes_followup",
+    "AI 생성 표시": "ai_generated_notice",
     "맥락_위치": "context_locations", "일치 없음": "no_match", "항_호_목록": "paragraph_item_list", "앞30자": "first_30_chars", "그림": "images",
     "법령명 안내": "law_name_note", "법령명 경고": "law_name_warning", "일치 문장": "matching_sentences", "관련 부칙": "related_addenda",
     "부칙": "addenda",
@@ -176,7 +177,7 @@ def english(result, translate=True):
             r["language_note"] = f"Titles and summaries machine-translated by {solar.where('en')} (originals in *_ko); full texts are original Korean."
             r.setdefault("translation_mode", solar.mode())
             if solar.mode() in ("solar_cloud", "solar_onprem"):
-                r["AI 생성 표시"] = "Judgments, summaries and translations in this result were written by generative AI (Upstage Solar Pro 4). Check them against the cited sources."
+                r["ai_generated_notice"] = "Judgments, summaries and translations in this result were written by generative AI (Upstage Solar Pro 4). Check them against the cited sources."
         else:
             r["language_note"] = ("Official English texts (tax treaties, English statutes) are returned as is. Other source texts are original Korean "
                                   "(nothing was sent to Upstage).")
