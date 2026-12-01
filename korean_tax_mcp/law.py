@@ -631,41 +631,32 @@ def tiers(law, article_no, as_of="", notes=None):
             if s.get("조번호") != no or s.get("조가지번호", "00") != br: continue
         matched_rows.append(r)
 
-    dec, rul = [], []
-    law_no, law_br = None, None
+    parents, dec, rul = [], [], []
     for r in matched_rows:
-        d = r.get("시행령조문") or {}; s = r.get("시행규칙조문") or {}
-        if d.get("조번호"): dec.append(_jo_str(d["조번호"], d.get("조가지번호")))
-        if s.get("조번호") and "서식" not in (s.get("조제목") or ""): rul.append(_jo_str(s["조번호"], s.get("조가지번호")))
-        if law_no is None:
-            law_no = r.get("조번호"); law_br = r.get("조가지번호", "00")
+        d = r.get("시행령조문") or {}
+        s = r.get("시행규칙조문") or {}
+        if r.get("조번호"):
+            parents.append(_jo_str(r["조번호"], r.get("조가지번호")))
+        if d.get("조번호"):
+            dec.append(_jo_str(d["조번호"], d.get("조가지번호")))
+        if s.get("조번호") and "서식" not in (s.get("조제목") or ""):
+            rul.append(_jo_str(s["조번호"], s.get("조가지번호")))
 
-    # 단계 구성
-    steps = []
-    tier_type = "법률"
-    if law.endswith(" 시행령"): tier_type = "시행령"
-    elif law.endswith(" 시행규칙"): tier_type = "시행규칙"
-
-    if tier_type == "법률":
-        steps = [("법률", law, norm)]
-        steps += [("시행령", base_law + " 시행령", a) for a in dict.fromkeys(dec)]
-        steps += [("시행규칙", base_law + " 시행규칙", a) for a in dict.fromkeys(rul)]
-    elif tier_type == "시행령":
-        # 상위: 법률 (3단비교 행의 법률 조문)
-        if law_no:
-            steps = [("법률", base_law, _jo_str(law_no, law_br))]
-        else:
-            steps = [("법률", base_law, norm)]  # fallback: 동일한 조 번호
-        steps += [("시행령", law, norm)]
-        steps += [("시행규칙", base_law + " 시행규칙", a) for a in dict.fromkeys(rul)]
-    elif tier_type == "시행규칙":
-        # 상위: 법률, 시행령
-        if law_no:
-            steps = [("법률", base_law, _jo_str(law_no, law_br))]
-        else:
-            steps = [("법률", base_law, norm)]
-        steps += [("시행령", base_law + " 시행령", norm)]  # 동일한 조 번호 (fallback)
-        steps += [("시행규칙", law, norm)]
+    if law == base_law:
+        parents = [norm]
+    elif law.endswith(" 시행령"):
+        dec = [norm]
+    else:
+        rul = [norm]
+    steps = [
+        (stage, name, jo)
+        for stage, name, articles in (
+            ("법률", base_law, parents),
+            ("시행령", base_law + " 시행령", dec),
+            ("시행규칙", base_law + " 시행규칙", rul),
+        )
+        for jo in dict.fromkeys(articles)
+    ]
 
     def one(x):
         try:
@@ -1760,15 +1751,6 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
 
     if hang_from_input:
         a["요청 항"] = hang_from_input
-
-    # 읽기 주의: 돌려준 본문의 단서·우선·제외 구절 원문(최대 3개)
-    if "error" not in a and a.get("본문"):
-        from . import reading
-        notes_list, more = reading.extract_reading_notes(a["본문"])
-        if notes_list:
-            a["읽기 주의"] = notes_list
-            if more:
-                a["읽기 주의 더 있음"] = more
 
     # 그림 링크는 돌려준 본문에 [그림 N] 표시가 남은 것만
     if a.get("그림"):
