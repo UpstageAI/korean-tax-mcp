@@ -155,20 +155,23 @@ def search_tax_rulings(
     if any(k not in ntis.KINDS for k in kinds): return {"error": "kinds: 해석 | 판례"}
     if sort not in ("최신", "정확도"): return {"error": "sort: 최신 | 정확도"}
     try:
-        results = ntis.search(query, kinds, tax, sort, max(1, min(int(n), 30)), re.sub(r"\D", "", since), re.sub(r"\D", "", until))
+        failures = []
+        with net.budget(45):
+            results = ntis.search(query, kinds, tax, sort, max(1, min(int(n), 30)), re.sub(r"\D", "", since), re.sub(r"\D", "", until), notes=failures)
+        partial = {"부분 결과": failures} if failures else {}
         note = localtax.local_tax_note(query, results)
         if note is not None:
             try:
                 t = tribunal.search(query, n, local_only=True)
-                return {"결과": results, "조세심판원 결정례": t["결과"],
+                return {**partial, "결과": results, "조세심판원 결정례": t["결과"],
                         "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
             except Exception as e:
-                return {"결과": results, "조세심판원 결정례": [],
+                return {**partial, "결과": results, "조세심판원 결정례": [],
                         "조세심판원 오류": str(e),
                         "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
-        return {"결과": results, "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
+        return {**partial, "결과": results, "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
     except Exception as e:
         return _err(e)
 
@@ -491,33 +494,31 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         else:
             out["error"] = out["error"] + " / 행정규칙(고시·훈령)에도 없음"
     NETERR = (net.Unreachable, net.BudgetExceeded)
-    SKIP = {"error": "시간 예산을 다 써서 조회하지 않음"}
+    jobs = {
+        "목차": lambda: law.toc(law_name, norm, ef),
+        "연결": lambda: law.links(law_name, norm, ef),
+    }
     if with_rules:
         base = re.sub(r"\s*(시행령|시행규칙)$", "", law_name)
-        for k, f in (("기본통칙", ntis.basic_rules), ("집행기준", ntis.exec_standards)):
-            if net.expired():
-                out[k] = SKIP; partial.append(k); continue
-            try:
-                r = f(base, norm)
-                if "통칙" in r:
-                    r["통칙"] = [{"통칙": t["통칙"], "본문": _truncate_text(t.get("본문", ""))} for t in r["통칙"]]
-                if "항목" in r:
-                    r["항목"] = [{"항목": it["항목"], "쪽": it["쪽"]} for it in r["항목"]]
-                out[k] = r
-            except Exception as e:
-                out[k] = _err(e)
-                if isinstance(e, NETERR): partial.append(k)
-    # 목차: law_article 결과에 법령 전체 목차 추가. 실패해도 본문은 그대로 반환.
-    try:
-        if net.expired(): raise net.BudgetExceeded(LAW_ARTICLE_BUDGET)
-        out["목차"] = law.toc(law_name, norm, ef)
-    except Exception as e:
-        out["목차"] = {"error": str(e)}
-        if isinstance(e, NETERR): partial.append("목차")
-    # 연결 필드: links 결과(포인터만, 본문 없음). 실패해도 본문 조회는 그대로 반환.
-    try:
-        if net.expired(): raise net.BudgetExceeded(LAW_ARTICLE_BUDGET)
-        con = law.links(law_name, norm, ef)
+        jobs = {
+            "기본통칙": lambda: ntis.basic_rules(base, norm),
+            "집행기준": lambda: ntis.exec_standards(base, norm),
+            **jobs,
+        }
+    fetched = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
+    for key, (result, error) in fetched.items():
+        if error is not None:
+            out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": str(error)}
+            if isinstance(error, NETERR):
+                partial.append(key)
+        elif key == "기본통칙" and "통칙" in result:
+            out[key] = {**result, "통칙": [{"통칙": t["통칙"], "본문": _truncate_text(t.get("본문", ""))} for t in result["통칙"]]}
+        elif key == "집행기준" and "항목" in result:
+            out[key] = {**result, "항목": [{"항목": item["항목"], "쪽": item["쪽"]} for item in result["항목"]]}
+        elif key != "연결":
+            out[key] = result
+    con, link_error = fetched["연결"]
+    if link_error is None:
         keep = ("법령", "조", "항", "구절", "확인")
         slim = lambda x: {k: x[k] for k in keep if x.get(k)}
         # 원문인용(하위 조문이 직접 인용) 먼저. 공식표만은 포괄·간접 위임일 수 있어 '참고'로 분리
@@ -525,9 +526,6 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         ref = {d: [slim(x) for x in con.get(d, []) if x.get("확인") != "원문인용"] for d in ("상위", "하위")}
         if ref["상위"] or ref["하위"]:
             out["연결"]["참고(공식표만)"] = ref
-    except Exception as e:
-        out["연결"] = {"error": str(e)}
-        if isinstance(e, NETERR): partial.append("연결")
     if partial:
         out["부분 결과"] = (f"시간 예산({LAW_ARTICLE_BUDGET:.0f}초)·연결 문제로 받지 못한 항목: {', '.join(dict.fromkeys(partial))}. "
                           "받은 본문은 그대로 유효함 — 빠진 항목이 필요하면 잠시 후 다시 호출하거나 with_delegation·with_rules 없이 나눠 조회")
@@ -593,7 +591,8 @@ def find_article(
     try: ef = law.as_of_or_today(as_of)
     except ValueError as e: return {"error": str(e)}
     try:
-        result = law.find_article(keyword, law_name, ef, n)
+        with net.budget(45):
+            result = law.find_article(keyword, law_name, ef, n)
     except Exception as e:
         return _err(e)
     # 행정규칙(고시·훈령) 폴백: law_name이 주어졌고 법령에 없음 → 행정규칙 전 조문 키워드 탐색
@@ -763,7 +762,8 @@ def research_issue(
     """
     try:
         norm, hang = law.normalize_article(article)
-        r = timeline.research(law_name, norm, period, tax, n, event, registered or None)
+        with net.budget(45):
+            r = timeline.research(law_name, norm, period, tax, n, event, registered or None)
         if "그 해 조문(3단)" in r:
             r["그 해 조문(3단)"] = [
                 {**row, **_reading_body(row)} for row in r["그 해 조문(3단)"]
@@ -1736,36 +1736,39 @@ def judge_options(
 
     try:
         units_map: dict[str, list[claims.Unit]] = {}
-        link_extra: dict[str, list[dict]] = {}
         missing: list[str] = []
+        partial = {}
+        matched = []
+        all_units = law._full_units(law_name, ef)
         for n in norm_articles:
-            all_units = law._full_units(law_name, ef)
             filtered = [u for u in all_units if u[0] == n]
-            if not filtered:                 # 없는 조는 건너뛰고 기록 — 하나 때문에 전체를 거부하지 않음 (Claude 10-14)
-                missing.append(n); continue
+            if not filtered:
+                missing.append(n)
+                continue
             units_map[f"{law_name} {n}"] = filtered
-            if also_decree:
-                try:
-                    links_r = law.links(law_name, n, ef)
-                    extras = [x for x in links_r.get("하위", []) if x.get("확인") == "원문인용"][:3]
-                    link_extra[n] = extras
-                except Exception:
-                    link_extra[n] = []
+            matched.append(n)
 
-        for n in norm_articles:
-            extras = link_extra.get(n, [])
+        if also_decree:
+            unique_articles = list(dict.fromkeys(matched))
+            extras = []
+            with net.budget(45):
+                links = net.batch(lambda n: law.links(law_name, n, ef), unique_articles)
+                for n, (linked, error) in zip(unique_articles, links):
+                    if error is not None:
+                        partial[f"{n} 위임 연결"] = _mask_oc(str(error))
+                    else:
+                        extras.extend([x for x in linked.get("하위", []) if x.get("확인") == "원문인용"][:3])
+                names = list(dict.fromkeys(x["법령"] for x in extras))
+                fetched = dict(zip(names, net.batch(lambda name: law._full_units(name, ef), names)))
             for x in extras:
-                loi = x["법령"]
-                jo = x["조"]
-                try:
-                    ext_units = law._full_units(loi, ef)
+                loi, jo = x["법령"], x["조"]
+                ext_units, error = fetched[loi]
+                if error is not None:
+                    partial[loi] = _mask_oc(str(error))
+                else:
                     filtered = [u for u in ext_units if u[0] == jo]
                     if filtered:
-                        key = f"{loi} {jo}"
-                        if key not in units_map:
-                            units_map[key] = filtered
-                except Exception:
-                    continue
+                        units_map.setdefault(f"{loi} {jo}", filtered)
 
         if not units_map:
             return {"error": f"대조할 조 단위가 없음 — {ef} 시행본에서 찾지 못한 조: {missing}"}
@@ -1776,6 +1779,7 @@ def judge_options(
         r["시행본"] = ef
         r["후보조"] = list(units_map.keys())
         if missing: r["없는조"] = missing
+        if partial: r["부분 결과"] = partial
         return r
     except ValueError as e:
         return {"error": str(e)}
