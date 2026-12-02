@@ -84,10 +84,13 @@ def test_sec_09_tribunal_query(monkeypatch):
 
 
 def test_sec_10_dependency_floors():
-    from importlib.metadata import version
+    from importlib.metadata import PackageNotFoundError, version
     from packaging.version import Version
 
-    assert Version(version("pypdf")) >= Version("7.0.1")
+    try:
+        assert Version(version("pypdf")) >= Version("7.0.1")
+    except PackageNotFoundError:
+        pass  # pypdf는 선택 의존성 — 설치된 경우에만 하한 확인
     assert Version(version("mcp")) >= Version("2.3.0")
 
 
