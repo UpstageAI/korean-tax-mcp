@@ -70,7 +70,7 @@ def _paren_location(u: Unit) -> str:
 
 
 # ── 괄호 단서 단위 확장 ────────────────────────────────────────────────────────
-_PROVISO_KW = re.compile(r"제외|포함|한정|해당하는 경우|경우만|경우는|경우에는")
+_PROVISO_KW = re.compile(r"제외|포함|한정|해당하는 경우|경우만|경우는|경우에는|초과하지|차감한 금액|또는")
 _DEF_PAREN_RE = re.compile(r"이하\s+.*?(?:이|라)\s*한다$|이하\s*같다$|\s*말한다$")
 
 
@@ -213,6 +213,11 @@ def _lead(text: str, phrase: str, width: int = 14) -> set[str]:
     return {t[j:j + 2] for j in range(len(t) - 1)}
 
 
+_CLAUSE_POLARITY = re.compile(
+    r"(제공받|초과하|미달하|포함하|해당하)(지\s*(?:아니하는|않는)|는)\s+([가-힣]+)"
+)
+
+
 def _signals(stmt: str, context: str) -> list[dict]:
     out: list[dict] = []
     # 숫자: 문맥원문 전체
@@ -231,6 +236,14 @@ def _signals(stmt: str, context: str) -> list[dict]:
     connective = re.search(r"(하되|되|며|고)\s*$", cs.rstrip(" ."))    # '…제외하되,' 같은 이음절은 양태가 정해지지 않음
     if sm != lm and _same_stem(stmt, cs) and not connective:
         out.append({"종류": "양태", "진술": sp, "조문": lp})
+    for left in _CLAUSE_POLARITY.finditer(stmt):
+        for right in _CLAUSE_POLARITY.finditer(context):
+            if left.group(1, 3) == right.group(1, 3) and (left[2] == "는") != (right[2] == "는"):
+                out.append({"종류": "조건부정", "진술": left[0], "조문": right[0]})
+    enum = re.search(r"해당(하는|하지\s*(?:아니하는|않는))\s*(?:자|경우)(?=\s|$|[.)])", cs)
+    if enum and re.search(r"해당(?:한다|하지\s*(?:아니한다|않는다))\s*\.?$", stmt):
+        if (sm == "부정") != (enum[1] != "하는"):
+            out.append({"종류": "양태", "진술": sp, "조문": enum[0]})
     # 반대말: 진술에 A, 조문 문장에 B (양방향)
     for a, b in _ANTONYMS:
         for x, y in ((a, b), (b, a)):
@@ -245,7 +258,7 @@ def _signals(stmt: str, context: str) -> list[dict]:
     return out
 
 
-_PAREN_QUALIFIER = re.compile(r"제외|포함|한정")
+_PAREN_QUALIFIER = re.compile(r"제외|포함|한정|초과하지|차감한 금액|또는")
 
 
 def _provisos(ref: str, statement: str) -> list[str]:
@@ -477,7 +490,7 @@ def compare(statement: str, units: list[Unit]) -> dict:
         st = _drop_n(_stem(sent))
         return 0.3 if len(st) >= 2 and st in units[i][3] else 0.0
 
-    best = [max(range(n), key=lambda i: (anchor(s, i) + stem_bonus(s, i), own_overlap(s, i))) for s in sents]
+    best = [max(range(n), key=lambda i: (anchor(s, i) + stem_bonus(s, i) + 0.08 * own_overlap(s, i), own_overlap(s, i))) for s in sents]
     signals: list[dict] = []
     for s, bi in zip(sents, best):
         for sig in _signals(s, contexts[bi]):
@@ -508,7 +521,10 @@ def compare(statement: str, units: list[Unit]) -> dict:
                 d["위치"] = _location(units[loc_i])
                 diffs.append(d)
     stem_hit = stem_bonus(sents[0], ref_i) > 0
-    if signals:
+    unrelated = signals and overlap_val < 0.30 and not _shares_rare_topic(statement, ref[3], [u[3] for u in units])
+    if unrelated:
+        verdict = "판단 필요"
+    elif signals:
         verdict = "모순"
     elif overlap_val >= 0.5 or (stem_hit and overlap_val >= 0.4):
         verdict = "구절 다름" if diffs else "차이 없음"
@@ -526,6 +542,9 @@ def compare(statement: str, units: list[Unit]) -> dict:
     if verdict == "구절 다름":
         out["안내"] = "숫자·양태 신호는 없지만 진술과 원문 구절이 다름 — '대조'의 진술·조문 구절을 비교해 같은 뜻인지 판단"
     if verdict == "판단 필요":
+        if unrelated:
+            out["사유"] = "겹침 낮음 — 다른 조문일 수 있음"
+            out["대조"] = []
         out["안내"] = "이 조에서 진술과 겹치는 단위가 적음 — find_article·search로 다른 조문 확인"
         out["다음 단계"] = {"도구": "find_article", "keyword": _next_step_keyword(statement), "안내": _NEXT_STEP_GUIDE}
     return out
@@ -583,13 +602,8 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]]) -> dict:
                                 "안내": _NEXT_STEP_GUIDE}
         units_here = dict(jo_candidates)[best_jo]
         all_texts = [u[3] for u in units_here]
-        ref_text = (best_result.get("근거") or {}).get("원문", "")
-        same_topic = _shares_rare_topic(stmt["text"], ref_text, all_texts)
-        if best_overlap < 0.3 and best_result["판정"] == "모순":
-            # 겹침은 낮아도 숫자·반대말·양태 신호가 있고 드문 내용어(예: 경조금)를 공유하면 같은 얘기 → 모순 유지 (Claude 2026-10-15)
-            if not same_topic:
-                res["판정"] = "판단 필요"
-                res["사유"] = "겹침 낮음 — 다른 조문일 수 있음"
+        if best_result.get("사유"):
+            res["사유"] = best_result["사유"]
         elif best_result["판정"] == "판단 필요":
             # 신호 없음 + 진술의 숫자를 전부 담은 단위가 이 조에 있고 그 단위와 드문 내용어를 공유 → 차이 없음, 근거를 그 단위로 (숫자 일치는 강한 증거)
             phrases = [n[2] for n in _numbers(stmt["text"])]

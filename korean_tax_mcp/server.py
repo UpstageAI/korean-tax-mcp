@@ -224,9 +224,11 @@ def search_rulings_by_issue(
         note = localtax.local_tax_note(combined_query, flat)
         if note is not None:
             try:
-                t = tribunal.search(combined_query, n_per * len(issues), local_only=True)
                 tt, t_ids = [], set()
-                for x in t["결과"]:                               # 중복 id 제거, 기존 쟁점별 결과는 그대로
+                local_results = net.batch(lambda issue: tribunal.search(issue, n_per, local_only=True), issues)
+                if all(error is not None for _, error in local_results):
+                    raise local_results[0][1]
+                for x in (row for t, error in local_results if error is None for row in t["결과"]):                               # 중복 id 제거, 기존 쟁점별 결과는 그대로
                     if x.get("id") in t_ids:
                         continue
                     t_ids.add(x.get("id")); tt.append(x)
@@ -248,7 +250,7 @@ def search_tribunal_decisions(
     query: Annotated[str, Field(description="쟁점 키워드 또는 사건번호. 예: '대도시 법인 설립 5년 이내 부동산 취득 취득세 중과', '등록세 중과', '2023서9158'·'조심2023서9158'(사건번호면 번호로 찾음)")],
     n: Annotated[int, Field(description="결과 수 1~30", ge=1, le=30)] = 10,
     local_only: Annotated[bool, Field(description="True면 지방세(청구번호에 '지'가 들어간 조심) 결정례만")] = False,
-    sort: Annotated[Literal["최신", "정확도"], Field(description="최신=의결일자 내림차순(기본), 정확도=검색 점수순")] = "최신",
+    sort: Annotated[Literal["최신", "정확도"], Field(description="정확도=검색 점수순(기본), 최신=의결일자 내림차순")] = "정확도",
 ) -> dict:
     """Search Tax Tribunal decisions, national and local taxes. 조세심판원 재결례(법제처 특별행정심판재결례) — 국세·지방세. 언제: 취득세·재산세 등 지방세 쟁점의 결정례, 또는 조세심판원 결정만 모아 볼 때, 사건번호를 알고 결정을 찾을 때. 지방세는 local_only=True. 반환: {결과: [{구분, 문서번호, 제목, 일자, id, 링크, 지방세}], 전체건수, 검색 방식(사건번호|키워드), 출처, 주의}. 본문은 get_tribunal_decision(id). 읽기 전용. 법제처 DRF(target=ttSpecialDecc) — LAW_OC 필요.
     """
@@ -258,7 +260,7 @@ def search_tribunal_decisions(
         return {"error": "sort: 최신 | 정확도"}
     try:
         t = tribunal.search(query, n, sort=sort, local_only=local_only)
-        return {"결과": t["결과"], "전체건수": t["전체건수"], "검색 방식": t["검색 방식"],
+        return {**t,
                 "출처": "법제처 특별행정심판재결례(ttSpecialDecc) — 재결청 조세심판원",
                 "주의": "재결례는 결정 당시 법 기준 — 적용 연도 조문과 대조. 본문은 get_tribunal_decision(id)"}
     except Exception as e:
@@ -285,7 +287,7 @@ def get_tribunal_decision(
 
 @mcp.tool(annotations=RO)
 @bilingual
-def get_tax_ruling(id: Annotated[str, Field(description="search_tax_rulings·rulings_by_article 결과의 id (숫자 12~20자리)")]) -> dict:
+def get_tax_ruling(id: Annotated[str, Field(description="search_tax_rulings·rulings_by_article 결과의 id (숫자 12~20자리 또는 prec:/expc: 접두어 포함)")]) -> dict:
     """Get the full text of one ruling or decision. 해석·판례 1건의 본문 전문.
     언제: 검색 결과 중 인용·요약할 문서를 정한 뒤. 요지만으로 판단하지 말고 본문을 읽을 때 사용.
     반환: {문서번호, 제목, 요지, 등록일, 관련조문[], 본문(질의회신: 사실관계·질의·회신 / 판례: 주문·이유, 최대 2만 자), 링크}.
@@ -315,7 +317,7 @@ def rulings_by_article(
     if any(k not in ntis.KINDS for k in kinds): return {"error": "kinds: 해석 | 판례"}
     try:
         norm, hang = law.normalize_article(article)
-        r = {"법령": law_name, "조": norm, "결과": ntis.search(keyword or law_name.split()[0], kinds, tax, sort, max(1, min(int(n), 30)),
+        r = {"법령": law_name, "조": norm, "결과": ntis.search(keyword or law_name, kinds, tax, sort, max(1, min(int(n), 30)),
                                                                    article=norm, law=law_name)}
         if hang: r["요청 항"] = hang
         return r
@@ -331,6 +333,7 @@ def basic_rules(
     law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description="법 조문('제52조'). 주면 그 조에 딸린 통칙 전부, 생략하면 전체에서 keyword로 검색")] = "",
     keyword: Annotated[str, Field(description="통칙 제목·본문 검색어 (선택)")] = "",
+    as_of: Annotated[str | int, Field(description="선택. 최신본만 제공하므로 기준일 적용 여부를 안내")] = "",
 ) -> dict:
     """Get NTS Basic Rules (국세 기본통칙) full text by article or keyword. 국세 기본통칙 전문(최신 고시본).
     언제: 조문의 국세청 공식 해석 기준이 필요할 때. 실무 집행 기준 목록은 execution_standards, 개별 사안 해석은 rulings_by_article.
@@ -340,6 +343,8 @@ def basic_rules(
     try:
         norm, hang = law.normalize_article(article)
         r = ntis.basic_rules(law_name, norm, keyword)
+        if as_of not in ("", None):
+            r["기준일 안내"] = "현재 제공되는 최신본입니다. as_of는 적용하지 않습니다."
         r["조"] = norm
         if hang: r["요청 항"] = hang
         return r
@@ -354,6 +359,7 @@ def execution_standards(
     law_name: Annotated[str, Field(description=LAW + ". 소득세는 '소득세법'")],
     article: Annotated[str, Field(description="법 조문('제52조'). 주면 그 조의 집행기준 항목만")] = "",
     keyword: Annotated[str, Field(description="항목 제목 검색어 (선택)")] = "",
+    as_of: Annotated[str | int, Field(description="선택. 최신본만 제공하므로 기준일 적용 여부를 안내")] = "",
 ) -> dict:
     """List Tax Execution Standards (세법집행기준) items with page numbers. 세법집행기준 항목(최신 발간본).
     언제: 조문별 집행 기준이 있는지·몇 쪽인지 확인할 때. 본문은 책자(PDF)라 제공하지 않으므로 통칙 본문이 필요하면 basic_rules.
@@ -363,6 +369,8 @@ def execution_standards(
     try:
         norm, hang = law.normalize_article(article)
         r = ntis.exec_standards(law_name, norm, keyword)
+        if as_of not in ("", None):
+            r["기준일 안내"] = "현재 제공되는 최신본입니다. as_of는 적용하지 않습니다."
         r["조"] = norm
         if hang: r["요청 항"] = hang
         return r
@@ -408,7 +416,7 @@ def _truncate_text(text, limit=RESP_MAX_CHARS):
 def law_article(
     law_name: Annotated[str, Field(description="법령 정식 명칭. 예: '법인세법', '법인세법 시행령', '법인세법 시행규칙'")],
     article: Annotated[str, Field(description=ART + ". '제52조 제1항'처럼 항을 함께 줄 수 있음. 별표는 '별표 1', 목록은 '별표'")],
-    as_of: Annotated[str, Field(description="기준일 YYYYMMDD. 사실관계에 사업연도·귀속연도·과세기간이 있으면 그 기간 말일을 넣는다(생략하면 오늘 시행본). 거래처·거래일처럼 특정 날짜가 필요하면 그 날짜")] = "",
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 사실관계에 사업연도·귀속연도·과세기간이 있으면 그 기간 말일을 넣는다(생략하면 오늘 시행본). 거래처·거래일처럼 특정 날짜가 필요하면 그 날짜")] = "",
     with_delegation: Annotated[bool, Field(description="True면 법률 조문에 연결된 시행령·시행규칙 위임 조문 전부(3단)")] = False,
     with_rules: Annotated[bool, Field(description="True면 그 조의 기본통칙 전문과 집행기준 항목도 함께")] = False,
     keyword: Annotated[str, Field(description="키워드가 들어간 항만 반환. 긴 조문(4,000자 초과)에서 항 번호 모를 때 사용")] = "",
@@ -447,7 +455,7 @@ def _reading_body(source, *fields):
 
 
 def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph):
-    given = bool(re.sub(r"\D", "", as_of or ""))   # 기준일을 받았는지 — 없으면 오늘 기준이라는 안내를 붙인다
+    given = bool(str(as_of or "").strip())   # 기준일을 받았는지 — 없으면 오늘 기준이라는 안내를 붙인다
     try: ef = law.as_of_or_today(as_of)
     except ValueError as e: return {"error": _mask_oc(str(e))}
     partial = []   # 시간 예산·연결 문제로 못 받은 항목
@@ -469,14 +477,16 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                                for t in tiers]}
         else:
             out = law._article_body_with_scope(
-                law_name, norm, hang, ef, paragraph, keyword, annotate=reading.attach_reading_notes
+                law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
+                annotate=reading.attach_reading_notes
             )
             out["본문"] = _truncate_text(out.get("본문", ""))
         if hang and not paragraph:
             out["요청 항"] = hang
-        ho = law.requested_ho(article)                     # '제17조 제2항 제2호' → 그 호 문장을 따로 뽑아 맨 앞에서 보게
+        scope = law.article_scope(article) if not paragraph else ""
+        ho = law.requested_ho(article) if scope else None
         if ho and hang:
-            out["요청 위치"] = f"{hang} {ho}"
+            out["요청 위치"] = scope
             t = law.ho_text(out.get("본문", ""), hang, ho)
             if t: out["요청 호"] = t
     except ValueError as e:
@@ -582,10 +592,13 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
 def find_article(
     keyword: Annotated[str, Field(description="찾을 키워드(공백으로 여러 단어). 예: '압류금지 생계비계좌'")],
     law_name: Annotated[str | None, Field(description="법령명(정식 명칭). 생략하면 주요 세법 전부(국세기본법·징수법·소득세법·법인세법·부가가치세법·상속세및증여세법·조세특례제한법·국제조세조정법 + 각 시행령)에서 조회")] = None,
-    as_of: Annotated[str, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
     n: Annotated[int, Field(description="반환 건수(1~20)", ge=1, le=20)] = 5,
+    include_subordinate: Annotated[bool, Field(description="법률 하나를 지정할 때 시행령·시행규칙도 조회")] = True,
+    hybrid: Annotated[bool, Field(description="일상어를 법령 용어로 확장한 결과도 결합")] = True,
 ) -> dict:
     """Find statute articles by keyword — first step when you don't know the article number. 키워드로 조문 위치를 찾는다.
+    법률 하나를 지정하면 시행령·시행규칙도 함께 조회한다(include_subordinate=False이면 지정 법령만 조회).
 
     언제: 쟁점 키워드는 있는데 조문 번호를 모를 때 first step. 예: '압류금지 생계비계좌' → 국세징수법 제41조.
     옮겨 다닌 조문은 as_of(기준일)로 그날 위치를 찾는다. 예: 특수관계인 범위 — keyword='특수관계인의 범위'에 law_name='국세기본법 시행령'(제1조의2)·'상속세 및 증여세법 시행령'(2016.2.5. 전 제12조의2, 그 뒤 제2조의2)·'법인세법 시행령'(2019.2.12. 전 제87조);
@@ -601,14 +614,14 @@ def find_article(
     except ValueError as e: return {"error": _mask_oc(str(e))}
     try:
         with net.budget(45):
-            result = law.find_article(keyword, law_name, ef, n)
+            result = law.find_article(keyword, law_name, ef, n, include_subordinate, hybrid)
     except Exception as e:
         return _err(e)
     # 행정규칙(고시·훈령) 폴백: law_name이 주어졌고 법령에 없음 → 행정규칙 전 조문 키워드 탐색
     try:
         if law_name and result.get("error") and ("찾지 못함" in result["error"] or "일치하는 조문 없음" in result["error"]):
             adm = None
-            if re.sub(r"\D", "", as_of or ""):            # 기준일을 받았으면 그 날짜에 시행 중이던 연혁본에서 찾음
+            if as_of:            # 기준일을 받았으면 그 날짜에 시행 중이던 연혁본에서 찾음
                 adm, _next, _n = admrul.version_as_of(law_name, ef)
                 if adm is None and _n:                    # 연혁은 있는데 그 날짜에 시행 중인 판이 없음 — 현행본으로 답하지 않는다(law_article 폴백과 같게)
                     result["error"] = result["error"] + f" / 행정규칙 '{law_name}'은(는) {ef} 당시 시행본 없음(가장 이른 등록 판 시행일 {_next})"
@@ -1602,6 +1615,7 @@ def article_addenda(
     since: Annotated[str, Field(description="이 날짜(YYYYMMDD) 이후 공포된 부칙만")] = "",
     n: Annotated[int, Field(description="반환 부칙 수(1~20)", ge=1, le=20)] = 8,
     event_date: Annotated[str, Field(description="사건 일자 YYYYMMDD(거래·취득·양도·지급일이나 과세기간 종료일). article과 함께 주면 그날 시행본과, 이 조를 언급한 부칙을 사건 전·후 공포로 나눠 적용례·경과조치를 고름")] = "",
+    line_offset: Annotated[int, Field(description="부칙의 다음 줄 오프셋으로 이어서 조회", ge=0)] = 0,
 ) -> dict:
     """Addenda (부칙): from when does an amendment apply? 개정 조문의 시행일·적용례·경과조치.
     언제: 연중 개정된 규정을 어느 과세기간·어느 지급/양도분부터 적용하는지 판단할 때. article_history로 바뀐 시점(공포일)을 찾고 이 도구로 그 부칙을 읽는다.
@@ -1616,7 +1630,7 @@ def article_addenda(
             return law.addenda_for_event(law_name, article, event_date)
         if not article and not promulgated:
             return {"error": "article 또는 promulgated 중 하나는 필요"}
-        return law.addenda(law_name, article or None, promulgated or None, since or None, n)
+        return law.addenda(law_name, article or None, promulgated or None, since or None, n, line_offset=line_offset)
     except ValueError as e:
         return {"error": _mask_oc(str(e))}
     except law.NoKey as e: return {"error": _mask_oc(str(e))}
@@ -1629,7 +1643,7 @@ def verify_statement(
     statement: Annotated[str, Field(description="대조할 진술·한 문장·주장. 예: '관할 세무서장은 체납자가 2회 체납하고 체납액이 2천만원인 경우 사업의 정지 또는 허가등의 취소를 요구할 수 있다.'")],
     law_name: Annotated[str, Field(description="정식 법령명. 예: '국세징수법', '소득세법', '법인세법', '국세기본법'")],
     article: Annotated[str, Field(description="조문 번호. '제112조' 또는 '제21조' 형식")],
-    as_of: Annotated[str, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
     paragraph: Annotated[str, Field(description="특정 항만 대조. '제2항'·'2' 등. 주면 그 항·하위 단위만 대조")] = "",
 ) -> dict:
     """Check one statement against the statute text word by word. 진술·주장을 조문 원문과 글자 수준에서 대조해 모순 신호(숫자·양태·반대말·시점)와 단서 누락을 돌려준다.
@@ -1645,9 +1659,22 @@ def verify_statement(
         norm, hang = law.normalize_article(article)
         units = law._full_units(law_name, ef)
         filtered = [u for u in units if u[0] == norm]
+        if not paragraph and hang:
+            paragraph = law.article_scope(article) or hang
         if paragraph:
+            scope = law._호_목록_파싱(paragraph)
+            if scope:
+                scope_hang, items = scope
+                circled = law.hang_circled(int(re.search(r"\d+", scope_hang)[0])) if scope_hang else None
+
+                def selected(unit):
+                    number = law._ho_tuple(unit[2])
+                    return (circled in (None, unit[1]) and number is not None
+                            and any(item[1] <= number <= item[-1] for item in items))
+
+                filtered = [u for u in filtered if selected(u)]
             pn = law._normalize_paragraph_spec(paragraph)
-            if pn:
+            if not scope and pn:
                 def _circled(항):
                     """'제2항' → '②'. 해석 불가면 None."""
                     if not 항: return None
@@ -1709,7 +1736,7 @@ def judge_options(
     statements: Annotated[list[str] | list[dict] | str, Field(description="보기·진술 문장들. 문자열 리스트(id는 보기 번호 순서(원문자 1~5번)), {'id','text'} 리스트(id 그대로), 또는 1~5번·ㄱ~ㄹ 번호가 든 문장 하나(자동 분리)")],
     law_name: Annotated[str, Field(description=LAW)],
     articles: Annotated[list[str], Field(description="대조할 조문 1~5개. '제112조'·'제28조의2' 형식")],
-    as_of: Annotated[str, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
     also_decree: Annotated[bool, Field(description="True면 각 조의 law.links 하위 위임 조문 중 원문인용이 확인된 것(최대 3개)도 후보 조에 추가")] = False,
 ) -> dict:
     """Check several answer options or claims against 1 to 5 articles at once. 보기·주장 여러 개를 조문 1~5개와 한 번에 글자 대조해 보기마다 가장 맞는 조와 판정을 표로 돌려준다.
@@ -1736,9 +1763,17 @@ def judge_options(
            if not (isinstance(s, str) and s.strip()) and not (isinstance(s, dict) and isinstance(s.get("text"), str) and s["text"].strip())]
     if bad: return {"error": f"statements 항목 {bad}: 문자열 또는 {{'id': 보기번호, 'text': 문장}} 형식이어야 함"}
     ids = [law.hang_circled(i) if i <= 5 else str(i) for i in range(1, len(statements) + 1)]
-    stmts = [{"id": (s.get("id") or ids[i]) if isinstance(s, dict) else ids[i], "text": s["text"] if isinstance(s, dict) else s}
-             for i, s in enumerate(statements)]
-    stmts = [{"id": str(s["id"]), "text": s["text"]} for s in stmts]
+    stmts = []
+    for i, item in enumerate(statements):
+        text = (item["text"] if isinstance(item, dict) else item).strip()
+        label = item.get("id") if isinstance(item, dict) else None
+        match = re.match(r"^([①-⑤]|[ㄱㄴㄷㄹㅁ]\.|[1-5]\.)\s*(.*)$", text, re.S)
+        if match:
+            label = label or match[1].rstrip(".")
+            text = match[2].strip()
+        if not text or re.fullmatch(r"[ㄱㄴㄷㄹㅁ]", text):
+            return {"error": f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요"}
+        stmts.append({"id": str(label or ids[i]), "text": text})
 
     norm_articles = []
     for a in articles:
