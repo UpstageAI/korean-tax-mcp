@@ -3,6 +3,7 @@
 인증키(OC)는 사용자 본인 것: https://open.law.go.kr 에서 무료 신청 후 환경변수 LAW_OC.
 """
 import json
+import math
 import os
 import re
 import ssl
@@ -130,12 +131,20 @@ def normalize_article(raw):
     return norm, hang_info
 
 
+def article_scope(raw):
+    """조 번호 뒤에 지정된 항·호 표현을 원문 그대로 반환한다."""
+    s = re.sub(r"^\s*(?:§|Art\.|Article)\s*", "", str(raw or ""))
+    match = re.match(r"\s*(?:제\s*)?\d+\s*(?:조)?\s*(?:(?:의|-|_)\s*\d+)?", s)
+    if not match:
+        return ""
+    rest = s[match.end():].strip()
+    return rest if re.match(r"[①-⑳]|(?:제\s*)?\d+\s*[항호]", rest) else ""
+
+
 def requested_ho(raw):
     """'제17조 제2항 제2호' → '제2호'. 항과 호가 함께 왔을 때 호만 돌려줌(없으면 None)."""
     if not raw: return None
-    s = re.sub(r"^\s*(?:§|Art\.|Article)\s*", "", str(raw))
-    m = re.match(r"\s*(?:제\s*)?\d+\s*(?:조)?\s*(?:(?:의|-|_)\s*\d+)?", s)
-    rest = s[m.end():] if m else s
+    rest = article_scope(raw)
     if not (re.search(r"[①-⑳]", rest) or re.search(r"\d+\s*항", rest)): return None
     ho = re.search(r"(?:제\s*)?(\d+)\s*호", rest)
     if ho: return f"제{ho.group(1)}호"
@@ -219,18 +228,28 @@ def today():
 
 def as_of_or_today(raw=None):
     """기준일 정규화 — '2025-03-01'·'2025.03.01'·'20250301' → '20250301'. 비면 오늘(KST).
-    숫자만 남겨 8자리가 아니면 ValueError(어떤 입력이 잘못됐는지 적음)."""
-    ef = re.sub(r"\D", "", str(raw or ""))
-    if not ef: return today()
-    if len(ef) != 8: raise ValueError(f"as_of는 YYYYMMDD 또는 YYYY-MM-DD — '{raw}'은(는) 날짜로 읽을 수 없음")
-    return ef
+    날짜 형식 또는 달력 날짜가 유효하지 않으면 ValueError."""
+    value = "" if raw is None else str(raw).strip()
+    if not value:
+        return today()
+    if re.fullmatch(r"[0-9]{8}|[0-9]{4}([.-])[0-9]{2}\1[0-9]{2}", value):
+        day = re.sub(r"[.-]", "", value)
+        try:
+            parsed = datetime.strptime(day, "%Y%m%d")
+        except ValueError:
+            pass
+        else:
+            if parsed.date().isoformat().replace("-", "") == day:
+                return day
+    raise ValueError(f"as_of는 유효한 날짜 YYYYMMDD 또는 YYYY-MM-DD — '{raw}'은(는) 날짜로 읽을 수 없음. 월만 지정했다면 일까지 입력하세요")
 
 
 def version_row(law, as_of=""):
     """기준일(YYYYMMDD, 없으면 오늘)에 시행 중이던 연혁본 행(법령명한글·법령일련번호·시행일자 …). 없으면 None."""
     day = as_of_or_today(as_of)
     vs = [v for v in _versions(law) if v.get("시행일자", "99999999") <= day]
-    return max(vs, key=lambda x: x["시행일자"]) if vs else None
+    return max(vs, key=lambda x: (x["시행일자"], x.get("공포일자") or "",
+                                  (str(x.get("법령일련번호") or "")).zfill(16))) if vs else None
 
 
 def version(law, as_of=""):
@@ -328,7 +347,7 @@ def _eflaw(mst, ef):
     return d.get("법령", d)
 
 
-_APPENDIX_RE = re.compile(r"^\s*(?:\[)?\s*별표\s*(\d+)?\s*(?:의\s*(\d+))?\s*(?:\])?\s*$")
+_APPENDIX_RE = re.compile(r"^\s*\[?\s*별표\s*(?:제\s*)?(\d+)?\s*(?:의\s*(\d+))?\s*호?\s*\]?\s*(제\s*\d+\s*호)?\s*$")
 APPENDIX_MAX = 12000
 
 
@@ -365,8 +384,19 @@ def appendix(law, article, as_of="", keyword=""):
     lines = [x.rstrip() for row in (c if isinstance(c, list) else [c]) for x in (row if isinstance(row, list) else [row]) if isinstance(x, str)]
     lines = [x for x in lines if x.strip()]
     out = {**base, "별표": want, "제목": (u.get("별표제목") or "").strip(), "별표 시행일": u.get("별표시행일자") or ""}
+    if m[3]:
+        scope = re.sub(r"\s+", "", m[3])
+        picked = _추출_호_본문("\n".join(lines), scope)
+        if not picked:
+            return {**out, "error": f"{want}에서 {scope}의 본문을 확인하지 못했습니다.",
+                    "다음 단계": f"article='{want}'로 전체 별표 조회"}
+        lines = picked.splitlines()
+        out["요청 호"] = scope
+    if not lines and u.get("별표서식PDF파일링크"):
+        out["안내"] = "텍스트 본문이 없는 별표입니다. 원문 파일에서 확인하세요."
     if keyword:
-        hit = [i for i, x in enumerate(lines) if keyword in x.replace(" ", "") or keyword in x]
+        words = _kw_split(keyword)
+        hit = [i for i, x in enumerate(lines) if words and all(w in re.sub(r"\s+", "", x) for w in words)]
         keep = sorted({j for i in hit for j in range(max(0, i - 3), min(len(lines), i + 4))})
         out["본문"] = "\n".join(lines[j] for j in keep)
         merged = []            # 병합된 칸(금액 등)은 그 묶음 위쪽 줄에 놓인다 — 일치한 줄 위에서 가장 가까운 마지막 칸 글자를 함께 준다
@@ -383,7 +413,7 @@ def appendix(law, article, as_of="", keyword=""):
             if v not in merged: merged.append(v)
         if merged: out["병합 칸 값"] = merged
         out["반환 범위"] = f"'{keyword}'가 든 줄과 앞뒤 3줄({len(hit)}곳) — 전체 {len(lines)}줄"
-        if not hit: out["안내"] = "키워드가 든 줄이 없습니다 — 표는 낱말이 줄 사이에서 끊길 수 있으니 짧은 낱말이나 분류기호로 다시 찾으세요"
+        if not hit and lines: out["안내"] = "키워드가 든 줄이 없습니다 — 표는 낱말이 줄 사이에서 끊길 수 있으니 짧은 낱말이나 분류기호로 다시 찾으세요"
     else:
         text = "\n".join(lines)
         out["본문"] = text[:APPENDIX_MAX]
@@ -732,10 +762,20 @@ def history(law, article_no, last=8):
 
 def _article_mentioned(line, norm):
     """부칙 줄이 이 조를 가리키는지 — '제87조'는 '제87조의2'와 구별."""
-    return re.search(re.escape(norm) + r"(?!의\d)", line) is not None
+    line = re.sub(r"^\s*(?:부칙\s*)?제\d+조(?:의\d+)?\s*\([^)]*\)", "", line)
+    line = re.sub(r"부칙\s*제\d+조(?:의\d+)?", "", line)
+    # 다른 법령을 명시하여 인용한 조문은 이 법령의 조로 잡지 않는다.
+    line = re.sub(r"「[^」]+」\s*(?:의\s*)?제\d+조(?:의\d+)?", "", line)
+    if re.search(re.escape(norm) + r"(?!\s*의\s*\d|\d)", line):
+        return True
+    key = lambda value: tuple(map(int, re.findall(r"\d+", value)))
+    for match in re.finditer(r"(제\d+조(?:의\d+)?)부터\s*(제\d+조(?:의\d+)?)까지", line):
+        if key(match[1]) <= key(norm) <= key(match[2]):
+            return True
+    return False
 
 
-def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None):
+def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None, line_offset=0):
     """부칙(시행일·적용례·경과조치) 조회.
     article_no: 이 조를 언급한 부칙 줄만. promulgated: 그 공포일(YYYYMMDD) 부칙 전체(일반 적용례 포함).
     since: 이 날짜(YYYYMMDD) 이후 공포 부칙만. as_of: 부칙 목록을 가져올 시행본 기준일(기본 오늘)."""
@@ -760,13 +800,21 @@ def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None)
             hit = [i for i, ln in enumerate(lines) if _article_mentioned(ln, norm)]
             if not hit: continue
             general = [i for i, ln in enumerate(lines)
-                       if "일반적 적용례" in ln or ln.startswith("제1조(시행일)")]
+                       if "적용례" in ln or re.match(r"^(?:제\d+조|[①-⑳])\s*\(시행일\)", ln)]
             row = {"부칙": u["head"], "공포일": d, "이 조 관련": [lines[i] for i in hit[:6]],
                    "시행일·일반 적용례": [lines[i] for i in general[:3]]}
-            selected = set(hit + general)
+            row["이 조 관련"] = [lines[i] for i in hit[line_offset:line_offset + 6]]
+            if len(hit) > 6:
+                row["관련 줄 전체건수"] = len(hit)
+                if line_offset + 6 < len(hit):
+                    row["다음 줄 오프셋"] = line_offset + 6
+            selected = set(hit[line_offset:line_offset + 6] + general[:3])
         else:
-            row = {"부칙": u["head"], "공포일": d, "전문": lines[:60]}
-            selected = None
+            row = {"부칙": u["head"], "공포일": d, "전문": lines[line_offset:line_offset + 60]}
+            selected = set(range(line_offset, min(len(lines), line_offset + 60)))
+            if line_offset + 60 < len(lines):
+                row["전체 줄 수"] = len(lines)
+                row["다음 줄 오프셋"] = line_offset + 60
         out.append(reading.attach_reading_notes(row, "\n".join(lines), addenda=True,
                                                 selected_lines=selected, compact=True))
         if len(out) >= n: break
@@ -795,6 +843,10 @@ def addenda_for_event(law, article_no, event_date, last=20):
             "사건 일자 시행본": in_force or "찾지 못함 — law_article(as_of)로 확인",
             "사건 전 공포 부칙(이 조 언급)": before or "없음 — 일반 적용례는 그 개정 부칙 전문(article_addenda promulgated)으로",
             "사건 뒤 공포 부칙(이 조 언급)": after or "없음",
+            "사건 뒤 시행일·사건 전 공포일(최근 시행본 비교)": [
+                {"시행일": r["시행일"], "공포일": r["공포일"]} for r in rows
+                if r.get("공포일") and r["공포일"] <= ev < r["시행일"] and r["이 조 변경"] == "바뀜"
+            ],
             "이 조 본문이 바뀐 시행일(최근 시행본 비교)": {"사건 전": [r["시행일"] for r in rows if r["이 조 변경"] == "바뀜" and r["시행일"] <= ev][-3:],
                                          "사건 뒤": [r["시행일"] for r in rows if r["이 조 변경"] == "바뀜" and r["시행일"] > ev][:3]},
             "읽는 법": ("① 사건 전 공포 부칙의 적용례가 사건을 덮는지(예: '…이후 취득한 분부터 적용') → "
@@ -811,7 +863,23 @@ _DEFAULT_LAWS = (
     "상속세 및 증여세법", "조세특례제한법", "국제조세조정에 관한 법률",
     "국세기본법 시행령", "국세징수법 시행령", "소득세법 시행령", "법인세법 시행령",
     "부가가치세법 시행령", "상속세 및 증여세법 시행령", "조세특례제한법 시행령",
+    "국제조세조정에 관한 법률 시행령",
 )
+_FIND_EXTRA_LAWS = {
+    "시행규칙": ("소득세법 시행규칙", "법인세법 시행규칙", "부가가치세법 시행규칙"),
+    "조세범|포탈|통고처분": ("조세범 처벌법", "조세범 처벌절차법"),
+    "지방세|취득세|등록면허세|재산세": ("지방세법", "지방세기본법", "지방세특례제한법", "지방세징수법"),
+    "종합부동산세|종부세": ("종합부동산세법", "종합부동산세법 시행령"),
+    "개별소비세|개소세": ("개별소비세법", "개별소비세법 시행령"),
+}
+_FIND_CONCEPTS = {
+    "세금을 미리 걷": "납부기한 전 징수",
+    "세금을 돌려받": "국세환급금",
+    "가족에게 싸게": "부당행위계산",
+    "재산을 묶": "압류",
+    "압류에 끼": "참가압류",
+    "밀린 세금": "체납",
+}
 
 @_ttl_cache(maxsize=32)
 def _fetch_law_articles_with_addenda(law, ef):
@@ -857,6 +925,17 @@ def _fetch_law_articles_with_addenda(law, ef):
         title_clean = re.sub(r"<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b", "", title).strip()
         articles.append({"조": jo, "제목": title_clean, "본문": body, "적용 시행일": actual_ef})
 
+    for item in _list((law_obj.get("별표") or {}).get("별표단위")):
+        if not isinstance(item, dict) or item.get("별표구분") == "서식" or not item.get("별표번호"):
+            continue
+        number = int(item["별표번호"])
+        if not number:
+            continue
+        branch = int(item.get("별표가지번호") or 0)
+        label = f"별표 {number}" + (f"의{branch}" if branch else "")
+        body = "\n".join(_texts({"별표내용": item.get("별표내용") or ""}))
+        articles.append({"조": label, "제목": (item.get("별표제목") or "").strip(),
+                         "본문": body, "적용 시행일": actual_ef})
     # 부칙 단위 파싱: 각 부칙마다 '줄 목록'과 '부칙공포일자'를 둔다 (줄바꿈 기준, 문장 부호 분할 없음)
     addenda = []
     for au in addenda_units:
@@ -890,35 +969,27 @@ def clear_caches():
 
 
 def _kw_split(kw):
-    return [w for w in re.split(r"\s+", kw.strip()) if w]
+    words = re.findall(r"[가-힣A-Za-z0-9]+", kw)
+    return list(dict.fromkeys(
+        re.sub(r"(?<=[가-힣]{2})(?:으로|에서|에게|까지|부터|의|을|를|은|는|에)$", "", word)
+        for word in words if word not in {"등", "및", "그", "대한", "관한"}
+    ))
 
 
 def _sentences_with_keywords(text, kw_words, max_chars=200):
     """키워드 단어가 모두 들어간 문장 1~2개(각 200자 이내)."""
     if not text or not kw_words:
         return []
-    parts = re.split(r"([。\。\n]+)", text)
-    sents = []
-    buf = ""
-    for p in parts:
-        if p in ("。", "。", "\n", ""):
-            if buf.strip():
-                sents.append(buf.strip())
-            buf = ""
-        else:
-            buf += p
-    if buf.strip():
-        sents.append(buf.strip())
-    if len(sents) <= 1 and len(text) > 200:
-        sents = [s.strip() for s in text.split("\n") if s.strip()]
+    parts = re.split(r"\n+|(?<=。)|(?<=[^\d]\.)(?=\s|$)", text)
+    sents = [part.strip() for part in parts if part.strip()]
     # 키워드 단어가 하나라도 포함된 문장 중, 많이 포함된 순서로 상위 2개
     scored_sents = []
     for s in sents:
-        if len(s) > max_chars:
-            s = s[:max_chars]
-        cnt = sum(1 for w in kw_words if w in s)
-        if cnt > 0:
-            scored_sents.append((cnt, s))
+        positions = [s.lower().find(w.lower()) for w in kw_words]
+        hits = [pos for pos in positions if pos >= 0]
+        if hits:
+            start = max(0, min(min(hits) - max_chars // 3, len(s) - max_chars))
+            scored_sents.append((len(hits), s[start:start + max_chars]))
     scored_sents.sort(key=lambda x: -x[0])
     return [s for _, s in scored_sents[:2]]
 
@@ -956,12 +1027,12 @@ def _title_score(keyword, title, kw_words):
     return sum(1 for w in kw_words if w.lower() in tl)
 
 
-def _body_score(keyword, body, kw_words):
+def _body_score(body, kw_words, weights):
     bl = body.lower()
-    return sum(min(bl.count(w.lower()), 10) for w in kw_words)
+    return sum(math.log1p(min(bl.count(w.lower()), 10)) * weights[w] for w in kw_words)
 
 
-def find_article(keyword, law_name=None, as_of="", n=5):
+def find_article(keyword, law_name=None, as_of="", n=5, include_subordinate=True, hybrid=True):
     """키워드로 조문 위치를 찾는다. 조문 번호를 모를 때 first step.
 
     law_name 생략 시 주요 세법(국세기본법·징수법·소득세법·법인세법·부가가치세법·
@@ -975,7 +1046,17 @@ def find_article(keyword, law_name=None, as_of="", n=5):
     try: ef = as_of_or_today(as_of)
     except ValueError as e: return {"error": _mask_oc(str(e))}
 
-    target_laws = list(_DEFAULT_LAWS) if law_name is None else ([law_name] if isinstance(law_name, str) else list(law_name))
+    if law_name is None:
+        target_laws = list(_DEFAULT_LAWS)
+        for pattern, extra in _FIND_EXTRA_LAWS.items():
+            if re.search(pattern, keyword):
+                target_laws.extend(extra)
+    elif isinstance(law_name, str):
+        target_laws = [law_name]
+        if include_subordinate and not law_name.endswith(("시행령", "시행규칙")):
+            target_laws.extend(f"{law_name} {suffix}" for suffix in ("시행령", "시행규칙"))
+    else:
+        target_laws = list(law_name)
 
     def collect(name):
         mst, _ = version(name, ef)
@@ -996,7 +1077,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
         else:
             mst, articles = result
             mst_found_any |= bool(mst)
-            all_articles.extend({**article, "_law": name} for article in articles)
+            all_articles.extend({"적용 시행일": ef, **article, "_law": name} for article in articles)
 
     if no_key_raised:
         return {"error": "법제처 OC 키가 없습니다 — 'LAW_OC' 환경변수 설정 필요 (https://open.law.go.kr). "
@@ -1021,18 +1102,43 @@ def find_article(keyword, law_name=None, as_of="", n=5):
     # 한 묶음으로 두고 총점순 정렬, 그 뒤에 나머지를 총점순으로 둔다.
     title_full = []
     others = []
-    for a in all_articles:
+    concept = _kw_split(" ".join(value for phrase, value in _FIND_CONCEPTS.items() if phrase in keyword)) if hybrid else []
+    contexts = [f"{a['_law']} {a['조']} {a['제목']} {a['적용 시행일']} {a['본문']}".lower() for a in all_articles]
+    weights = {w: 1 + math.log((1 + len(contexts)) / (1 + sum(w.lower() in ctx for ctx in contexts)))
+               for w in set(kw_words + concept)}
+    exact_jo = re.search(r"제\s*\d+\s*조(?:\s*의\s*\d+)?", keyword)
+    jo = _name_key(exact_jo[0]) if exact_jo and not keyword[exact_jo.end():].strip() else ""
+    addressed_laws = {name for name in names if _name_key(name) in _name_key(keyword)}
+    if addressed_laws:
+        addressed_laws = {max(addressed_laws, key=lambda name: (len(name), name))}
+    appendix_ref = _APPENDIX_RE.fullmatch(keyword)
+    if appendix_ref and appendix_ref[1]:
+        jo = f"별표 {int(appendix_ref[1])}" + (f"의{int(appendix_ref[2])}" if appendix_ref[2] else "")
+    semantic = []
+    for index, a in enumerate(all_articles):
         title_s = _title_score(keyword, a.get("제목", ""), kw_words)
-        body_s = _body_score(keyword, a.get("본문", ""), kw_words)
-        if title_s == 0 and body_s == 0:
+        body_s = _body_score(a.get("본문", ""), kw_words, weights)
+        context = contexts[index]
+        if concept and all(w.lower() in context for w in concept):
+            semantic.append((sum(weights[w] * (2 if w in a["제목"] else 1) for w in concept), index))
+        exact_ref = bool(jo and a["조"] == jo and (not addressed_laws or a["_law"] in addressed_laws))
+        law_match = a["_law"] in addressed_laws and not jo
+        if not (title_s or body_s or exact_ref or law_match):
             continue
         title_text = a.get("제목", "")
         all_in_title = all(w.lower() in title_text.lower() for w in kw_words)
         comp_match = _title_compress(keyword) and _title_compress(keyword) in _title_compress(title_text)
         all_in_body = all(w.lower() in a.get("본문", "").lower() for w in kw_words)
-        total = title_s * 5 + body_s + (20 if all_in_title else 0) + (10 if all_in_body else 0)
-        entry = (total, a)
-        if all_in_title or comp_match:
+        total = title_s * 5 + body_s + (800 if all_in_title or comp_match else 0) + (10 if all_in_body else 0)
+        total += (2 if law_match else 0) + sum(weights[w] for w in kw_words if w.lower() in context)
+        comp_title = _title_compress(title_text)
+        exact_title_word = len(comp_title) >= 2 and comp_title in kw_words
+        if exact_title_word:
+            total += 800
+        if exact_ref:
+            total += 10000
+        entry = (total, index)
+        if exact_ref or exact_title_word or all_in_title or comp_match:
             title_full.append(entry)
         else:
             others.append(entry)
@@ -1040,20 +1146,26 @@ def find_article(keyword, law_name=None, as_of="", n=5):
     title_full.sort(key=lambda x: -x[0])
     others.sort(key=lambda x: -x[0])
     ranked = title_full + others
-    top = ranked[:n]
+    if semantic:
+        # 두 검색 결과를 순위 역수로 결합한다. 명시 조 번호와 정확한 제목은 우선한다.
+        fused = {}
+        for stream in (ranked, sorted(semantic, key=lambda pair: -pair[0])):
+            for rank, (_, index) in enumerate(stream, 1):
+                fused[index] = fused.get(index, 0) + 1 / (10 + rank)
+        priority = {index for score, index in ranked if score >= 1000}
+        ranked = sorted(((score, index) for index, score in fused.items()),
+                        key=lambda pair: (pair[1] not in priority, -pair[0]))
+    top = [(score, all_articles[index]) for score, index in ranked[:n]]
 
     # 4. 관련 부칙 (1위 결과의 법령 부칙에서만, 조문단위 구조에서 파싱한 부칙 중 대상만)
     addenda_for_top = []
-    if top:
+    if top and top[0][1]["조"].startswith("제"):
         top_law = top[0][1].get("_law", "")
         top_jo = top[0][1].get("조", "")
         if top_law and top_jo:
             jo_num = re.match(r"^제(\d+)조(?:의\d+)?$", top_jo)
             if jo_num:
-                jo_num_str = jo_num.group(1)
-                pat = re.compile(
-                    r"제" + re.escape(jo_num_str) + r"조(?!의)(?:\b|[^조])"
-                )
+                pat = re.compile(re.escape(top_jo) + r"(?!\s*의\s*\d|\d)")
                 matched_adds = []
                 try:
                     _, adds = _fetch_law_articles_with_addenda(top_law, ef)
@@ -1061,9 +1173,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
                     adds = []
                 for ad in adds:
                     for ln in ad["lines"]:
-                        if "적용" not in ln:
-                            continue
-                        if pat.search(ln):
+                        if _article_mentioned(ln, top_jo):
                             matched_adds.append((ad["date"], ad["head"], ln))
                 matched_adds.sort(key=lambda x: x[0], reverse=True)
                 for _, head, ln in matched_adds[:2]:
@@ -1087,7 +1197,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
 
     results = []
     for _, a in top:
-        matched = _sentences_with_keywords(a.get("본문", ""), kw_words)
+        matched = _sentences_with_keywords(a.get("본문", ""), kw_words + concept)
         if not matched and a.get("제목"):
             tl = a["제목"].lower()
             if all(w.lower() in tl for w in kw_words):
@@ -1098,6 +1208,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
             "제목": a.get("제목", ""),
             "적용 시행일": a.get("적용 시행일", ef),
             "일치 문장": matched[:2] if matched else [],
+            "검색 문맥": f"{a['_law']} {a['조']} {a['제목']} (시행 {a['적용 시행일']})",
         })
 
     out = {"결과": results}
@@ -1178,6 +1289,13 @@ def _normalize_paragraph_spec(spec):
         return None, None, None
     s = str(spec).strip()
     if not s:
+        return None, None, None
+
+    paragraph_range = re.fullmatch(r"(?:제\s*)?(\d+)\s*항\s*(?:~|∼|-|부터)\s*(?:제\s*)?(\d+)\s*항(?:\s*까지)?", s)
+    if paragraph_range:
+        first, last = map(int, paragraph_range.groups())
+        if 1 <= first <= last <= 20:
+            return None, None, [f"제{n}항" for n in range(first, last + 1)]
         return None, None, None
 
     # 쉼표로 여러 항 구분 (P3)
@@ -1472,6 +1590,8 @@ def _pick_paragraph(body, paragraph_spec):
         return None
     _, paragraphs = _split_paragraphs(body)
     if not paragraphs:
+        if ho and hang in (None, "제1항"):
+            return _추출_호_본문(body, ho) or None
         return None
 
     # P3: 여러 항 — 지정한 항들을 순서대로 이어서 반환
@@ -1548,6 +1668,8 @@ def _apply_long_article_logic(a, body, limit, prefix=""):
     truncated, cut_hang, omitted = _build_truncated_body(jo_head, body, raw_paragraphs, limit)
     a["본문"] = truncated
     a["항 목록"] = paragraphs
+    if not paragraphs:
+        a["호 목록"] = _항_내_호_목록(body)
     if cut_hang:
         a["잘린 항"] = cut_hang
     if omitted:
@@ -1593,7 +1715,7 @@ def _apply_long_article_logic(a, body, limit, prefix=""):
             a["반환 범위"] = parts[0]
 
 
-def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, annotate=None):
+def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None):
     """law_article 본문 반환 — paragraph/keyword 제한, 긴 본문 항 목록 처리.
 
     keyword 지정 시 항 → 호 → 목 순으로 필터링. 일치한 호 단위만 반환하되
@@ -1602,10 +1724,15 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     """
     a = article(law_name, norm, ef)
     body = a.get("본문", "")
+    body = "\n".join(re.sub(r" {2,}", " ", line) if any(c in line for c in "|│┌└├┤┐┘─") else line.rstrip()
+                     for line in body.split("\n"))
+    body = re.sub(r"\n{3,}", "\n\n", body)
+    paragraph = paragraph or " ".join(filter(None, (hang_from_input, requested_ho)))
     clipped = False
 
     ho_spec = _호_목록_파싱(paragraph) if paragraph else None
-    if ho_spec and (ho_spec[0] is None or len(ho_spec[1]) > 1 or ho_spec[1][0][0] == "구간"):
+    if ho_spec and (ho_spec[0] is None or len(ho_spec[1]) > 1
+                    or ho_spec[1][0][0] == "구간" or ho_spec[1][0][1][1]):
         # 호 여러 개·구간·항 없는 호 지정 — '5호,6호'·'제1항 제5호~제6호'·'6호' (실사용 점검 #110)
         got = _호_목록_본문(body, paragraph, ho_spec)
         if got:
@@ -1664,13 +1791,15 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                     num_m = re.match(r"^(\d+)$", s)
                     if num_m:
                         ho_no = num_m.group(1)
-                        first_para = _pick_paragraph(body, "제1항")
+                        _, paragraphs = _split_paragraphs(body)
+                        first_para = _pick_paragraph(body, "제1항") if paragraphs else body
                         if first_para:
                             ho_result = _추출_호_본문(first_para, f"제{ho_no}호")
                             if ho_result:
                                 a["본문"] = ho_result
-                                a["반환 범위"] = f"제1항 제{ho_no}호"
-                                a["안내"] = f"제{ho_no}항이 없어 제1항 제{ho_no}호로 봄"
+                                scope = f"제1항 제{ho_no}호" if paragraphs else f"제{ho_no}호"
+                                a["반환 범위"] = scope
+                                a["안내"] = f"제{ho_no}항이 없어 {scope}로 봄"
                                 handled = True
 
                 # 일반 not-found (P2/P4 실패 시)
@@ -1721,6 +1850,7 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
         clipped = True
         _apply_long_article_logic(a, body, 4000)
     else:
+        a["본문"] = body
         a["반환 범위"] = "전체"
 
     if hang_from_input:
@@ -2106,23 +2236,50 @@ def toc_outline(units, article_no, max_chars=1500):
 
     # 3. 전체 목차(모든 조)
     items = []
-    for a in sorted(article_map.values(), key=lambda x: (x["번호"], x["쪽"])):
+    for a in sorted(article_map.values(), key=lambda x: tuple(map(int, re.findall(r"\d+", x["쪽"])))):
         item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
         items.append(item)
     전체 = " · ".join(items)
+
+    def window(entries):
+        if len(" · ".join(entries)) <= max_chars:
+            return " · ".join(entries)
+        center = next((i for i, item in enumerate(entries) if item.split()[0] == norm), 0)
+        lo, hi = center, center + 1
+
+        def render(start, end):
+            visible = entries[start:end]
+            if start:
+                visible = [f"… {entries[0].split()[0]}~{entries[start-1].split()[0]} 생략", *visible]
+            if end < len(entries):
+                visible = [*visible, f"… {entries[end].split()[0]}~{entries[-1].split()[0]} 생략"]
+            return " · ".join(visible)
+
+        while True:
+            choices = [(lo - 1, hi), (lo, hi + 1)]
+            if center - lo > hi - center - 1:
+                choices.reverse()
+            fits = next(((a, b) for a, b in choices
+                         if 0 <= a and b <= len(entries) and len(render(a, b)) <= max_chars), None)
+            if not fits:
+                result = render(lo, hi)
+                if len(result) <= max_chars:
+                    return result
+                return entries[center][:max(0, max_chars - 1)] + "…"
+            lo, hi = fits
 
     # 머리가 아예 없는 법령(조세범 처벌법 등): 전체 목차가 max_chars 이하면 그대로 반환
     if not heads:
         if len(전체) <= max_chars:
             return {"전체": 전체}
-        return {"전체": 전체[:max_chars - 1] + "…"}
+        return {"전체": window(items)}
 
     # 4. 조가 있는 머리만 유지
     hits = [h for h in heads if h["articles"]]
     if not hits:
         if len(전체) <= max_chars:
             return {"전체": 전체}
-        return {"전체": 전체[:max_chars - 1] + "…"}
+        return {"전체": window(items)}
 
     if len(전체) <= max_chars:
         return {"전체": 전체}
@@ -2137,7 +2294,7 @@ def toc_outline(units, article_no, max_chars=1500):
             break
         개요 = _join(lev)
     if len(개요) > max_chars:
-        개요 = 개요[:max_chars - 1] + "…"
+        개요 = 개요[:max(0, max_chars - 7)] + "… 일부 생략"
 
     # 6. 요청 조가 목록에 있으면 가장 낮은 수준 머리 + 그 범위
     요청 = None
@@ -2150,12 +2307,12 @@ def toc_outline(units, article_no, max_chars=1500):
 
     if 요청:
         same_items = []
-        for a in sorted(요청["articles"], key=lambda x: (x["번호"], x["쪽"])):
+        for a in sorted(요청["articles"], key=lambda x: tuple(map(int, re.findall(r"\d+", x["쪽"])))):
             item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
             same_items.append(item)
         same_str = " · ".join(same_items)
         if len(same_str) > max_chars:
-            same_str = same_str[:max_chars - 1] + "…"
+            same_str = window(same_items)
         return {"개요": 개요, "이 조가 속한 곳": 요청["name"], "같은 곳 조문": same_str}
 
     return {"개요": 개요}
