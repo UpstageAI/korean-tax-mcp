@@ -10,6 +10,7 @@ import json
 import os
 import ssl
 import urllib.request
+from .security import bounded_read
 
 CLOUD = "https://api.upstage.ai/v1"
 
@@ -46,7 +47,7 @@ def chat_json(prompt, max_tokens=1600, timeout=120):
     if key: h["Authorization"] = f"Bearer {key}"
     req = urllib.request.Request(f"{base}/chat/completions", data=json.dumps(body).encode(), method="POST", headers=h)
     with urllib.request.urlopen(req, context=ctx, timeout=timeout) as r:
-        t = json.loads(r.read())["choices"][0]["message"]["content"]
+        t = json.loads(bounded_read(r))["choices"][0]["message"]["content"]
     t = t[t.find("{"):t.rfind("}") + 1] if "{" in t else t   # 온프렘 모델이 JSON 앞뒤에 글을 붙이는 경우
     return json.loads(t)
 

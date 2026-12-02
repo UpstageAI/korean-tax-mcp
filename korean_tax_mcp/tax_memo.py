@@ -907,20 +907,27 @@ def workings_line(s):
 
 # ── 만들기 ──
 def _as_structure(structure):
+    max_chars = 2_000_000
     if isinstance(structure, str):
+        if len(structure) > max_chars:
+            raise ValueError("메모 입력 크기 상한을 초과했습니다")
         try: structure = json.loads(structure)
         except json.JSONDecodeError as e:
             raise ValueError(f"structure must be a JSON object or its string / structure는 JSON 객체(또는 그 문자열)여야 함: {e}") from e
     if not isinstance(structure, dict):
         raise ValueError("structure must be a JSON object / structure는 JSON 객체여야 함 — tax_memo_guide의 schema·example 참고")
+    size = 0
+    for chunk in json.JSONEncoder(ensure_ascii=False).iterencode(structure):
+        size += len(chunk)
+        if size > max_chars:
+            raise ValueError("메모 입력 크기 상한을 초과했습니다")
     return structure
 
 
 def _target(s, output_dir, filename):
-    import os
-    d = Path(output_dir or ".").expanduser()
-    if str(output_dir or ".") == "." and (Path.cwd() == Path(Path.cwd().anchor) or not os.access(Path.cwd(), os.W_OK)):
-        d = Path.home() / "korean-tax-mcp"      # 앱이 서버를 루트(/)에서 띄우면 쓸 수 없으므로 홈 아래로
+    from .security import workspace_path
+
+    d = workspace_path(output_dir or ".", allow_local_absolute=True)
     name = Path(str(filename)).name if filename else ""
     if not name:
         stem = re.sub(r"[^가-힣A-Za-z0-9]+", "_", plain(s["head"]["re"])).strip("_")[:60] or "memo"
@@ -949,7 +956,22 @@ def build(structure, output_dir=".", filename=None, lang="", check_only=False, t
         return out
     from . import memo_docx
     dst = _target(s, output_dir, filename)
-    out["footnotes"] = memo_docx.build(s, dst)
+    for n in range(1, 1001):
+        candidate = dst if n == 1 else dst.with_stem(f"{dst.stem} ({n})")
+        try:
+            stream = candidate.open("xb")
+        except FileExistsError:
+            continue
+        try:
+            with stream:
+                out["footnotes"] = memo_docx.build(s, stream)
+        except BaseException:
+            candidate.unlink()
+            raise
+        dst = candidate
+        break
+    else:
+        raise ValueError("사용할 수 있는 출력 파일명이 없습니다")
     out["path"] = str(dst)
     out["next"] = ("경고를 고쳐 다시 만든 뒤 사용자에게 전달" if warnings else "path의 완성된 .docx를 그대로 사용자에게 전달(직접 다시 만들지 않음) — 각주의 문서번호·조문은 verify_citations로 확인") if ko else \
                   ("Fix the warnings and build again before handing the file over." if warnings else "Hand the finished .docx at `path` to the user as is (do not rebuild it yourself) — check the footnote citations with verify_citations.")

@@ -10,9 +10,12 @@ from collections import Counter
 from pathlib import Path
 
 from .ntis import CACHE
+from .security import HTTP_MODE, MAX_FILE_BYTES
 
 
 def _folder():
+    if HTTP_MODE.get():
+        raise ValueError("HTTP 모드에서는 로컬 문서를 검색할 수 없습니다")
     f = os.environ.get("KOREAN_TAX_MCP_DOCS", "").strip()
     if not f: raise RuntimeError("KOREAN_TAX_MCP_DOCS(PDF 폴더 경로)가 없습니다 — 예: OECD 이전가격 지침 PDF를 받은 폴더")
     p = Path(f).expanduser()
@@ -25,9 +28,20 @@ def _tok(t): return re.findall(r"[A-Za-z]{3,}|[가-힣]{2,}|\d+(?:\.\d+)+", (t o
 
 def _index(folder):
     idx_f = CACHE / "localdocs.json"
-    pdfs = sorted(folder.glob("**/*.pdf"))
+    root = folder.resolve()
+    pdfs = []
+    total_bytes = 0
+    for path in root.glob("**/*.pdf"):
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root) or not resolved.is_file():
+            continue
+        total_bytes += resolved.stat().st_size
+        if len(pdfs) >= 100 or total_bytes > MAX_FILE_BYTES:
+            raise ValueError("PDF 색인 파일 수 또는 크기 상한을 초과했습니다")
+        pdfs.append(resolved)
+    pdfs.sort()
     sig = [[str(p), p.stat().st_mtime] for p in pdfs]
-    if idx_f.exists():
+    if idx_f.exists() and idx_f.stat().st_size <= MAX_FILE_BYTES:
         d = json.loads(idx_f.read_text())
         if d.get("sig") == sig: return d["pages"]
     try:
@@ -35,9 +49,21 @@ def _index(folder):
     except ImportError:
         raise RuntimeError("PDF 읽기 패키지가 없습니다 — uvx --with pypdf korean-tax-mcp 로 실행하거나 pip install pypdf")
     pages = []
+    page_count = 0
+    text_chars = 0
     for p in pdfs:
-        for i, pg in enumerate(PdfReader(str(p)).pages, 1):
+        with p.open("rb") as stream:
+            if stream.read(5) != b"%PDF-":
+                raise ValueError("PDF 헤더가 올바르지 않습니다")
+        document = PdfReader(str(p))
+        page_count += len(document.pages)
+        if page_count > 500:
+            raise ValueError("PDF 페이지 수 상한을 초과했습니다")
+        for i, pg in enumerate(document.pages, 1):
             t = re.sub(r"\s+", " ", pg.extract_text() or "").strip()
+            text_chars += len(t)
+            if text_chars > 5_000_000:
+                raise ValueError("PDF 추출 텍스트 크기 상한을 초과했습니다")
             if t: pages.append({"파일": p.name, "쪽": i, "본문": t})
     CACHE.mkdir(parents=True, exist_ok=True); idx_f.write_text(json.dumps({"sig": sig, "pages": pages}, ensure_ascii=False))
     return pages

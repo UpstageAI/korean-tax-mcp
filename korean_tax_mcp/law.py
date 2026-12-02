@@ -38,13 +38,15 @@ def _get(path, query):
     u = f"{DRF}/{path}?OC={_oc()}&type=JSON&{query}"
     try:
         raw = net.request(urllib.request.Request(u, headers={"User-Agent": net.USER_AGENT}), site="law", ctx=CTX)
-    except urllib.error.HTTPError as e:      # 예외 객체가 들고 있는 요청 주소(e.url·e.filename)도 가린다
-        for attr in ("filename", "url"):
-            v = getattr(e, attr, None)
-            if isinstance(v, str):
-                try: setattr(e, attr, _mask_oc(v))
-                except AttributeError: pass
+    except (net.Unreachable, net.BudgetExceeded):
         raise
+    except urllib.error.URLError as e:
+        message = _mask_oc(str(e))
+        if isinstance(e, urllib.error.HTTPError):
+            raise urllib.error.HTTPError(_mask_oc(e.url), e.code, message, None, None) from None
+        raise urllib.error.URLError(message) from None
+    except Exception as e:
+        raise RuntimeError(_mask_oc(str(e))) from None
     if isinstance(raw, (bytes, bytearray)): raw = bytes(raw).decode(json.detect_encoding(raw), "surrogatepass")
     return scrub_oc(json.loads(_mask_oc(raw, literal=False)))      # 파싱 실패 예외(JSONDecodeError.doc)에도 가린 본문만 남는다
 
@@ -971,7 +973,7 @@ def find_article(keyword, law_name=None, as_of="", n=5):
     if n < 1:
         n = 1
     try: ef = as_of_or_today(as_of)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
 
     target_laws = list(_DEFAULT_LAWS) if law_name is None else ([law_name] if isinstance(law_name, str) else list(law_name))
 
@@ -2171,4 +2173,4 @@ def toc(law, article_no, as_of=""):
     except (net.Unreachable, net.BudgetExceeded):
         raise   # 호출한 쪽이 '부분 결과'로 표시
     except Exception as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
