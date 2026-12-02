@@ -262,16 +262,27 @@ def _kind(e):
 
 
 def _read(r):
+    from .security import MAX_RESPONSE_BYTES
+
     left = remaining()
-    if left is None: return r.read()
-    end = time.monotonic() + left
-    chunks = []
+    end = None if left is None else time.monotonic() + left
+    chunks = bytearray()
     while True:
-        try: b = r.read(_CHUNK)
-        except TypeError: return b"".join(chunks) + r.read()   # read(n)를 받지 않는 단순 응답 객체
-        if not b: return b"".join(chunks)
-        chunks.append(b)
-        if time.monotonic() > end: raise _over()
+        try:
+            data = r.read(min(_CHUNK, MAX_RESPONSE_BYTES - len(chunks) + 1))
+        except TypeError:
+            # Some response adapters provide a read() without a size argument.
+            data = r.read()
+            if len(chunks) + len(data) > MAX_RESPONSE_BYTES:
+                raise ValueError("HTTP 응답 크기 상한을 초과했습니다")
+            return bytes(chunks) + data
+        if len(chunks) + len(data) > MAX_RESPONSE_BYTES:
+            raise ValueError("HTTP 응답 크기 상한을 초과했습니다")
+        if end is not None and time.monotonic() > end:
+            raise _over()
+        if not data:
+            return bytes(chunks)
+        chunks.extend(data)
 
 
 def request(req, *, site, ctx=None, timeout=TIMEOUT):

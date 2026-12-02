@@ -9,7 +9,7 @@ description = "Korea (South Korea) tax law MCP server (53 tools) — point-in-ti
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = ["mcp>=2.2", "uvicorn>=0.30"]
+dependencies = ["mcp>=2.3.0,<3", "uvicorn>=0.40,<1"]
 keywords = ["mcp", "mcp-server", "korea", "south-korea", "korean", "tax", "tax-law", "korean-tax-law", "nts", "nts-rulings", "court-cases", "tax-treaty", "tax-treaties", "permanent-establishment", "residency", "tax-residency", "withholding-tax", "nonresident", "transfer-pricing", "international-tax", "expat", "foreign-company", "korean-subsidiary", "세법", "국세청", "세무"]
 
 [project.urls]
@@ -20,7 +20,7 @@ Changelog = "https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md"
 "Use cases" = "https://upstageai.github.io/korean-tax-mcp/use-cases/"
 
 [project.optional-dependencies]
-pdf = ["pypdf>=4"]
+pdf = ["pypdf>=7.0.1,<8"]
 
 [project.scripts]
 korean-tax-mcp = "korean_tax_mcp.server:main"

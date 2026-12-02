@@ -37,6 +37,7 @@ from . import tax_crime_procedure as _tax_crime_proc
 from . import nominee_trust as _nominee_trust
 from . import vat_exempt_zero_rate as _vat_ezr
 from . import tax_memo as _tax_memo
+from .security import HTTP_MODE
 
 mcp = MCPServer(
     "korean-tax-mcp", title="Korea Tax Law (한국 세법 근거)", version=__version__,
@@ -76,7 +77,15 @@ async def _call_tool_strict(name, arguments, context=None):
                             + (f" 이 이름을 쓰세요: {'; '.join(tips)}." if tips else "")
                             + f" 쓸 수 있는 인자: {', '.join(sorted(allowed))}"
                             + (" (기준일은 as_of, YYYYMMDD)" if "as_of" in allowed else ""))
-    return await _call_tool_orig(name, arguments, context)
+    is_http = HTTP_MODE.get() or (context is not None and context.request_context.request is not None)
+    transport = HTTP_MODE.set(is_http)
+    try:
+        return await _call_tool_orig(name, arguments, context)
+    except Exception as e:
+        from mcp.server.mcpserver.exceptions import ToolError
+        raise ToolError(_mask_oc(str(e))) from None
+    finally:
+        HTTP_MODE.reset(transport)
 
 
 mcp.call_tool = _call_tool_strict
@@ -168,7 +177,7 @@ def search_tax_rulings(
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
             except Exception as e:
                 return {**partial, "결과": results, "조세심판원 결정례": [],
-                        "조세심판원 오류": str(e),
+                        "조세심판원 오류": _mask_oc(str(e)),
                         "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
         return {**partial, "결과": results, "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
@@ -226,7 +235,7 @@ def search_rulings_by_issue(
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
             except Exception as e:
                 return {"쟁점별": result, "조세심판원 결정례": [],
-                        "조세심판원 오류": str(e), "지방세 안내": note,
+                        "조세심판원 오류": _mask_oc(str(e)), "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
         return {"쟁점별": result, "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
     except Exception as e:
@@ -311,7 +320,7 @@ def rulings_by_article(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e:
         return _err(e)
 
@@ -335,7 +344,7 @@ def basic_rules(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -358,7 +367,7 @@ def execution_standards(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -440,7 +449,7 @@ def _reading_body(source, *fields):
 def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph):
     given = bool(re.sub(r"\D", "", as_of or ""))   # 기준일을 받았는지 — 없으면 오늘 기준이라는 안내를 붙인다
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
     partial = []   # 시간 예산·연결 문제로 못 받은 항목
     try:
         ap = law.appendix(law_name, article, ef, keyword)     # '별표 1' — 시행본에 딸린 별표 원문
@@ -471,9 +480,9 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             t = law.ho_text(out.get("본문", ""), hang, ho)
             if t: out["요청 호"] = t
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except law.NoKey as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e:
         return _err(e)
     # 법령 조회가 "찾지 못했거나 … 시행본이 없음"이면 행정규칙(고시·훈령) 폴백
@@ -508,7 +517,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     fetched = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
     for key, (result, error) in fetched.items():
         if error is not None:
-            out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": str(error)}
+            out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": _mask_oc(str(error))}
             if isinstance(error, NETERR):
                 partial.append(key)
         elif key == "기본통칙" and "통칙" in result:
@@ -589,40 +598,43 @@ def find_article(
     if n < 1 or n > 20:
         return {"error": "n은 1~20"}
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
     try:
         with net.budget(45):
             result = law.find_article(keyword, law_name, ef, n)
     except Exception as e:
         return _err(e)
     # 행정규칙(고시·훈령) 폴백: law_name이 주어졌고 법령에 없음 → 행정규칙 전 조문 키워드 탐색
-    if law_name and result.get("error") and ("찾지 못함" in result["error"] or "일치하는 조문 없음" in result["error"]):
-        adm = None
-        if re.sub(r"\D", "", as_of or ""):            # 기준일을 받았으면 그 날짜에 시행 중이던 연혁본에서 찾음
-            adm, _next, _n = admrul.version_as_of(law_name, ef)
-            if adm is None and _n:                    # 연혁은 있는데 그 날짜에 시행 중인 판이 없음 — 현행본으로 답하지 않는다(law_article 폴백과 같게)
-                result["error"] = result["error"] + f" / 행정규칙 '{law_name}'은(는) {ef} 당시 시행본 없음(가장 이른 등록 판 시행일 {_next})"
-                return result
-        if adm is None:
-            adm = admrul.search(law_name)
-        if adm:
-            seq = adm["행정규칙일련번호"]
-            svc = law._get("lawService.do", f"target=admrul&ID={seq}")
-            content = svc.get("AdmRulService", {}).get("조문내용", "")
-            kw_words = law._kw_split(keyword)
-            rows = []
-            for art_label, art_body in admrul.articles_of(content):
-                title_m = re.search(r"\(([^()]*)\)", art_label)
-                title = title_m.group(1) if title_m else ""
-                # 행정규칙 본문은 줄바꿈이 없어 개정 이력 태그를 떼고 항(①)·호(1.)·문장 끝(…다.) 앞뒤에서 나눔 — 법령용 분할기(줄 단위)는 손대지 않음
-                sents = law._sentences_with_keywords(_admrul_lines(art_body), kw_words)
-                if sents:
-                    rows.append({"법령": adm["행정규칙명"], "조": art_label, "제목": title,
-                                 "적용 시행일": adm["시행일자"], "일치 문장": sents[:2]})
-            if rows:
-                result["결과"] = rows[:n]
-                result["주의"] = (result.get("주의", "") + " / 행정규칙(고시·훈령)에도 있음").strip(" /")
-                return result
+    try:
+        if law_name and result.get("error") and ("찾지 못함" in result["error"] or "일치하는 조문 없음" in result["error"]):
+            adm = None
+            if re.sub(r"\D", "", as_of or ""):            # 기준일을 받았으면 그 날짜에 시행 중이던 연혁본에서 찾음
+                adm, _next, _n = admrul.version_as_of(law_name, ef)
+                if adm is None and _n:                    # 연혁은 있는데 그 날짜에 시행 중인 판이 없음 — 현행본으로 답하지 않는다(law_article 폴백과 같게)
+                    result["error"] = result["error"] + f" / 행정규칙 '{law_name}'은(는) {ef} 당시 시행본 없음(가장 이른 등록 판 시행일 {_next})"
+                    return result
+            if adm is None:
+                adm = admrul.search(law_name)
+            if adm:
+                seq = adm["행정규칙일련번호"]
+                svc = law._get("lawService.do", f"target=admrul&ID={seq}")
+                content = svc.get("AdmRulService", {}).get("조문내용", "")
+                kw_words = law._kw_split(keyword)
+                rows = []
+                for art_label, art_body in admrul.articles_of(content):
+                    title_m = re.search(r"\(([^()]*)\)", art_label)
+                    title = title_m.group(1) if title_m else ""
+                    # 행정규칙 본문은 줄바꿈이 없어 개정 이력 태그를 떼고 항(①)·호(1.)·문장 끝(…다.) 앞뒤에서 나눔 — 법령용 분할기(줄 단위)는 손대지 않음
+                    sents = law._sentences_with_keywords(_admrul_lines(art_body), kw_words)
+                    if sents:
+                        rows.append({"법령": adm["행정규칙명"], "조": art_label, "제목": title,
+                                     "적용 시행일": adm["시행일자"], "일치 문장": sents[:2]})
+                if rows:
+                    result["결과"] = rows[:n]
+                    result["주의"] = (result.get("주의", "") + " / 행정규칙(고시·훈령)에도 있음").strip(" /")
+                    return result
+    except Exception as e:
+        return _err(e)
     return result
 
 
@@ -681,7 +693,7 @@ JSON: {{"갈린 지점":["사실·증빙 기준 한 줄 (근거 문서번호)"],
                 r["갈린 지점"] = {**j, "주의": f"{solar.where()} 요약 — 본문 확인 후 인용"}
                 r["AI 생성 표시"] = "이 결과의 판단·요약·번역 문장은 생성형 AI(Upstage Solar Pro 4)가 작성했습니다. 근거 원문과 대조해 확인하세요."
             except Exception as e:
-                r["갈린 지점"] = {"error": f"Solar 요약 실패: {e}"}
+                r["갈린 지점"] = {"error": f"Solar 요약 실패: {_mask_oc(str(e))}"}
     return r
 
 
@@ -778,7 +790,7 @@ def research_issue(
                     for ru in lr["규칙"]
                 ]
         return r
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -796,7 +808,7 @@ def verify_citations(
     '확인'은 존재만 뜻함 — 내용 일치는 get_tax_ruling·law_article 본문으로 확인. 읽기 전용. 조문 확인은 LAW_OC 필요.
     """
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
     try:
         r = cite.verify(text[:20000], ef)
         if len(text) > 20000:
@@ -823,7 +835,7 @@ def tax_memo_guide(
     반환: {lang, guide(규칙 글), stages(쟁점 순서), priorities, schema, example_note, example(지어낸 사례로 모양만 보이는 구조 — 내용을 가져다 쓰지 않는다. 그대로 넣으면 경고 0건), optional_blocks(선택 블록의 쓰임과 모양), checks(점검 규칙 목록), next}. 읽기 전용, 외부 호출 없음.
     """
     try: return _tax_memo.guide(lang)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
 
 
 @mcp.tool(annotations=WRITE_FILE)
@@ -847,7 +859,7 @@ def build_tax_memo(
     이 도구만 파일을 쓴다(지정한 폴더에 .docx 하나, 같은 이름이면 덮어씀). 외부 호출 없음. 엑셀 계산 근거는 직접 짜고 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한다(법정서식 엑셀이 필요하면 export_workbook) — 결과는 workings_check에 적으면 '작성 방법' 문단에 한 줄로 찍힌다.
     """
     try: return _tax_memo.build(structure, output_dir, filename, lang, check_only, target_pages, english)
-    except (ValueError, OSError) as e: return {"error": str(e)}
+    except (ValueError, OSError) as e: return {"error": _mask_oc(str(e))}
 
 
 @mcp.tool(annotations=RO)
@@ -870,7 +882,7 @@ def tax_treaty(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -901,7 +913,7 @@ def search_local_documents(
     반환: {결과: [{파일, 쪽, 점수, 발췌}], 색인}. 읽기 전용, 외부 호출 없음. 첫 호출 때 색인(파일이 크면 수십 초).
     """
     try: return localdocs.search(query, k)
-    except Exception as e: return {"error": str(e)}
+    except Exception as e: return {"error": _mask_oc(str(e))}
 
 
 _TIMING_TAX_EN = {"corporate": "법인", "income": "소득", "VAT": "부가", "capital_gains": "양도", "inheritance_gift": "상증",
@@ -1576,8 +1588,8 @@ def article_history(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": str(e)}
-    except law.NoKey as e: return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
+    except law.NoKey as e: return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -1606,8 +1618,8 @@ def article_addenda(
             return {"error": "article 또는 promulgated 중 하나는 필요"}
         return law.addenda(law_name, article or None, promulgated or None, since or None, n)
     except ValueError as e:
-        return {"error": str(e)}
-    except law.NoKey as e: return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
+    except law.NoKey as e: return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -1628,7 +1640,7 @@ def verify_statement(
     읽기 전용. 법제처 API 필요(LAW_OC). 조문 문구는 시행본 원문 그대로 — 지어내지 않는다.
     """
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
     try:
         norm, hang = law.normalize_article(article)
         units = law._full_units(law_name, ef)
@@ -1672,9 +1684,9 @@ def verify_statement(
         r["주의"] = "글자 대조 결과 — 법적 판단은 원문으로 확인"
         return r
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except law.NoKey as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e: return _err(e)
 
 
@@ -1717,7 +1729,7 @@ def judge_options(
         statements = _split_options(statements)
     if not articles or len(articles) > 5: return {"error": "articles는 1~5개"}
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": str(e)}
+    except ValueError as e: return {"error": _mask_oc(str(e))}
 
     # 보기를 {'id','text'} 형태로 정리 — 문자열 또는 {'text', 'id'?} dict만 허용, 그 외는 계산하지 않고 안내 (CodeSolar PR #11)
     bad = [i for i, s in enumerate(statements)
@@ -1782,9 +1794,9 @@ def judge_options(
         if partial: r["부분 결과"] = partial
         return r
     except ValueError as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except law.NoKey as e:
-        return {"error": str(e)}
+        return {"error": _mask_oc(str(e))}
     except Exception as e:
         return _err(e)
 
@@ -2091,7 +2103,7 @@ def residency_report(
     except Exception as e:
         return {
             "mode": mode,
-            "오류": f"Solar 보고서 생성 실패: {e}",
+            "오류": f"Solar 보고서 생성 실패: {_mask_oc(str(e))}",
             "residency_check 결과": check_result,
         }
 
@@ -2263,7 +2275,12 @@ def main():
     a = p.parse_args()
     if a.http:
         import uvicorn
-        uvicorn.run(mcp.streamable_http_app(streamable_http_path="/mcp", host=a.host), host=a.host, port=a.port)
+        from .security import http_app
+        try:
+            app = http_app(mcp, a.host)
+        except ValueError as e:
+            p.error(str(e))
+        uvicorn.run(app, host=a.host, port=a.port)
     else:
         mcp.run("stdio")
 

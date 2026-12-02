@@ -10,6 +10,7 @@ import json
 import os
 import re
 
+from . import _mask_oc
 from . import related_share as _rel
 from . import solar
 from . import tp_report as _tp
@@ -677,7 +678,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
                         break
                     except Exception as e:
                         for c in part:
-                            failed[(c["name"], group)] = f"{type(e).__name__}: {str(e)[:120]}"
+                            failed[(c["name"], group)] = f"{type(e).__name__}: {_mask_oc(str(e))[:120]}"
         failed = {n: msg for (n, _g), msg in failed.items()}
         if failed and len(failed) == len(todo):
             return {"error": f"Solar 판정 실패(후보 {len(failed)}개 모두): {next(iter(failed.values()))} — Solar 설정을 빼면 사용자 AI가 판정하는 방식(host_ai)으로 돌아감"}

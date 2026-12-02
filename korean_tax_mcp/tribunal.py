@@ -140,7 +140,9 @@ def detail(id: str) -> dict:
     seq = id
     if id.startswith("tt:"):
         seq = id[3:]
-    d = law._get("lawService.do", f"target=ttSpecialDecc&ID={seq}")
+    if not re.fullmatch(r"[0-9]{1,12}", seq):
+        raise ValueError("재결례 ID는 1~12자리 숫자여야 합니다")
+    d = law._get("lawService.do", urllib.parse.urlencode({"target": "ttSpecialDecc", "ID": seq}))
     out = parse_detail(d)
     if not out["문서번호"]:
         out["문서번호"] = _number_for(seq, out["제목"])
