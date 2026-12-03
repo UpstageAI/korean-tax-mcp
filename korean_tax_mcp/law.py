@@ -10,6 +10,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -994,6 +995,44 @@ def _sentences_with_keywords(text, kw_words, max_chars=200):
     return [s for _, s in scored_sents[:2]]
 
 
+def _matching_ho_excerpt(body, kw_words, weights):
+    """조 안에서 검색어와 가장 잘 맞는 호의 위치와 발췌를 고른다."""
+    # 질문의 '환입일' 같은 날짜 표현은 원문의 '환입된 날'과도 대조한다.
+    day_forms = {
+        word: re.compile(re.escape(word[:-1]) + r"(?:된|한|되는)\s+날")
+        for word in kw_words if re.fullmatch(r"[가-힣]{2,}일", word)
+    }
+    candidates = []
+    occurrences = Counter()
+    for paragraph in _호_목_분할(body):
+        hang = "" if paragraph["항"] == "전체" else paragraph["항"]
+        for item in paragraph["호"]:
+            text = _AMEND_TAG.sub("", item["본문"])
+            lower = text.lower()
+            hits = {}
+            for word in kw_words:
+                pos = lower.find(word.lower())
+                if pos < 0 and word in day_forms:
+                    match = day_forms[word].search(lower)
+                    if match:
+                        pos = match.start()
+                if pos >= 0:
+                    hits[word] = pos
+            occurrences.update(hits.keys())
+            if hits and item["호"]:
+                candidates.append((f"{hang} {item['호']}".strip(), text, hits))
+    if not candidates:
+        return "", ""
+
+    # 여러 항·호에 반복되는 문구보다 해당 호를 구별하는 검색어에 더 큰 비중을 둔다.
+    relevance = {word: weights[word] / count for word, count in occurrences.items()}
+    label, text, hits = max(candidates, key=lambda item: sum(relevance[word] for word in item[2]))
+    anchor = max(hits, key=lambda word: (relevance[word], -hits[word]))
+    limit = 199 - len(label)
+    start = max(0, min(hits[anchor] - limit // 3, len(text) - limit))
+    return f"{label} {text[start:start + limit]}", text
+
+
 def _title_compress(s):
     """제목 정규화: 가운뎃점(ㆍ·)과 공백을 단어 구분자로 쓴 뒤,
     낱말 중 '등'·'등의'만 제거하고 이어 붙인다.
@@ -1197,7 +1236,15 @@ def find_article(keyword, law_name=None, as_of="", n=5, include_subordinate=True
 
     results = []
     for _, a in top:
-        matched = _sentences_with_keywords(a.get("본문", ""), kw_words + concept)
+        body = a.get("본문", "")
+        matched = _sentences_with_keywords(body, kw_words + concept)
+        if a["조"].startswith("제"):
+            ho_excerpt, ho_body = _matching_ho_excerpt(body, kw_words, weights)
+            if ho_excerpt:
+                matched = [ho_excerpt] + [
+                    snippet for snippet in matched
+                    if _HO_NUM.sub("", snippet, count=1).strip() not in ho_body
+                ]
         if not matched and a.get("제목"):
             tl = a["제목"].lower()
             if all(w.lower() in tl for w in kw_words):
