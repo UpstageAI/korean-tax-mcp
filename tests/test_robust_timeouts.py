@@ -138,7 +138,8 @@ def test_nts_all_fail_clear_error(monkeypatch, sleeps):
     assert "error" in r and "결과" not in r, r
     _assert_nts_message(r["error"])
     assert "끊" in r["error"]
-    assert len(calls) <= 3, len(calls)                     # 검색어 5개 × 재시도로 불어나지 않음
+    nts_calls = [call for call in calls if "taxlaw.nts.go.kr" in call["url"]]
+    assert len(nts_calls) <= 3, len(nts_calls)              # 법제처 폴백과 별개로 국세청 재시도를 제한
 
 
 def test_nts_refused_clear_error(monkeypatch, sleeps):

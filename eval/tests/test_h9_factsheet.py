@@ -27,7 +27,7 @@ def _fake_api(log):
 
 def _setup(monkeypatch, log, override):
     monkeypatch.setattr(run, "api_chat_complete", _fake_api(log))
-    monkeypatch.setattr(run, "_build_native_direct_tools", lambda: ([CALC], [], {"corporate_tax": ("ktcalc", "corporate_tax")}))
+    monkeypatch.setattr(run, "_build_tools", lambda: ([CALC], [], {"corporate_tax": ("ktcalc", "corporate_tax")}))
     monkeypatch.setattr(run, "_sync_call_tool", lambda server, name, args: json.dumps({"산출세액": 75000000}))
     monkeypatch.setattr(run, "HARNESS_V3", True)
     monkeypatch.setenv("CFG_OVERRIDE", json.dumps(override))

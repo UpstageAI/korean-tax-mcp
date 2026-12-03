@@ -17,10 +17,11 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from . import _mask_oc, net, overruled
+from . import _mask_oc, law as drf, net, overruled
 
 BASE = "https://taxlaw.nts.go.kr"
 CTX = ssl.create_default_context(); CTX.verify_flags &= ~ssl.VERIFY_X509_STRICT
@@ -116,14 +117,16 @@ def _keywords(q, k):
     for w in re.findall(r"[가-힣A-Za-z0-9]+", q):
         w = re.sub(r"(으로|에서|에게|로서|로써|까지|부터|하는|되는|하여|으로서|의|가|이|은|는|을|를|에|와|과|로|도|만|인|한|된|할)$", "", w)
         if len(w) >= 2 and w not in STOP and w not in out: out.append(w)
-    return " ".join(out[:k])
+    # 법률 복합어와 문장 끝의 쟁점을 우선한다.
+    ranked = sorted(enumerate(out), key=lambda pair: (-(len(pair[1]) >= 4), -pair[0]))
+    return " ".join(out[i] for i in sorted(i for i, _ in ranked[:k]))
 
 
-def search(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, start="", end="", article=None, law=None, *, notes=None):
+def _search_ntis(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, start="", end="", article=None, law=None, *, notes=None):
     if sort == "정확도" and not article and len(_keywords(query, 9).split()) >= 3:
         return _pooled(query, kinds, tax, n, start, end, notes=notes)
     out = _search(query, kinds, tax, sort, n, start, end, article, law)
-    if not out and not article:   # 긴 문장은 국세청 검색이 모든 단어를 요구해 0건 — 핵심어로 줄여 재시도
+    if not out:   # 긴 문장은 국세청 검색이 모든 단어를 요구해 0건 — 핵심어로 줄여 재시도
         for k in (5, 3):
             q2 = _keywords(query, k)
             if q2 and q2 != query:
@@ -132,6 +135,71 @@ def search(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, 
                     for r in out: r["검색어(축약)"] = q2
                     break
     return out
+
+
+def search(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, start="", end="", article=None, law=None, *, notes=None):
+    try:
+        return _search_ntis(query, kinds, tax, sort, n, start, end, article, law, notes=notes)
+    except net.Unreachable as exc:
+        # DRF 목록에는 NTIS 세목·등록일·인용 조문과 동등한 필터가 없다.
+        if tax or start or end or article:
+            raise
+        fallback = []
+        for kind in kinds:
+            try:
+                fallback.extend(_drf_list(_keywords(query, 4) or query, kind, n))
+            except (drf.NoKey, *net.REQUEST_ERRORS) as error:
+                if notes is not None:
+                    notes.append(f"법제처 {kind}: {_msg(error)}")
+        if not fallback:
+            raise exc
+        if notes is not None:
+            notes.append(f"국세청: {_msg(exc)}. 법제처 검색 결과를 반환합니다.")
+        return fallback
+
+
+def _drf_list(query, kind, n):
+    target, container, id_key, title, number, day = (
+        ("prec", "PrecSearch", "판례일련번호", "사건명", "사건번호", "선고일자") if kind == "판례" else
+        ("expc", "ExpcSearch", "법령해석례일련번호", "안건명", "안건번호", "회신일자")
+    )
+    params = urllib.parse.urlencode({"target": target, "query": query, "display": n, "search": 2})
+    payload = drf._get("lawSearch.do", params).get(container, {})
+    out = []
+    for row in drf._list(payload.get(target)):
+        if not isinstance(row, dict) or not row.get(id_key):
+            continue
+        seq = str(row[id_key])
+        link_key = "판례상세링크" if target == "prec" else "법령해석례상세링크"
+        link = row.get(link_key) or ""
+        out.append({"구분": kind, "제목": row.get(title, ""), "문서번호": row.get(number, ""),
+                    "일자": row.get(day, ""), "요지": "", "세목": "", "id": f"{target}:{seq}",
+                    "링크": urllib.parse.urljoin("https://www.law.go.kr", link) if link else "",
+                    "출처": "법제처", "일자 기준": day})
+    if kind == "판례":
+        order = {"대법원": 0, "고등법원": 1, "지방법원": 2}
+        courts = {str(row[id_key]): row.get("법원명", "") for row in drf._list(payload.get(target))
+                  if isinstance(row, dict) and row.get(id_key)}
+        out.sort(key=lambda row: next((rank for court, rank in order.items()
+                                       if court in courts[row["id"].split(":")[1]]), 3))
+    return out[:n]
+
+
+def _drf_document(target, seq, limit):
+    params = urllib.parse.urlencode({"target": target, "ID": seq})
+    payload = drf._get("lawService.do", params)
+    row = next((value for value in payload.values() if isinstance(value, dict)), {})
+    prec = target == "prec"
+    body = _clean(row.get("판례내용")) if prec else "\n".join(
+        _clean(row.get(key)) for key in ("질의요지", "회답", "이유")
+    ).strip()
+    if not row:
+        raise ValueError("법제처 응답에서 해당 문서의 상세 정보를 찾지 못했습니다")
+    return {"제목": row.get("사건명" if prec else "안건명", ""),
+            "문서번호": row.get("사건번호" if prec else "안건번호", ""),
+            "요지": _clean(row.get("판결요지" if prec else "회답")),
+            "본문": _excerpt(body, limit), "잘림": len(body) > limit,
+            "출처": "법제처", "id": f"{target}:{seq}"}
 
 
 def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_years=3):
@@ -196,32 +264,53 @@ def _pooled(query, kinds, tax, n, start, end, *, notes=None):
     def fetch(variant):
         return _search(variant, kinds, tax, "정확도", 30, start, end)
 
-    if len(variants) <= 2:
-        responses = net.batch(fetch, variants)
+    first, = net.batch(fetch, variants[:1])
+    failure = first[1]
+    if isinstance(failure, net.BudgetExceeded):
+        raise failure
+    if isinstance(failure, net.Unreachable):
+        if failure.kind != "timeout" or len(variants) == 1:
+            raise failure
+        responses = [first, *net.batch(fetch, variants[-1:])]
+        variants = [variants[0], variants[-1]]
     else:
-        # 검색어가 많으면 원문 요청으로 먼저 연결을 확인해 장애 시 동시 재시도를 줄인다.
-        first, = net.batch(fetch, variants[:1])
-        if isinstance(first[1], (net.Unreachable, net.BudgetExceeded)):
-            raise first[1]
         responses = [first, *net.batch(fetch, variants[1:])]
+    successful = False
     for v, (rs, error) in zip(variants, responses):
         if error is not None:
             last_exc = error
             if notes is not None:
                 notes.append(_mask_oc(f"{v}: {_msg(error)}"))
             continue
+        successful = True
         for i, r in enumerate(rs):
-            k = r["문서번호"] or r["id"]
+            k = (r.get("검색 종류") or r.get("구분", ""), r["문서번호"] or r["id"])
             if k not in pool: pool[k] = (r, i, v == query[:80])
-    if not pool and last_exc is not None:
+    if not successful and last_exc is not None:
         raise last_exc
     qb = _bigrams(query)
+    terms = _keywords(query, 6).split()
+
     def score(k):
         r, i, full = pool[k]; tb = _bigrams(r["제목"] + r["요지"])
-        return len(qb & tb) / ((len(qb) * max(1, len(tb))) ** 0.5 or 1) + (0.05 if full else 0) + 0.02 / (1 + i)
-    out = [pool[k][0] for k in sorted(pool, key=score, reverse=True)[:n * max(1, len(kinds))]]
+        words = re.findall(r"[가-힣A-Za-z0-9]+", r["제목"] + " " + r["요지"])
+        boundary = 0.04 * sum(term in words for term in terms)
+        court_text = r.get("구분", "") + " " + r["제목"]
+        court = 0.06 if "대법원" in court_text else 0.03 if "고등법원" in court_text else 0
+        return len(qb & tb) / ((len(qb) * max(1, len(tb))) ** 0.5 or 1) + boundary + court + (0.05 if full else 0) + 0.02 / (1 + i)
+    counts = {}
+    out = []
+    for key in sorted(pool, key=score, reverse=True):
+        kind = key[0]
+        if counts.get(kind, 0) < n:
+            out.append(pool[key][0])
+            counts[kind] = counts.get(kind, 0) + 1
     for r in out: r["검색 방식"] = "원문·핵심어 검색 후보를 질문과의 겹침으로 재정렬"
     return out
+
+
+def _excerpt(text, limit):
+    return text if len(text) <= limit else text[:max(0, limit - len("…[생략]"))] + "…[생략]"
 
 
 def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, start="", end="", article=None, law=None):
@@ -239,11 +328,15 @@ def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, st
         p["rltnStttCtl"] = [f"{lid}_{jo_code(article)}"]
     d = _act("ASEISA001MR01", p)
     out = []
-    for c in d["searchResultVO"]["collectionList"]:
+    collections = d["searchResultVO"]["collectionList"]
+    for i, c in enumerate(collections):
+        category = next((k for k, code in KINDS.items() if c.get("collectionName") == code), None)
+        category = category or (kinds[i] if i < len(kinds) else c.get("nameKr", ""))
         for r in c.get("resultList") or []:
             did = r.get("DOC_ID") or ""
-            out.append(overruled.mark({"구분": r.get("LBL1_TTL") or c.get("nameKr"), "문서번호": re.sub(r"\(\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?\)$", "", _clean(r.get("NTST_DCM_DSCM_CNTN", ""))).strip(), "제목": _clean(r.get("TTL")),
-                        "요지": _clean(r.get("GIST_CNTN"))[:400], "세목": r.get("NTST_TLAW_CL_NM", ""), "일자": _date(r.get("NTST_DCM_RGT_DT", "")),
+            gist = _clean(r.get("GIST_CNTN"))
+            out.append(overruled.mark({"검색 종류": category, "일자 기준": "등록일", "구분": r.get("LBL1_TTL") or c.get("nameKr"), "문서번호": re.sub(r"\(\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?\)$", "", _clean(r.get("NTST_DCM_DSCM_CNTN", ""))).strip(), "제목": _clean(r.get("TTL")),
+                        "요지": _excerpt(gist, 400), **({"잘림": True} if len(gist) > 400 else {}), "세목": r.get("NTST_TLAW_CL_NM", ""), "일자": _date(r.get("NTST_DCM_RGT_DT", "")),
                         "id": did, "링크": f"{BASE}/qt/USEQTA002P.do?ntstDcmId={did}", "전체건수": c.get("totalCount")}))
     if sort == "최신": out.sort(key=lambda x: x["일자"], reverse=True)   # 종류(해석·판례)를 섞어 등록일 내림차순
     return out
@@ -251,13 +344,17 @@ def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, st
 
 def document(doc_id, limit=20000):
     """문서 본문(질의회신: 사실관계·질의·회신 / 판례·결정: 주문·이유) + 관련 조문."""
+    match = re.fullmatch(r"(prec|expc):([0-9]{1,12})", str(doc_id))
+    if match:
+        return _drf_document(match[1], match[2], limit)
     if not re.fullmatch(r"\d{12,20}", str(doc_id)): raise ValueError("id는 숫자(검색 결과의 id)")
     d = _act("ASIQTB002PR01", {"dcmDVO": {"ntstDcmId": str(doc_id)}})
     v = d.get("dcmDVO") or {}
     body = next((x["dcmFleByte"] for x in d.get("dcmHwpEditorDVOList") or [] if x.get("dcmFleByte")), "") or v.get("ntstDcmCntn", "")
     rel = [x.get("ntstTextNm") for x in d.get("dcmRltnStttList") or [] if x.get("ntstTextNm")]
+    body = _clean(body)
     return overruled.mark({"문서번호": v.get("ntstDcmDscmCntn", ""), "제목": _clean(v.get("ntstDcmTtl")), "요지": _clean(v.get("ntstDcmGistCntn")),
-                           "등록일": _date(v.get("ntstDcmRgtDt", "")), "관련조문": rel, "본문": _clean(body)[:limit],
+                           "등록일": _date(v.get("ntstDcmRgtDt", "")), "관련조문": rel, "본문": _excerpt(body, limit), **({"잘림": True} if len(body) > limit else {}),
                            "링크": f"{BASE}/qt/USEQTA002P.do?ntstDcmId={doc_id}"})
 
 
@@ -274,8 +371,17 @@ def _rules(lid):
     return _latest("ASISTD001MR02", "bscExrDVOList", lid, years)
 
 
+def _guidance_scope(law, article, keyword):
+    parent = re.sub(r"\s*(시행령|시행규칙)\s*$", "", law.strip())
+    if parent == law:
+        return law, article, {}
+    return parent, "", {"요청 법령": law, "법령명 안내": f"{law}를 {parent} 기준으로 검색합니다. 하위법령 조 번호는 법률 조 번호와 다릅니다."
+                                      + (" 입력 키워드로 검색했습니다." if keyword else " 키워드로 결과를 좁힐 수 있습니다.")}
+
+
 def basic_rules(law, article="", keyword=""):
     """기본통칙(최신 고시본). article: 법 조문('제52조') — 그 조에 딸린 통칙. keyword: 제목·본문 검색."""
+    law, article, note = _guidance_scope(law, article, keyword)
     lid = law_id(law)
     if not lid: raise ValueError(f"NTIS에 없는 법령명: {law}")
     year, L = _rules(lid)
@@ -285,19 +391,20 @@ def basic_rules(law, article="", keyword=""):
         if e.get("lawClCd") != "5": continue   # 장·절 제목 제외
         t, c = e.get("ntstTextNm", ""), _clean(e.get("ntstTextCntn"))
         if jo and e.get("ntstTextUqno1") != jo: continue
-        if keyword and keyword not in t + c: continue
+        if not all(w in t + c for w in keyword.split()): continue
         out.append({"통칙": re.sub(r"\s+", " ", t).strip(), "본문": c})
-    return {"법령": law, "기준": f"{year}년 고시본" if year else "없음", "통칙": out,
+    return {**note, "법령": law, "기준": f"{year}년 고시본" if year else "없음", "통칙": out,
             "링크": f"{BASE}/st/USESTD002M.do?ntstBscId={lid}"}
 
 
 @net.ttl_cache(maxsize=32, ttl=TTL)
 def _standards(lid):
-    return _latest("ASISTE001MR02", "exeBaseDVOList", lid, range(2026, 2014, -1))
+    return _latest("ASISTE001MR02", "exeBaseDVOList", lid, range(date.today().year + 1, 2014, -1))
 
 
 def exec_standards(law, article="", keyword=""):
     """세법집행기준 항목 제목(최신 발간본). 번호 '52-88-1'의 앞 숫자가 법 조문. 본문은 NTIS 책자 뷰어(링크·쪽)에서."""
+    law, article, note = _guidance_scope(law, article, keyword)
     m = {x["ntstNm"]: x["ntstBscId"] for x in _act("ASISTE001MR01", {}).get("exeBaseDVOList") or []}
     lid = m.get(law) or m.get({"소득세법": "종합소득세"}.get(law, ""))
     if not lid: return {"error": f"집행기준 없는 법령: {law} — 가능: {sorted(m)}"}
@@ -306,8 +413,8 @@ def exec_standards(law, article="", keyword=""):
     pre = (f"{no.group(1)}의{no.group(2)}-" if no.group(2) else f"{no.group(1)}-") if no else ""
     out = [{"항목": re.sub(r"\s+", " ", e.get("ntstTextNm", "")).strip(), "쪽": e.get("srtOrdr")}
            for e in L if e.get("lawClCd") == "5" and (not pre or re.sub(r"\s+", "", e.get("ntstTextNm", "")).startswith(pre.replace(" ", "")))
-           and (not keyword or keyword in e.get("ntstTextNm", ""))]
-    return {"법령": law, "기준": f"{year}년 발간본" if year else "없음", "항목": out,
+           and all(w in e.get("ntstTextNm", "") for w in keyword.split())]
+    return {**note, "법령": law, "기준": f"{year}년 발간본" if year else "없음", "항목": out,
             "링크": f"{BASE}/st/USESTE001M.do?ntstBscId={lid}&rgtYr={year}", "주의": "집행기준 본문은 책자(PDF)라 링크에서 해당 쪽 확인"}
 
 

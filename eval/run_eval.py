@@ -37,7 +37,19 @@ UPSTAGE_API_DENIED_KEYS = frozenset({"anyOf", "$defs", "allOf", "oneOf", "exampl
 
 # ── MCP 도구 직접 호출 (서버 띄우지 않음) ─────────────────────────────────────────
 import korean_tax_mcp.server as ktm
-import korean_tax_calc_mcp.server as ktcalc
+
+try:
+    import korean_tax_calc_mcp.server as ktcalc
+except ModuleNotFoundError as exc:
+    if exc.name != "korean_tax_calc_mcp":
+        raise
+    ktcalc = None
+
+
+def _require_calc_server():
+    if ktcalc is None:
+        raise ModuleNotFoundError("Install korean-tax-calc-mcp to run the evaluation with calculator tools.")
+    return ktcalc
 
 # ── 하네스 버전 ────────────────────────────────────────────────────────────────────
 HARNESS_V3 = os.environ.get("HARNESS_V3", "1") == "1"
@@ -357,7 +369,7 @@ def _build_tools() -> tuple[list[dict], list[str], dict[str, tuple]]:
     name_to_server: dict[str, tuple] = {}
 
     ktm_tools = asyncio.run(_async_list_tools(ktm))
-    ktcalc_tools = asyncio.run(_async_list_tools(ktcalc))
+    ktcalc_tools = asyncio.run(_async_list_tools(_require_calc_server()))
 
     ktm_names = {t.name for t in ktm_tools}
     ktcalc_names = {t.name for t in ktcalc_tools}
@@ -723,7 +735,7 @@ def _is_calc_tool(name: str, name_to_server: dict) -> bool:
     server = entry[0]
     if isinstance(server, str):
         return server == "ktcalc"
-    return server is ktcalc
+    return ktcalc is not None and server is ktcalc
 
 
 def resolve_basis_date(question: dict, year: str, cmdline_basis_date: str | None) -> str:
@@ -1030,6 +1042,8 @@ def _sync_call_tool(server, name: str, args: dict) -> str:
 
 async def _async_call_tool(server, name: str, args: dict) -> str:
     """mcp.call_tool(name, args)를 비동기로 호출."""
+    if server is None:
+        server = _require_calc_server()
     result = await server.mcp.call_tool(name, args)
     if not result.content:
         return ""
@@ -2875,6 +2889,7 @@ def main():
                         help="결과 폴더 (기본: eval/results/)")
     args = parser.parse_args()
 
+    _require_calc_server()
     _RUN_TEMP = args.temperature
 
     if args.dump_tool_catalog:

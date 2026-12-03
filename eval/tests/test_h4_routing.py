@@ -69,7 +69,7 @@ def test_raw_written_once_per_question(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "_append_raw_one", lambda res, path, **kw: written.append(res.번호))
     def boom(*a, **k): raise RuntimeError("x")
     monkeypatch.setattr(run, "api_chat_complete", boom)
-    monkeypatch.setattr(run, "_build_native_direct_tools", lambda: ([], [], {}))
+    monkeypatch.setattr(run, "_build_tools", lambda: ([], [], {}))
     q = {"과목": "세법개론", "본문": "문제 ① 가 ② 나"}
     run.run_condition_one(cond="native_direct", year="C2023", qno=5, question=q, correct=1, base_url="x", api_key="x", model="m", seed=1, exam_date="20230101", limit_tools=15, raw_path=tmp_path / "r.jsonl")
     assert written == [5]
@@ -81,7 +81,7 @@ def test_cfg_override_reaches_run_question(monkeypatch):
     def api(base_url, api_key, model, messages, **kw):
         return {"choices": [{"message": {"content": '{"reason": "r", "answer": 1}'}}], "usage": {"total_tokens": 5}}
     monkeypatch.setattr(run, "api_chat_complete", api)
-    monkeypatch.setattr(run, "_build_native_direct_tools", lambda: ([], [], {}))
+    monkeypatch.setattr(run, "_build_tools", lambda: ([], [], {}))
     q = {"과목": "세법개론", "본문": "다음 중 옳은 것은? ① 가 ② 나 ③ 다 ④ 라 ⑤ 마"}
     res = run.run_question(cond="native_direct", year="C2023", qno=1, question=q, correct=1, base_url="x", api_key="x",
                            model="m", seed=1, exam_date="20230101", limit_tools=15)

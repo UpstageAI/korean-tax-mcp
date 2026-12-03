@@ -4,16 +4,19 @@
 (지방세기본법 제98조제1항)·심판청구 필요적 전치(제3항)라 결정례는 조세심판원에 있고
 국세법령정보시스템에는 거의 없다. law._get 재사용 → 재시도·예산·캐시 규칙 그대로.
 """
+import os
 import re
+import tempfile
+import time
 import urllib.parse
 
-from . import law
+from . import law, ntis
 
 _LAW_LINK = "https://www.law.go.kr/LSW/specialDeccInfoP.do?spDeccSeq={seq}"
 
 _LOCAL_TAX_CODE_RE = re.compile(r"지")
 # 사건번호 형태: '2023서9158', '조심2023서9158', '조심 2023서9158', '조심-2023-서-9158', '국심2006서1465'
-_CASE_NO_RE = re.compile(r"^\s*(?:(조심|국심)\s*-?\s*)?((?:19|20)\d{2})\s*-?\s*([가-힣]{1,2})\s*-?\s*(\d{1,5})\s*$")
+_CASE_NO_RE = re.compile(r"^\s*(?:(조심|국심)\s*-?\s*)?((?:19|20)\d{2})\s*-?\s*([가-힣]{1,2})\s*-?\s*(\d{1,5})\s*호?\s*$")
 # 일련번호 → 청구번호. 상세 응답(lawService)은 청구번호·사건번호 칸이 비어 오므로 검색 결과에서 기억해 둔다(2026-11-16 확인)
 _BILL: dict[str, str] = {}
 
@@ -41,6 +44,34 @@ def _fmt_date(s: str) -> str:
     return s if s.endswith(".") else s + "."
 
 
+def _bill_cache_path(seq):
+    return ntis.CACHE / "tribunal-bill" / seq
+
+
+def _remember_bill(seq, bill):
+    if not re.fullmatch(r"[0-9]{1,12}", seq) or _BILL.get(seq) == bill:
+        return
+    if len(_BILL) >= 5000:
+        _BILL.clear()
+    _BILL[seq] = bill
+    path = _bill_cache_path(seq)
+    tmp = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as handle:
+            tmp = handle.name
+            handle.write(bill)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
 def parse_search(d: dict, local_only: bool = False) -> list[dict]:
     """ttSpecialDecc lawSearch 응답을 항목 목록으로 파싱.
 
@@ -54,10 +85,8 @@ def parse_search(d: dict, local_only: bool = False) -> list[dict]:
         if not seq:
             continue
         bill = (row.get("청구번호") or "").strip()
-        if bill:
-            if len(_BILL) > 5000:
-                _BILL.clear()
-            _BILL[seq] = bill
+        if case_number(bill):
+            _remember_bill(seq, bill)
         local = bool(_LOCAL_TAX_CODE_RE.search(bill))
         if local_only and not local:
             continue
@@ -109,16 +138,16 @@ def parse_detail(d: dict) -> dict:
     }
 
 
-def _search_raw(query: str, n: int, sort: str) -> dict:
+def _search_raw(query: str, n: int, sort: str, page: int = 1) -> dict:
     q = urllib.parse.quote(query)
     if sort == "정확도":
-        qstr = f"target=ttSpecialDecc&display={n}&page=1&query={q}"
+        qstr = f"target=ttSpecialDecc&display={n}&page={page}&query={q}"
     else:
-        qstr = f"target=ttSpecialDecc&display={n}&page=1&sort=ddes&query={q}"
+        qstr = f"target=ttSpecialDecc&display={n}&page={page}&sort=ddes&query={q}"
     return law._get("lawSearch.do", qstr)
 
 
-def search(query: str, n: int = 10, sort: str = "최신", local_only: bool = False) -> dict:
+def search(query: str, n: int = 10, sort: str = "정확도", local_only: bool = False) -> dict:
     """조세심판원 재결례 검색. 반환 {"결과": [...], "전체건수": int, "검색 방식": "사건번호"|"키워드"}.
 
     사건번호('2023서9158', '조심2023서9158')를 넣으면 접두어를 떼고 번호로 찾고, 청구번호가 그 번호와 같은 것만 남긴다
@@ -128,11 +157,32 @@ def search(query: str, n: int = 10, sort: str = "최신", local_only: bool = Fal
     decc = d.get("Decc", {}) if isinstance(d, dict) else {}
     total = int((decc.get("totalCnt") if isinstance(decc, dict) else 0) or 0)
     items = parse_search(d, local_only=local_only)
+    raw_total = total
+    if local_only and not cn:
+        for page in range(2, 4):
+            if len(items) >= n or (page - 1) * n >= raw_total:
+                break
+            try:
+                batch = _search_raw(query, n, sort, page)
+            except law.net.REQUEST_ERRORS:
+                return {"결과": items[:n], "전체건수": total, "원본전체건수": raw_total,
+                        "필터후건수": len(items), "검색 방식": "키워드", "부분 결과": "추가 페이지 조회 실패"}
+            seen = {row["id"] for row in items}
+            items.extend(row for row in parse_search(batch, local_only=True) if row["id"] not in seen)
+    mode = "키워드"
+    flags = {}
     if cn:
-        exact = [x for x in items if (case_number("".join(x["문서번호"].split()).replace("-", "")) or ("", ""))[1] == cn[1]]
+        exact = []
+        for row in items:
+            candidate = case_number(row["문서번호"])
+            if candidate and candidate[1] == cn[1] and (not cn[0] or candidate[0] == cn[0]):
+                exact.append(row)
         if exact:
             items, total = exact, len(exact)
-    return {"결과": items, "전체건수": total, "검색 방식": "사건번호" if cn else "키워드"}
+        mode = "사건번호" if exact else "사건번호(유사 후보)"
+        flags["정확일치"] = bool(exact)
+    return {"결과": items[:n], "전체건수": total, "원본전체건수": raw_total,
+            "필터후건수": len(items), "검색 방식": mode, **flags}
 
 
 def detail(id: str) -> dict:
@@ -151,19 +201,39 @@ def detail(id: str) -> dict:
     return out
 
 
+def _read_bill(seq: str) -> str:
+    path = _bill_cache_path(seq)
+    try:
+        if time.time() - path.stat().st_mtime < ntis.TTL:
+            bill = path.read_text(encoding="utf-8")
+            if case_number(bill):
+                return bill
+    except (OSError, UnicodeError):
+        pass
+    return ""
+
+
 def _number_for(seq: str, title: str) -> str:
-    """상세 응답에 없는 청구번호를 찾는다 — 검색 결과에서 기억한 값, 없으면 사건명 앞부분으로 검색해 일련번호가 같은 행.
-    사건명 전체로는 검색이 안 되는 경우가 있어(2026-11-16 확인: 60자 0건, 40자·20자 1~2건) 40자 → 20자 순으로 찾는다."""
+    """메모리에 청구번호가 없으면 사건명 앞 40자, 20자로 일련번호를 확인한다."""
     if seq in _BILL:
         return _BILL[seq]
     t = " ".join((title or "").split())
+    if not t:
+        return _read_bill(seq)
     tried = set()
     for k in (40, 20):
         q = t[:k]
         if not q or q in tried:          # 제목이 20자 이하면 두 번 찾지 않음, 21~40자면 20자로도 다시 찾음
             continue
         tried.add(q)
-        parse_search(_search_raw(q, 30, "정확도"))
-        if seq in _BILL:
-            return _BILL[seq]
+        try:
+            rows = parse_search(_search_raw(q, 30, "정확도"))
+        except law.net.REQUEST_ERRORS:
+            bill = _read_bill(seq)
+            if bill:
+                return bill
+            raise
+        for row in rows:
+            if row["id"] == f"tt:{seq}" and row["문서번호"]:
+                return row["문서번호"]
     return ""

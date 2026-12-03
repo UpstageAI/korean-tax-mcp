@@ -21,7 +21,7 @@ def _fake_api(calls):
 def test_native_direct_end_to_end_records_everything(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(run, "api_chat_complete", _fake_api(calls))
-    monkeypatch.setattr(run, "_build_native_direct_tools", lambda: ([FAKE_TOOL], [], {"corporate_tax": ("fake", "corporate_tax")}))
+    monkeypatch.setattr(run, "_build_tools", lambda: ([FAKE_TOOL], [], {"corporate_tax": ("fake", "corporate_tax")}))
     monkeypatch.setattr(run, "_sync_call_tool", lambda server, name, args: json.dumps({"산출세액": 75000000}))
     monkeypatch.setattr(run, "HARNESS_V3", True)
     q = {"과목": "세법개론", "본문": "㈜A 과세표준 5억의 산출세액으로 옳은 것은? ① 5,000만 ② 6,000만 ③ 7,500만 ④ 8,000만 ⑤ 9,000만"}
@@ -40,7 +40,7 @@ def test_native_direct_end_to_end_records_everything(tmp_path, monkeypatch):
 def test_api_exception_becomes_run_failure(monkeypatch):
     def boom(*a, **k): raise RuntimeError("timeout")
     monkeypatch.setattr(run, "api_chat_complete", boom)
-    monkeypatch.setattr(run, "_build_native_direct_tools", lambda: ([FAKE_TOOL], [], {}))
+    monkeypatch.setattr(run, "_build_tools", lambda: ([FAKE_TOOL], [], {}))
     q = {"과목": "세법개론", "본문": "문제 ① 가 ② 나 ③ 다 ④ 라 ⑤ 마"}
     res = run.run_question_safe(cond="native_direct", year="C2023", qno=2, question=q, correct=1, base_url="x", api_key="x",
                                 model="solar-pro4", seed=42, exam_date="20230101", limit_tools=15)

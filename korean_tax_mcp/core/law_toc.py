@@ -102,23 +102,50 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
 
     # 3. 전체 목차(모든 조)
     items = []
-    for a in sorted(article_map.values(), key=lambda x: (x["번호"], x["쪽"])):
+    for a in sorted(article_map.values(), key=lambda x: tuple(map(int, re.findall(r"\d+", x["쪽"])))):
         item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
         items.append(item)
     전체 = " · ".join(items)
+
+    def window(entries):
+        if len(" · ".join(entries)) <= max_chars:
+            return " · ".join(entries)
+        center = next((i for i, item in enumerate(entries) if item.split()[0] == norm), 0)
+        lo, hi = center, center + 1
+
+        def render(start, end):
+            visible = entries[start:end]
+            if start:
+                visible = [f"… {entries[0].split()[0]}~{entries[start-1].split()[0]} 생략", *visible]
+            if end < len(entries):
+                visible = [*visible, f"… {entries[end].split()[0]}~{entries[-1].split()[0]} 생략"]
+            return " · ".join(visible)
+
+        while True:
+            choices = [(lo - 1, hi), (lo, hi + 1)]
+            if center - lo > hi - center - 1:
+                choices.reverse()
+            fits = next(((a, b) for a, b in choices
+                         if 0 <= a and b <= len(entries) and len(render(a, b)) <= max_chars), None)
+            if not fits:
+                result = render(lo, hi)
+                if len(result) <= max_chars:
+                    return result
+                return entries[center][:max(0, max_chars - 1)] + "…"
+            lo, hi = fits
 
     # 머리가 아예 없는 법령(조세범 처벌법 등): 전체 목차가 max_chars 이하면 그대로 반환
     if not heads:
         if len(전체) <= max_chars:
             return {"전체": 전체}
-        return {"전체": 전체[:max_chars - 1] + "…"}
+        return {"전체": window(items)}
 
     # 4. 조가 있는 머리만 유지
     hits = [h for h in heads if h["articles"]]
     if not hits:
         if len(전체) <= max_chars:
             return {"전체": 전체}
-        return {"전체": 전체[:max_chars - 1] + "…"}
+        return {"전체": window(items)}
 
     if len(전체) <= max_chars:
         return {"전체": 전체}
@@ -133,7 +160,7 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
             break
         개요 = _join(lev)
     if len(개요) > max_chars:
-        개요 = 개요[:max_chars - 1] + "…"
+        개요 = 개요[:max(0, max_chars - 7)] + "… 일부 생략"
 
     # 6. 요청 조가 목록에 있으면 가장 낮은 수준 머리 + 그 범위
     요청 = None
@@ -146,12 +173,12 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
 
     if 요청:
         same_items = []
-        for a in sorted(요청["articles"], key=lambda x: (x["번호"], x["쪽"])):
+        for a in sorted(요청["articles"], key=lambda x: tuple(map(int, re.findall(r"\d+", x["쪽"])))):
             item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
             same_items.append(item)
         same_str = " · ".join(same_items)
         if len(same_str) > max_chars:
-            same_str = same_str[:max_chars - 1] + "…"
+            same_str = window(same_items)
         return {"개요": 개요, "이 조가 속한 곳": 요청["name"], "같은 곳 조문": same_str}
 
     return {"개요": 개요}
