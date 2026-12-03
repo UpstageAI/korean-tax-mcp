@@ -216,7 +216,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `oecd_tp_guidelines` | OECD Transfer Pricing Guidelines 2022 — paragraph lookup, keyword search, crosswalk to the Korean statute (1,391 paragraphs) |
 | Compare and judge (5) | `verify_citations` | do cited document numbers and articles exist |
 | | `verify_statement` | one statement vs statute text |
-| | `judge_options` | several options vs articles at once |
+| | `judge_options` | Quote and check each option with `check_options=True`; verify the final choice with `selected_answer` |
 | | `compare_outcomes` | taxpayer wins vs losses on one issue |
 | | `compare_with_case` | your facts vs rulings: supports / contradicts / distinguish |
 | Tax memo (2) | `tax_memo_guide` | logic line for a tax memo or opinion — 3-point executive summary, question, short answer, facts and assumptions, issues in examiner order (characterization, taxability, rate, treaty, procedure, related taxes), calculation, risks, next steps, footnotes — with the JSON schema and an illustrative example of the shape (English / Korean, made-up case) |

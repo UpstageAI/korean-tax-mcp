@@ -237,7 +237,7 @@ def _signals(stmt: str, context: str) -> list[dict]:
     if sm != lm and _same_stem(stmt, cs) and not connective:
         out.append({"종류": "양태", "진술": sp, "조문": lp})
     for left in _CLAUSE_POLARITY.finditer(stmt):
-        for right in _CLAUSE_POLARITY.finditer(context):
+        for right in _CLAUSE_POLARITY.finditer(cs):
             if left.group(1, 3) == right.group(1, 3) and (left[2] == "는") != (right[2] == "는"):
                 out.append({"종류": "조건부정", "진술": left[0], "조문": right[0]})
     enum = re.search(r"해당(하는|하지\s*(?:아니하는|않는))\s*(?:자|경우)(?=\s|$|[.)])", cs)
@@ -490,7 +490,12 @@ def compare(statement: str, units: list[Unit]) -> dict:
         st = _drop_n(_stem(sent))
         return 0.3 if len(st) >= 2 and st in units[i][3] else 0.0
 
-    best = [max(range(n), key=lambda i: (anchor(s, i) + stem_bonus(s, i) + 0.08 * own_overlap(s, i), own_overlap(s, i))) for s in sents]
+    def rank(sent: str, i: int) -> tuple[bool, float, float]:
+        own = own_overlap(sent, i)
+        exact = _statement_key(sent) in {_statement_key(part) for part in _sentences(units[i][3])}
+        return exact, anchor(sent, i) + stem_bonus(sent, i) + 0.35 * own, own
+
+    best = [max(range(n), key=lambda i: rank(s, i)) for s in sents]
     signals: list[dict] = []
     for s, bi in zip(sents, best):
         for sig in _signals(s, contexts[bi]):
@@ -550,7 +555,74 @@ def compare(statement: str, units: list[Unit]) -> dict:
     return out
 
 
-def judge(statements: list[dict], article_units: dict[str, list[Unit]]) -> dict:
+def _statement_key(text: str) -> str:
+    text = re.sub(r"\s+", " ", text.strip()).rstrip(".")
+    text = re.sub(r"해당하는 자$", "해당한다", text)
+    return re.sub(r"해당하지 (?:아니하는|않는) 자$", "해당하지 않는다", text)
+
+
+def _option_check(statement: str, candidates: list[tuple[str, list[Unit]]]) -> dict:
+    """문장 하나에서 진술 전체의 일치 또는 한 구절의 명시적 모순을 확인한다."""
+    target = _statement_key(statement)
+    grams = set(_grams(statement))
+    confirmed = {}
+    best_overlap, best_quote = 0.0, None
+    for article, units in candidates:
+        for i, unit in enumerate(units):
+            context = _context(units, i)
+            for sentence in _SENT_SPLIT.split(unit[3]):
+                sentence = sentence.strip()
+                source = _statement_key(sentence)
+                quote = {"조": article, "위치": _location(unit), "원문": sentence}
+                exact = target == source and bool(grams)
+                if exact and not _provisos(context, statement):
+                    confirmed.setdefault("맞음", quote)
+                    continue
+                overlap = len(grams.intersection(_grams(sentence))) / max(len(grams), 1)
+                if overlap > best_overlap:
+                    best_overlap, best_quote = overlap, quote
+                if exact or overlap < 0.5 or _provisos(context, statement):
+                    continue
+                for signal in _signals(statement, sentence):
+                    fragment = signal["진술"]
+                    if (fragment and fragment in statement
+                            and any(_statement_key(statement[:match.start()] + signal["조문"] + statement[match.end():]) == source
+                                    for match in re.finditer(re.escape(fragment), statement))):
+                        confirmed.setdefault("틀림", quote)
+                        break
+    if len(confirmed) == 1:
+        verdict, quote = next(iter(confirmed.items()))
+        return {"판정": verdict, "근거 문장": quote}
+    if confirmed:
+        reason = "서로 다른 원문이 상반된 판정을 뒷받침함"
+    elif best_overlap >= 0.5:
+        reason = "관련 문장은 있으나 진술 전체의 일치 또는 모순을 확인할 수 없음"
+    else:
+        reason = "대조할 원문 문장을 찾지 못함"
+    return {"판정": "판단 불가", "근거 문장": best_quote if best_overlap >= 0.5 and not confirmed else None,
+            "사유": reason}
+
+
+def _check_answer(results: list[dict], selected_answer: str, answer_target: str) -> dict:
+    expected = {"correct": "맞음", "incorrect": "틀림"}[answer_target]
+    opposite = {"correct": "틀림", "incorrect": "맞음"}[answer_target]
+    by_id = {item["id"]: item["원문 판정"]["판정"] for item in results}
+    selected = selected_answer
+    if selected not in by_id and len(selected) == 1 and selected in "12345":
+        selected = "①②③④⑤"[int(selected) - 1]
+    matches = [label for label, verdict in by_id.items() if verdict == expected]
+    verdict = by_id.get(selected)
+    if verdict == opposite or (verdict is not None and any(label != selected for label in matches)):
+        status = "불일치"
+    elif verdict == expected and all(label == selected or value == opposite for label, value in by_id.items()):
+        status = "일치"
+    else:
+        status = "판단 불가"
+    return {"선택 답": selected, "요구 판정": expected, "상태": status, "해당 보기": matches}
+
+
+def judge(statements: list[dict], article_units: dict[str, list[Unit]],
+          selected_answer: str = "", answer_target: str = "correct", check_options: bool = False) -> dict:
     """보기(진술) 여러 개를 조문 1~3개의 단위 목록과 한 번에 대조.
 
     statements: [{"id": "①", "text": "..."}]  — id는 ①~⑤·ㄱ~ㄹ·1~5 등 그대로
@@ -562,15 +634,20 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]]) -> dict:
     """
     if not statements:
         return {"error": "보기가 비어 있음"}
-    if not article_units:
-        return {"error": "조 단위가 비어 있음"}
 
     jo_candidates: list[tuple[str, list[Unit]]] = []
     for jo_key, units in article_units.items():
         if units:
             jo_candidates.append((jo_key, units))
+    check_options = check_options or bool(selected_answer)
     if not jo_candidates:
-        return {"error": "조 단위가 비어 있음"}
+        if not check_options:
+            return {"error": "조 단위가 비어 있음"}
+        results = [{"id": stmt["id"], "원문 판정": _option_check(stmt["text"], [])} for stmt in statements]
+        out = {"error": "조 단위가 비어 있음", "보기별": results}
+        if selected_answer:
+            out["최종 답 검증"] = _check_answer(results, selected_answer, answer_target)
+        return out
 
     results: list[dict] = []
     for stmt in statements:
@@ -614,6 +691,8 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]]) -> dict:
                         res["사유"] = "진술의 숫자가 근거 원문과 일치"
                         res["근거"] = {"위치": _location(u), "원문": u[3]}
                         break
+        if check_options:
+            res["원문 판정"] = _option_check(stmt["text"], jo_candidates)
         results.append(res)
 
     summary = {"모순": [], "구절 다름": [], "차이 없음": [], "판단 필요": []}
@@ -623,5 +702,8 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]]) -> dict:
         if res["판정"] == "판단 필요":
             other_law.append(res["id"])
     summary["다른 조문 확인"] = other_law
-    return {"보기별": results, "요약": summary,
+    out = {"보기별": results, "요약": summary,
             "주의": "글자 대조 결과 — 법적 판단은 원문으로 확인. '판단 필요'는 준 조문과 겹침이 낮은 보기(다른 조문일 수 있음)"}
+    if selected_answer:
+        out["최종 답 검증"] = _check_answer(results, selected_answer, answer_target)
+    return out
