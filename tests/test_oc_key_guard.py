@@ -173,6 +173,7 @@ def test_no_oc_key_in_tracked_files():
     _need_git()
     r = _run("--all")
     assert r.returncode == 0, "추적 파일에 법제처 OC 키로 보이는 값이 있음:\n" + r.stderr
+    assert subprocess.run(["git", "grep", "-qI", "-E", r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+"], cwd=ROOT).returncode == 1, "추적 파일에 내부 작업 번호가 있거나 검색에 실패함"
 
 
 BAD = [   # 걸려야 하는 모양
