@@ -29,6 +29,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 from typing import Any, Callable
 
@@ -37,7 +38,9 @@ UPSTAGE_API_DENIED_KEYS = frozenset({"anyOf", "$defs", "allOf", "oneOf", "exampl
 
 # ── MCP 도구 직접 호출 (서버 띄우지 않음) ─────────────────────────────────────────
 import korean_tax_mcp.server as ktm
-import korean_tax_calc_mcp.server as ktcalc
+
+# 계산 도구가 필요한 평가 경로에서만 별도 패키지를 불러온다.
+_CALC_SERVER_MODULE = "korean_tax_calc_mcp.server"
 
 # ── 하네스 버전 ────────────────────────────────────────────────────────────────────
 HARNESS_V3 = os.environ.get("HARNESS_V3", "1") == "1"
@@ -326,6 +329,7 @@ def _get_ktm_tool_names() -> list[str]:
 
 def _get_ktcalc_tool_names() -> list[str]:
     """korean-tax-calc-mcp의 도구 이름 목록 반환."""
+    ktcalc = import_module(_CALC_SERVER_MODULE)
     names = []
     for name, obj in inspect.getmembers(ktcalc):
         if (callable(obj) and not name.startswith('_')
@@ -340,7 +344,6 @@ def _get_ktcalc_tool_names() -> list[str]:
 
 
 KTM_TOOL_NAMES = _get_ktm_tool_names()
-KTcalc_TOOL_NAMES = _get_ktcalc_tool_names()
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
@@ -356,6 +359,7 @@ def _build_tools() -> tuple[list[dict], list[str], dict[str, tuple]]:
     log_msgs: list[str] = []
     name_to_server: dict[str, tuple] = {}
 
+    ktcalc = import_module(_CALC_SERVER_MODULE)
     ktm_tools = asyncio.run(_async_list_tools(ktm))
     ktcalc_tools = asyncio.run(_async_list_tools(ktcalc))
 
@@ -723,7 +727,7 @@ def _is_calc_tool(name: str, name_to_server: dict) -> bool:
     server = entry[0]
     if isinstance(server, str):
         return server == "ktcalc"
-    return server is ktcalc
+    return server is not None and server is sys.modules.get(_CALC_SERVER_MODULE)
 
 
 def resolve_basis_date(question: dict, year: str, cmdline_basis_date: str | None) -> str:
@@ -1177,6 +1181,7 @@ def call_ktcalc(tool_name: str, args: dict, exam_date: str = "", schema: dict | 
     validation_err = validate_args(args, schema, tool_name)
     if validation_err is not None:
         return validation_err
+    ktcalc = import_module(_CALC_SERVER_MODULE)
     try:
         result_text = _sync_call_tool(ktcalc, tool_name, args)
         try:
@@ -2510,7 +2515,7 @@ def run_question(
         if cond == "native":
             built_tools, logs, name_to_server = _build_tools()
         elif cond == "native_direct":
-            built_tools, logs, name_to_server = _build_tools()
+            built_tools, logs, name_to_server = _build_native_direct_tools()
         elif cond == "native2":
             built_tools, logs, name_to_server = _build_tools()
         elif cond == "native_direct2":
@@ -2570,7 +2575,7 @@ def run_question(
                         "parameters": {
                             "type": "object",
                             "properties": {
-                                "tool": {"type": "string", "enum": KTcalc_TOOL_NAMES},
+                                "tool": {"type": "string", "enum": _get_ktcalc_tool_names()},
                                 "args": {"type": "object"},
                             },
                             "required": ["tool", "args"],
