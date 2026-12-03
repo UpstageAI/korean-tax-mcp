@@ -14,6 +14,13 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _memo_test_workspace(request, monkeypatch):
+    if request.node.path.name.startswith("test_tax_memo_"):
+        # 메모 내용 시험에서 사용하는 임시 저장 폴더를 명시적으로 허용한다.
+        monkeypatch.setenv("KTM_WORK_DIR", str(request.getfixturevalue("tmp_path")))
+
+
+@pytest.fixture(autouse=True)
 def _block_net(monkeypatch, tmp_path):
     if os.environ.get("KTM_BLOCK_NET") != "1": return
     from korean_tax_mcp import ntis

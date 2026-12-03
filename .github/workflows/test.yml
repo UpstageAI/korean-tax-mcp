@@ -13,8 +13,8 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
@@ -28,13 +28,45 @@ jobs:
     # 네트워크를 막고(KTM_BLOCK_NET=1 — urlopen이 연결 거부) 같은 스위트를 돈다. 가짜 응답 없이 법제처·국세청에 가는 테스트를 잡는다.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e . pytest
       - name: Test (offline)
         run: python -m pytest -q tests
+        env:
+          KTM_BLOCK_NET: "1"
+
+  test-locked:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.12.23"
+      - name: Install from lockfile
+        run: uv sync --locked --python 3.12 --extra pdf
+      - name: Test (locked)
+        shell: bash
+        run: |
+          uv export --locked --extra pdf --no-emit-project --no-hashes --output-file locked-constraints.txt
+          uv pip install --python .venv/bin/python --constraint locked-constraints.txt pytest
+          .venv/bin/python -m pytest -q tests -k "not live and not real_network"
+        env:
+          KTM_BLOCK_NET: "1"
+
+  test-minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.10"
+      - name: Install declared minimum versions
+        run: python -m pip install -e '.[pdf]' 'mcp==2.3.0' 'uvicorn==0.40' 'pypdf==7.0.1' pytest
+      - name: Test (minimum)
+        run: python -m pytest -q tests -k "not live and not real_network"
         env:
           KTM_BLOCK_NET: "1"

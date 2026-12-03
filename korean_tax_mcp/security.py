@@ -9,19 +9,18 @@ MAX_FILE_BYTES = 32 * 1024 * 1024
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 
-def workspace_path(path, *, allow_local_absolute=False):
+def workspace_path(path):
     if HTTP_MODE.get():
         raise ValueError("HTTP 모드에서는 서버 파일 경로를 사용할 수 없습니다")
     configured = os.environ.get("KTM_WORK_DIR")
-    requested = Path(path)
-    if allow_local_absolute and not configured and requested.is_absolute():
-        return requested.resolve()
-    root = Path(configured or ".").expanduser().resolve()
-    if not configured and root.parent == root:
-        root = (Path.home() / "korean-tax-mcp").resolve()
-    resolved = (root / requested.expanduser()).resolve()
+    root = (
+        Path(configured).expanduser().resolve()
+        if configured
+        else Path.home().resolve() / "korean-tax-mcp"
+    )
+    resolved = (root / Path(path).expanduser()).resolve()
     if not resolved.is_relative_to(root):
-        raise ValueError("허용 작업 폴더 밖의 경로입니다")
+        raise ValueError("허용 작업 폴더 밖의 경로에는 저장할 수 없습니다.")
     return resolved
 
 
