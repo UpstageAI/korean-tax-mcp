@@ -41,6 +41,28 @@ ARTICLES = {
 }
 
 
+# 국세기본법 제81조의15제2항의 통지 유형별 원문.
+# tests/fixtures/preassessment_law_articles.json의 시행본과 대조한다.
+PREASSESSMENT_NOTICE_ITEMS = {
+    "과세예고 통지": ("2", "2. 제1항 각 호에 따른 과세예고통지"),
+    "세무조사 결과 서면통지": ("1", "1. 제81조의12에 따른 세무조사 결과에 대한 서면통지"),
+}
+
+
+def _preassessment_notice_basis(disposition: Disposition) -> dict:
+    basis = {
+        "조문": "국세기본법 제81조의15제2항",
+        "원문 발췌": "원문 확인 필요",
+        "링크": "https://www.law.go.kr/법령/국세기본법/제81조의15",
+    }
+    item = PREASSESSMENT_NOTICE_ITEMS.get(disposition)
+    if item and all(item):
+        number, quote = item
+        basis["조문"] += f"제{number}호"
+        basis["원문 발췌"] = quote
+    return basis
+
+
 def _basis(*keys: str) -> list[dict]:
     result = []
     for key in keys:
@@ -162,6 +184,7 @@ def appeal_path(
             ([] if received else ["통지 수령일"]) +
             (["제81조의15제3항 및 시행령상 적용 제외 여부"] if preassessment_excluded is None else []),
             "적용 제외" if preassessment_excluded else None)
+        routes[-1]["근거"].append(_preassessment_notice_basis(disposition))
         result["우편 제출"] = _basis("81조의15⑥", "61③", "5조의2①")
         return result
 

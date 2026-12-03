@@ -1,8 +1,10 @@
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
+from korean_tax_mcp import tax_appeal
 from korean_tax_mcp.server import mcp
 
 
@@ -147,3 +149,49 @@ def test_supported_period_keeps_appeal_routes(date_inputs, expected_routes):
         (route["경로"], route["상태"], route["마지막 날"])
         for route in result["경로"]
     ] == expected_routes
+
+
+def test_preassessment_notice_cites_verified_item():
+    article = json.loads(
+        (Path(__file__).parent / "fixtures" / "preassessment_law_articles.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    unit = article["조문단위"]
+    paragraph, = (row for row in unit["항"] if row["항번호"] == "②")
+    for disposition, notice_text in (
+        ("과세예고 통지", "제1항 각 호에 따른 과세예고통지"),
+        ("세무조사 결과 서면통지", "제81조의12에 따른 세무조사 결과에 대한 서면통지"),
+    ):
+        item, = (row for row in paragraph["호"] if row["호내용"].partition(". ")[2] == notice_text)
+        number = item["호번호"].rstrip(".")
+        result = _call(disposition)
+        assert result["법령 시행본"].replace("-", "") == article["시행일자"]
+        article_no = f'제{unit["조문번호"]}조의{unit["조문가지번호"]}'
+        assert _route(result, "과세전적부심사")["근거"][1] == {
+            "조문": f'{article["법령명"]} {article_no}제2항제{number}호',
+            "원문 발췌": item["호내용"],
+            "링크": f'https://www.law.go.kr/법령/{article["법령명"]}/{article_no}',
+        }
+
+
+def test_preassessment_notice_omits_item_without_source(monkeypatch):
+    monkeypatch.setitem(tax_appeal.PREASSESSMENT_NOTICE_ITEMS, "과세예고 통지", ("2", ""))
+    basis = _route(_call("과세예고 통지"), "과세전적부심사")["근거"][1]
+    assert basis["조문"] == "국세기본법 제81조의15제2항"
+    assert basis["원문 발췌"] == "원문 확인 필요"
+
+
+def test_preassessment_notice_item_keeps_deadline_and_period_basis():
+    for disposition in ("과세예고 통지", "세무조사 결과 서면통지"):
+        result = _call(disposition, received_on="2026-11-01", as_of="2026-12-01",
+                       preassessment_excluded=False)
+        route = _route(result, "과세전적부심사")
+        assert route["기산사실일"] == "2026-11-01"
+        assert route["마지막 날"] == "2026-12-01"
+        assert route["상태"] == "기한 내"
+        assert route["근거"][0] == {
+            "조문": "국세기본법 제81조의15②",
+            "원문 발췌": "통지를 받은 날부터 30일 이내에",
+            "링크": "https://www.law.go.kr/법령/국세기본법/제81조의15",
+        }
