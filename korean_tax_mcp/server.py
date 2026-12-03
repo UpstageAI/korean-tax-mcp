@@ -15,6 +15,7 @@ import ssl
 import time
 import urllib.request
 
+from datetime import date
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -22,6 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, residency, solar, timeline, tribunal
+from . import correction_claim as _correction_claim
 from . import timing_rules as _timing_rules_data
 from . import transfer_pricing as _transfer_pricing
 from . import oecd_tpg as _oecd_tpg
@@ -2309,6 +2311,37 @@ def dividend_income_guide(
     """
     from . import dividend_income as _dividend_income
     return _dividend_income.guide(date, dividend_type, facts, accrual_date)
+
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def correction_claim_deadline(
+    tax: Annotated[str, Field(description="세목 이름. 예를 들어 부가가치세, 종합소득세, 법인세")],
+    filing_deadline: Annotated[date, Field(description="해당 세목의 법정신고기한 YYYY-MM-DD. 신고기한 특례가 반영된 실제 기한")],
+    filing: Annotated[_correction_claim.Filing, Field(description="과세표준신고서 제출 여부와 시기")],
+    reason: Annotated[_correction_claim.Reason, Field(description="제45조의2 또는 시행령 제25조의2에 대응하는 사유 유형")],
+    known_on: Annotated[date | None, Field(description="후발적 사유가 발생한 것을 안 날. 증액분은 처분 통지 수령일 또는 통지 없이 처분을 안 날")] = None,
+    as_of: Annotated[date | None, Field(description="청구 가능 기간을 대조할 기준일 YYYY-MM-DD. 생략하면 한국 날짜 기준 오늘")] = None,
+    event_on: Annotated[date | None, Field(description="후발적 사유 자체의 발생일 YYYY-MM-DD. 불복이면 결정 확정일, 연동이면 결정·경정일")] = None,
+    tax_determined: Annotated[bool | None, Field(description="국세 과세표준 및 세액의 결정을 받았는지 여부. 기한 내 신고가 아닌 후발적 청구에 사용")] = None,
+    increased_assessment: Annotated[bool | None, Field(description="통상 청구의 대상이 결정·경정으로 증가한 과세표준 및 세액인지 여부")] = None,
+    additional_holidays: Annotated[list[date] | None, Field(description="말일 주변에서 확인한 음력·대체·선거·임시 공휴일 목록. 확인한 해당일이 없으면 빈 목록")] = None,
+    jurisdiction: Annotated[Literal["국세", "지방세"], Field(description="세금의 관할. 지방세를 고르면 관련 조문만 안내")] = "국세",
+) -> dict:
+    """Classify a Korean national tax correction claim and calculate its filing deadline.
+
+    언제 쓰는가 — 신고의 과다·과소 또는 후발적 사유에 따른 경정청구의 근거 조문과 마감일이 필요할 때.
+    국세기본법 제45조의2제1항·제2항, 시행령 제25조의2 및 해당 연장 부칙을 대조한다.
+    원문은 대조 기준일의 시행본이고, 과거 기한은 적용례에 따라 계산한다.
+    마감일과 경과 여부는 입력 사실 및 확인한 공휴일을 전제로 한다. 원천징수·연말정산 및 종합부동산세
+    부과·고지의 준용 기산점은 제5항·제6항을 따로 확인한다. 지방세는 지방세기본법 제50조를 안내한다.
+    """
+    return _correction_claim.assess(
+        tax, filing_deadline, filing, reason, known_on, as_of=as_of, event_on=event_on,
+        tax_determined=tax_determined, increased_assessment=increased_assessment,
+        additional_holidays=additional_holidays, jurisdiction=jurisdiction,
+    )
 
 
 def main():
