@@ -186,7 +186,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `get_tax_ruling` | full text of a document |
 | | `search_tribunal_decisions` | Tax Tribunal decisions (special administrative appeal decisions) search — national and local tax, also by case number ('2023서9158') |
 | | `get_tribunal_decision` | full text of one Tax Tribunal decision |
-| | `tax_appeal_path` | national tax appeal routes, filing deadlines, and litigation prerequisites |
+| | `tax_appeal_path` | national tax appeal routes and litigation prerequisites, plus local tax objection filing authorities and deadlines |
 | | `rulings_by_article` | rulings citing a given article |
 | | `basic_rules` | NTS basic rules |
 | | `execution_standards` | execution standards: item, page, link |
