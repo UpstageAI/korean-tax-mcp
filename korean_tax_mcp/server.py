@@ -36,6 +36,7 @@ from . import employment_requirements as _employment_requirements
 from . import one_house_exemption as _one_house
 from . import tax_crime as _tax_crime
 from . import permanent_establishment as _pe
+from . import tax_audit_procedure as _tax_audit_proc
 from . import tax_crime_procedure as _tax_crime_proc
 from . import nominee_trust as _nominee_trust
 from . import vat_exempt_zero_rate as _vat_ezr
@@ -1412,6 +1413,24 @@ def tax_crime_procedure_guide(
                                  filed_return, registered, in_progress, flight_or_destroy_risk, prison_likely, cannot_pay, unreachable,
                                  investigation_end_date, committee_resolution_date, notice_date, notice_served_date, paid_date, accused_date,
                                  offense_paragraph=offense_paragraph)
+
+
+@mcp.tool(annotations=RO)
+def tax_audit_procedure_check(
+    issues: Annotated[list[_tax_audit_proc.Issue], Field(min_length=1, description="판정할 쟁점 하나 이상")],
+    facts: Annotated[_tax_audit_proc.AuditFacts, Field(description="확인된 사실만 입력. 모르는 사실은 생략")],
+    as_of: Annotated[date, Field(description="절차 판정 기준일 YYYY-MM-DD")],
+    lang: LangT = "ko",
+) -> dict:
+    """Check Korean tax audit procedure against the National Tax Basic Act as of a given date.
+
+    언제: 중복조사 금지, 사전통지 기한·생략, 연기신청, 조사기간·연장, 범위확대, 결과 서면통지 기한을 확인할 때.
+    사전통지 2024-01-01부터, 나머지 쟁점 2026-07-01부터 2026-12-03까지 확인한 원문으로 판정한다.
+    날짜는 YYYY-MM-DD, 금액은 원 단위. 판정·사유·추가 필요 사실·시행 여부·원문 링크를 쟁점별로 반환한다.
+    읽기 전용, 외부 호출 없음.
+    """
+    result = _tax_audit_proc.check(issues, facts, as_of)
+    return i18n.english(result, translate=False) if lang == "en" else result
 
 
 @mcp.tool(annotations=RO)

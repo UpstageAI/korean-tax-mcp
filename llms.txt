@@ -23,6 +23,7 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 | Which tax year / VAT period does a dated fact fall into? | `timing_rules` |
 | Taxpayer wins vs losses on one issue | `compare_outcomes`; your own facts against rulings: `compare_with_case` |
 | Tax Tribunal decisions, incl. local taxes | `search_tribunal_decisions`, `get_tribunal_decision` |
+| What are the national tax appeal routes, filing deadlines, and prerequisites for litigation? | `tax_appeal_path` |
 | Is this person a Korean tax resident? Treaty tie-breaker? | `residency_check` (rules, no key), `residency_report` (written review) |
 | Does a foreign company / nonresident have a permanent establishment (PE) in Korea under domestic law? | `permanent_establishment_guide` (then `tax_treaty` for the treaty PE article) |
 | What does the Korea–X tax treaty say? | `tax_treaty` |
@@ -35,6 +36,8 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 | Requirements that change by tax year (R&D credit, employment credit, SME incentives, family business succession, one-house CGT exemption, VAT exemption/zero rate) | `rnd_credit_requirements_guide`, `employment_credit_requirements_guide`, `sme_tax_incentives_guide`, `family_business_succession_guide`, `one_house_exemption_guide`, `vat_exempt_zero_rate_guide` |
 | Income type rules (wage incl. flat rate for foreign employees, interest, dividend, business, pension, other, retirement income) | `wage_income_guide`, `interest_income_guide`, `dividend_income_guide`, `business_income_guide`, `pension_income_guide`, `other_income_guide`, `retirement_income_guide` |
 | Tax crime provisions and investigation procedure | `tax_crime_guide`, `tax_crime_procedure_guide`; nominee-held property: `nominee_trust_guide` |
+| Do the repeat-audit, notice, postponement, duration, scope or results-notice rules apply? | `tax_audit_procedure_check` |
+| What is the filing deadline for an ordinary or subsequent-ground national tax correction claim? | `correction_claim_deadline` |
 | Do cited document numbers and articles exist? Does a statement match the text? | `verify_citations`, `verify_statement`, `judge_options` |
 | Write a tax memo, opinion, review note or report as a finished Word (.docx) file (English or Korean) with a fixed order of reasoning and real footnotes — keywords: memo, Word, docx, report, 메모, 보고서. Do not write your own docx script | `tax_memo_guide` (logic line, schema, example) → evidence tools here + calculators in korean-tax-calc-mcp → `build_tax_memo` (validates, writes .docx). If an Excel file goes with the memo, build the workings workbook yourself (amounts from the calculators), save it and check the amount cells with `verify_workbook` before writing the memo (`export_workbook` only when a statutory form is needed as Excel; both in korean-tax-calc-mcp) and record the result in the structure's `workings_check` — the memo check warns when it is missing |
 | NTS 2025 casebook of interpretations | `casebook_search` |
