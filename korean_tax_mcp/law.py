@@ -276,6 +276,8 @@ def name_notes(law, as_of=""):
 
 
 _IMG = re.compile(r"<img\b[^>]*?src=\"([^\"]+)\"[^>]*>", re.I)
+_DRF_PARAGRAPH_MARK = re.compile(r"^(\s*)<(1[6-9]|20)>(?=[ \t])")
+_ARTICLE_CHANGE_NOTE = re.compile(r"[ \t]*<(?:개정|신설)[ \t]+[\d., \t]+>(?=[ \t]*$)", re.M)
 
 
 def _strip_img(body):
@@ -301,13 +303,20 @@ def _texts(o):
         for v in o: yield from _texts(v)
 
 
+def _restore_paragraph_mark(line):
+    # DRF encodes ⑯ through ⑳ as <16> through <20> in paragraph text.
+    return _DRF_PARAGRAPH_MARK.sub(
+        lambda match: match[1] + hang_circled(int(match[2])), line
+    )
+
+
 def article(law, article_no, as_of=""):
     norm, _ = normalize_article(article_no)
     row = version_row(law, as_of)
     if not row: return {"error": f"'{law}'를 찾지 못했거나 {as_of or '오늘'} 이전 시행본이 없음 — 정식 법령명 확인"}
     mst, ef = row["법령일련번호"], row["시행일자"]
     d = _jo(mst, ef, jo6(norm))
-    lines = [t.strip() for t in _texts(d.get("법령", d)) if t.strip()]
+    lines = [_restore_paragraph_mark(t.strip()) for t in _texts(d.get("법령", d)) if t.strip()]
     # DRF 응답 구조상 "항"→"호" 순회가 "조문내용"보다 먼저 yield될 수 있으므로
     # 조 제목 라인(제N조(...) 형태)과 편·장·절·관 제목을 명시적으로 분리한다.
     HEAD_RE = re.compile(r'^제\d+조(?:의\d+)?\s*\(')
@@ -1893,7 +1902,9 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                 clipped = True
                 _apply_long_article_logic(a, body, 4000, prefix=prefix)
                 a["반환 범위"] = "일치 없음 — " + a["반환 범위"]
-    elif not paragraph and len(body) > 4000:
+    # Editorial dates travel with the text but should not displace a paragraph
+    # when the complete legislative text fits within the default budget.
+    elif not paragraph and len(_ARTICLE_CHANGE_NOTE.sub("", body)) > 4000:
         clipped = True
         _apply_long_article_logic(a, body, 4000)
     else:
