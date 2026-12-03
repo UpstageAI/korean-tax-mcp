@@ -442,7 +442,10 @@ def _law_payload(law, ef):
 
 def _units(law, ef):
     """전문의 조문단위 목록(전문=장·절 머리 포함). 시행본이 없으면 []."""
-    p = _law_payload(law, ef)
+    return _payload_units(_law_payload(law, ef))
+
+
+def _payload_units(p):
     return [u for u in _list(p.get("조문", {}).get("조문단위")) if isinstance(u, dict)] if p else []
 
 
@@ -472,8 +475,12 @@ def _raw_units(law, ef):
 @_ttl_cache(maxsize=32)
 def _full_units(law, ef):
     """법령 전체 → [(조, 항, 호, 단위 원문)] 문서 순서. 50조 제한 없음 (Claude 10-12). 전문은 _law_payload에서."""
+    return _structured_units(_units(law, ef))
+
+
+def _structured_units(units):
     out = []
-    for u in _units(law, ef):
+    for u in units:
         if u.get("조문여부") != "조문": continue
         jo = _jo_str(u.get("조문번호", "0"), u.get("조문가지번호") or "00")
         for t in _texts({"조문내용": u.get("조문내용")}): out.append((jo, "", "", t))
@@ -489,6 +496,51 @@ def _full_units(law, ef):
                     if isinstance(mk, dict):
                         for t in _texts({"목내용": mk.get("목내용")}): out.append((jo, hn, hon, t))
     return out
+
+
+def evidence_version(law, as_of):
+    """선택한 시행본의 원문과 출처를 같은 MST 및 시행일에 고정한다."""
+    row = version_row(law, as_of)
+    if not row:
+        return None
+    mst, ef = row.get("법령일련번호"), row.get("시행일자")
+    if not re.fullmatch(r"[0-9]+", str(mst)) or not ef:
+        return None
+    name = row.get("법령명한글") or law
+    payload = _eflaw(mst, ef)
+    metadata = payload.get("기본정보") or {}
+    if (metadata.get("시행일자", ef) != ef
+            or _name_key(metadata.get("법령명_한글", name)) != _name_key(name)):
+        return None
+    source = {
+        "법령": name, "시행본": str(mst), "적용 시행일": ef,
+        "출처": f"https://www.law.go.kr/lsInfoP.do?efYd={ef}&lsiSeq={mst}",
+    }
+    return source, _structured_units(_payload_units(payload))
+
+
+def evidence_excerpt(units, article):
+    """구조화 원문에서 지정한 조·항·호와 상위 문맥을 문서 순서대로 가져온다."""
+    norm, hang = normalize_article(article)
+    scope = article_scope(article)
+    paragraph = int(hang[1:-1]) if hang and hang.endswith("항") else None
+    item = _ho_tuple(scope.rsplit("항", 1)[-1]) if "호" in scope else None
+    rows = [(h, ho, text) for jo, h, ho, text in units if jo == norm and text.strip()]
+    if any(_is_deleted_article(text, norm) for h, ho, text in rows if not h and not ho):
+        return ""
+    if paragraph is None and item is None:
+        return "\n".join(text for _, _, text in rows)
+
+    def paragraph_number(mark):
+        return hang_num(mark) or (int(mark[1:-1]) if re.fullmatch(r"제[0-9]+항", mark) else None)
+
+    parents = {h for h, ho, _ in rows
+               if (paragraph is None or paragraph_number(h) == paragraph)
+               and (item is None or _ho_tuple(ho) == item)}
+    if len(parents) != 1:
+        return ""
+    return "\n".join(text for h, ho, text in rows
+                     if (not h and not ho) or (h in parents and (not ho or item is None or _ho_tuple(ho) == item)))
 
 
 _DEF_RE = re.compile(r"(?:법|영)\s*(제\d+조(?:의\d+)?)((?:제\d+항)?)(?:제\d+호(?:의\d+)?)?(?:[가-하]목)?[^\"\u201c]{0,40}?에서\s*[\"\u201c]([^\"\u201d]{2,40})[\"\u201d]\s*(?:이)?란")

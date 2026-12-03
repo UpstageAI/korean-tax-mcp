@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, residency, solar, timeline, tribunal
 from . import tax_appeal
@@ -52,6 +52,7 @@ mcp = MCPServer(
                  "특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, "
                  "해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. "
                  "귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. "
+                 "여러 보기의 판단이 필요한 질문은 judge_options 원문 모드로 보기별 근거를 받은 뒤, 답변 직전에 응답 끝 확인 목록을 따르세요. "
                  "계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. "
                  "도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. "
                  "세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. "
@@ -139,6 +140,8 @@ def bilingual(fn):
         tok = LANG.set(lang)
         try: r = fn(*a, **k)
         finally: LANG.reset(tok)
+        if fn.__name__ == "judge_options" and k.get("mode") == "evidence":
+            return r  # 조문 인용을 번역하거나 바꾸지 않는다.
         r = _memo_next(fn.__name__, r, lang)
         return i18n.english(r) if lang == "en" else r
     wrapper.__signature__ = sig.replace(parameters=params)
@@ -1777,21 +1780,80 @@ def _split_options(text):
     return out
 
 
+class OptionReference(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    law_name: str = Field(min_length=1)
+    article: str = Field(pattern=r"^제[0-9]+조(?:의[0-9]+)?(?:\s*제[0-9]+항)?(?:\s*제[0-9]+호(?:의[0-9]+)?)?$")
+
+
+def _option_evidence(stmts, references, as_of):
+    versions = {}
+    excerpts = {}
+    rows = []
+    for stmt in stmts:
+        evidence = []
+        missing = []
+        remaining = 12000
+        refs = references.get(stmt["id"], [])
+        for ref in refs:
+            name, article = ref.law_name, ref.article
+            key = law._name_key(name)
+            if key not in versions:
+                try:
+                    versions[key] = law.evidence_version(name, as_of)
+                except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError):
+                    versions[key] = None
+            version = versions[key]
+            if version:
+                source, units = version
+                if (key, article) not in excerpts:
+                    excerpts[key, article] = law.evidence_excerpt(units, article)
+                excerpt = excerpts[key, article]
+                if excerpt and len(excerpt) <= remaining:
+                    evidence.append({**source, "위치": article, "원문": excerpt})
+                    remaining -= len(excerpt)
+                    continue
+            missing.append(ref.model_dump())
+        rows.append({
+            **stmt, "판정": None,
+            "상태": "원문 미확인" if missing or not refs else "원문 확인",
+            "근거": evidence, "미확인 참조": missing,
+        })
+    return {
+        "mode": "evidence",
+        "기준일": as_of,
+        "보기별": rows,
+        "final_checklist": [
+            "질문 방향: ‘옳은 것’과 ‘틀린 것’ 중 무엇을 묻는지 확인한다.",
+            "조합·개수: 방향에 맞는 보기 ID를 모아 선택지의 조합 또는 개수와 대조한다.",
+            "설명과 답 일치: 보기별 설명에서 도출한 결론과 최종 선택이 같은지 확인한다.",
+            "근거 미확인 처리: ‘원문 미확인’ 보기는 근거를 다시 찾고, 확인 전에는 답을 단정하지 않는다.",
+        ],
+    }
+
+
 @mcp.tool(annotations=RO)
 @bilingual
 def judge_options(
     statements: Annotated[list[str] | list[dict] | str, Field(description="보기·진술 문장들. 문자열 리스트(id는 보기 번호 순서(원문자 1~5번)), {'id','text'} 리스트(id 그대로), 또는 1~5번·ㄱ~ㄹ 번호가 든 문장 하나(자동 분리)")],
-    law_name: Annotated[str, Field(description=LAW)],
-    articles: Annotated[list[str], Field(description="대조할 조문 1~5개. '제112조'·'제28조의2' 형식")],
-    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
-    also_decree: Annotated[bool, Field(description="True면 각 조의 law.links 하위 위임 조문 중 원문인용이 확인된 것(최대 3개)도 후보 조에 추가")] = False,
-    check_options: Annotated[bool, Field(description="True면 보기별 원문 문장과 맞음·틀림·판단 불가를 추가")] = False,
-    selected_answer: Annotated[str, Field(description="모델이 고른 단일 보기의 id. 생략하면 최종 답 검증 없이 보기만 대조")] = "",
-    answer_target: Annotated[Literal["correct", "incorrect"], Field(description="옳은 보기 선택은 correct, 틀린 보기 선택은 incorrect")] = "correct",
+    law_name: Annotated[str, Field(description=LAW)] = "",
+    articles: Annotated[list[str] | None, Field(description="자동 대조에 필요한 조문 1~5개. 원문 모드에서는 references 사용")] = None,
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 원문 모드 필수, 자동 대조는 생략하면 오늘")] = "",
+    also_decree: Annotated[bool | None, Field(description="True면 각 조의 law.links 하위 위임 조문 중 원문인용이 확인된 것(최대 3개)도 후보 조에 추가")] = None,
+    check_options: Annotated[bool | None, Field(description="True면 보기별 원문 문장과 맞음·틀림·판단 불가를 추가")] = None,
+    selected_answer: Annotated[str | None, Field(description="모델이 고른 단일 보기의 id. 생략하면 최종 답 검증 없이 보기만 대조")] = None,
+    answer_target: Annotated[Literal["correct", "incorrect"] | None, Field(description="옳은 보기 선택은 correct(기본), 틀린 보기 선택은 incorrect")] = None,
+    *,
+    mode: Annotated[Literal["auto", "evidence"], Field(description="evidence는 보기별 시행본 원문과 최종 답 확인 목록을 제공하는 원문 모드")] = "auto",
+    references: Annotated[dict[str, list[OptionReference]] | None, Field(description="원문 모드의 보기 ID별 참조 목록. 각 참조는 law_name과 article(조, 선택적으로 항·호). 조문을 모르면 먼저 find_article로 찾으세요")] = None,
 ) -> dict:
     """Check several answer options or claims against 1 to 5 articles at once. 보기·주장 여러 개를 조문 1~5개와 한 번에 글자 대조해 보기마다 가장 맞는 조와 판정을 표로 돌려준다.
 
     언제: 여러 보기(객관식 보기·고객 진술·주장 문장)를 특정 조문(1~5개)과 한 번에 대조할 때. 보기마다 verify_statement를 따로 부르지 않고 한 번 호출로 처리.
+    원문 모드(mode="evidence"): as_of 및 보기 ID별 references를 입력한다. 각 참조는 {"law_name": 법령명, "article": 조·항·호} 형식.
+    참조가 없거나 조회·범위 제한으로 원문을 확인하지 못한 보기는 '원문 미확인'으로 표시한다. 판정은 비워 두며 모델은 인용과 단서를 읽고 final_checklist를 답변에 적용한다.
+    원문 모드에서는 law_name, articles, also_decree, check_options, selected_answer, answer_target 대신 references를 사용한다.
     입력: statements(문자열 리스트 → id 보기 번호 순서(원문자 1~5번), 5개 초과 시 1,2,3… / {'id','text'} 리스트 → id 그대로),
            law_name(정식 법령명), articles('제112조' 등 1~5개), as_of(기준일, 생략 시 오늘), also_decree(기본 False — True면 각 조의 하위 위임 조문 중 law.links에서 원문인용이 확인된 것 최대 3개도 후보 조에 추가).
     처리: law.version → law._full_units로 각 조 단위 수집 → claims.judge(보기마다 모든 후보 조에 compare 실행, 겹침 최대 조 채택, 동률이면 신호 있는 쪽).
@@ -1807,7 +1869,15 @@ def judge_options(
     if not statements: return {"error": "statements 필요"}
     if isinstance(statements, str):                       # ①②③④⑤ / ㄱ.ㄴ.ㄷ.ㄹ. / 1. 2. 로 이어 붙인 문장 하나 → 분리 (보기를 통째로 넘긴 경우)
         statements = _split_options(statements)
-    if not articles or len(articles) > 5: return {"error": "articles는 1~5개"}
+    if mode == "evidence":
+        if as_of is None or not str(as_of).strip():
+            return {"error": "원문 모드에는 as_of(기준일)가 필요합니다"}
+        if law_name or any(arg is not None for arg in (articles, also_decree, check_options, selected_answer, answer_target)):
+            return {"error": "원문 모드에는 references를 사용하고 자동 대조 인자는 생략하세요"}
+    elif not law_name or not articles or len(articles) > 5:
+        return {"error": "자동 대조에는 law_name과 articles 1~5개가 필요합니다"}
+    elif references is not None:
+        return {"error": "references는 원문 모드에서 사용하세요"}
     try: ef = law.as_of_or_today(as_of)
     except ValueError as e: return {"error": _mask_oc(str(e))}
 
@@ -1820,15 +1890,37 @@ def judge_options(
     for i, item in enumerate(statements):
         text = (item["text"] if isinstance(item, dict) else item).strip()
         label = item.get("id") if isinstance(item, dict) else None
+        if mode == "evidence" and label is not None and (
+            not isinstance(label, str) or not label or label.strip() != label
+        ):
+            return {"error": f"statements 항목 {i}: 공백으로 시작하거나 끝나지 않는 보기 id를 입력하세요"}
         match = re.match(r"^([①-⑤]|[ㄱㄴㄷㄹㅁ]\.|[1-5]\.)\s*(.*)$", text, re.S)
         if match:
             label = label or match[1].rstrip(".")
             text = match[2].strip()
         if not text or re.fullmatch(r"[ㄱㄴㄷㄹㅁ]", text):
             return {"error": f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요"}
+        if mode == "evidence" and (
+            not re.search(r"[^\W\d_]", text) or re.fullmatch(r"[ㄱ-ㅎ\W\d_]+", text)
+        ):
+            return {"error": f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요"}
         stmts.append({"id": str(label or ids[i]), "text": text})
 
-    selected_answer = selected_answer.strip()
+    if mode == "evidence":
+        option_ids = {stmt["id"] for stmt in stmts}
+        if not stmts or len(option_ids) != len(stmts):
+            return {"error": "원문 모드에는 서로 다른 보기 id가 필요합니다"}
+        if references is None or references.keys() - option_ids:
+            return {"error": "references에 등록된 보기 id만 사용하세요"}
+        try:
+            refs = {key: [OptionReference.model_validate(ref) for ref in values]
+                    for key, values in references.items()}
+        except ValueError:
+            return {"error": "references의 각 참조에 law_name과 조·항·호 형식의 article을 입력하세요"}
+        return _option_evidence(stmts, refs, ef)
+
+    selected_answer = (selected_answer or "").strip()
+    answer_target = answer_target or "correct"
     if selected_answer and len({stmt["id"] for stmt in stmts}) != len(stmts):
         return {"error": "최종 답 검증에는 서로 다른 보기 id가 필요합니다"}
 
@@ -1874,7 +1966,7 @@ def judge_options(
                     if filtered:
                         units_map.setdefault(f"{loi} {jo}", filtered)
 
-        r = claims.judge(stmts, units_map, selected_answer, answer_target, check_options)
+        r = claims.judge(stmts, units_map, selected_answer, answer_target, bool(check_options))
         if not units_map:
             r["error"] = f"대조할 조 단위가 없음 — {ef} 시행본에서 찾지 못한 조: {missing}"
             if not (check_options or selected_answer):
