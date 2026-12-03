@@ -1,0 +1,67 @@
+import asyncio
+import json
+
+from korean_tax_mcp.server import mcp
+
+
+def _call(disposition="고지", **kwargs):
+    args = {"disposition": disposition, "as_of": "2026-12-03", **kwargs}
+    output = asyncio.run(mcp.call_tool("tax_appeal_path", args))
+    return json.loads(output.content[0].text)
+
+
+def _route(result, name):
+    return next(row for row in result["경로"] if row["경로"] == name)
+
+
+def test_tribunal_deadline_after_notice():
+    result = _call(received_on="2026-10-05")
+    route = _route(result, "심판청구")
+    assert route["마지막 날"] == "2027-01-04"
+    assert route["상태"] == "기한 내"
+    assert any(basis["조문"] == "국세기본법 제68조①" for basis in route["근거"])
+
+
+def test_deadlines_after_objection_decision():
+    result = _call("경정청구 거부", received_on="2026-10-05",
+                   stage="이의신청 결정 받음", decision_received_on="2026-11-02")
+    assert [row["경로"] for row in result["경로"]] == ["심사청구", "심판청구", "행정소송"]
+    for name in ("심사청구", "심판청구"):
+        assert _route(result, name)["마지막 날"] == "2027-02-01"
+
+
+def test_preassessment_deadline_and_consecutive_holidays():
+    result = _call("과세예고 통지", received_on="2026-11-25", preassessment_excluded=False,
+                   extra_holidays=["2026-12-28"])
+    route = _route(result, "과세전적부심사")
+    assert route["마지막 날"] == "2026-12-29"
+    assert route["상태"] == "기한 내"
+
+
+def test_deadline_expired():
+    result = _call(received_on="2026-10-05", as_of="2027-01-05", nts_commissioner_case=False)
+    for name in ("이의신청", "심사청구", "심판청구"):
+        assert _route(result, name)["상태"] == "기한 지남"
+
+
+def test_missing_notice_date():
+    route = _route(_call(), "심사청구")
+    assert route["상태"] == "판단 불가"
+    assert route["마지막 날"] is None
+    assert route["필요 사실"]
+
+
+def test_litigation_exhaustion_and_deadline():
+    before = _route(_call(received_on="2026-10-05"), "행정소송")
+    assert before["상태"] == "전치 필요"
+    assert before["마지막 날"] is None
+    result = _call(stage="심판청구 결정 받음", decision_received_on="2026-12-01")
+    assert len(result["경로"]) == 1
+    assert _route(result, "행정소송")["마지막 날"] == "2027-03-02"
+
+
+def test_registered_immediately_after_tribunal():
+    tools = asyncio.run(mcp.list_tools())
+    names = [tool.name for tool in tools]
+    assert names.index("tax_appeal_path") == names.index("get_tribunal_decision") + 1
+    assert tools[names.index("tax_appeal_path")].annotations.read_only_hint
