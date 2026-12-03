@@ -295,7 +295,7 @@ def get_tribunal_decision(
 @mcp.tool(annotations=RO)
 @bilingual
 def tax_appeal_path(
-    disposition: Annotated[tax_appeal.Disposition, Field(description="불복 대상인 국세 처분 또는 사전 통지의 종류")],
+    disposition: Annotated[tax_appeal.Disposition, Field(description="불복 대상 처분 또는 사전 통지의 종류. 지방세 이의신청은 고지·경정청구 거부 처분에 사용")],
     as_of: Annotated[str, Field(description="판정 기준일 YYYY-MM-DD")],
     received_on: Annotated[str | None, Field(description="처분 통지 수령일, 통지를 받지 않은 처분은 안 날 YYYY-MM-DD")] = None,
     stage: Annotated[tax_appeal.Stage, Field(description="같은 처분에 대해 마지막으로 거친 절차와 결정 상태")] = "없음",
@@ -304,13 +304,27 @@ def tax_appeal_path(
     preassessment_excluded: Annotated[bool | None, Field(description="제81조의15제3항 또는 시행령상 과세전적부심사 제외 여부")] = None,
     extra_holidays: Annotated[list[str] | None, Field(description="말일에 영향을 주는 음력·대체·임시공휴일 및 선거일 YYYY-MM-DD 목록")] = None,
     special_case: Annotated[bool, Field(description="기한 연장, 국제거래 기간 특례, 부적법 결정 등 개별 검토가 필요한 경우")] = False,
+    tax_system: Annotated[Literal["국세", "지방세"], Field(description="취득세·재산세 등 지방세 이의신청은 지방세 선택")] = "국세",
+    local_jurisdiction: Annotated[str | None, Field(description="제90조상 접수 권한을 가진 지자체의 정식 명칭. 시·군은 성남시 또는 경기도 성남시처럼 입력하고, 구는 서울특별시 강남구처럼 상위 시를 포함. 고지서 발급 기관과 구별")] = None,
+    local_tax_scope: Annotated[tax_appeal.LocalTaxScope | None, Field(description="제90조 예외를 반영한 세목 구분. 모르면 생략")] = None,
+    local_tax_item: Annotated[str | None, Field(description="고지서에 적힌 지방세 세목. 예: 취득세")] = None,
 ) -> dict:
-    """Guide national tax appeals and filing deadlines under the Framework Act on National Taxes.
+    """Guide national tax appeals and local tax objections, including filing authorities and deadlines.
 
     언제: 국세 고지·경정청구 거부·과세예고 통지를 받은 뒤 불복 경로, 청구기한과 행정소송 전치를 확인할 때.
     2026-10-02 시행본의 통상 절차를 적용하며 날짜와 예외 여부를 확인합니다. 네트워크 호출 없음.
     기준일·처분 수령일·결정 수령일 중 지원 시작일보다 이른 날짜가 있으면 ‘지원 시기 밖’ 상태와 확인할 조문·부칙을 안내합니다.
+    취득세·재산세 등 지방세 처분에 대한 최초 이의신청은 tax_system=지방세로 접수처와 마지막 날을 확인합니다.
+    예: 서울 취득세는 local_jurisdiction=서울특별시, local_tax_item=취득세를 사용합니다.
+    지방세의 마지막 날을 확정할 때는 변동 공휴일을 확인하여 extra_holidays에 입력합니다. 해당일이 없으면 빈 목록을 전달합니다.
     """
+    if tax_system == "지방세":
+        return tax_appeal.local_objection(
+            as_of, received_on, jurisdiction=local_jurisdiction, tax_scope=local_tax_scope,
+            tax_item=local_tax_item, extra_holidays=extra_holidays,
+            special_case=(special_case or disposition not in ("고지", "경정청구 거부")
+                          or stage != "없음" or decision_received_on is not None),
+        )
     return tax_appeal.appeal_path(
         disposition, as_of, received_on, stage, decision_received_on,
         nts_commissioner_case=nts_commissioner_case, preassessment_excluded=preassessment_excluded,
