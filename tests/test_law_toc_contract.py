@@ -5,6 +5,7 @@ Print a candidate capture with:
 """
 import asyncio
 import hashlib
+import inspect
 import json
 import subprocess
 import sys
@@ -118,7 +119,6 @@ def install_offline_fixture():
 
 def direct_capture(server):
     import ast
-    import inspect
 
     from korean_tax_mcp import law
 
@@ -183,6 +183,15 @@ def capture():
 
 
 def summarize(raw):
+    # Python 3.13+ removes common indentation when compiling docstrings.
+    tools = []
+    for tool in raw["tools_list"]["tools"]:
+        description = tool.get("description")
+        if description is not None:
+            tool = {**tool, "description": inspect.cleandoc(description)}
+        tools.append(tool)
+    raw = {**raw, "tools_list": {**raw["tools_list"], "tools": tools}}
+
     return {
         "initialize": raw["initialize"],
         "tools_list": raw["tools_list"],
