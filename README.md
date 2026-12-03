@@ -176,11 +176,12 @@ flowchart LR
 | | `find_article` | 조문 번호를 모를 때 키워드로 찾기 |
 | | `article_history` | 언제 바뀌었는지, 시행 예정 개정 |
 | | `article_addenda` | 부칙 — 개정 조문이 언제·어느 소득분부터 적용되는지(시행일·적용례·경과조치) |
-| 해석·판례 (9) | `search_tax_rulings` | 질의회신·판례·심판례 검색 |
+| 해석·판례 (10) | `search_tax_rulings` | 질의회신·판례·심판례 검색 |
 | | `search_rulings_by_issue` | 쟁점이 여러 개인 질문을 쟁점별로 나눠 검색, 쟁점마다 정확도순 + 최근 문서 |
 | | `get_tax_ruling` | 문서 본문 전문 |
 | | `search_tribunal_decisions` | 조세심판원 재결례(특별행정심판재결례) 검색 — 국세·지방세, 사건번호('2023서9158')로도 |
 | | `get_tribunal_decision` | 조세심판원 재결례 1건 본문 |
+| | `tax_appeal_path` | 국세 불복 경로, 청구기한과 행정소송 전치 안내 |
 | | `rulings_by_article` | 특정 조문을 인용한 해석·판례 |
 | | `basic_rules` | 국세 기본통칙 전문 |
 | | `execution_standards` | 세법집행기준 항목·쪽·링크 |

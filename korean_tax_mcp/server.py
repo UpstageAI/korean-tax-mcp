@@ -23,6 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, residency, solar, timeline, tribunal
+from . import tax_appeal
 from . import correction_claim as _correction_claim
 from . import timing_rules as _timing_rules_data
 from . import transfer_pricing as _transfer_pricing
@@ -285,6 +286,31 @@ def get_tribunal_decision(
         return {**d, "출처": "법제처 특별행정심판재결례(ttSpecialDecc) — 재결청 조세심판원"}
     except Exception as e:
         return _err(e)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def tax_appeal_path(
+    disposition: Annotated[tax_appeal.Disposition, Field(description="불복 대상인 국세 처분 또는 사전 통지의 종류")],
+    as_of: Annotated[str, Field(description="판정 기준일 YYYY-MM-DD")],
+    received_on: Annotated[str | None, Field(description="처분 통지 수령일, 통지를 받지 않은 처분은 안 날 YYYY-MM-DD")] = None,
+    stage: Annotated[tax_appeal.Stage, Field(description="같은 처분에 대해 마지막으로 거친 절차와 결정 상태")] = "없음",
+    decision_received_on: Annotated[str | None, Field(description="해당 절차의 결정 통지 수령일 YYYY-MM-DD")] = None,
+    nts_commissioner_case: Annotated[bool | None, Field(description="국세청장이 조사·결정·처리했거나 했어야 할 처분인지")] = None,
+    preassessment_excluded: Annotated[bool | None, Field(description="제81조의15제3항 또는 시행령상 과세전적부심사 제외 여부")] = None,
+    extra_holidays: Annotated[list[str] | None, Field(description="말일에 영향을 주는 음력·대체·임시공휴일 및 선거일 YYYY-MM-DD 목록")] = None,
+    special_case: Annotated[bool, Field(description="기한 연장, 국제거래 기간 특례, 부적법 결정 등 개별 검토가 필요한 경우")] = False,
+) -> dict:
+    """Guide national tax appeals and filing deadlines under the Framework Act on National Taxes.
+
+    언제: 국세 고지·경정청구 거부·과세예고 통지를 받은 뒤 불복 경로, 청구기한과 행정소송 전치를 확인할 때.
+    2026-10-02 시행본의 통상 절차를 적용하며 날짜와 예외 여부를 확인합니다. 네트워크 호출 없음.
+    """
+    return tax_appeal.appeal_path(
+        disposition, as_of, received_on, stage, decision_received_on,
+        nts_commissioner_case=nts_commissioner_case, preassessment_excluded=preassessment_excluded,
+        extra_holidays=extra_holidays, special_case=special_case,
+    )
 
 
 @mcp.tool(annotations=RO)

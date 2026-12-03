@@ -181,11 +181,12 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `find_article` | find articles by keyword |
 | | `article_history` | when an article changed, upcoming amendments |
 | | `article_addenda` | addenda — from when an amendment applies (effective date, application rules, transitional rules) |
-| Rulings and cases (9) | `search_tax_rulings` | rulings and court/tribunal decisions |
+| Rulings and cases (10) | `search_tax_rulings` | rulings and court/tribunal decisions |
 | | `search_rulings_by_issue` | split a multi-issue question and search per issue, most relevant plus recent per issue |
 | | `get_tax_ruling` | full text of a document |
 | | `search_tribunal_decisions` | Tax Tribunal decisions (special administrative appeal decisions) search — national and local tax, also by case number ('2023서9158') |
 | | `get_tribunal_decision` | full text of one Tax Tribunal decision |
+| | `tax_appeal_path` | national tax appeal routes, filing deadlines, and litigation prerequisites |
 | | `rulings_by_article` | rulings citing a given article |
 | | `basic_rules` | NTS basic rules |
 | | `execution_standards` | execution standards: item, page, link |
