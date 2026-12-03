@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from korean_tax_mcp.server import mcp
 
 
@@ -28,6 +30,22 @@ def test_deadlines_after_objection_decision():
     assert [row["경로"] for row in result["경로"]] == ["심사청구", "심판청구", "행정소송"]
     for name in ("심사청구", "심판청구"):
         assert _route(result, name)["마지막 날"] == "2027-02-01"
+
+
+@pytest.mark.parametrize(
+    ("received_on", "deadline"),
+    [
+        ("2026-10-09", "2027-01-07"),  # 한글날 통지, 토요일이 제1일
+        ("2026-10-10", "2027-01-08"),  # 토요일 통지, 일요일이 제1일
+        ("2026-10-03", "2027-01-04"),  # 제90일인 신정부터 주말까지 연장
+    ],
+)
+def test_tribunal_deadline_after_weekend_or_holiday_notice(received_on, deadline):
+    result = _call(received_on=received_on, as_of=deadline)
+    route = _route(result, "심판청구")
+    assert route["기산사실일"] == received_on
+    assert route["마지막 날"] == deadline
+    assert route["상태"] == "기한 내"
 
 
 def test_preassessment_deadline_and_consecutive_holidays():

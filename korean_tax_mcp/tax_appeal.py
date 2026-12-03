@@ -62,8 +62,10 @@ def _date(value: str) -> date:
     return parsed
 
 
-def _last_day(start: date, days: int, holidays: set[date]) -> date:
-    last = start + timedelta(days=days)
+def _last_day(event_date: date, days: int, holidays: set[date]) -> date:
+    # 민법 제157조: 통지 등 기산 사실이 발생한 날의 다음 달력일이 제1일이다.
+    first_day = event_date + ONE_DAY
+    last = first_day + timedelta(days=days - 1)
     while last.weekday() >= 5 or (last.month, last.day) in FIXED_HOLIDAYS or last in holidays:
         last += ONE_DAY
     return last
@@ -108,7 +110,8 @@ def appeal_path(
 
     result["기간 계산 근거"] = _basis("4", "5①")
     result["기간 계산 안내"] = (
-        "민법 제157조에 따라 초일을 제외합니다. 토·일요일과 고정일 공휴일을 반영합니다. "
+        "민법 제157조에 따라 통지 등 기산 사실이 발생한 날의 다음 달력일을 제1일로 셉니다. "
+        "말일이 토·일요일이나 공휴일이면 그 다음 평일까지 미룹니다. "
         "음력·대체·임시공휴일 및 선거일은 말일 부근의 해당 날짜를 extra_holidays에 입력하세요."
     )
 
