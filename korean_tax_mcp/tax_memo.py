@@ -927,7 +927,7 @@ def _as_structure(structure):
 def _target(s, output_dir, filename):
     from .security import workspace_path
 
-    d = workspace_path(output_dir or ".", allow_local_absolute=True)
+    d = workspace_path(output_dir or ".")
     name = Path(str(filename)).name if filename else ""
     if not name:
         stem = re.sub(r"[^가-힣A-Za-z0-9]+", "_", plain(s["head"]["re"])).strip("_")[:60] or "memo"

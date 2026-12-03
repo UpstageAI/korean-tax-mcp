@@ -5,3 +5,5 @@ dist/
 .env
 publish_pypi.sh
 release.sh
+
+.pytest-verification-output

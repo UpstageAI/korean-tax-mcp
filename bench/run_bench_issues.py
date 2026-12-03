@@ -1,6 +1,6 @@
 """쟁점별 검색 측정 — 사례집 96건을 3건씩 묶어 다쟁점 질문 32개로 만들고,
 기존 search_tax_rulings(이은 문장 1회, n=15)와 search_rulings_by_issue(쟁점 3개, n_per=5)를 비교.
-사전 등록: 세무사기출/실험기록.md "11/4 오전 · 쟁점별 판례 검색 측정 사전 등록".
+같은 사례 묶음을 두 검색 방식에 적용해 결과를 비교한다.
 실행: python bench/run_bench_issues.py → bench/RESULTS_issues.md, bench/issues_raw.json
 """
 import json, random, re, sys, time
