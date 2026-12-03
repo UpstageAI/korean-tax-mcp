@@ -183,7 +183,7 @@ flowchart LR
 | | `get_tax_ruling` | 문서 본문 전문 |
 | | `search_tribunal_decisions` | 조세심판원 재결례(특별행정심판재결례) 검색 — 국세·지방세, 사건번호('2023서9158')로도 |
 | | `get_tribunal_decision` | 조세심판원 재결례 1건 본문 |
-| | `tax_appeal_path` | 국세 불복 경로, 청구기한과 행정소송 전치 안내 |
+| | `tax_appeal_path` | 국세 불복 경로와 행정소송 전치, 지방세 이의신청 접수처와 기한 안내 |
 | | `rulings_by_article` | 특정 조문을 인용한 해석·판례 |
 | | `basic_rules` | 국세 기본통칙 전문 |
 | | `execution_standards` | 세법집행기준 항목·쪽·링크 |

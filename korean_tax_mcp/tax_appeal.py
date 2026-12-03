@@ -1,6 +1,8 @@
-"""국세기본법상 통상 불복 경로와 기간 계산."""
+"""국세 불복과 지방세 이의신청의 통상 경로 및 기간 계산."""
 
+import json
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Literal
 
 Disposition = Literal["고지", "경정청구 거부", "과세예고 통지", "세무조사 결과 서면통지", "기타"]
@@ -13,6 +15,11 @@ LAW_DATE = date(2026, 10, 2)
 ONE_DAY = timedelta(days=1)
 FIXED_HOLIDAYS = {(1, 1), (3, 1), (5, 1), (5, 5), (6, 6), (7, 17),
                   (8, 15), (10, 3), (10, 9), (12, 25)}
+
+LocalTaxScope = Literal["특별시세", "광역시세", "도세", "특별자치시세", "특별자치도세", "시세", "군세", "구세"]
+_LOCAL_RULES = json.loads(
+    (Path(__file__).with_name("data") / "local_objection.json").read_text(encoding="utf-8")
+)
 
 # 법률 제21987호 시행본. 필요한 구절만 발췌한다.
 ARTICLES = {
@@ -91,6 +98,76 @@ def _last_day(event_date: date, days: int, holidays: set[date]) -> date:
     while last.weekday() >= 5 or (last.month, last.day) in FIXED_HOLIDAYS or last in holidays:
         last += ONE_DAY
     return last
+
+
+def local_objection(
+    as_of: str,
+    received_on: str | None,
+    *,
+    jurisdiction: str | None,
+    tax_scope: LocalTaxScope | None,
+    tax_item: str | None,
+    extra_holidays: list[str] | None,
+    special_case: bool,
+) -> dict:
+    rules = _LOCAL_RULES
+    needed: list[str] = []
+    result = {
+        "기준일": as_of, "경로": "지방세 이의신청", "법령 시행본": None,
+        "접수처": None, "마지막 날": None, "필요 사실": needed,
+    }
+    try:
+        today = _date(as_of)
+        received = _date(received_on) if received_on is not None else None
+        holidays = {_date(day) for day in extra_holidays or []}
+    except ValueError:
+        return {**result, "상태": "판단 불가", "이유": "유효한 YYYY-MM-DD 날짜를 입력하세요."}
+    start = _date(rules["시행일"])
+    verified = _date(rules["확인 기준일"])
+    if not start <= today <= verified or (received and received < start):
+        return {
+            **result, "상태": "미지원 시행본",
+            "이유": f"{start} 시행본을 {verified}까지 확인했습니다. 해당 기준일과 처분의 적용 시행본·부칙을 확인하세요.",
+        }
+    result["법령 시행본"] = {"시행일": rules["시행일"], "공포번호": rules["공포번호"]}
+    if special_case:
+        return {**result, "상태": "개별 확인 필요", "이유": "기간 연장 등 특례의 적용 조문과 처분 사실을 확인하세요."}
+
+    result.update({
+        "기한 일수": rules["기간 일수"],
+        "기한 근거": rules["기한 근거"],
+        "접수처 근거": [rules["접수처 근거"]],
+    })
+    place = " ".join((jurisdiction or "").split())
+    special_city_acquisition = tax_item == "취득세" and place == "서울특별시"
+    if special_city_acquisition:
+        tax_scope = tax_scope or "특별시세"
+        result["접수처 근거"].append(rules["특별시 취득세 근거"])
+    rule = rules["접수처 구분"].get(tax_scope)
+    matches = rule and place.endswith(rule[0]) and len(place.split()[-1]) > len(rule[0])
+    if tax_scope in ("시세", "군세", "구세"):
+        matches = matches and len(place.split()) == 2 and not place.endswith(("특별시", "광역시", "특별자치시"))
+    if tax_scope == "도세" and place.endswith("특별자치도"):
+        matches = False
+    if matches:
+        result["접수처"] = place.removesuffix(rule[0]) + rule[1]
+    else:
+        needed.append("제90조 예외를 반영한 세목 구분과 해당 지방자치단체의 정식 명칭은 무엇인가요? 시·군·구는 상위 시·도 명칭도 알려 주세요.")
+        result["접수처 구분 기준"] = rules["접수처 구분 기준"]
+
+    if received is None or received > today:
+        needed.append("기준일 이전 또는 당일에 처분 통지를 받은 날은 언제인가요? 통지가 없었다면 처분을 안 날을 알려 주세요.")
+    else:
+        result["기산사실일"] = received.isoformat()
+        last = _last_day(received, rules["기간 일수"], holidays)
+        result["기간 계산 안내"] = "민법 제157조에 따라 기산사실 다음 날부터 세고, 제90일이 법정 휴일이면 휴일이 끝날 때까지 이월합니다."
+        if extra_holidays is None:
+            result["변동 공휴일 확인 전 예상 마지막 날"] = last.isoformat()
+            needed.append("말일 무렵의 음력·대체·임시 공휴일과 선거일을 확인해 알려 주세요. 해당일이 없으면 빈 목록을 입력하세요.")
+        else:
+            result["마지막 날"] = last.isoformat()
+    result["상태"] = "추가 사실 필요" if needed else "기한 지남" if today > last else "기한 내"
+    return result
 
 
 def appeal_path(

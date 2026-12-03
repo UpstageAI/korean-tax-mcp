@@ -18,6 +18,74 @@ def _route(result, name):
     return next(row for row in result["경로"] if row["경로"] == name)
 
 
+@pytest.mark.parametrize(
+    ("jurisdiction", "scope", "tax_item", "authority"),
+    [
+        ("서울특별시", None, "취득세", "서울특별시장"),
+        ("경기도", "도세", "취득세", "경기도지사"),
+        ("세종특별자치시", "특별자치시세", "취득세", "세종특별자치시장"),
+        ("서울특별시 강남구", "구세", "재산세", "서울특별시 강남구청장"),
+    ],
+)
+def test_local_objection_returns_filing_authority_and_deadline(jurisdiction, scope, tax_item, authority):
+    result = _call(
+        tax_system="지방세", local_jurisdiction=jurisdiction, local_tax_scope=scope,
+        local_tax_item=tax_item, received_on="2026-10-03", extra_holidays=[],
+    )
+    fixture_path = Path(__file__).with_name("fixtures") / "local_objection_law_articles.json"
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    assert result["법령 시행본"] == {"시행일": "2026-10-02", "공포번호": fixture["공포번호"]}
+    assert result["접수처"] == authority
+    assert result["기한 일수"] == 90
+    assert result["마지막 날"] == "2027-01-04"
+    assert result["상태"] == "기한 내"
+    assert result["접수처 근거"][0]["원문 발췌"] == fixture["조문"]["90"]["조문내용"]
+    deadline, calculation, rollover = result["기한 근거"]
+    assert deadline["원문 발췌"] in fixture["조문"]["90"]["조문내용"]
+    assert calculation["원문 발췌"] == fixture["조문"]["23"]["조문내용"]
+    paragraph = fixture["조문"]["24"]["항"][0]
+    assert rollover["원문 발췌"].splitlines() == [
+        paragraph["항내용"], *(item["호내용"] for item in paragraph["호"]),
+    ]
+    if scope is None:
+        assert result["접수처 근거"][1]["조문"] == "지방세기본법 제8조제1항제1호가목"
+
+
+def test_local_objection_requests_missing_authority_facts():
+    result = _call(tax_system="지방세", local_tax_item="취득세", received_on="2026-10-03", extra_holidays=[])
+    assert result["접수처"] is None
+    assert result["마지막 날"] == "2027-01-04"
+    assert result["상태"] == "추가 사실 필요"
+    assert any("지방자치단체" in fact and "세목 구분" in fact for fact in result["필요 사실"])
+
+
+@pytest.mark.parametrize("dates", [
+    {"as_of": "2026-10-01"}, {"as_of": "2026-12-04"}, {"received_on": "2026-10-01"},
+])
+def test_local_objection_leaves_values_empty_for_unverified_edition(dates):
+    result = _call(tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세", **dates)
+    assert result["상태"] == "미지원 시행본"
+    assert result["접수처"] is result["마지막 날"] is result["법령 시행본"] is None
+    assert "부칙" in result["이유"]
+
+
+def test_local_objection_checks_variable_holidays_before_confirming_deadline():
+    args = dict(tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세", received_on="2026-10-03")
+    preliminary = _call(**args)
+    assert preliminary["마지막 날"] is None
+    assert preliminary["변동 공휴일 확인 전 예상 마지막 날"] == "2027-01-04"
+    assert _call(**args, extra_holidays=["2027-01-04"])["마지막 날"] == "2027-01-05"
+
+
+def test_national_appeal_call_keeps_existing_response():
+    implicit = _call(received_on="2026-10-05", nts_commissioner_case=False)
+    assert implicit == _call(received_on="2026-10-05", nts_commissioner_case=False, tax_system="국세")
+    assert implicit == tax_appeal.appeal_path(
+        "고지", "2026-12-03", "2026-10-05", nts_commissioner_case=False,
+    )
+    assert _route(implicit, "이의신청")["마지막 날"] == "2027-01-04"
+
+
 def test_tribunal_deadline_after_notice():
     result = _call(received_on="2026-10-05")
     route = _route(result, "심판청구")
