@@ -310,9 +310,9 @@ def _restore_paragraph_mark(line):
     )
 
 
-def article(law, article_no, as_of=""):
+def article(law, article_no, as_of="", *, edition=None):
     norm, _ = normalize_article(article_no)
-    row = version_row(law, as_of)
+    row = edition if edition is not None else version_row(law, as_of)
     if not row: return {"error": f"'{law}'를 찾지 못했거나 {as_of or '오늘'} 이전 시행본이 없음 — 정식 법령명 확인"}
     mst, ef = row["법령일련번호"], row["시행일자"]
     d = _jo(mst, ef, jo6(norm))
@@ -676,7 +676,7 @@ def links(law_name, article_no, as_of=""):
     return {"상위": mark(dedup(up), "상위"), "하위": mark(dedup(down), "하위")}
 
 
-def tiers(law, article_no, as_of="", notes=None):
+def tiers(law, article_no, as_of="", notes=None, *, edition=None):
     """법령 조문 → [상위·해당·하위 단계] 원문(기준일 시행본). 법률·시행령·시행규칙 모두 지원.
     notes(list)를 주면 연결 실패·시간 예산 초과로 못 받은 부분을 거기 적고 받은 단계만으로 계속한다
     (못 받은 단계는 {"단계","법령","조","error"}). 주지 않으면 전과 같이 예외를 올린다."""
@@ -744,7 +744,8 @@ def tiers(law, article_no, as_of="", notes=None):
 
     def one(x):
         try:
-            return {"단계": x[0], "법령": x[1], "조": x[2], **article(x[1], x[2], as_of)}
+            selected = {"edition": edition} if edition is not None and x[1:] == (law, norm) else {}
+            return {"단계": x[0], "법령": x[1], "조": x[2], **article(x[1], x[2], as_of, **selected)}
         except (net.Unreachable, net.BudgetExceeded) as e:
             if notes is None: raise
             notes.append(f"위임체계: {x[1]} {x[2]}")
@@ -835,6 +836,70 @@ def _article_mentioned(line, norm):
         if key(match[1]) <= key(norm) <= key(match[2]):
             return True
     return False
+
+
+_ADDENDA_HEADING = re.compile(r"^[ \t]*제\s*\d+\s*조(?:의\s*\d+)?[ \t]*\(([^\n)]+)\)", re.M)
+
+
+def edition_addenda(edition, norm, event_date=""):
+    """선택한 시행본과 공포일·공포번호가 일치하는 부칙 전문을 반환한다."""
+    mst = edition["법령일련번호"]
+    effective = edition["시행일자"]
+    date = edition.get("공포일자")
+    number = edition.get("공포번호")
+    result = {
+        "개정 식별 정보": {"공포일": date, "공포번호": number},
+        "시행일": effective,
+        "일반 적용례": [],
+        "조문별 적용례": [],
+        "경과조치": [],
+        "원문 위치": f"https://www.law.go.kr/lsInfoP.do?lsiSeq={mst}",
+        "확인 상태": "원문 확인 필요",
+    }
+    if event_date:
+        result["사건일"] = event_date
+        result["시행일과 비교"] = (
+            "시행일 전" if event_date < effective else "시행일 당일" if event_date == effective else "시행일 후"
+        )
+    if not date or not number:
+        return result
+    try:
+        raw = _eflaw(mst, effective)
+    except (OSError, RuntimeError, ValueError, AttributeError):
+        # 부칙 조회 실패는 이미 받은 조문 응답에 영향을 주지 않는다.
+        return result
+    addenda = raw.get("부칙") if isinstance(raw, dict) else None
+    if not isinstance(addenda, dict):
+        return result
+    units = _list(addenda.get("부칙단위"))
+    matched = [
+        unit for unit in units
+        if isinstance(unit, dict)
+        and str(unit.get("부칙공포일자") or "") == str(date)
+        and str(unit.get("부칙공포번호") or "").lstrip("0") == str(number).lstrip("0")
+    ]
+    texts = ["\n".join(_texts({"부칙내용": unit.get("부칙내용")})) for unit in matched]
+    if not any(text.strip() for text in texts):
+        return result
+    full_text = "\n".join(text for text in texts if text.strip())
+    result["전문"] = full_text
+    headings = list(_ADDENDA_HEADING.finditer(full_text))
+    for index, heading in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(full_text)
+        title = heading[1]
+        excerpt = full_text[heading.start():end].rstrip()
+        if "경과조치" in title:
+            result["경과조치"].append(excerpt)
+        if "적용례" in title:
+            if re.search(r"일반(?:적)?\s*적용례", title):
+                result["일반 적용례"].append(excerpt)
+            elif _article_mentioned(title, norm) or any(
+                _article_mentioned(line, norm) for line in full_text[heading.end():end].splitlines()
+            ):
+                result["조문별 적용례"].append(excerpt)
+    if all(text.strip() for text in texts) and not re.search(r"(?m)(?:^|\s)생략[. ]*$", full_text):
+        result["확인 상태"] = "원문 확인"
+    return result
 
 
 def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None, line_offset=0):
@@ -1823,14 +1888,14 @@ def _apply_long_article_logic(a, body, limit, prefix=""):
             a["반환 범위"] = parts[0]
 
 
-def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None):
+def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None, edition=None):
     """law_article 본문 반환 — paragraph/keyword 제한, 긴 본문 항 목록 처리.
 
     keyword 지정 시 항 → 호 → 목 순으로 필터링. 일치한 호 단위만 반환하되
     조 제목·해당 항 머리말 문장(상위 문맥)을 한 줄로 함께 붙인다.
     일치 위치("일치_위치")와, 일치 없을 때 "일치 없음" + 항·호 목록을 반환.
     """
-    a = article(law_name, norm, ef)
+    a = article(law_name, norm, ef, **({"edition": edition} if edition is not None else {}))
     body = a.get("본문", "")
     body = "\n".join(re.sub(r" {2,}", " ", line) if any(c in line for c in "|│┌└├┤┐┘─") else line.rstrip()
                      for line in body.split("\n"))
