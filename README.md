@@ -211,7 +211,7 @@ flowchart LR
 | | `oecd_tp_guidelines` | OECD 이전가격지침 2022 문단 조회·검색·국조법령 대응표(본문 1,391개 문단, 영문 원문) |
 | 대조·판정 (5) | `verify_citations` | 초안 속 문서번호·조문이 실제로 있는지 |
 | | `verify_statement` | 한 문장을 원문과 글자 대조 |
-| | `judge_options` | 보기 여러 개를 조문과 한 번에 대조 |
+| | `judge_options` | `check_options=True`로 보기별 원문·정오 대조, `selected_answer`로 최종 답 검증 |
 | | `compare_outcomes` | 같은 쟁점의 납세자 승·패 결정 나란히 |
 | | `compare_with_case` | 우리 사실관계와 해석·판례 비교(지지·반대·구별) |
 | 세무 메모 (2) | `tax_memo_guide` | 세무 메모·의견서의 따지는 순서(요약 3개 → 쟁점 → 결론 → 사실관계와 전제 → 검토: 구분·과세 여부·세율·조약·절차·관련 세목 → 계산 → 위험 → 다음 단계 → 각주), 구조 스키마, 모양을 보이는 예시(국·영문, 지어낸 사례) |
