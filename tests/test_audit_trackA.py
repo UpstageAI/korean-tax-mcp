@@ -1,4 +1,4 @@
-"""지시-2026-12-02-086. 개발 2024·2025 문항의 도구 호출을 축소한 오프라인 재현."""
+"""세법 도구의 판단과 근거 조회를 오프라인에서 검증한다."""
 import asyncio
 import json
 from urllib.parse import parse_qs
