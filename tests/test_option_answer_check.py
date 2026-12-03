@@ -276,6 +276,14 @@ def test_option_evidence_exposes_final_answer_checks_over_mcp(option_source):
 
     async def run():
         async with Client(server.mcp) as client:
+            auto_args = {
+                **args, "mode": "auto", "law_name": "부가가치세법", "articles": ["제46조"],
+            }
+            auto_response = await client.call_tool("judge_options", auto_args)
+            assert not auto_response.is_error
+            assert json.loads(auto_response.content[0].text) == {
+                "error": "references는 원문 모드에서 사용하세요",
+            }
             response = await client.call_tool("judge_options", {**args, "lang": "en"})
             assert not response.is_error
             return client.instructions, json.loads(response.content[0].text)

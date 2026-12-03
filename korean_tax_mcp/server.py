@@ -1879,10 +1879,11 @@ def judge_options(
             return {"error": "원문 모드에는 as_of(기준일)가 필요합니다"}
         if law_name or any(arg is not None for arg in (articles, also_decree, check_options, selected_answer, answer_target)):
             return {"error": "원문 모드에는 references를 사용하고 자동 대조 인자는 생략하세요"}
-    elif not law_name or not articles or len(articles) > 5:
-        return {"error": "자동 대조에는 law_name과 articles 1~5개가 필요합니다"}
-    elif references is not None:
-        return {"error": "references는 원문 모드에서 사용하세요"}
+    else:
+        if not law_name or not articles or len(articles) > 5:
+            return {"error": "자동 대조에는 law_name과 articles 1~5개가 필요합니다"}
+        if references is not None:
+            return {"error": "references는 원문 모드에서 사용하세요"}
     try: ef = law.as_of_or_today(as_of)
     except ValueError as e: return {"error": _mask_oc(str(e))}
 
