@@ -14,6 +14,8 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from . import _mask_oc, net, reading, scrub_oc
+from .core import law_article, law_toc
+from .core.law_article import texts as _texts
 
 DRF = "https://www.law.go.kr/DRF"
 CTX = ssl.create_default_context(); CTX.verify_flags &= ~ssl.VERIFY_X509_STRICT
@@ -255,63 +257,15 @@ def name_notes(law, as_of=""):
     return out
 
 
-_IMG = re.compile(r"<img\b[^>]*?src=\"([^\"]+)\"[^>]*>", re.I)
-
-
-def _strip_img(body):
-    """본문의 <img …> 태그를 '[그림 N]' 표시로 바꾸고 링크 목록을 따로 돌려준다(계산식 그림 — 글자 상자는 본문에 남음)."""
-    links = []
-    def rep(m):
-        links.append(m.group(1)); return f"[그림 {len(links)}]"
-    body = _IMG.sub(rep, body)
-    body = re.sub(r"</?img\b[^>]*>", "", body, flags=re.I)
-    return body, [f"[그림 {i}] {u}" for i, u in enumerate(links, 1)]
-
-
-def _texts(o):
-    if isinstance(o, dict):
-        for k, v in o.items():
-            if k.endswith("내용") and k != "개정문내용" and isinstance(v, str): yield v
-            elif k.endswith("내용") and k != "개정문내용" and isinstance(v, list) and all(isinstance(x, str) for x in v):
-                yield "\n".join(v)   # 여러 줄짜리 목(가·나·다)은 문자열 목록으로 온다 — 빠뜨리면 공제율 등 핵심 문언이 사라짐
-            elif isinstance(v, list) and v and all(isinstance(x, list) for x in v):
-                for row in v: yield "\n".join(x for x in row if isinstance(x, str))
-            else: yield from _texts(v)
-    elif isinstance(o, list):
-        for v in o: yield from _texts(v)
-
-
 def article(law, article_no, as_of=""):
-    norm, _ = normalize_article(article_no)
-    row = version_row(law, as_of)
-    if not row: return {"error": f"'{law}'를 찾지 못했거나 {as_of or '오늘'} 이전 시행본이 없음 — 정식 법령명 확인"}
-    mst, ef = row["법령일련번호"], row["시행일자"]
-    d = _jo(mst, ef, jo6(norm))
-    lines = [t.strip() for t in _texts(d.get("법령", d)) if t.strip()]
-    # DRF 응답 구조상 "항"→"호" 순회가 "조문내용"보다 먼저 yield될 수 있으므로
-    # 조 제목 라인(제N조(...) 형태)과 편·장·절·관 제목을 명시적으로 분리한다.
-    HEAD_RE = re.compile(r'^제\d+조(?:의\d+)?\s*\(')
-    GUAN_RE = re.compile(r'^제\d+(관|장|절|관)\b')
-    head = None
-    body_lines = []
-    for ln in lines:
-        if GUAN_RE.match(ln):
-            continue  # 편·장·절·관 제목 제거
-        if HEAD_RE.match(ln) and head is None:
-            head = ln  # 조 제목 라인 저장 (맨 앞에 배치)
-            continue
-        body_lines.append(ln)
-    if head is not None:
-        # 머리말 라인에서 개정/신설 표시 제거 (완전 태그 + 잘린 꺾쇠)
-        head = re.sub(r'<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b', '', head).strip()
-        body_lines.insert(0, head)
-    body, imgs = _strip_img("\n".join(body_lines))
-    name = row.get("법령명한글") or law
-    out = {"법령": name, "조": norm, "적용 시행일": ef, "본문": body or "조문 없음 — 조번호 확인",
-           "링크": f"https://www.law.go.kr/법령/{urllib.parse.quote(name)}/{norm}"}
-    if imgs: out["그림"] = imgs
-    out.update(name_notes(law, as_of))
-    return out
+    return law_article.article(
+        law, article_no, as_of,
+        normalize_article=normalize_article,
+        version_row=version_row,
+        jo6=jo6,
+        fetch_article=_jo,
+        name_notes=name_notes,
+    )
 
 
 @_ttl_cache(maxsize=256)
@@ -2007,158 +1961,11 @@ def _호_목_맥락_분할(body):
 
 # ── law_article 목차 (SPEC t1) ────────────────────────────────────────────────────
 
-_HEAD_KIND_RE = re.compile(r"^제\d+(관|장|절|편)(?:의\d+)?(?=\s|$)")  # Claude 10-15: 제2장의2 같은 가지 머리 포함
-
-
-def _heading_kind(content):
-    """조문내용에서 머리 종류(관·장·절·편) 판별. 아니면 None."""
-    m = _HEAD_KIND_RE.match(content.strip())
-    return m.group(1) if m else None
-
-
-def _heading_level(kind):
-    return {"편": 0, "장": 1, "절": 2, "관": 3}.get(kind, 99)
-
-
-def _clean_heading_name(content):
-    """머리 원문에서 개정·신설 태그와 '삭제' 접미 제거 후 trim."""
-    s = content.strip()
-    s = re.sub(r"<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b", "", s).strip()
-    if s.endswith(" 삭제"):
-        s = s[:-3].rstrip()
-    return s
-
-
-def _is_deleted_article(content, norm):
-    """조문내용이 '제N조 삭제'로 시작하면 True."""
-    return content.strip().startswith(norm + " 삭제")
-
-
 def toc_outline(units, article_no, max_chars=1500):
-    """법령 조문단위 목록에서 목차 정보를 반환.
-
-    units: lawService.do '법령.조문.조문단위' 목록.
-    article_no: 정규화된 조 번호('제34조').
-    반환: {'전체': '…'} (small) 또는 {'개요': '…', '이 조가 속한 곳': '…', '같은 곳 조문': '…'} (large).
-    """
-    norm, _ = normalize_article(article_no)
-
-    # 1. 머리(편·장·절·관)와 조문을 분리
-    heads = []       # [{"i", "level", "name", "start", "end", "articles"}]
-    article_map = {} # norm → {"번호", "제목", "쪽"}
-    for i, u in enumerate(units):
-        if u.get("조문여부") == "전문":
-            content = u.get("조문내용") or ""
-            kind = _heading_kind(content)
-            if kind is None:
-                continue
-            name = _clean_heading_name(content)
-            level = _heading_level(kind)
-            jo_str = _jo_str(u.get("조문번호", "0"), u.get("조문가지번호") or "00")
-            try:
-                no = int(re.search(r"\d+", jo_str).group())
-            except Exception:
-                continue
-            heads.append({"i": i, "level": level, "name": name,
-                          "jo_no": no, "articles": []})
-        elif u.get("조문여부") == "조문":
-            jo_str = _jo_str(u.get("조문번호", "0"), u.get("조문가지번호") or "00")
-            try:
-                no = int(re.search(r"\d+", jo_str).group())
-            except Exception:
-                continue
-            content = u.get("조문내용") or ""
-            if _is_deleted_article(content, jo_str):
-                continue
-            title = u.get("조문제목") or ""
-            article_map[jo_str] = {"번호": no, "쪽": jo_str, "제목": title,
-                                   "content": content}
-
-    if not article_map:
-        return {}
-
-    # 2. 각 머리의 범위(구간) 결정: 다음 같은수준 이상 머리 직전까지의 조문(삭제 제외)
-    for idx, h in enumerate(heads):
-        end_idx = len(units)
-        for j in range(idx + 1, len(heads)):
-            if heads[j]["level"] <= h["level"]:
-                end_idx = heads[j]["i"]
-                break
-        lo = h["i"] + 1
-        articles = []
-        first_no = None
-        last_no = None
-        for k in range(lo, end_idx):
-            u = units[k]
-            if u.get("조문여부") != "조문":
-                continue
-            js = _jo_str(u.get("조문번호", "0"), u.get("조문가지번호") or "00")
-            if js not in article_map:
-                continue
-            a = article_map[js]
-            articles.append(a)
-            if first_no is None:
-                first_no = a["번호"]
-            last_no = a["번호"]
-        h["articles"] = articles
-        h["first_no"] = first_no
-        h["last_no"] = last_no
-
-    # 3. 전체 목차(모든 조)
-    items = []
-    for a in sorted(article_map.values(), key=lambda x: (x["번호"], x["쪽"])):
-        item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
-        items.append(item)
-    전체 = " · ".join(items)
-
-    # 머리가 아예 없는 법령(조세범 처벌법 등): 전체 목차가 max_chars 이하면 그대로 반환
-    if not heads:
-        if len(전체) <= max_chars:
-            return {"전체": 전체}
-        return {"전체": 전체[:max_chars - 1] + "…"}
-
-    # 4. 조가 있는 머리만 유지
-    hits = [h for h in heads if h["articles"]]
-    if not hits:
-        if len(전체) <= max_chars:
-            return {"전체": 전체}
-        return {"전체": 전체[:max_chars - 1] + "…"}
-
-    if len(전체) <= max_chars:
-        return {"전체": 전체}
-
-    # 5. 개요: "이름(첫조~끝조)", 가지번호 포함. 길면 관→절 순으로 빼고, 그래도 넘으면 자름 (Claude 10-15: 범위에 가지번호 빠지던 것 수정)
-    def _join(maxlev):
-        return " · ".join(f"{h['name']}({h['articles'][0]['쪽']}~{h['articles'][-1]['쪽']})"
-                          for h in hits if h["level"] <= maxlev)
-    개요 = _join(99)
-    for lev in (2, 1):
-        if len(개요) <= max_chars:
-            break
-        개요 = _join(lev)
-    if len(개요) > max_chars:
-        개요 = 개요[:max_chars - 1] + "…"
-
-    # 6. 요청 조가 목록에 있으면 가장 낮은 수준 머리 + 그 범위
-    요청 = None
-    for h in hits:
-        for a in h["articles"]:
-            if a["쪽"] == norm:
-                if 요청 is None or h["level"] > 요청["level"]:
-                    요청 = {"level": h["level"], "name": h["name"], "articles": h["articles"]}
-                break
-
-    if 요청:
-        same_items = []
-        for a in sorted(요청["articles"], key=lambda x: (x["번호"], x["쪽"])):
-            item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
-            same_items.append(item)
-        same_str = " · ".join(same_items)
-        if len(same_str) > max_chars:
-            same_str = same_str[:max_chars - 1] + "…"
-        return {"개요": 개요, "이 조가 속한 곳": 요청["name"], "같은 곳 조문": same_str}
-
-    return {"개요": 개요}
+    """법령 조문단위 목록에서 전체 또는 요약 목차를 반환한다."""
+    return law_toc.toc_outline(
+        units, article_no, max_chars, normalize_article=normalize_article, jo_label=_jo_str
+    )
 
 
 def toc(law, article_no, as_of=""):

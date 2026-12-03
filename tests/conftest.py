@@ -23,3 +23,18 @@ def _block_net(monkeypatch, tmp_path):
 
     monkeypatch.setattr(urllib.request, "urlopen", refused)
     monkeypatch.setattr(ntis, "CACHE", tmp_path / "ntis-cache")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_network: requires a real network request")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    # This legacy test predates the network naming convention and calls the DRF.
+    for item in items:
+        if item.nodeid == (
+            "tests/test_frontier_1028.py::"
+            "test_keyword_view_keeps_all_items_under_matching_paragraph"
+        ):
+            item.add_marker(pytest.mark.real_network)
