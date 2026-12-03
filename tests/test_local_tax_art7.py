@@ -151,6 +151,19 @@ def test_local_article_preserves_body_when_addenda_unavailable(drf_addenda, monk
     assert "전문" not in addenda
 
 
+def test_local_article_addenda_matches_indented_heading_reference(drf_addenda):
+    editions, _ = drf_addenda
+    _, raw = editions["282559"]
+    matching = "  제2조(제7조의 개정규정에 관한 적용례) 이 법 시행 이후 취득하는 분부터 적용한다."
+    unrelated = "  제7조(기타 적용례) 이 법 시행 이후 신고하는 분부터 적용한다."
+    lines = [matching, unrelated]
+    raw["부칙단위"][0]["부칙내용"] = [lines]
+    result = server.law_article("지방세법", "제7조", "20260101", with_addenda=True)
+    addenda = result["부칙 적용례"]
+    assert addenda["전문"] == "\n".join(lines)
+    assert addenda["조문별 적용례"] == [matching]
+
+
 def test_local_article_default_response_bytes_unchanged(drf_articles, monkeypatch):
     from hashlib import sha256
 

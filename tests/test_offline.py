@@ -1,5 +1,6 @@
 """네트워크 없이 도는 테스트."""
-import asyncio, json
+import asyncio, json, re
+from pathlib import Path
 import urllib.parse
 import pytest
 from korean_tax_mcp import casebook, law, net, ntis
@@ -58,6 +59,23 @@ def test_tools():
                 "residency_check", "residency_report", "find_article", "verify_statement", "judge_options", "timing_rules",
                 "search_rulings_by_issue", "search_tribunal_decisions", "get_tribunal_decision", "tax_appeal_path", "transfer_pricing_guide", "oecd_tp_guidelines", "transfer_pricing_report", "transfer_pricing_far", "transfer_pricing_cases", "tp_comparability_review", "sme_tax_incentives_guide", "rnd_credit_requirements_guide", "employment_credit_requirements_guide", "tax_crime_guide", "tax_crime_procedure_guide", "tax_audit_procedure_check", "nominee_trust_guide", "one_house_exemption_guide", "family_business_succession_guide", "vat_exempt_zero_rate_guide", "interest_income_guide", "dividend_income_guide", "wage_income_guide", "business_income_guide", "pension_income_guide", "other_income_guide", "retirement_income_guide", "permanent_establishment_guide", "tax_memo_guide", "build_tax_memo", "royalty_withholding_guide", "interest_withholding_guide", "correction_claim_deadline"}
     assert names == expected, f"도구 목록 불일치: Extra={names-expected}, Missing={expected-names}"
+
+
+def test_published_tools():
+    from scripts.sync_tool_counts import count_updates
+
+    tools = asyncio.run(mcp.list_tools())
+    names = {tool.name for tool in tools}
+    root = Path(__file__).resolve().parents[1]
+    for name in ("README.md", "README-EN.md"):
+        readme = (root / name).read_text(encoding="utf-8")
+        table = re.search(r"<summary><b>(?:도구 전체|All tools) .*?</details>", readme, re.S)
+        assert table is not None, name
+        rows = re.findall(r"^\|[^|]*\| `(\w+)` \|", table[0], re.M)
+        assert len(rows) == len(tools), name
+        assert set(rows) == names, name
+    stale = [path.name for path, _ in count_updates(tools)]
+    assert not stale, f"python -m scripts.sync_tool_counts: {stale}"
 
 
 def test_codes():

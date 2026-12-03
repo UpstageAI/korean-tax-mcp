@@ -838,7 +838,7 @@ def _article_mentioned(line, norm):
     return False
 
 
-_ADDENDA_HEADING = re.compile(r"^제\s*\d+\s*조(?:의\s*\d+)?\s*\(([^)]+)\)")
+_ADDENDA_HEADING = re.compile(r"^[ \t]*제\s*\d+\s*조(?:의\s*\d+)?[ \t]*\(([^\n)]+)\)", re.M)
 
 
 def edition_addenda(edition, norm, event_date=""):
@@ -865,34 +865,37 @@ def edition_addenda(edition, norm, event_date=""):
         return result
     try:
         raw = _eflaw(mst, effective)
-        units = _list((raw.get("부칙") or {}).get("부칙단위"))
-        matched = [
-            unit for unit in units
-            if isinstance(unit, dict)
-            and str(unit.get("부칙공포일자") or "") == str(date)
-            and str(unit.get("부칙공포번호") or "").lstrip("0") == str(number).lstrip("0")
-        ]
-        texts = ["\n".join(_texts({"부칙내용": unit.get("부칙내용")})) for unit in matched]
-    except Exception:
+    except (OSError, RuntimeError, ValueError, AttributeError):
         # 부칙 조회 실패는 이미 받은 조문 응답에 영향을 주지 않는다.
         return result
+    addenda = raw.get("부칙") if isinstance(raw, dict) else None
+    if not isinstance(addenda, dict):
+        return result
+    units = _list(addenda.get("부칙단위"))
+    matched = [
+        unit for unit in units
+        if isinstance(unit, dict)
+        and str(unit.get("부칙공포일자") or "") == str(date)
+        and str(unit.get("부칙공포번호") or "").lstrip("0") == str(number).lstrip("0")
+    ]
+    texts = ["\n".join(_texts({"부칙내용": unit.get("부칙내용")})) for unit in matched]
     if not any(text.strip() for text in texts):
         return result
     full_text = "\n".join(text for text in texts if text.strip())
     result["전문"] = full_text
-    sections = re.split(r"(?m)(?=^제\s*\d+\s*조(?:의\s*\d+)?\s*\()", full_text)
-    for section in sections:
-        heading = _ADDENDA_HEADING.match(section)
-        if not heading:
-            continue
+    headings = list(_ADDENDA_HEADING.finditer(full_text))
+    for index, heading in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(full_text)
         title = heading[1]
-        excerpt = section.rstrip()
+        excerpt = full_text[heading.start():end].rstrip()
         if "경과조치" in title:
             result["경과조치"].append(excerpt)
         if "적용례" in title:
             if re.search(r"일반(?:적)?\s*적용례", title):
                 result["일반 적용례"].append(excerpt)
-            elif any(_article_mentioned(line, norm) for line in section.splitlines()):
+            elif _article_mentioned(title, norm) or any(
+                _article_mentioned(line, norm) for line in full_text[heading.end():end].splitlines()
+            ):
                 result["조문별 적용례"].append(excerpt)
     if all(text.strip() for text in texts) and not re.search(r"(?m)(?:^|\s)생략[. ]*$", full_text):
         result["확인 상태"] = "원문 확인"

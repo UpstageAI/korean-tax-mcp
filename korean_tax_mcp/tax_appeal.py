@@ -97,10 +97,29 @@ def appeal_path(
         holidays = {_date(day) for day in extra_holidays or []}
     except ValueError:
         return undetermined("모든 날짜를 유효한 YYYY-MM-DD로 입력")
+    unsupported_dates = {
+        label: day.isoformat()
+        for label, day in (
+            ("기준일", today), ("처분 수령일", received), ("결정 수령일", decision),
+        )
+        if day is not None and day < LAW_DATE
+    }
+    if unsupported_dates:
+        return {
+            **result,
+            "상태": "지원 시기 밖",
+            "지원 시기 밖 날짜": unsupported_dates,
+            "지원 시작일": LAW_DATE.isoformat(),
+            "확인할 조": {
+                "직접 심판청구": ["국세기본법 제68조제1항"],
+                "이의신청 후 심판청구": ["국세기본법 제68조제2항", "국세기본법 제61조제2항"],
+            },
+            "확인할 부칙": "국세기본법 부칙",
+            "안내": "해당 날짜에 적용되는 국세기본법 시행본과 부칙을 확인하세요.",
+            "마지막 날": None,
+        }
     if any(day and day > today for day in (received, decision)):
         return undetermined("기준일 이전 또는 당일의 실제 통지일")
-    if today < LAW_DATE or any(day and day < LAW_DATE for day in (received, decision)):
-        return undetermined("원문 확인 필요 — 당시 시행본과 부칙")
     if received and decision and decision < received:
         return undetermined("처분과 해당 불복 결정의 통지 순서")
     if special_case:
