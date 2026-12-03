@@ -195,10 +195,26 @@ def test_option_evidence_returns_partial_when_reference_is_unverified(option_sou
         assert row["상태"] == "원문 미확인"
         assert row["판정"] is None
     assert clipped["근거"] == failed_row["근거"] == []
-    assert clipped["미확인 참조"] == args["references"]["ㄱ"]
+    assert clipped["미확인 참조"] == [{**args["references"]["ㄱ"][0], "사유": "잘림"}]
     assert failed_row["미확인 참조"] == [failed]
     assert mixed["미확인 참조"] == [missing]
     assert mixed["근거"] == success["근거"]
+
+
+def test_option_evidence_counts_unicode_characters_per_statement(option_source, monkeypatch):
+    args, _, _, _ = option_source
+    first = args["references"]["ㄴ"][0]
+    second = args["references"]["ㄱ"][0]
+    args["references"]["ㄴ"] = [first, second]
+    excerpts = {first["article"]: "가" * 12000, second["article"]: "나"}
+    monkeypatch.setattr(law, "evidence_excerpt", lambda units, article: excerpts[article])
+
+    full, fresh = server.judge_options(**args)["보기별"]
+    assert full["상태"] == "원문 미확인"
+    assert [item["원문"] for item in full["근거"]] == [excerpts[first["article"]]]
+    assert full["미확인 참조"] == [{**second, "사유": "잘림"}]
+    assert fresh["상태"] == "원문 확인"
+    assert [item["원문"] for item in fresh["근거"]] == [excerpts[second["article"]]]
 
 
 def test_option_evidence_validates_date_and_keeps_version_pinned(option_source, monkeypatch):

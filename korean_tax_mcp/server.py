@@ -1810,9 +1810,13 @@ def _option_evidence(stmts, references, as_of):
                 if (key, article) not in excerpts:
                     excerpts[key, article] = law.evidence_excerpt(units, article)
                 excerpt = excerpts[key, article]
-                if excerpt and len(excerpt) <= remaining:
-                    evidence.append({**source, "위치": article, "원문": excerpt})
-                    remaining -= len(excerpt)
+                if excerpt:
+                    excerpt_length = len(excerpt)
+                    if excerpt_length <= remaining:
+                        evidence.append({**source, "위치": article, "원문": excerpt})
+                        remaining -= excerpt_length
+                    else:
+                        missing.append({**ref.model_dump(), "사유": "잘림"})
                     continue
             missing.append(ref.model_dump())
         rows.append({
@@ -1853,6 +1857,7 @@ def judge_options(
     언제: 여러 보기(객관식 보기·고객 진술·주장 문장)를 특정 조문(1~5개)과 한 번에 대조할 때. 보기마다 verify_statement를 따로 부르지 않고 한 번 호출로 처리.
     원문 모드(mode="evidence"): as_of 및 보기 ID별 references를 입력한다. 각 참조는 {"law_name": 법령명, "article": 조·항·호} 형식.
     참조가 없거나 조회·범위 제한으로 원문을 확인하지 못한 보기는 '원문 미확인'으로 표시한다. 판정은 비워 두며 모델은 인용과 단서를 읽고 final_checklist를 답변에 적용한다.
+    원문은 보기당 합계 12,000자(유니코드 코드 포인트)까지 제공한다. 남은 한도를 넘는 참조는 원문을 생략하고 '미확인 참조'에 사유 '잘림'을 표시한다.
     원문 모드에서는 law_name, articles, also_decree, check_options, selected_answer, answer_target 대신 references를 사용한다.
     입력: statements(문자열 리스트 → id 보기 번호 순서(원문자 1~5번), 5개 초과 시 1,2,3… / {'id','text'} 리스트 → id 그대로),
            law_name(정식 법령명), articles('제112조' 등 1~5개), as_of(기준일, 생략 시 오늘), also_decree(기본 False — True면 각 조의 하위 위임 조문 중 law.links에서 원문인용이 확인된 것 최대 3개도 후보 조에 추가).

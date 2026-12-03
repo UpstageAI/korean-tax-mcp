@@ -373,7 +373,7 @@ wheels = [
 
 [[package]]
 name = "korean-tax-mcp"
-version = "0.31.0"
+version = "0.32.1"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
