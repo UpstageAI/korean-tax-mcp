@@ -1740,6 +1740,9 @@ def judge_options(
     articles: Annotated[list[str], Field(description="대조할 조문 1~5개. '제112조'·'제28조의2' 형식")],
     as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
     also_decree: Annotated[bool, Field(description="True면 각 조의 law.links 하위 위임 조문 중 원문인용이 확인된 것(최대 3개)도 후보 조에 추가")] = False,
+    check_options: Annotated[bool, Field(description="True면 보기별 원문 문장과 맞음·틀림·판단 불가를 추가")] = False,
+    selected_answer: Annotated[str, Field(description="모델이 고른 단일 보기의 id. 생략하면 최종 답 검증 없이 보기만 대조")] = "",
+    answer_target: Annotated[Literal["correct", "incorrect"], Field(description="옳은 보기 선택은 correct, 틀린 보기 선택은 incorrect")] = "correct",
 ) -> dict:
     """Check several answer options or claims against 1 to 5 articles at once. 보기·주장 여러 개를 조문 1~5개와 한 번에 글자 대조해 보기마다 가장 맞는 조와 판정을 표로 돌려준다.
 
@@ -1747,6 +1750,9 @@ def judge_options(
     입력: statements(문자열 리스트 → id 보기 번호 순서(원문자 1~5번), 5개 초과 시 1,2,3… / {'id','text'} 리스트 → id 그대로),
            law_name(정식 법령명), articles('제112조' 등 1~5개), as_of(기준일, 생략 시 오늘), also_decree(기본 False — True면 각 조의 하위 위임 조문 중 law.links에서 원문인용이 확인된 것 최대 3개도 후보 조에 추가).
     처리: law.version → law._full_units로 각 조 단위 수집 → claims.judge(보기마다 모든 후보 조에 compare 실행, 겹침 최대 조 채택, 동률이면 신호 있는 쪽).
+    check_options=True 또는 selected_answer를 주면 각 보기의 원문 판정에 근거 문장과 맞음·틀림·판단 불가를 반환한다. 문장만으로 확인할 수 없으면 사유를 표시한다.
+    selected_answer를 주면 answer_target 방향에 따라 단일 정답과의 일치·불일치·판단 불가를 최종 답 검증에 표시한다.
+    보기 id 하나를 선택하는 형식이며, 기호만으로 조합의 정오를 추론하지 않는다.
     반환: {법령, 시행본, 후보조(실제 대조한 조 목록), 보기별:[{id, 조, 판정, 근거:{위치,원문}, 대조, 단서, 겹침, 사유?}],
            요약:{모순,구절 다름,차이 없음,판단 필요 — 각 id 목록}, 주의}.
     판정: 숫자·양태·반대말·시점 신호 있으면 '모순', 신호 없이 구절이 다르면 '구절 다름'(같은 뜻인지 직접 판단), 다른 구절 없고 겹침 0.5 이상 '차이 없음', 없으면 '판단 필요'.
@@ -1776,6 +1782,10 @@ def judge_options(
         if not text or re.fullmatch(r"[ㄱㄴㄷㄹㅁ]", text):
             return {"error": f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요"}
         stmts.append({"id": str(label or ids[i]), "text": text})
+
+    selected_answer = selected_answer.strip()
+    if selected_answer and len({stmt["id"] for stmt in stmts}) != len(stmts):
+        return {"error": "최종 답 검증에는 서로 다른 보기 id가 필요합니다"}
 
     norm_articles = []
     for a in articles:
@@ -1819,11 +1829,11 @@ def judge_options(
                     if filtered:
                         units_map.setdefault(f"{loi} {jo}", filtered)
 
+        r = claims.judge(stmts, units_map, selected_answer, answer_target, check_options)
         if not units_map:
-            return {"error": f"대조할 조 단위가 없음 — {ef} 시행본에서 찾지 못한 조: {missing}"}
-
-        r = claims.judge(stmts, units_map)
-        if "error" in r: return r
+            r["error"] = f"대조할 조 단위가 없음 — {ef} 시행본에서 찾지 못한 조: {missing}"
+            if not (check_options or selected_answer):
+                return r
         r["법령"] = law_name
         r["시행본"] = ef
         r["후보조"] = list(units_map.keys())
