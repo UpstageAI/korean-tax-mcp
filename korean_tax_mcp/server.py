@@ -305,7 +305,7 @@ def tax_appeal_path(
     extra_holidays: Annotated[list[str] | None, Field(description="말일에 영향을 주는 음력·대체·임시공휴일 및 선거일 YYYY-MM-DD 목록")] = None,
     special_case: Annotated[bool, Field(description="기한 연장, 국제거래 기간 특례, 부적법 결정 등 개별 검토가 필요한 경우")] = False,
     tax_system: Annotated[Literal["국세", "지방세"], Field(description="취득세·재산세 등 지방세 이의신청은 지방세 선택")] = "국세",
-    local_jurisdiction: Annotated[str | None, Field(description="제90조상 접수 권한을 가진 지자체의 정식 명칭. 예: 서울특별시, 서울특별시 강남구. 고지서 발급 기관과 구별")] = None,
+    local_jurisdiction: Annotated[str | None, Field(description="제90조상 접수 권한을 가진 지자체의 정식 명칭. 시·군은 성남시 또는 경기도 성남시처럼 입력하고, 구는 서울특별시 강남구처럼 상위 시를 포함. 고지서 발급 기관과 구별")] = None,
     local_tax_scope: Annotated[tax_appeal.LocalTaxScope | None, Field(description="제90조 예외를 반영한 세목 구분. 모르면 생략")] = None,
     local_tax_item: Annotated[str | None, Field(description="고지서에 적힌 지방세 세목. 예: 취득세")] = None,
 ) -> dict:

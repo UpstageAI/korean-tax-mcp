@@ -144,15 +144,21 @@ def local_objection(
         tax_scope = tax_scope or "특별시세"
         result["접수처 근거"].append(rules["특별시 취득세 근거"])
     rule = rules["접수처 구분"].get(tax_scope)
-    matches = rule and place.endswith(rule[0]) and len(place.split()[-1]) > len(rule[0])
-    if tax_scope in ("시세", "군세", "구세"):
-        matches = matches and len(place.split()) == 2 and not place.endswith(("특별시", "광역시", "특별자치시"))
+    parts = place.split()
+    authority_place = place
+    if tax_scope in ("시세", "군세"):
+        authority_place = parts[-1] if 1 <= len(parts) <= 2 else ""
+        if authority_place.endswith(("특별시", "광역시", "특별자치시")):
+            authority_place = ""
+    matches = rule and authority_place.endswith(rule[0]) and len(parts[-1]) > len(rule[0])
+    if tax_scope == "구세":
+        matches = matches and len(parts) == 2
     if tax_scope == "도세" and place.endswith("특별자치도"):
         matches = False
     if matches:
-        result["접수처"] = place.removesuffix(rule[0]) + rule[1]
+        result["접수처"] = authority_place.removesuffix(rule[0]) + rule[1]
     else:
-        needed.append("제90조 예외를 반영한 세목 구분과 해당 지방자치단체의 정식 명칭은 무엇인가요? 시·군·구는 상위 시·도 명칭도 알려 주세요.")
+        needed.append("제90조 예외를 반영한 세목 구분과 해당 지방자치단체의 정식 명칭은 무엇인가요? 구는 상위 시 명칭도 알려 주세요.")
         result["접수처 구분 기준"] = rules["접수처 구분 기준"]
 
     if received is None or received > today:
