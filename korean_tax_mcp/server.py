@@ -453,6 +453,8 @@ def law_article(
     with_rules: Annotated[bool, Field(description="True면 그 조의 기본통칙 전문과 집행기준 항목도 함께")] = False,
     keyword: Annotated[str, Field(description="키워드가 들어간 항만 반환. 긴 조문(4,000자 초과)에서 항 번호 모를 때 사용")] = "",
     paragraph: Annotated[str, Field(description="원하는 항만 지정. '1'·'제1항'·'2' 등. 호 지정: '제2항 제2호', 여러 호: '제1항 제5호,제6호'·'제1항 제5호~제6호'(항을 빼면 제1항의 호로 봄), 여러 항: '2,3'·'제2항, 제3항'. 그 항·호만 반환")] = "",
+    with_addenda: Annotated[bool, Field(description="True면 지방세법 제7조의 같은 개정 부칙 전문과 적용례를 함께 반환(부칙 포함)")] = False,
+    event_date: Annotated[str | int, Field(description="사건일 YYYYMMDD. 부칙 포함 시 as_of가 없으면 시행본 기준일로 쓰고, 있으면 그 시행본 시행일과 비교")] = "",
 ) -> dict:
     """Get statute text as in force on a date, with optional Act → Decree → Rule chain. 조문 원문(기준일 시행본)과 3단 위임.
 
@@ -464,10 +466,12 @@ def law_article(
     행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.
     반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
     읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.
+    부칙 포함: 지방세법 제7조에 with_addenda=True를 주면 공포 정보가 같은 개정의 부칙 적용례를 함께 반환. 사건일은 적용례 원문과 대조한다.
     전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.
     """
     with net.budget(LAW_ARTICLE_BUDGET):
-        return _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph)
+        return _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
+                            with_addenda, event_date)
 
 
 # law_article 전체 시간 예산(초). MCP 클라이언트의 흔한 60초 제한보다 짧게 — 넘기면 받은 부분만 돌려준다.
@@ -486,7 +490,20 @@ def _reading_body(source, *fields):
     return reading.attach_reading_notes(result, body, compact=True)
 
 
-def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph):
+def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
+                 with_addenda=False, event_date=""):
+    event = ""
+    edition = None
+    include_addenda = False
+    if with_addenda and law._name_key(law_name) == "지방세법":
+        try:
+            include_addenda = law.normalize_article(article)[0] == "제7조"
+            if include_addenda and str(event_date or "").strip():
+                event = law.as_of_or_today(event_date)
+                if not str(as_of or "").strip():
+                    as_of = event
+        except ValueError as e:
+            return {"error": _mask_oc(str(e))}
     given = bool(str(as_of or "").strip())   # 기준일을 받았는지 — 없으면 오늘 기준이라는 안내를 붙인다
     try: ef = law.as_of_or_today(as_of)
     except ValueError as e: return {"error": _mask_oc(str(e))}
@@ -497,12 +514,14 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             if not given and "error" not in ap: ap["기준일 안내"] = "as_of를 주지 않아 오늘 시행본입니다 — 사안의 연도가 있으면 그 기간 말일을 넣어 다시 조회"
             return ap
         norm, hang = law.normalize_article(article)
+        if include_addenda:
+            edition = law.version_row(law_name, ef)
         if LANG.get() == "en" and not with_delegation:   # 영어: 공식 영문 번역본 + 한국어 원문 시행본
             out = law.article_en(law_name, norm)
-            ko = law.article(law_name, norm, ef)
+            ko = law.article(law_name, norm, ef, **({"edition": edition} if edition is not None else {}))
             out["원문(한국어)"] = _reading_body(ko, "적용 시행일")
         elif with_delegation:
-            tiers = law.tiers(law_name, norm, ef, notes=partial)
+            tiers = law.tiers(law_name, norm, ef, notes=partial, **({"edition": edition} if edition is not None else {}))
             if tiers and all(t.get("error") for t in tiers):
                 return {"error": tiers[0]["error"]}
             out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일")
@@ -510,7 +529,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         else:
             out = law._article_body_with_scope(
                 law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
-                annotate=reading.attach_reading_notes
+                annotate=reading.attach_reading_notes, edition=edition
             )
             out["본문"] = _truncate_text(out.get("본문", ""))
         if hang and not paragraph:
@@ -615,6 +634,15 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             ds = recent[0]
             parts = ds.split(".")
             out["최근 개정"] = f"이 조문은 {parts[0]}년 {int(parts[1])}월 {int(parts[2])}일에 개정되었습니다. 그 전 기간의 사안에는 개정 전 조문이 적용될 수 있습니다."
+
+    if include_addenda and edition and "error" not in out:
+        if with_delegation:
+            source = next((tier for tier in out["위임체계"]
+                           if tier["단계"] == "법률" and tier["조"] == norm), {})
+        else:
+            source = out.get("원문(한국어)", out)
+        if source.get("적용 시행일") == edition["시행일자"]:
+            out["부칙 적용례"] = law.edition_addenda(edition, norm, event)
 
     return out
 

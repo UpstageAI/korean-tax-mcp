@@ -83,3 +83,112 @@ def test_vat_art5_paragraph_text_unchanged(drf_articles):
     scoped = server.law_article("부가가치세법", "제5조", "20261203", paragraph="제1항")
     assert whole["본문"] == "제5조(과세기간)\n" + national
     assert scoped["본문"] == national
+
+
+@pytest.fixture
+def drf_addenda(drf_articles, monkeypatch):
+    from urllib.parse import parse_qs
+
+    fixtures = Path(__file__).parent / "fixtures"
+    editions = {}
+    for date in ("20240101", "20251231", "20260101"):
+        saved = json.loads((fixtures / f"local_tax_art7_{date}_law_articles.json").read_text(encoding="utf-8"))
+        row = {**saved["연혁"], "법령명한글": "지방세법"}
+        editions[row["법령일련번호"]] = row, saved["부칙"]
+
+    fetch_article = law._jo
+    monkeypatch.setattr(law, "_versions", lambda _: [row for row, _ in editions.values()])
+    monkeypatch.setattr(law, "_jo", lambda mst, ef, jo: fetch_article(
+        "2" if ef == "20260101" else "1", "20260101" if ef == "20260101" else "20251001", jo
+    ))
+    calls = []
+
+    def fetch(path, query):
+        assert path == "lawService.do"
+        params = parse_qs(query)
+        mst, = params["MST"]
+        row, addenda = editions[mst]
+        assert params == {"target": ["eflaw"], "MST": [mst], "efYd": [row["시행일자"]]}
+        calls.append(mst)
+        return {"법령": {"부칙": addenda}}
+
+    law._eflaw.clear()
+    monkeypatch.setattr(law, "_get", fetch)
+    yield editions, calls
+    law._eflaw.clear()
+
+
+def test_local_article_returns_general_addenda_without_article_mention(drf_addenda):
+    editions, calls = drf_addenda
+    row, raw = editions["257489"]
+    lines = raw["부칙단위"][0]["부칙내용"][0]
+    result = server.law_article("지방세법", "제7조", "20240101", with_addenda=True)
+    addenda = result["부칙 적용례"]
+    general = next(line for line in lines if "(일반적 적용례)" in line)
+    assert "제7조" not in general
+    assert addenda["일반 적용례"] == [general]
+    assert addenda["조문별 적용례"] == []
+    assert addenda["전문"] == "\n".join(lines)
+    assert addenda["개정 식별 정보"] == {"공포일": row["공포일자"], "공포번호": row["공포번호"]}
+    assert addenda["원문 위치"].endswith(row["법령일련번호"])
+    assert addenda["확인 상태"] == "원문 확인"
+    assert calls == [row["법령일련번호"]]
+
+
+def test_local_article_preserves_body_when_addenda_unavailable(drf_addenda, monkeypatch):
+    from urllib.error import URLError
+
+    def unavailable(*args):
+        raise URLError("offline")
+
+    monkeypatch.setattr(law, "_get", unavailable)
+    args = ("지방세법", "제7조", "20260101")
+    baseline = server.law_article(*args)
+    result = server.law_article(*args, with_addenda=True)
+    addenda = result.pop("부칙 적용례")
+    assert result == baseline
+    assert addenda["확인 상태"] == "원문 확인 필요"
+    assert "전문" not in addenda
+
+
+def test_local_article_default_response_bytes_unchanged(drf_articles, monkeypatch):
+    from hashlib import sha256
+
+    def unexpected(*args):
+        pytest.fail("부칙 포함을 켜지 않았는데 전문을 요청함")
+
+    monkeypatch.setattr(law, "_eflaw", unexpected)
+    args = ("지방세법", "제7조", "20260101")
+    default = server.law_article(*args, paragraph="제11항 제4호")
+    disabled = server.law_article(*args, paragraph="제11항 제4호", with_addenda=False, event_date="20251231")
+    encode = lambda result: json.dumps(result, ensure_ascii=False).encode("utf-8")
+    assert encode(disabled) == encode(default)
+    assert sha256(encode(default)).hexdigest() == "42248a243abcb5bbcef6ae1ce621737d1a20c5a00029a8c4c64afc1feff2d833"
+
+
+def test_local_article_addenda_event_date_boundary(drf_addenda):
+    editions, calls = drf_addenda
+    old, new = "276349", "282559"
+    # A different promulgation from the same date must never be selected.
+    raw = editions[new][1]["부칙단위"]
+    unrelated = {**editions[old][1]["부칙단위"][0], "부칙공포일자": editions[new][0]["공포일자"]}
+    raw.insert(0, unrelated)
+    args = ("지방세법", "제7조")
+    before = server.law_article(*args, with_addenda=True, event_date="2025-12-31")
+    on = server.law_article(*args, with_addenda=True, event_date=20260101)
+    fixed = server.law_article(*args, "20260101", with_addenda=True, event_date="20251231")
+    before_addenda = before["부칙 적용례"]
+    on_addenda = on["부칙 적용례"]
+    for result, mst in ((before, old), (on, new)):
+        row, _ = editions[mst]
+        assert result["적용 시행일"] == result["부칙 적용례"]["시행일"] == row["시행일자"]
+        assert result["부칙 적용례"]["개정 식별 정보"]["공포번호"] == row["공포번호"]
+    assert before_addenda["확인 상태"] == "원문 확인 필요"  # 공식 응답에 생략 표시가 있음
+    assert before_addenda["전문"]
+    assert on_addenda["시행일과 비교"] == "시행일 당일"
+    lines = raw[1]["부칙내용"][0]
+    assert on_addenda["전문"] == "\n".join(lines)
+    assert on_addenda["조문별 적용례"] == [next(line for line in lines if "제7조제11항" in line)]
+    assert fixed["본문"] == on["본문"]
+    assert fixed["부칙 적용례"]["시행일과 비교"] == "시행일 전"
+    assert calls == [old, new]
