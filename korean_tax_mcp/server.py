@@ -309,6 +309,7 @@ def tax_appeal_path(
 
     언제: 국세 고지·경정청구 거부·과세예고 통지를 받은 뒤 불복 경로, 청구기한과 행정소송 전치를 확인할 때.
     2026-10-02 시행본의 통상 절차를 적용하며 날짜와 예외 여부를 확인합니다. 네트워크 호출 없음.
+    기준일·처분 수령일·결정 수령일 중 지원 시작일보다 이른 날짜가 있으면 ‘지원 시기 밖’ 상태와 확인할 조문·부칙을 안내합니다.
     """
     return tax_appeal.appeal_path(
         disposition, as_of, received_on, stage, decision_received_on,
