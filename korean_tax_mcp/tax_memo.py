@@ -7,6 +7,7 @@ AI가 즉흥으로 쓰지 않도록, 메모 순서와 쟁점을 따지는 차례
 import json
 import re
 from decimal import Decimal
+from itertools import chain
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -492,6 +493,16 @@ def _table_texts(name, tb):
     yield f"{name}.note", tb["note"]
 
 
+def _result_table_headings(s):
+    tables = [("key_figures", s["key_figures"]), ("decision_table", s["decision_table"])]
+    tables.extend((f"analysis[{i}].table", issue["table"]) for i, issue in enumerate(s["analysis"]))
+    for name, table in tables:
+        if table and table["columns"] and table["rows"]:
+            yield f"{name}.title", table["title"]
+            for i, column in enumerate(table["columns"]):
+                yield f"{name}.columns[{i}]", column
+
+
 def _tables(calc):
     yield "calculation.rows", calc["rows"]
     for k, sc in enumerate(calc["scenarios"]): yield f"calculation.scenarios[{k}].rows", sc["rows"]
@@ -575,7 +586,7 @@ def _conflicting_amounts(s, held):
         unit = r"(?:KRW|원|₩)"
     money = re.compile(rf"(?:(?P<prior>기존 계산값[은는]?|prior calculation)\s*(?:\({unit}\))?\s*[:：]?\s*)?"
                        rf"(?:(?P<prefix>{unit})\s*)?[-−△]?(?P<value>{_FIGURE.pattern})(?:\s*(?P<suffix>{unit}))?", re.I)
-    for where, value in _texts(s):
+    for where, value in chain(_texts(s), _result_table_headings(s)):
         if not where.startswith(("summary[", "short_answer.", "analysis[", "key_figures.", "decision_table.", "review.",
                                  "calculation.note", "next_steps[", "action_list[")):
             continue
@@ -583,9 +594,11 @@ def _conflicting_amounts(s, held):
             continue
         text = plain(value)
         headline = where == "short_answer.answer" or (where.startswith("summary[") and where.endswith(".conclusion"))
+        table_heading = where.endswith(".title") or ".columns[" in where
         for match in money.finditer(text):
             token = match["value"]
-            monetary = match["prefix"] or match["suffix"] or "," in token or len(token) >= 5 or token == text.strip("()-+−△ ")
+            bare_amount = not table_heading and token == text.strip("()-+−△ ")
+            monetary = match["prefix"] or match["suffix"] or "," in token or len(token) >= 5 or bare_amount
             if match["prior"] or not monetary:
                 continue
             figure = Decimal(token.replace(",", ""))

@@ -180,3 +180,38 @@ def test_labelled_prior_amount_and_separately_confirmed_zero(tmp_path, monkeypat
     memo["summary"][0]["conclusion"] = "기납부액은 0원이며 추가 공제는 0원이다."
     conflict = build(memo, tmp_path, monkeypatch)
     assert not conflict["path"] and any("summary[0].conclusion" in e for e in conflict["errors"])
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_held_total_in_result_table_headings(lang, tmp_path, monkeypatch):
+    memo = credit_memo(lang)
+    ko = lang == "ko"
+    claim = "최종 납부액 44,500원" if ko else "Final amount due: KRW 44,500"
+    table = {"title": claim, "columns": ["항목" if ko else "Item", claim],
+             "rows": [["신청" if ko else "Application", "접수" if ko else "Filed"]]}
+    memo["key_figures"] = table
+    memo["analysis"][0]["table"] = table
+    memo["decision_table"] = table
+
+    for check_only in (True, False):
+        result = build(memo, tmp_path, monkeypatch, check_only=check_only)
+        assert not result["ok"] and not result["path"]
+        for section in ("key_figures", "analysis[0].table", "decision_table"):
+            for field in ("title", "columns[1]"):
+                assert any(f"[E04] {section}.{field}:" in error for error in result["errors"])
+    assert not list(tmp_path.glob("*.docx"))
+
+    memo["calculation"]["rows"][1]["basis"] = "접수증 확인" if ko else "Receipt verified"
+    reviewed = build(memo, tmp_path, monkeypatch)
+    assert reviewed["ok"], reviewed
+    assert table["columns"] in [saved[0] for saved in tables(reviewed["path"])]
+
+
+def test_result_table_heading_allows_year_and_labelled_prior_amount(tmp_path, monkeypatch):
+    memo = credit_memo("ko")
+    memo["calculation"]["rows"].append({"item": "이월액", "basis": "미확인", "amount": 2025, "role": "info"})
+    memo["key_figures"] = {"title": "기존 계산값 44,500원", "columns": ["연도", "2025"],
+                           "rows": [["처리", "확인 대기"]]}
+    result = build(memo, tmp_path, monkeypatch)
+    assert result["ok"], result
+    assert ["연도", "2025"] in [saved[0] for saved in tables(result["path"])]
