@@ -6,6 +6,8 @@ AI가 즉흥으로 쓰지 않도록, 메모 순서와 쟁점을 따지는 차례
 """
 import json
 import re
+from decimal import Decimal
+from itertools import chain
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -118,6 +120,7 @@ Nothing may be asserted that is not in a tool result or in the user's facts; any
 - Optional decision table: fact pattern → result (which facts lead to which outcome).
 - Review of the handling to date (review): required when the question asks whether something already done was right ("have we handled it correctly so far"). verdict = one bold sentence; findings = one item per problem with what is wrong, the amount at stake, severity (HIGH / MEDIUM / LOW) and the action that fixes it. The verdict and the names of the findings are printed under the short answer, the full table (amounts and actions) once, after the analysis. Leave it out when the question is only about the future.
 - 5 Calculation: rows of item, basis, amount. Mark the rows that add up with role="component" and the sum with role="total". Every amount in the executive summary and short answer must appear here or in a table (key_figures, an issue table); put alternatives under scenarios.
+- For an unconfirmed credit condition or an unsupported calculation, start the affected row's basis with "Unconfirmed:" or "Unsupported:" and identify what the reviewer must check. For a hold on the last total in the main calculation, use the same marker in short_answer.conditions or calculation.note. A prior calculation goes in amount (leave it empty if none). The memo shows that figure in the basis, leaves the amount cell open, and holds the corresponding total. Refer to the calculation table in the conclusions. Once the reviewer confirms the amount, give the verified basis and amount, including zero.
 - 6 Risks and open points: priority HIGH / MEDIUM / LOW, the point, why it matters, what to check. Only what is still open — a problem already set out as a review finding is not repeated here.
 - 7 Recommended next steps: numbered actions, with an owner or deadline if known. Or action_list: the same as a table (#, action, owner, by) — every item then needs a deadline.
 - Limitations and unverified points (limitations): collect in one place everything you could not confirm. Required as soon as any field or footnote says "not verified"; cite such a footnote here as [^id] so the two agree. Do not call something verified in a footnote and unconfirmed here.
@@ -157,6 +160,7 @@ GUIDE["ko"] = """[세무 메모 — 따지는 순서] 따지는 순서는 서버
 - 선택: 사실관계별 결과 표(어떤 사실이면 어떤 결과가 되는지).
 - 기존 처리 검토 결과(review): 이미 한 처리가 맞았는지를 묻는 질문("지금까지 맞게 처리했나")이면 필수. verdict = 굵은 한 문장 판정, findings = 문제마다 무엇이 문제인지·걸린 금액·위험도(긴급 / 높음 / 보통)·바로잡는 조치. 판정과 발견 사항 이름은 결론 아래에, 전체 표(금액·조치)는 검토 뒤에 한 번만 찍힌다. 앞으로의 처리만 묻는 질문이면 넣지 않는다.
 - 5 계산: 항목·근거·금액 행. 더해서 합계가 되는 행은 role="component", 합계 행은 role="total". 핵심 요약과 결론에 쓴 금액은 모두 여기나 표(key_figures, 쟁점 안의 표)에 있어야 하고, 다른 경우는 scenarios에 둔다.
+- 공제 조건이 미확인이거나 계산을 지원하지 않으면 해당 행의 basis를 "미확인:" 또는 "미지원:"으로 시작하고 담당자가 대조할 내용을 적는다. 기본 계산의 마지막 합계를 보류할 때는 short_answer.conditions 또는 calculation.note에 같은 표시를 쓴다. 기존 계산값이 있으면 amount에 넣고 없으면 비운다. 검토서는 그 값을 근거 칸에 기존 계산값으로 표시하고, 해당 행과 이에 딸린 합계의 금액 칸을 비워 둔다. 결론에서는 계산표를 가리킨다. 검토자가 확정하면 확인한 근거와 금액을 적고, 0원도 그대로 입력한다.
 - 6 위험과 확인할 점: 우선순위 긴급 / 높음 / 보통, 사항, 왜 중요한지, 확인할 것. 아직 열려 있는 것만 — 검토 결과의 발견 사항으로 이미 적은 문제를 여기에 되풀이하지 않는다.
 - 7 다음 단계: 번호 붙은 할 일. 담당·기한을 알면 적는다. 또는 action_list: 같은 내용을 표(번호·할 일·담당·기한)로 — 이때는 항목마다 기한이 필요하다.
 - 한계와 미확인 사항(limitations): 확인하지 못한 것을 한곳에 모은다. 어느 칸이나 각주에 "미확인"이라고 적었다면 필수이고, 그런 각주는 여기서 [^id]로 가리켜 둘이 어긋나지 않게 한다. 각주에서는 확인했다고 하고 여기서는 미확인이라고 쓰지 않는다.
@@ -489,9 +493,125 @@ def _table_texts(name, tb):
     yield f"{name}.note", tb["note"]
 
 
+def _result_table_headings(s):
+    tables = [("key_figures", s["key_figures"]), ("decision_table", s["decision_table"])]
+    tables.extend((f"analysis[{i}].table", issue["table"]) for i, issue in enumerate(s["analysis"]))
+    for name, table in tables:
+        if table and table["columns"] and table["rows"]:
+            yield f"{name}.title", table["title"]
+            for i, column in enumerate(table["columns"]):
+                yield f"{name}.columns[{i}]", column
+
+
 def _tables(calc):
     yield "calculation.rows", calc["rows"]
     for k, sc in enumerate(calc["scenarios"]): yield f"calculation.scenarios[{k}].rows", sc["rows"]
+
+
+# 계산 근거나 결론의 조건에 명시한 상태를 읽는다.
+_HOLD = re.compile(
+    r"(?:(?:^|[;·]\s*)(?:미확인|미지원|unconfirmed|unsupported)"
+    r"|(?:조건|요건|여부|계산)(?:이|가|은|는)?\s*(?:미확인|미지원)"
+    r"|\b(?:conditions?|eligibility|calculation)(?:\s+(?:is|are))?\s+(?:unconfirmed|unsupported))"
+    r"\s*(?=[:：;·.]|$)", re.I)
+_FIGURE = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
+
+
+def _held_rows(rows, hold_total):
+    held = set()
+    open_component = False
+    last_total = None
+    for i, row in enumerate(rows):
+        explicit = _HOLD.search(plain(row["basis"]))
+        if explicit:
+            held.add(i)
+        if row["role"] == "component" and explicit:
+            open_component = True
+        elif row["role"] == "total":
+            last_total = i
+            if open_component:
+                held.add(i)
+            open_component = False
+    if hold_total and last_total is not None:
+        held.add(last_total)
+    return held
+
+
+def _present_held_amounts(s, held):
+    """산술 점검을 마친 기존 계산값은 근거 칸으로 옮기고 확정 금액 칸은 비운다."""
+    ko = s["lang"] == "ko"
+    prior = "기존 계산값" if ko else "Prior calculation"
+    currency = s["calculation"]["currency"]
+    if currency:
+        prior += f" ({currency})"
+    for name, rows in _tables(s["calculation"]):
+        for i in held[name]:
+            row = rows[i]
+            basis = [row["basis"]] if row["basis"] else []
+            amount = row["amount"]
+            if amount not in ("", "—"):
+                basis.append(f"{prior} {amount}")
+            basis.append("금액 확정 보류. 계산 담당자가 적용 요건과 근거 자료를 확인해야 합니다." if ko else
+                         "Final amount pending. The reviewer must check the applicable conditions and supporting records.")
+            row["basis"] = " · ".join(basis)
+            row["amount"] = ""
+    if any(s["calculation"]["rows"][i]["role"] == "total" for i in held["calculation.rows"]):
+        notice = ("계산표에 표시한 합계는 담당자 확인까지 확정을 보류합니다." if ko else
+                  "The marked total in the calculation table is pending reviewer confirmation.")
+        s["short_answer"]["conditions"] = (s["short_answer"]["conditions"] + " " + notice).strip()
+
+
+def _conflicting_amounts(s, held):
+    """금액을 인용한 결론·결과 표의 위치. 작은 수는 금액 칸·단위로 조문 번호나 연도와 구분한다."""
+    pending = set()
+    confirmed_main = {}
+    missing_total = False
+    for name, rows in _tables(s["calculation"]):
+        for i, row in enumerate(rows):
+            match = _FIGURE.search(plain(row["amount"]))
+            main = name == "calculation.rows"
+            if not match:
+                if main and row["role"] == "total" and i in held[name]:
+                    missing_total = True
+                continue
+            value = Decimal(match.group().replace(",", ""))
+            if i in held[name]:
+                if main or value not in confirmed_main:
+                    pending.add(value)
+            elif main:
+                confirmed_main.setdefault(value, set()).add(plain(row["item"]))
+
+    unit = re.escape(s["calculation"]["currency"]) or r"(?!)"
+    if s["calculation"]["currency"].lower() in ("krw", "원", "₩"):
+        unit = r"(?:KRW|원|₩)"
+    money = re.compile(rf"(?:(?P<prior>기존 계산값[은는]?|prior calculation)\s*(?:\({unit}\))?\s*[:：]?\s*)?"
+                       rf"(?:(?P<prefix>{unit})\s*)?[-−△]?(?P<value>{_FIGURE.pattern})(?:\s*(?P<suffix>{unit}))?", re.I)
+    for where, value in chain(_texts(s), _result_table_headings(s)):
+        if not where.startswith(("summary[", "short_answer.", "analysis[", "key_figures.", "decision_table.", "review.",
+                                 "calculation.note", "next_steps[", "action_list[")):
+            continue
+        if where.endswith((".rule", ".confirm")):
+            continue
+        text = plain(value)
+        headline = where == "short_answer.answer" or (where.startswith("summary[") and where.endswith(".conclusion"))
+        table_heading = where.endswith(".title") or ".columns[" in where
+        for match in money.finditer(text):
+            token = match["value"]
+            bare_amount = not table_heading and token == text.strip("()-+−△ ")
+            monetary = match["prefix"] or match["suffix"] or "," in token or len(token) >= 5 or bare_amount
+            if match["prior"] or not monetary:
+                continue
+            figure = Decimal(token.replace(",", ""))
+            # 미입력 합계를 요약이나 결론에서 임의의 금액(특히 0원)으로 채우지 않는다.
+            if figure not in pending and not (missing_total and headline):
+                continue
+            # 같은 값이라도 바로 앞에서 별도의 확정 항목을 지목한 경우는 허용한다.
+            lead = text[:match.start()]
+            if any(item and re.search(r"(?<!\w)" + re.escape(item) + r"(?:[은는이가]|\s+(?:is|was))?\s*[:：]?\s*$", lead, re.I)
+                   for item in confirmed_main.get(figure, ())):
+                continue
+            yield where
+            break
 
 
 def _fmt(x):
@@ -623,24 +743,31 @@ def check(structure, lang="", target_pages=0):
         elif any(len(r) != n for r in dt["rows"]): W("M13", f"decision_table: every row needs {n} cells", f"decision_table: 모든 행의 칸 수가 {n}개여야 함")
     # M14·M15 수치 표
     calc = s["calculation"]
+    held = {}
     if calc:
+        hold_total = any(_HOLD.search(plain(text)) for text in (s["short_answer"]["conditions"], calc["note"]))
         for name, rows in _tables(calc):
+            held[name] = _held_rows(rows, name == "calculation.rows" and hold_total)
             if not rows: W("M14", f"{name}: empty", f"{name}: 비어 있음"); continue
             for r, row in enumerate(rows):
                 if row["role"] not in ROLES: W("M14", f"{name}[{r}].role '{row['role']}': use component, total, base or info", f"{name}[{r}].role '{row['role']}': component·total·base·info 중 하나")
                 if not row["item"]: W("M14", f"{name}[{r}]: no item", f"{name}[{r}]: item(항목)이 없음")
             acc = []; marked = False
+            missing_component = False
             for r, row in enumerate(rows):
+                open_amount = r in held[name] and row["amount"] in ("", "—")
                 if row["role"] == "component":
                     marked = True; x = number(row["amount"])
-                    if x is None: W("M15", f"{name}[{r}]: component amount '{row['amount']}' is not a number", f"{name}[{r}]: component 금액 '{row['amount']}'이 숫자가 아님")
+                    if open_amount: missing_component = True
+                    elif x is None: W("M15", f"{name}[{r}]: component amount '{row['amount']}' is not a number", f"{name}[{r}]: component 금액 '{row['amount']}'이 숫자가 아님")
                     else: acc.append(x)
                 elif row["role"] == "total":
                     x = number(row["amount"])
-                    if x is None: W("M15", f"{name}[{r}]: total amount '{row['amount']}' is not a number", f"{name}[{r}]: 합계 금액 '{row['amount']}'이 숫자가 아님")
-                    elif acc and abs(sum(acc) - x) > 0.5:
+                    if x is None and not open_amount: W("M15", f"{name}[{r}]: total amount '{row['amount']}' is not a number", f"{name}[{r}]: 합계 금액 '{row['amount']}'이 숫자가 아님")
+                    elif x is not None and acc and not missing_component and abs(sum(acc) - x) > 0.5:
                         W("M15", f"{name}[{r}]: total {_fmt(x)} does not equal the sum of its component rows {_fmt(sum(acc))}", f"{name}[{r}]: 합계 {_fmt(x)}가 component 행의 합 {_fmt(sum(acc))}과 다름")
                     acc = []
+                    missing_component = False
             has_total = any(row["role"] == "total" for row in rows)
             if not has_total: W("T05", f"{name}: no total row — mark the sum with role='total' and its parts with role='component'", f"{name}: 합계 행이 없음 — 합계는 role='total', 더하는 행은 role='component'")
             elif has_total and not marked: W("T05", f"{name}: no rows marked role='component' — mark the rows that add up so the total can be reconciled", f"{name}: role='component' 행이 없음 — 합계를 대조하도록 더하는 행을 표시")
@@ -824,6 +951,11 @@ def check(structure, lang="", target_pages=0):
                     W("M27", f"calculation.scenarios[{k}]: every amount is already in analysis[{j}].table — print the table once (drop the scenario or the issue table)",
                       f"calculation.scenarios[{k}]: 금액이 모두 analysis[{j}].table에 이미 있음 — 표는 한 번만 찍는다(scenarios나 쟁점 안의 표 중 하나를 뺌)")
                     break
+    if any(held.values()):
+        for where in _conflicting_amounts(s, held):
+            E("E04", f"{where}: The amount is pending. Refer to the calculation table and have the reviewer confirm the amount.",
+              f"{where}: 확정을 보류한 금액입니다. 해당 금액은 계산표를 가리키고 담당자 확인 후 확정하세요.")
+        _present_held_amounts(s, held)
     # M26 분량 — 어림 쪽수가 목표를 넘으면 가장 긴 블록과 기준을 넘은 쟁점을 짚는다
     target = _target_pages(structure, target_pages)
     if not e:

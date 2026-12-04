@@ -6,4 +6,5 @@ dist/
 publish_pypi.sh
 release.sh
 
-.pytest-verification-output
+.pytest-*
+*.log
