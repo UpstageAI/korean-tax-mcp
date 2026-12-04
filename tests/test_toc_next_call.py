@@ -77,9 +77,11 @@ def test_omitted_ranges_and_partial_branch_number_have_no_call():
     assert "제1조~제4조 생략" in toc["전체"]
     assert [call["arguments"]["article"] for call in toc["다음 호출"]] == ["제4조의2"]
 
-    clipped = outline(SMALL_UNITS, "제4조의2", SMALL, max_chars=len("제4조…"))
+    clipped = outline(SMALL_UNITS, "제4조의2", SMALL, max_chars=4)
     assert clipped == {"전체": "제4조…"}
-    clipped = outline(SMALL_UNITS, "제4조의2", SMALL, max_chars=len("제4조의2…"))
+    clipped = outline(SMALL_UNITS, "제4조의2", SMALL, max_chars=5)
+    assert clipped == {"전체": "제4조의…"}
+    clipped = outline(SMALL_UNITS, "제4조의2", SMALL, max_chars=6)
     assert clipped["전체"] == "제4조의2…"
     assert [call["arguments"]["article"] for call in clipped["다음 호출"]] == ["제4조의2"]
 
