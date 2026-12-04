@@ -31,6 +31,66 @@ def texts(o):
 
 
 _DRF_PARAGRAPH_MARK = re.compile(r"^(\s*)<(1[6-9]|20)>(?=[ \t])")
+_ARTICLE_LABEL = re.compile(r"^\s*(제\d+조(?:의\d+)?)(?=\s*(?:\(|삭제|$))")
+_BODY_FIELDS = {"조문내용", "본문내용", "항", "항내용", "호", "호내용", "목", "목내용"}
+
+
+def _article_content(payload, jo, norm):
+    """조항호목만 읽는다. 같은 번호의 장·절 머리와 가지조문은 별도 단위다."""
+    section = payload.get("조문", payload)
+    if not isinstance(section, dict) or "조문단위" not in section:
+        # 이전 응답은 조문 또는 Law 아래에 본문 줄을 바로 담기도 한다.
+        raw = payload.get("조문", payload.get("Law", payload))
+        units = raw if isinstance(raw, list) else [raw]
+        content = [{k: v for k, v in unit.items() if k in _BODY_FIELDS}
+                   for unit in units if isinstance(unit, dict)]
+        labels = {m[1] for line in texts(content) if (m := _ARTICLE_LABEL.match(line))}
+        if labels and labels != {norm}:
+            return None, False
+        return content, bool(labels)
+    units = section["조문단위"]
+    if not isinstance(units, list):
+        units = [units]
+    selected = []
+    for unit in units:
+        if not isinstance(unit, dict) or unit.get("조문여부", "조문") != "조문":
+            continue
+        heading = next(texts({"조문내용": unit.get("조문내용")}), "")
+        label = _ARTICLE_LABEL.match(heading)
+        if label and label[1] != norm:
+            continue
+        number = unit.get("조문번호")
+        if number is not None:
+            branch = unit.get("조문가지번호") or 0
+            if str(number).zfill(4) + str(branch).zfill(2) != jo:
+                continue
+        content = {k: v for k, v in unit.items() if k in _BODY_FIELDS}
+        if number is None and not label:
+            if len(units) == 1:
+                return content, False
+            continue
+        selected.append(content)
+    return selected, bool(selected)
+
+
+def _same_edition(row, metadata, name):
+    """본문이 밝힌 시행본 식별 정보가 연혁 목록과 충돌하는지 확인한다."""
+    actual_name = metadata.get("법령명_한글")
+    if actual_name and "".join(actual_name.split()) != "".join(name.split()):
+        return False
+    return all(str(metadata[key]).lstrip("0") == str(row[key]).lstrip("0")
+               for key in ("시행일자", "공포일자", "공포번호", "법령ID", "법령일련번호")
+               if metadata.get(key) and row.get(key))
+
+
+def _source_scope(norm, body, identified):
+    if not body or not identified or body.startswith("조문 없음"):
+        return "시행본 목록 (조문 미확인)"
+    if body == norm or re.fullmatch(re.escape(norm) + r"\s*\((?:[^()\n]|\([^()\n]*\))*\)", body):
+        return f"{norm} 제목"
+    if body.startswith(norm + " 삭제"):
+        return f"{norm} 삭제 표시"
+    return f"{norm} 본문"
 
 
 def article(law, article_no, as_of, *, normalize_article, version_row, jo6,
@@ -40,15 +100,27 @@ def article(law, article_no, as_of, *, normalize_article, version_row, jo6,
     row = edition if edition is not None else version_row(law, as_of)
     if not row: return {"error": f"'{law}'를 찾지 못했거나 {as_of or '오늘'} 이전 시행본이 없음 — 정식 법령명 확인"}
     mst, ef = row["법령일련번호"], row["시행일자"]
-    d = fetch_article(mst, ef, jo6(norm))
+    jo = jo6(norm)
+    d = fetch_article(mst, ef, jo)
+    payload = d.get("법령", d) if isinstance(d, dict) else d
+    if not isinstance(payload, dict):
+        payload = {"조문": payload}
+    name = row.get("법령명한글") or law
+    metadata = payload.get("기본정보") or {}
+    error = None
+    if (isinstance(d, dict) and d.get("error")) or payload.get("error"):
+        error = "조문 미확인 — 법제처 조문 조회 오류"
+    elif not _same_edition(row, metadata, name):
+        error = "조문 미확인 — 응답의 시행본 정보가 조회한 시행본과 다름"
+    content, identified = (None, False) if error else _article_content(payload, jo, norm)
     lines = [
         _DRF_PARAGRAPH_MARK.sub(lambda match: match[1] + hang_circled(int(match[2])), t.strip())
-        for t in texts(d.get("법령", d)) if t.strip()
+        for t in texts(content) if t.strip()
     ]
     # DRF 응답 구조상 "항"→"호" 순회가 "조문내용"보다 먼저 yield될 수 있으므로
     # 조 제목 라인(제N조(...) 형태)과 편·장·절·관 제목을 명시적으로 분리한다.
     HEAD_RE = re.compile(r'^제\d+조(?:의\d+)?\s*\(')
-    GUAN_RE = re.compile(r'^제\d+(관|장|절|관)\b')
+    GUAN_RE = re.compile(r'^제\d+(?:편|장|절|관)\b')
     head = None
     body_lines = []
     for ln in lines:
@@ -63,9 +135,17 @@ def article(law, article_no, as_of, *, normalize_article, version_row, jo6,
         head = re.sub(r'<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b', '', head).strip()
         body_lines.insert(0, head)
     body, imgs = _strip_img("\n".join(body_lines))
-    name = row.get("법령명한글") or law
     out = {"법령": name, "조": norm, "적용 시행일": ef, "본문": body or "조문 없음 — 조번호 확인",
            "링크": f"https://www.law.go.kr/법령/{urllib.parse.quote(name)}/{norm}"}
+    # 검색 결과의 상세링크에는 인증 인자가 붙을 수 있어 공개 열람 주소만 구성한다.
+    # 출처가 없는 이전 응답에는 확인 표시를 붙이지 않는다.
+    has_source = (metadata.get("시행일자") or row.get("법령상세링크")
+                  or (row.get("공포일자") and row.get("공포번호")))
+    if has_source and re.fullmatch(r"[0-9]+", str(mst)) and re.fullmatch(r"[0-9]{8}", str(ef)):
+        out["원문 위치"] = f"https://www.law.go.kr/lsInfoP.do?efYd={ef}&lsiSeq={mst}"
+        out["확인 범위"] = _source_scope(norm, body, identified)
+    if error:
+        out["error"] = error
     if imgs: out["그림"] = imgs
     out.update(name_notes(law, as_of))
     return out
