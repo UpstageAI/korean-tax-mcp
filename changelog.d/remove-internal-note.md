@@ -1,0 +1,1 @@
+- Remove an internal design note from the repository root.
