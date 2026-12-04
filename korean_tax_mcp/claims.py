@@ -594,13 +594,12 @@ def _option_check(statement: str, candidates: list[tuple[str, list[Unit]]]) -> d
         verdict, quote = next(iter(confirmed.items()))
         return {"판정": verdict, "근거 문장": quote}
     if confirmed:
-        reason = "서로 다른 원문이 상반된 판정을 뒷받침함"
-    elif best_overlap >= 0.5:
-        reason = "관련 문장은 있으나 진술 전체의 일치 또는 모순을 확인할 수 없음"
-    else:
-        reason = "대조할 원문 문장을 찾지 못함"
-    return {"판정": "판단 불가", "근거 문장": best_quote if best_overlap >= 0.5 and not confirmed else None,
-            "사유": reason}
+        return {"판정": "판단 불가", "근거 문장": None, "상반 근거": confirmed,
+                "사유": "서로 다른 원문이 상반된 판정을 뒷받침함"}
+    if best_overlap >= 0.5:
+        return {"판정": "판단 불가", "근거 문장": best_quote,
+                "사유": "관련 문장은 있으나 진술 전체의 일치 또는 모순을 확인할 수 없음"}
+    return {"판정": "판단 불가", "근거 문장": None, "사유": "대조할 원문 문장을 찾지 못함"}
 
 
 def _check_answer(results: list[dict], selected_answer: str, answer_target: str) -> dict:
