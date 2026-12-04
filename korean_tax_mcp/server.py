@@ -494,11 +494,24 @@ try: LAW_ARTICLE_BUDGET = float(os.environ.get("KTM_LAW_ARTICLE_BUDGET") or 45)
 except ValueError: LAW_ARTICLE_BUDGET = 45.0
 
 
+_READING_EVIDENCE_KEYS = {"원문 위치": "source_location", "확인 범위": "verification_scope"}
+
+
 def _reading_body(source, *fields):
-    result = {key: source.get(key) for key in fields}
-    if source.get("error"):
-        result.pop("적용 시행일", None)
-        result["error"] = source["error"]
+    """지정 필드와 시행본 근거를 묶는다. 전체 행을 쓰는 묶음 조회는 기존 메타데이터도 보존한다."""
+    if fields:
+        result = {key: source.get(key) for key in fields}
+        result.update({key: source[key] for key in _READING_EVIDENCE_KEYS if key in source})
+        if source.get("error"):
+            result.pop("적용 시행일", None)
+            result["error"] = source["error"]
+    else:
+        result = source.copy()
+    if LANG.get() == "en":
+        for key, english_key in _READING_EVIDENCE_KEYS.items():
+            if key in result:
+                result[english_key] = result.pop(key)
+    if result.get("error"):
         return result
     body = source.get("본문", "")
     result["본문"] = _truncate_text(body)
@@ -537,10 +550,12 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             out["원문(한국어)"] = _reading_body(ko, "적용 시행일")
         elif with_delegation:
             tiers = law.tiers(law_name, norm, ef, notes=partial, **({"edition": edition} if edition is not None else {}))
+            out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일") for t in tiers]}
             if tiers and all(t.get("error") for t in tiers):
-                return {"error": tiers[0]["error"]}
-            out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일")
-                               for t in tiers]}
+                error = {"error": tiers[0]["error"]}
+                if any(key in tier for tier in tiers for key in _READING_EVIDENCE_KEYS):
+                    error.update(out)
+                return error
         else:
             out = law._article_body_with_scope(
                 law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
@@ -865,9 +880,7 @@ def research_issue(
         with net.budget(45):
             r = timeline.research(law_name, norm, period, tax, n, event, registered or None)
         if "그 해 조문(3단)" in r:
-            r["그 해 조문(3단)"] = [
-                {**row, **_reading_body(row)} for row in r["그 해 조문(3단)"]
-            ]
+            r["그 해 조문(3단)"] = [_reading_body(row) for row in r["그 해 조문(3단)"]]
         if hang: r["요청 항"] = hang
         if tax:
             lr = _timing_rules_data.lookup(tax)
