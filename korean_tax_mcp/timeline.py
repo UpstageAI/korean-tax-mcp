@@ -58,6 +58,62 @@ def base_date(period, tax=None, event=None, registered=None):
 def _norm(t): return re.sub(r"\s+", "", t or "")
 
 
+_NO_ARTICLE = "조문 없음"
+
+
+def _body(row):
+    """조회 오류·'조문 없음' 표시를 뺀, 실제로 확인한 조문 본문만."""
+    if not isinstance(row, dict) or row.get("error"):
+        return None
+    body = row.get("본문")
+    if not isinstance(body, str) or not body.strip() or body.startswith(_NO_ARTICLE):
+        return None
+    return body
+
+
+def _edition(row):
+    """시행본 식별자(적용 시행일 + 원문 위치). 시행일이 없으면 판본을 확인하지 못한 것으로 None."""
+    if not isinstance(row, dict):
+        return None
+    ef = str(row.get("적용 시행일") or "").strip()
+    return (ef, row.get("원문 위치") or "") if ef else None
+
+
+def _checked(row, failed=False):
+    """그 시점 조문을 어디까지 확보했는지 — 확인·조회 실패·조문 없음·확인 불가."""
+    if failed:
+        return "조회 실패"
+    if _body(row):
+        return "확인"
+    if isinstance(row, dict) and str(row.get("본문") or "").startswith(_NO_ARTICLE):
+        return _NO_ARTICLE
+    return "확인 불가"
+
+
+def _vs_base(then_row, then_body, row):
+    """등록일 조문과 기준일 조문 비교 → (판정, 상세). 판본은 양쪽 시행일을 모두 확인한 경우에만 같다고 본다."""
+    body = _body(row)
+    if not then_body or not body:
+        return "확인 불가", None
+    same_text = _norm(body) == _norm(then_body)
+    mine, base = _edition(row), _edition(then_row)
+    if mine and base:
+        # 원문 위치(시행본 일련번호 포함)는 양쪽에 다 있을 때만 비교한다 — 이전 형태 행에는 없다.
+        same_place = not (mine[1] and base[1]) or mine[1] == base[1]
+        if mine[0] == base[0] and same_place:
+            if same_text:
+                return "같은 시행본", None
+            return "확인 불가", "같은 시행본으로 표시됐으나 본문이 달라 판단 보류 — 인용 전 원문 대조"
+        if same_text:
+            return f"다른 시행본({mine[0]})이나 이 조 본문 동일", None
+        return f"조문 개정 후({mine[0]}) — 인용 전 차이 확인", None
+    missing = ("기준일 조문·등록일 조문 모두" if not mine and not base
+               else "등록일 조문" if not mine else "기준일 조문")
+    if same_text:
+        return "확인 불가", f"{missing} 적용 시행일 없음 — 이 조 본문은 동일하나 같은 시행본인지 확인하지 못함"
+    return "확인 불가", f"{missing} 적용 시행일 없음 — 본문이 달라 개정 여부 확인 필요, 인용 전 차이 확인"
+
+
 def research(law_name, article, period, tax=None, n=8, event=None, registered=None):
     day, why = base_date(period, tax, event, registered)
     today = law.today()
@@ -88,17 +144,28 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
     tiers = None if isinstance(tier_error, law.NoKey) else recover(tier_result, "그 해 조문(3단)", None)
     now = {} if isinstance(now_error, law.NoKey) else recover(now_result, "현행과 비교", {})
     then_body = None
+    requested = {}
+    compared = False
+    now_failed = "현행과 비교" in partial
     if tiers is None or isinstance(now_error, law.NoKey):
         out["그 해 조문(3단)"] = {"error": _mask_oc(str(tier_error or now_error))}
+        if not isinstance(tier_error, law.NoKey) and not isinstance(now_error, law.NoKey):
+            # 기준일 조회만 실패해도 현행 조문을 어디까지 확보했는지는 남긴다.
+            out["현행과 비교"] = {"기준일 시행본": None, "현행 시행본": now.get("적용 시행일"),
+                              "조문 변경": "확인 불가",
+                              "확인": {"기준일 시행본": "조회 실패", "현행 시행본": _checked(now, now_failed)}}
     else:
         out["그 해 조문(3단)"] = tiers
+        compared = True
         if tier_notes:
             partial["그 해 조문(3단)"] = ", ".join(tier_notes)
         norm, _ = law.normalize_article(article)
         stage = next((s for s in ("시행령", "시행규칙") if law_name.endswith(" " + s)), "법률")
         requested = next((t for t in tiers if t.get("단계") == stage and t.get("조") == norm), {})
-        then_body = requested.get("본문")
-        now_body = now.get("본문")
+        then_body = _body(requested)
+        # law.tiers는 연결 실패로 못 받은 단계를 notes에 '위임체계: 법령 조'로 적는다.
+        then_failed = f"위임체계: {requested.get('법령')} {norm}" in tier_notes
+        now_body = _body(now)
         if not then_body or not now_body:
             change = "확인 불가"
         elif _norm(then_body) == _norm(now_body):
@@ -107,23 +174,27 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
             change = "있음 — 현행 조문을 그대로 적용하면 안 됨"
         out["현행과 비교"] = {"기준일 시행본": requested.get("적용 시행일"),
                           "현행 시행본": now.get("적용 시행일"), "조문 변경": change}
+        checked = {"기준일 시행본": _checked(requested, then_failed), "현행 시행본": _checked(now, now_failed)}
+        if set(checked.values()) != {"확인"}:
+            # 한쪽 조회가 실패해도 어느 시점 조문을 확보했는지 따로 남긴다(둘 다 확인이면 기존 응답 그대로).
+            out["현행과 비교"]["확인"] = checked
     rulings = recover(results["해석·판례"], "해석·판례", [])
     out["기본통칙"] = recover(results["기본통칙"], "기본통칙", {}).get("통칙", [])
     out["집행기준"] = recover(results["집행기준"], "집행기준", {}).get("항목", [])
     # 등록일이 같은 문서는 시행본 조회를 한 번만 한다.
-    if then_body is not None:
+    if compared:
         dates = [re.sub(r"\D", "", r.get("일자", ""))[:8] for r in rulings]
-        unique_dates = list(dict.fromkeys(d for d in dates if d))
+        # 기준일 본문을 확보하지 못했으면 등록일 조문을 받아도 비교할 수 없다.
+        unique_dates = list(dict.fromkeys(d for d in dates if d)) if then_body else []
         versions = dict(zip(unique_dates, net.batch(lambda d: law.article(law_name, article, d), unique_dates)))
         for r, d in zip(rulings, dates):
             if not d:
                 r["기준일 조문과"] = "등록일 미상"
                 continue
-            v = recover(versions[d], d + " 등록일 조문", {})
-            if not v or not v.get("본문"): r["기준일 조문과"] = "확인 불가"
-            elif v.get("적용 시행일") == requested.get("적용 시행일"): r["기준일 조문과"] = "같은 시행본"
-            elif _norm(v["본문"]) == _norm(then_body): r["기준일 조문과"] = f"다른 시행본({v.get('적용 시행일')})이나 이 조 본문 동일"
-            else: r["기준일 조문과"] = f"조문 개정 후({v.get('적용 시행일')}) — 인용 전 차이 확인"
+            v = recover(versions[d], d + " 등록일 조문", {}) if d in versions else {}
+            r["기준일 조문과"], detail = _vs_base(requested, then_body, v)
+            if detail:
+                r["기준일 조문과 상세"] = detail
     if partial:
         out["부분 결과"] = partial
     out["해석·판례"] = rulings
