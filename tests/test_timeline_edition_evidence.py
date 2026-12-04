@@ -82,6 +82,36 @@ def test_one_date_missing_is_not_same_version(setup, base_ef, ruling_ef, missing
     assert ruling["기준일 조문과 상세"].startswith(missing + " 적용 시행일 없음")
 
 
+@pytest.mark.parametrize("base_ef, ruling_ef, side", [
+    ("20260230", "20260230", "기준일 조문·등록일 조문 모두"),
+    ("2025-02-29", "20240229", "기준일 조문"),
+    ("20240229", "2026.04.31", "등록일 조문"),
+])
+@pytest.mark.parametrize("ruling_body, text_detail", [
+    pytest.param(OLD, "본문은 동일", id="same-text"),
+    pytest.param(NEW, "본문이 달라", id="different-text"),
+])
+def test_impossible_edition_date_reports_only_text_comparison(setup, base_ef, ruling_ef, side,
+                                                            ruling_body, text_detail):
+    base = _row(OLD, base_ef)
+    setup(base, base, {"20260301": _row(ruling_body, ruling_ef)})
+    ruling = _call()["해석·판례"][0]
+    assert ruling["기준일 조문과"] == "확인 불가"
+    assert ruling["기준일 조문과 상세"].startswith(side + " 적용 시행일이 유효하지 않음")
+    assert text_detail in ruling["기준일 조문과 상세"]
+    assert _call("en")["rulings_and_decisions"][0]["vs_base_date_text"] == "cannot check"
+
+
+@pytest.mark.parametrize("ruling_ef", ["20240229", "2024-02-29", "2024.02.29", 20240229])
+def test_same_leap_day_is_same_version_across_date_formats(setup, ruling_ef):
+    base = _row(OLD, "20240229")
+    setup(base, base, {"20260301": _row(OLD, ruling_ef)})
+    ruling = _call()["해석·판례"][0]
+    assert ruling["기준일 조문과"] == "같은 시행본"
+    assert "기준일 조문과 상세" not in ruling
+    assert _call("en")["rulings_and_decisions"][0]["vs_base_date_text"] == "same version"
+
+
 def test_same_identifier_is_same_version_in_both_languages(setup):
     where = "https://www.law.go.kr/lsInfoP.do?efYd=20250101&lsiSeq=1"
     base = _row(OLD, "20250101", where)
