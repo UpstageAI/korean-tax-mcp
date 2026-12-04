@@ -30,12 +30,14 @@ def is_deleted_article(content, norm):
     return content.strip().startswith(norm + " 삭제")
 
 
-def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
+def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label,
+                law_name=None, as_of=None):
     """법령 조문단위 목록에서 목차 정보를 반환.
 
     units: lawService.do '법령.조문.조문단위' 목록.
     article_no: 정규화된 조 번호('제34조').
-    반환: {'전체': '…'} (small) 또는 {'개요': '…', '이 조가 속한 곳': '…', '같은 곳 조문': '…'} (large).
+    law_name, as_of: 목차 조회에 사용한 법령명과 확정된 기준일(YYYYMMDD). 둘 다 주면 표시된
+    조문 번호마다 law_article의 MCP 호출 인자를 '다음 호출'에 담는다.
     """
     norm, _ = normalize_article(article_no)
 
@@ -57,8 +59,8 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
                 continue
             heads.append({"i": i, "level": level, "name": name,
                           "jo_no": no, "articles": []})
-        elif u.get("조문여부") == "조문":
-            jo_str = jo_label(u.get("조문번호", "0"), u.get("조문가지번호") or "00")
+        elif u.get("조문여부") == "조문" and u.get("조문번호"):
+            jo_str = jo_label(u["조문번호"], u.get("조문가지번호") or "00")
             try:
                 no = int(re.search(r"\d+", jo_str).group())
             except Exception:
@@ -86,9 +88,9 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
         last_no = None
         for k in range(lo, end_idx):
             u = units[k]
-            if u.get("조문여부") != "조문":
+            if u.get("조문여부") != "조문" or not u.get("조문번호"):
                 continue
-            js = jo_label(u.get("조문번호", "0"), u.get("조문가지번호") or "00")
+            js = jo_label(u["조문번호"], u.get("조문가지번호") or "00")
             if js not in article_map:
                 continue
             a = article_map[js]
@@ -108,8 +110,9 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
     전체 = " · ".join(items)
 
     def window(entries):
-        if len(" · ".join(entries)) <= max_chars:
-            return " · ".join(entries)
+        full = " · ".join(entries)
+        if len(full) <= max_chars:
+            return full, entries
         center = next((i for i, item in enumerate(entries) if item.split()[0] == norm), 0)
         lo, hi = center, center + 1
 
@@ -130,25 +133,29 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
             if not fits:
                 result = render(lo, hi)
                 if len(result) <= max_chars:
-                    return result
-                return entries[center][:max(0, max_chars - 1)] + "…"
+                    return result, entries[lo:hi]
+                entry = entries[center]
+                prefix = entry[:max(0, max_chars - 1)]
+                visible = [entry] if prefix.startswith(entry.split()[0]) else []
+                return prefix + "…", visible
             lo, hi = fits
 
-    # 머리가 아예 없는 법령(조세범 처벌법 등): 전체 목차가 max_chars 이하면 그대로 반환
-    if not heads:
-        if len(전체) <= max_chars:
-            return {"전체": 전체}
-        return {"전체": window(items)}
+    def listing(key, entries):
+        text, visible = window(entries)
+        result = {key: text}
+        if visible and (law_name or "").strip() and str(as_of or "").strip():
+            result["다음 호출"] = [
+                {"name": "law_article", "arguments": {
+                    "law_name": law_name, "article": entry.split()[0], "as_of": as_of,
+                }}
+                for entry in visible
+            ]
+        return result
 
     # 4. 조가 있는 머리만 유지
     hits = [h for h in heads if h["articles"]]
-    if not hits:
-        if len(전체) <= max_chars:
-            return {"전체": 전체}
-        return {"전체": window(items)}
-
-    if len(전체) <= max_chars:
-        return {"전체": 전체}
+    if not hits or len(전체) <= max_chars:
+        return listing("전체", items)
 
     # 5. 개요: "이름(첫조~끝조)", 가지번호 포함. 길면 관→절 순으로 빼고, 그래도 넘으면 자름
     def _join(maxlev):
@@ -176,9 +183,6 @@ def toc_outline(units, article_no, max_chars, *, normalize_article, jo_label):
         for a in sorted(요청["articles"], key=lambda x: tuple(map(int, re.findall(r"\d+", x["쪽"])))):
             item = f"{a['쪽']} {a['제목']}" if a["제목"] else a["쪽"]
             same_items.append(item)
-        same_str = " · ".join(same_items)
-        if len(same_str) > max_chars:
-            same_str = window(same_items)
-        return {"개요": 개요, "이 조가 속한 곳": 요청["name"], "같은 곳 조문": same_str}
+        return {"개요": 개요, "이 조가 속한 곳": 요청["name"], **listing("같은 곳 조문", same_items)}
 
     return {"개요": 개요}
