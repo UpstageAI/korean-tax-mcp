@@ -879,8 +879,9 @@ def research_issue(
         norm, hang = law.normalize_article(article)
         with net.budget(45):
             r = timeline.research(law_name, norm, period, tax, n, event, registered or None)
-        if "그 해 조문(3단)" in r:
-            r["그 해 조문(3단)"] = [_reading_body(row) for row in r["그 해 조문(3단)"]]
+        tiers = r.get("그 해 조문(3단)")
+        if isinstance(tiers, list):
+            r["그 해 조문(3단)"] = [_reading_body(row) for row in tiers]
         if hang: r["요청 항"] = hang
         if tax:
             lr = _timing_rules_data.lookup(tax)
