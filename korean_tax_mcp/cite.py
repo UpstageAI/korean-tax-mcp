@@ -110,20 +110,25 @@ def _hang_no(h):
     return h
 
 
-def _locate(body, hang, ho):
-    """조 본문에 인용한 항·호가 있는지 → (있음 여부, 없을 때 결과 라벨)."""
+def _locate(body, art, hang, ho, *, article_level_item):
+    """조 본문에서 실제로 찾은 조·항·호 위치와 찾지 못한 단위의 라벨을 돌려준다."""
     hang = _hang_no(hang)
+    location = art
     scope = body
     if hang:
         scope = law._pick_paragraph(body, hang)
-        if not scope: return False, "항 없음"
+        if not scope: return location, "항 없음"
+        location = f"{art} {hang}"
     if ho:
         want = law._ho_tuple(ho)
         for ln in scope.split("\n"):
+            if article_level_item and law._PARA_START.match(ln):
+                break  # 항을 지정하지 않은 호 인용은 조 바로 아래의 호까지만 확인한다.
             m = law._HO_LINE.match(ln.lstrip())
-            if m and (int(m.group(1)), int(m.group(2) or 0)) == want: return True, ""
-        return False, "호 없음"
-    return True, ""
+            if m and (int(m.group(1)), int(m.group(2) or 0)) == want:
+                return f"{location} {ho}", ""
+        return location, "호 없음"
+    return location, ""
 
 
 def _fetch(name, art, as_of):
@@ -138,16 +143,32 @@ def _check_law(ref, got):
     if isinstance(e, law.NoKey): return {"인용": label, "결과": "미검증", "이유": "LAW_OC 없음"}
     if isinstance(e, net.Unreachable): return {"인용": label, "결과": "조회 실패", "이유": e.short, "_net": str(e)}
     if e is not None: return {"인용": label, "결과": "조회 실패", "이유": _mask_oc(str(e))[:80]}
-    if got.get("error"): return {"인용": label, "결과": "법령명 미확인", "이유": _mask_oc(got["error"])}
-    ok = got.get("본문") and not got["본문"].startswith("조문 없음")
-    out = {"인용": label, "결과": "확인" if ok else "조문 없음", "적용 시행일": got.get("적용 시행일")}
-    if ok and (hang or ho):
-        found, why = _locate(got["본문"], hang, ho)
-        if not found:
-            out["결과"] = why
-            out["이유"] = f"{art}는 있으나 {why.split()[0]}({' '.join(x for x in (hang, ho) if x)})이 기준일 시행본에 없음"
+    scope = got.get("확인 범위")
+    has_source = "확인 범위" in got or "원문 위치" in got
+    out = {"인용": label}
+    if scope: out["반환 범위"] = scope
+    if got.get("원문 위치"): out["링크"] = got["원문 위치"]
+    if got.get("error"):
+        if has_source and got.get("적용 시행일"):
+            out["적용 시행일"] = got["적용 시행일"]
+        return {**out, "결과": "법령명 미확인", "이유": _mask_oc(got["error"])}
+    out["적용 시행일"] = got.get("적용 시행일")
     for k in ("법령명 안내", "법령명 경고"):
         if got.get(k): out[k] = got[k]
+    norm, _ = law.normalize_article(art)
+    if has_source and scope != f"{norm} 본문":
+        return {**out, "결과": "확인 불가", "이유": f"{scope or '확인 범위 미제공'} — 기준일 조문 본문 미확인"}
+    body = got.get("본문")
+    if not body or body.startswith("조문 없음"):
+        return {**out, "결과": "조문 없음"}
+    location, why = _locate(body, norm, hang, ho, article_level_item=has_source and not hang)
+    if has_source: out["위치"] = location
+    out["결과"] = why or "확인"
+    if why and has_source:
+        missing = ho if why == "호 없음" else _hang_no(hang)
+        out["이유"] = f"기준일 원문의 {location} 바로 아래에서 {missing} 확인 불가"
+    elif why:
+        out["이유"] = f"{art}는 있으나 {why.split()[0]}({' '.join(x for x in (hang, ho) if x)})이 기준일 시행본에 없음"
     return out
 
 
