@@ -71,12 +71,15 @@ def _body(row):
     return body
 
 
-def _edition(row):
-    """시행본 식별자(적용 시행일 + 원문 위치). 시행일이 없으면 판본을 확인하지 못한 것으로 None."""
-    if not isinstance(row, dict):
-        return None
-    ef = str(row.get("적용 시행일") or "").strip()
-    return (ef, row.get("원문 위치") or "") if ef else None
+def _edition_date(row):
+    """판본 비교용 시행일과 확인하지 못한 사유. 결측일을 오늘로 대체하지 않는다."""
+    raw = row.get("적용 시행일")
+    if raw is None or not str(raw).strip():
+        return None, "적용 시행일 없음"
+    try:
+        return law.as_of_or_today(raw), None
+    except ValueError:
+        return None, "적용 시행일이 유효하지 않음"
 
 
 def _checked(row, failed=False):
@@ -96,22 +99,28 @@ def _vs_base(then_row, then_body, row):
     if not then_body or not body:
         return "확인 불가", None
     same_text = _norm(body) == _norm(then_body)
-    mine, base = _edition(row), _edition(then_row)
-    if mine and base:
-        # 원문 위치(시행본 일련번호 포함)는 양쪽에 다 있을 때만 비교한다 — 이전 형태 행에는 없다.
-        same_place = not (mine[1] and base[1]) or mine[1] == base[1]
-        if mine[0] == base[0] and same_place:
-            if same_text:
-                return "같은 시행본", None
-            return "확인 불가", "같은 시행본으로 표시됐으나 본문이 달라 판단 보류 — 인용 전 원문 대조"
+    base_date, base_issue = _edition_date(then_row)
+    ruling_date, ruling_issue = _edition_date(row)
+    if base_issue or ruling_issue:
+        if base_issue == ruling_issue:
+            reason = f"기준일 조문·등록일 조문 모두 {base_issue}"
+        else:
+            issues = (("기준일 조문", base_issue), ("등록일 조문", ruling_issue))
+            reason = ", ".join(f"{side} {issue}" for side, issue in issues if issue)
         if same_text:
-            return f"다른 시행본({mine[0]})이나 이 조 본문 동일", None
-        return f"조문 개정 후({mine[0]}) — 인용 전 차이 확인", None
-    missing = ("기준일 조문·등록일 조문 모두" if not mine and not base
-               else "등록일 조문" if not mine else "기준일 조문")
+            return "확인 불가", f"{reason} — 이 조 본문은 동일하나 같은 시행본인지 확인하지 못함"
+        return "확인 불가", f"{reason} — 본문이 달라 개정 여부 확인 필요, 인용 전 차이 확인"
+
+    # 원문 위치(시행본 일련번호 포함)는 양쪽에 다 있을 때만 비교한다 — 이전 형태 행에는 없다.
+    base_place, ruling_place = then_row.get("원문 위치"), row.get("원문 위치")
+    same_place = not (base_place and ruling_place) or base_place == ruling_place
+    if base_date == ruling_date and same_place:
+        if same_text:
+            return "같은 시행본", None
+        return "확인 불가", "같은 시행본으로 표시됐으나 본문이 달라 판단 보류 — 인용 전 원문 대조"
     if same_text:
-        return "확인 불가", f"{missing} 적용 시행일 없음 — 이 조 본문은 동일하나 같은 시행본인지 확인하지 못함"
-    return "확인 불가", f"{missing} 적용 시행일 없음 — 본문이 달라 개정 여부 확인 필요, 인용 전 차이 확인"
+        return f"다른 시행본({ruling_date})이나 이 조 본문 동일", None
+    return f"조문 개정 후({ruling_date}) — 인용 전 차이 확인", None
 
 
 def research(law_name, article, period, tax=None, n=8, event=None, registered=None):
