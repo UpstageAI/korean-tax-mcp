@@ -97,6 +97,61 @@ def test_exclusion_after_closed_parenthesis_uses_the_actual_clause():
     assert notes[0]["원문"] == "해당 금액(원화 기준)을 제외한다."
 
 
+def test_default_long_article_shows_all_conditions_in_omitted_paragraph(monkeypatch):
+    from korean_tax_mcp import server
+
+    early = [f"{i}. 다만, {'앞쪽 설명 ' * 15}{i}호는 별도로 신고한다." for i in range(1, 31)]
+    first = "\n".join(["제1조(대상)", "① 다음 각 호에 따른다.", *early])
+    conditions = [
+        ("한정", "신고한 경우에만 적용한다."),
+        ("의제", "지급한 것으로 보되, 귀속일은 따로 정한다."),
+        ("준용", "제3조의 규정이 준용된다."),
+        ("한정", "납부액의 범위에서 지원한다."),
+        ("단서·의제", "다만， 귀속되지 않은 금액은 없는 것으로 한다."),
+        ("포함·준용", "앞 조를 준용하되 세액은 포함하여 계산한다."),
+    ]
+    second = "② " + " ".join(quote for _, quote in conditions) + "\n" + "세부 설명이다. " * 180
+    monkeypatch.setattr(law, "article", lambda *args: {"본문": first + "\n" + second})
+    monkeypatch.setattr(law, "toc", lambda *args: {"조": "제1조"})
+    monkeypatch.setattr(law, "links", lambda *args: {})
+
+    result = server.law_article("예시법", "제1조", as_of="20251231")
+    assert result["본문"] == first
+    assert result["생략된 항"] == ["제2항"]
+    assert [row["항 번호"] for row in result["항 목록"]] == ["제1항", "제2항"]
+    assert result["목차"] == {"조": "제1조"}
+    assert [(n["종류"], n["원문"]) for n in result["읽기 주의"] if n["위치"] == "제2항"] == conditions
+    assert result["읽기 주의 위치별 건수"]["제2항"] == len(conditions)
+    assert result["읽기 주의 전체 건수"] == len(early) + len(conditions)
+    assert len(json.dumps(result["읽기 주의"], ensure_ascii=False)) < 2700
+    assert "paragraph" in result["읽기 주의 다시 조회"]
+
+
+def test_tag_only_lines_preserve_location_and_line_selection():
+    body = "②\n<개정\n 2025. 1. 1.>\n1. 다만, 예외가 있다."
+    assert reading.extract_reading_notes(body, selected_lines={1, 2}) == []
+    assert reading.extract_reading_notes(body, selected_lines={3}) == [
+        {"위치": "제2항 제1호", "종류": "단서", "원문": "다만, 예외가 있다."}
+    ]
+
+
+def test_short_article_keeps_application_note_and_ignores_defined_name(monkeypatch):
+    from korean_tax_mcp import server
+
+    body = ('제1조(대상)\n① 금액(이 영에서 "제2조를 준용하는 금액"을 말한다)을 정한다. '
+            '제3조를 준용하지 아니한다.')
+    monkeypatch.setattr(law, "article", lambda *args: {"본문": body})
+    monkeypatch.setattr(law, "toc", lambda *args: {"조": "제1조"})
+    monkeypatch.setattr(law, "links", lambda *args: {})
+    result = server.law_article("예시법", "제1조", as_of="20251231")
+    assert result["본문"] == body
+    assert result["반환 범위"] == "전체"
+    assert result["목차"] == {"조": "제1조"}
+    assert result["읽기 주의"] == [
+        {"위치": "제1항", "종류": "준용", "원문": "제3조를 준용하지 아니한다."}
+    ]
+
+
 def test_long_reading_notes_keep_late_locations_and_followup():
     body = "\n".join(f"{i}. 다만, {'예외 대상 ' * 20}{i}번이다." for i in range(1, 71))
     result = reading.attach_reading_notes({}, body)
