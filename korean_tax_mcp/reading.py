@@ -11,17 +11,21 @@ _HANG = re.compile(r"^([①-⑳㉑-㉟㊱-㊿])\s*")
 _HO = re.compile(r"^(\d+)(?:의(\d+))?(?:\.(?!\d)|\))\s*")
 _MOK = re.compile(r"^(?:([가-힣]{1,2})\.\s*|\(([가-힣]{1,2})\)\s*)")
 _SENTENCE_END = re.compile(r"(?<=[가-힣)])\.")
-_DEFINITION = re.compile(r"^\s*(?:이하|이 조에서|이 법에서).*?(?:이라|라)\s*한다\.?\s*$")
+_DEFINITION = re.compile(
+    r"^\s*(?:이하|이\s+(?:법|영|규칙|조|항|호)에서).*?"
+    r"(?:(?:이라|라)\s*한다|[\"'”’][을를]\s*말한다)\.?\s*$"
+)
 APPLICATION = re.compile(r"준용하지\s*아니한다|준용한다|준용하며|준용하여|준용하는")
 DEEMING = re.compile(r"간주(?:하지\s*아니한다|한다|하며|하여|하는|된다|되어)")
 _RULES = (
-    ("단서", r"다만(?=[,\s]|$)|그러하지\s*아니하다"),
+    ("단서", r"다만(?=[,，\s]|$)|그러하지\s*아니하다"),
     ("우선", r"불구하고"),
     ("제외", r"제외(?:한다|하고|하되|하며|하는|된다|되는)"),
-    ("포함", r"포함(?:한다|하지\s*아니한다|하며|하되|되는)"),
-    ("한정", r"한정(?:한다|하여|하는|하며)|에\s*한하(?:여|며|고|는|다)|을\s*한도로"),
-    ("의제", r"로\s*(?:본다|보아|보며|보고|보지\s*아니한다)"),
-    ("준용", APPLICATION),
+    ("포함", r"포함(?:한다|하지\s*아니한다|하며|하여|하되|되는)"),
+    ("한정", r"한정(?:한다|하여|하는|하며)|에\s*한하(?:여|며|고|는|다)|을\s*한도로"
+             r"|경우(?:에)?만\b|의\s*범위에서\b"),
+    ("의제", r"로\s*(?:본다|보아|보며|보고|보되|보지\s*아니한다)|없는\s*것으로\s*한다"),
+    ("준용", APPLICATION.pattern + r"|준용(?:된다|하되)"),
     ("간주", DEEMING),
     ("적용", r"(?:세법을\s*적용한다|실질\s*내용에\s*따라\s*적용한다|부터\s*적용한다|종전의\s*규정에\s*따른다)"),
 )
@@ -152,20 +156,30 @@ def attach_reading_notes(result, body, *, addenda=False, selected_lines=None, co
         result["읽기 주의"] = sorted(notes, key=lambda note: order[note["위치"]])
         return result
 
-    # 위치마다 첫 발췌를 먼저 배정해 본문 뒤쪽의 조건도 보이게 한다.
+    # 축약 본문에서 이미 읽을 수 있는 발췌는 생략 구간의 발췌에 자리를 양보한다.
+    displayed = result.get("본문", body)
+    present = Counter()
+    if not addenda and displayed != body:
+        present.update((n["위치"], n["원문"]) for n in extract_reading_notes(displayed, **options))
     ranks = Counter()
     ranked = []
-    for note in notes:
-        ranks[note["위치"]] += 1
-        ranked.append((ranks[note["위치"]], note))
+    for index, note in enumerate(notes):
+        key = (note["위치"], note["원문"])
+        in_body = present[key] > 0
+        if in_body:
+            present[key] -= 1
+        group = (in_body, note["위치"])
+        ranks[group] += 1
+        ranked.append((in_body, ranks[group], index))
     visible = []
-    for _, note in sorted(ranked, key=lambda entry: entry[0]):
+    for _, _, index in sorted(ranked):
+        note = notes[index]
         budget -= cost(note)
         if budget < 0:
             break
-        visible.append(note)
-    visible.sort(key=lambda note: order[note["위치"]])
-    result["읽기 주의"] = visible
+        visible.append(index)
+    visible.sort(key=lambda i: (order[notes[i]["위치"]], i))
+    result["읽기 주의"] = [notes[i] for i in visible]
     result["읽기 주의 다시 조회"] = (
         "이 조의 필요한 항·호를 paragraph로 지정하세요."
         if not addenda else "해당 공포일을 promulgated로 지정해 부칙을 조회하세요."
