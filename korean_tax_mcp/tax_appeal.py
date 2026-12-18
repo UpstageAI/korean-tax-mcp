@@ -12,6 +12,14 @@ Stage = Literal[
     "심사청구 결정 대기", "심판청구 결정 대기", "재조사 결정",
 ]
 LAW_DATE = date(2026, 10, 2)
+PRIOR_LAW_DATE = date(2026, 8, 11)
+TRIBUNAL_VERIFIED_THROUGH = date(2026, 12, 18)
+TRIBUNAL_EDITIONS = {
+    PRIOR_LAW_DATE: ("제21860호", "https://www.law.go.kr/LSW/lsInfoP.do?efYd=20260811&lsiSeq=288571",
+                     "이 법은 공포한 날부터 시행한다."),
+    LAW_DATE: ("제21987호", "https://www.law.go.kr/LSW/lsInfoP.do?efYd=20261002&lsiSeq=289999",
+               "이 법은 2026년 10월 2일부터 시행한다."),
+}
 ONE_DAY = timedelta(days=1)
 FIXED_HOLIDAYS = {(1, 1), (3, 1), (5, 1), (5, 5), (6, 6), (7, 17),
                   (8, 15), (10, 3), (10, 9), (12, 25)}
@@ -98,6 +106,77 @@ def _last_day(event_date: date, days: int, holidays: set[date]) -> date:
     while last.weekday() >= 5 or (last.month, last.day) in FIXED_HOLIDAYS or last in holidays:
         last += ONE_DAY
     return last
+
+
+def _notice_tribunal(
+    today: date, received: date | None, decision: date | None, stage: Stage,
+    holidays: set[date], calendar_checked: bool, special_case: bool,
+) -> dict:
+    """직전 시행본에 걸친 국세 고지의 통상 심판청구. 기산 사실과 조회 기준일을 구분한다."""
+    after_objection = stage == "이의신청 결정 받음"
+    start = decision if after_objection else received
+    result = {
+        "기준일": today.isoformat(), "법령 시행본": None, "경로": [], "마지막 날": None,
+        "기준일 시행본": (PRIOR_LAW_DATE if today < LAW_DATE else LAW_DATE).isoformat(),
+        "부칙 근거": [
+            {"조문": f"국세기본법 부칙(법률 {number})", "시행일": effective.isoformat(),
+             "원문 발췌": quote, "링크": link}
+            for effective, (number, link, quote) in TRIBUNAL_EDITIONS.items()
+        ],
+    }
+    missing = []
+    if any(day and day > today for day in (received, decision)):
+        missing.append("기준일 이전 또는 당일의 실제 통지일")
+    if received and decision and decision < received:
+        missing.append("고지와 이의신청 결정의 통지 순서")
+    if decision and not after_objection:
+        missing.append("통지받은 결정의 절차 종류")
+    if start is None:
+        missing.append("이의신청 결정 통지 수령일" if after_objection else "고지 통지 수령일 또는 통지가 없으면 처분을 안 날")
+    if special_case:
+        missing.append("송달·기한 연장 등 특례에 적용되는 조문과 기산 사실")
+    if missing:
+        return {**result, "상태": "판단 불가", "필요 사실": missing}
+
+    edition = PRIOR_LAW_DATE if start < LAW_DATE else LAW_DATE
+    number, link, _ = TRIBUNAL_EDITIONS[edition]
+
+    # 두 시행본에서 각각 대조한 청구기간과 기간 계산 조항만 사용한다.
+    def basis(article: str, quote: str) -> dict:
+        return {"조문": f"국세기본법 {article}", "원문 발췌": quote, "링크": link}
+
+    if after_objection:
+        trigger = "이의신청 결정 통지를 받은 날"
+        grounds = [
+            basis("제68조제2항", "제61조제2항을 준용한다."),
+            basis("제61조제2항", "이의신청에 대한 결정의 통지를 받은 날부터 90일 이내에"),
+        ]
+    else:
+        trigger = "고지 통지를 받은 날(통지가 없으면 처분을 안 날)"
+        grounds = [basis("제68조제1항", "해당 처분이 있음을 안 날(처분의 통지를 받은 때에는 그 받은 날)부터 90일 이내에")]
+    last = _last_day(start, 90, holidays)
+    route = {
+        "경로": "심판청구", "기산사실일": start.isoformat(), "기한 일수": 90, "근거": grounds,
+        "마지막 날": last.isoformat() if calendar_checked else None,
+        "상태": ("기한 지남" if today > last else "기한 내") if calendar_checked else "판단 불가",
+        "필요 사실": [], "다음 단계": "심판청구서 제출일과 기한을 대조하세요.",
+    }
+    if not calendar_checked:
+        route["변동 공휴일 확인 전 예상 마지막 날"] = last.isoformat()
+        route["필요 사실"].append("말일 부근의 변동 공휴일을 extra_holidays에 입력하세요. 해당일이 없으면 빈 목록을 입력하세요.")
+    if received:
+        result["고지 수령일 시행본"] = (PRIOR_LAW_DATE if received < LAW_DATE else LAW_DATE).isoformat()
+    return {
+        **result, "법령 시행본": edition.isoformat(), "공포번호": number, "경로": [route],
+        "마지막 날": route["마지막 날"], "기간 계산 근거": [
+            basis("제4조", "특별한 규정이 있는 것을 제외하고는 「민법」에 따른다."),
+            basis("제5조제1항", "그 다음날을 기한으로 한다."),
+            {"조문": "민법 제157조", "원문 발췌": "기간의 초일은 산입하지 아니한다.",
+             "링크": "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1025680807"},
+        ],
+        "송달 근거": [basis("제12조제1항", "송달받아야 할 자에게 도달한 때부터 효력이 발생한다.")],
+        "기간 계산 안내": f"{trigger}의 다음 날을 제1일로 셉니다. 말일이 법정 휴일이면 다음 평일까지 미룹니다.",
+    }
 
 
 def local_objection(
@@ -201,20 +280,17 @@ def appeal_path(
         decision = _date(decision_received_on) if decision_received_on is not None else None
         holidays = {_date(day) for day in extra_holidays or []}
     except ValueError:
+        result["법령 시행본"] = None
         return undetermined("모든 날짜를 유효한 YYYY-MM-DD로 입력")
-    unsupported_dates = {
-        label: day.isoformat()
-        for label, day in (
-            ("기준일", today), ("처분 수령일", received), ("결정 수령일", decision),
-        )
-        if day is not None and day < LAW_DATE
-    }
+    dates = {"기준일": today, "처분 수령일": received, "결정 수령일": decision}
+    earliest = PRIOR_LAW_DATE if disposition == "고지" and stage in ("없음", "이의신청 결정 받음") else LAW_DATE
+    unsupported_dates = {name: day.isoformat() for name, day in dates.items() if day and day < earliest}
     if unsupported_dates:
         return {
-            **result,
+            **result, "법령 시행본": None,
             "상태": "지원 시기 밖",
             "지원 시기 밖 날짜": unsupported_dates,
-            "지원 시작일": LAW_DATE.isoformat(),
+            "지원 시작일": earliest.isoformat(),
             "확인할 조": {
                 "직접 심판청구": ["국세기본법 제68조제1항"],
                 "이의신청 후 심판청구": ["국세기본법 제68조제2항", "국세기본법 제61조제2항"],
@@ -223,6 +299,11 @@ def appeal_path(
             "안내": "해당 날짜에 적용되는 국세기본법 시행본과 부칙을 확인하세요.",
             "마지막 날": None,
         }
+    if any(day and day < LAW_DATE for day in dates.values()):
+        if today > TRIBUNAL_VERIFIED_THROUGH:
+            return {**result, "법령 시행본": None, "마지막 날": None, "상태": "판단 불가",
+                    "필요 사실": [f"{TRIBUNAL_VERIFIED_THROUGH} 이후 기준일에 적용되는 시행본·부칙"]}
+        return _notice_tribunal(today, received, decision, stage, holidays, extra_holidays is not None, special_case)
     if any(day and day > today for day in (received, decision)):
         return undetermined("기준일 이전 또는 당일의 실제 통지일")
     if received and decision and decision < received:
