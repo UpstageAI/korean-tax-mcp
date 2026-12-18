@@ -162,10 +162,10 @@ def test_registered_immediately_after_tribunal():
 @pytest.mark.parametrize(
     ("date_inputs", "field"),
     [
-        pytest.param({"as_of": "2026-10-01"}, "기준일", id="as-of"),
-        pytest.param({"received_on": "2026-10-01"}, "처분 수령일", id="received-on"),
+        pytest.param({"as_of": "2026-08-10"}, "기준일", id="as-of"),
+        pytest.param({"received_on": "2026-08-10"}, "처분 수령일", id="received-on"),
         pytest.param(
-            {"stage": "이의신청 결정 받음", "decision_received_on": "2026-10-01"},
+            {"stage": "이의신청 결정 받음", "decision_received_on": "2026-08-10"},
             "결정 수령일",
             id="decision-received-on",
         ),
@@ -174,14 +174,98 @@ def test_registered_immediately_after_tribunal():
 def test_unsupported_period_names_articles_to_check(date_inputs, field):
     result = _call(**date_inputs)
     assert result["상태"] == "지원 시기 밖"
-    assert result["지원 시기 밖 날짜"] == {field: "2026-10-01"}
-    assert result["지원 시작일"] == "2026-10-02"
+    assert result["지원 시기 밖 날짜"] == {field: "2026-08-10"}
+    assert result["지원 시작일"] == "2026-08-11"
+    assert result["법령 시행본"] is None
     assert result["확인할 조"] == {
         "직접 심판청구": ["국세기본법 제68조제1항"],
         "이의신청 후 심판청구": ["국세기본법 제68조제2항", "국세기본법 제61조제2항"],
     }
     assert result["확인할 부칙"] == "국세기본법 부칙"
     assert result["경로"] == []
+    assert result["마지막 날"] is None
+
+
+@pytest.mark.parametrize(("received", "today", "deadline", "status"), [
+    ("2026-08-11", "2026-08-11", "2026-11-09", "기한 내"),
+    ("2026-08-11", "2026-11-09", "2026-11-09", "기한 내"),
+    ("2026-08-11", "2026-11-10", "2026-11-09", "기한 지남"),
+    ("2026-10-01", "2026-10-01", "2026-12-30", "기한 내"),
+    ("2026-10-01", "2026-12-03", "2026-12-30", "기한 내"),
+])
+def test_prior_notice_uses_receipt_edition(received, today, deadline, status):
+    result = _call(received_on=received, as_of=today, extra_holidays=[])
+    route, = result["경로"]
+    assert (route["경로"], route["기산사실일"], route["기한 일수"]) == ("심판청구", received, 90)
+    assert (route["마지막 날"], route["상태"]) == (deadline, status)
+    assert result["법령 시행본"] == "2026-08-11"
+    assert result["공포번호"] == "제21860호"
+    assert result["기준일 시행본"] == ("2026-08-11" if today < "2026-10-02" else "2026-10-02")
+    basis, = route["근거"]
+    assert basis["조문"] == "국세기본법 제68조제1항"
+    assert basis["원문 발췌"] in "심판청구는 해당 처분이 있음을 안 날(처분의 통지를 받은 때에는 그 받은 날)부터 90일 이내에 제기하여야 한다."
+    assert "90일" in basis["원문 발췌"]
+    assert basis["링크"].endswith("efYd=20260811&lsiSeq=288571")
+    delivery, = result["송달 근거"]
+    assert delivery["조문"] == "국세기본법 제12조제1항"
+    assert "도달한 때부터" in delivery["원문 발췌"]
+    assert delivery["링크"] == basis["링크"]
+    assert [row["조문"] for row in result["기간 계산 근거"]] == [
+        "국세기본법 제4조", "국세기본법 제5조제1항", "민법 제157조",
+    ]
+    assert [row["원문 발췌"] for row in result["부칙 근거"]] == [
+        "이 법은 공포한 날부터 시행한다.", "이 법은 2026년 10월 2일부터 시행한다.",
+    ]
+
+
+@pytest.mark.parametrize(("decision", "edition", "deadline"), [
+    ("2026-10-01", "2026-08-11", "2026-12-30"),
+    ("2026-10-02", "2026-10-02", "2026-12-31"),
+])
+def test_prior_objection_uses_decision_receipt(decision, edition, deadline):
+    result = _call(received_on="2026-09-14", stage="이의신청 결정 받음",
+                   decision_received_on=decision, extra_holidays=[])
+    route = _route(result, "심판청구")
+    assert (route["기산사실일"], route["마지막 날"]) == (decision, deadline)
+    assert result["고지 수령일 시행본"] == "2026-08-11"
+    assert result["법령 시행본"] == edition
+    assert [row["조문"] for row in route["근거"]] == ["국세기본법 제68조제2항", "국세기본법 제61조제2항"]
+    assert all(edition.replace("-", "") in row["링크"] for row in route["근거"])
+
+
+def test_prior_notice_rolls_over_confirmed_holidays():
+    # 9월 27~30일 4일 + 10월 31일 + 11월 30일 + 12월 25일 = 90일.
+    args = {"received_on": "2026-09-26", "as_of": "2026-10-01"}
+    preliminary = _route(_call(**args), "심판청구")
+    assert preliminary["마지막 날"] is None
+    assert preliminary["변동 공휴일 확인 전 예상 마지막 날"] == "2026-12-28"
+    assert _route(_call(**args, extra_holidays=[]), "심판청구")["마지막 날"] == "2026-12-28"
+    result = _call(**args, extra_holidays=["2026-12-28"])
+    assert _route(result, "심판청구")["마지막 날"] == "2026-12-29"
+
+
+@pytest.mark.parametrize(("dates", "fact"), [
+    ({"as_of": "2026-10-01"}, "고지 통지 수령일"),
+    ({"received_on": "2026-09-01", "stage": "이의신청 결정 받음"}, "결정 통지 수령일"),
+    ({"as_of": "2026-09-01", "received_on": "2026-09-02"}, "실제 통지일"),
+    ({"received_on": "2026-10-01", "decision_received_on": "2026-09-30",
+      "stage": "이의신청 결정 받음"}, "통지 순서"),
+    ({"received_on": "2026-09-01", "decision_received_on": "2026-09-20"}, "절차 종류"),
+    ({"received_on": "2026-09-01", "special_case": True}, "특례"),
+    ({"received_on": "2026-09-01", "as_of": "2027-06-01"}, "시행본·부칙"),
+])
+def test_prior_notice_with_unverified_facts_leaves_deadline_empty(dates, fact):
+    result = _call(**dates)
+    assert result["상태"] == "판단 불가"
+    assert result["법령 시행본"] is result["마지막 날"] is None
+    assert result["경로"] == []
+    assert any(fact in needed for needed in result["필요 사실"])
+
+
+def test_prior_preassessment_keeps_original_support_boundary():
+    result = _call("과세예고 통지", received_on="2026-10-01")
+    assert result["상태"] == "지원 시기 밖"
+    assert result["지원 시작일"] == "2026-10-02"
     assert result["마지막 날"] is None
 
 

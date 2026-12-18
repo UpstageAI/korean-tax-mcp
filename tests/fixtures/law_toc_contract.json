@@ -324,7 +324,7 @@
       },
       {
         "name": "tax_appeal_path",
-        "description": "Guide national tax appeals and local tax objections, including filing authorities and deadlines.\n\n언제: 국세 고지·경정청구 거부·과세예고 통지를 받은 뒤 불복 경로, 청구기한과 행정소송 전치를 확인할 때.\n2026-10-02 시행본의 통상 절차를 적용하며 날짜와 예외 여부를 확인합니다. 네트워크 호출 없음.\n기준일·처분 수령일·결정 수령일 중 지원 시작일보다 이른 날짜가 있으면 ‘지원 시기 밖’ 상태와 확인할 조문·부칙을 안내합니다.\n취득세·재산세 등 지방세 처분에 대한 최초 이의신청은 tax_system=지방세로 접수처와 마지막 날을 확인합니다.\n예: 서울 취득세는 local_jurisdiction=서울특별시, local_tax_item=취득세를 사용합니다.\n지방세의 마지막 날을 확정할 때는 변동 공휴일을 확인하여 extra_holidays에 입력합니다. 해당일이 없으면 빈 목록을 전달합니다.",
+        "description": "Guide national tax appeals and local tax objections, including filing authorities and deadlines.\n\n언제: 국세 고지·경정청구 거부·과세예고 통지를 받은 뒤 불복 경로, 청구기한과 행정소송 전치를 확인할 때.\n2026-10-02 시행본의 통상 절차를 적용하며 날짜와 예외 여부를 확인합니다. 네트워크 호출 없음.\n2026-08-11 시행본이 걸친 국세 고지의 통상 심판청구는 고지 또는 이의신청 결정 수령일에 맞는 조문과 기한을 안내합니다.\n이 경로에서 마지막 날을 확정하려면 말일 부근의 변동 공휴일을 extra_holidays에 입력합니다. 없으면 빈 목록을 전달합니다.\n확인 범위 밖의 날짜에는 적용 시행본과 부칙 확인을 안내합니다.\n취득세·재산세 등 지방세 처분에 대한 최초 이의신청은 tax_system=지방세로 접수처와 마지막 날을 확인합니다.\n예: 서울 취득세는 local_jurisdiction=서울특별시, local_tax_item=취득세를 사용합니다.\n지방세의 마지막 날을 확정할 때는 변동 공휴일을 확인하여 extra_holidays에 입력합니다. 해당일이 없으면 빈 목록을 전달합니다.",
         "inputSchema": {
           "properties": {
             "disposition": {
@@ -7680,7 +7680,7 @@
   ],
   "sha256": {
     "initialize": "7d94abe44abc98a31e86cfb51f46f6d94936c6e571f77e404a90bb67511a9ab3",
-    "tools_list": "57a64c6d60ad864aa76fff66a40b9eb8f371d2c55b93535b94e2df7fdb1222c4",
+    "tools_list": "d58aab446ff4f6f947a72f0f1e0dd68b47ed7cc3846a156054673454d1a08889",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",
