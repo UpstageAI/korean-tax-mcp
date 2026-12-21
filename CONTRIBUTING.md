@@ -17,6 +17,8 @@ A report with the statute and the effective date can usually be fixed and covere
 
 ## Running tests (테스트 실행)
 
+세무조사·불복 도구의 확인일을 갱신할 때는 시행본과 부칙을 먼저 대조합니다. [대조한 원문과 갱신 절차](docs/procedure-verification.md)
+
 The same commands CI runs (`.github/workflows/test.yml`, Python 3.10–3.12):
 
 ```bash
