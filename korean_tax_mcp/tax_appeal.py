@@ -13,7 +13,7 @@ Stage = Literal[
 ]
 LAW_DATE = date(2026, 10, 2)
 PRIOR_LAW_DATE = date(2026, 8, 11)
-TRIBUNAL_VERIFIED_THROUGH = date(2026, 12, 18)
+TRIBUNAL_VERIFIED_THROUGH = date(2026, 12, 21)
 TRIBUNAL_EDITIONS = {
     PRIOR_LAW_DATE: ("제21860호", "https://www.law.go.kr/LSW/lsInfoP.do?efYd=20260811&lsiSeq=288571",
                      "이 법은 공포한 날부터 시행한다."),
@@ -117,6 +117,7 @@ def _notice_tribunal(
     start = decision if after_objection else received
     result = {
         "기준일": today.isoformat(), "법령 시행본": None, "경로": [], "마지막 날": None,
+        "확인 기준일": TRIBUNAL_VERIFIED_THROUGH.isoformat(),
         "기준일 시행본": (PRIOR_LAW_DATE if today < LAW_DATE else LAW_DATE).isoformat(),
         "부칙 근거": [
             {"조문": f"국세기본법 부칙(법률 {number})", "시행일": effective.isoformat(),
@@ -193,6 +194,7 @@ def local_objection(
     needed: list[str] = []
     result = {
         "기준일": as_of, "경로": "지방세 이의신청", "법령 시행본": None,
+        "확인 기준일": rules["확인 기준일"],
         "접수처": None, "마지막 날": None, "필요 사실": needed,
     }
     try:
@@ -203,7 +205,14 @@ def local_objection(
         return {**result, "상태": "판단 불가", "이유": "유효한 YYYY-MM-DD 날짜를 입력하세요."}
     start = _date(rules["시행일"])
     verified = _date(rules["확인 기준일"])
-    if not start <= today <= verified or (received and received < start):
+    if today > verified:
+        return {
+            **result, "상태": "미지원 시행본",
+            "이유": f"{verified} 이후의 지방세기본법 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
+            "다시 조회": f"국가법령정보센터의 지방세기본법 연혁에서 처분을 안 날(통지받았다면 수령일)과 {today}에 "
+                         "적용되는 제8·23·24·90조 및 부칙을 확인하세요.",
+        }
+    if today < start or (received and received < start):
         return {
             **result, "상태": "미지원 시행본",
             "이유": f"{start} 시행본을 {verified}까지 확인했습니다. 해당 기준일과 처분의 적용 시행본·부칙을 확인하세요.",
@@ -302,7 +311,11 @@ def appeal_path(
     if any(day and day < LAW_DATE for day in dates.values()):
         if today > TRIBUNAL_VERIFIED_THROUGH:
             return {**result, "법령 시행본": None, "마지막 날": None, "상태": "판단 불가",
-                    "필요 사실": [f"{TRIBUNAL_VERIFIED_THROUGH} 이후 기준일에 적용되는 시행본·부칙"]}
+                    "확인 기준일": TRIBUNAL_VERIFIED_THROUGH.isoformat(),
+                    "이유": "확인 기준일 이후의 국세기본법 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
+                    "필요 사실": [f"{TRIBUNAL_VERIFIED_THROUGH} 이후 기준일에 적용되는 시행본·부칙"],
+                    "다시 조회": "국가법령정보센터의 국세기본법 연혁에서 고지 또는 이의신청 결정 "
+                                 f"수령일과 {today}에 적용되는 제61·68조 및 부칙을 확인하세요."}
         return _notice_tribunal(today, received, decision, stage, holidays, extra_holidays is not None, special_case)
     if any(day and day > today for day in (received, decision)):
         return undetermined("기준일 이전 또는 당일의 실제 통지일")
