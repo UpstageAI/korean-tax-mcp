@@ -14,6 +14,7 @@ from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -182,15 +183,51 @@ def capture():
     return {**asyncio.run(asyncio.wait_for(wire_capture(), timeout=30)), **json.loads(direct)}
 
 
+def historical_input_schema(tool):
+    # MCP 2.4 omits generated argument and field titles. Use their 2.3 spelling
+    # for the snapshot, retaining explicit titles, model names and references.
+    schema = tool["inputSchema"].copy()
+
+    def with_field_titles(model):
+        if "properties" not in model:
+            return model
+        properties = {}
+        for name, field in model["properties"].items():
+            if "$ref" not in field and "title" not in field:
+                field = {**field, "title": name.replace("_", " ").title()}
+            properties[name] = field
+        return {**model, "properties": properties}
+
+    schema.setdefault("title", tool["name"] + "Arguments")
+    if "$defs" in schema:
+        schema["$defs"] = {name: with_field_titles(model) for name, model in schema["$defs"].items()}
+    return with_field_titles(schema)
+
+
 def summarize(raw):
     # Python 3.13+ removes common indentation when compiling docstrings.
+    compact_sdk = Version(version("mcp")) >= Version("2.4")
     tools = []
     for tool in raw["tools_list"]["tools"]:
         description = tool.get("description")
         if description is not None:
             tool = {**tool, "description": inspect.cleandoc(description)}
+        if compact_sdk:
+            tool = {**tool, "inputSchema": historical_input_schema(tool)}
         tools.append(tool)
     raw = {**raw, "tools_list": {**raw["tools_list"], "tools": tools}}
+    if compact_sdk:
+        # The same JSON text is compact in 2.4 and indented in the 2.3 snapshot.
+        # Preserve the MCP envelope and every content block when hashing it.
+        wire = {}
+        for key, result in raw["wire"].items():
+            content = []
+            for block in result["content"]:
+                if block["type"] == "text":
+                    block = {**block, "text": json.dumps(json.loads(block["text"]), ensure_ascii=False, indent=2)}
+                content.append(block)
+            wire[key] = {**result, "content": content}
+        raw["wire"] = wire
 
     return {
         "initialize": raw["initialize"],
