@@ -4176,7 +4176,7 @@
       },
       {
         "name": "tax_audit_procedure_check",
-        "description": "Check Korean tax audit procedure against the National Tax Basic Act as of a given date.\n\n언제: 중복조사 금지, 사전통지 기한·생략, 연기신청, 조사기간·연장, 범위확대, 결과 서면통지 기한을 확인할 때.\n사전통지 2024-01-01부터, 나머지 쟁점 2026-07-01부터 2026-12-03까지 확인한 원문으로 판정한다.\n날짜는 YYYY-MM-DD, 금액은 원 단위. 판정·사유·추가 필요 사실·시행 여부·원문 링크를 쟁점별로 반환한다.\n읽기 전용, 외부 호출 없음.",
+        "description": "Check Korean tax audit procedure against the National Tax Basic Act as of a given date.\n\n언제: 중복조사 금지, 사전통지 기한·생략, 연기신청, 조사기간·연장, 범위확대, 결과 서면통지 기한을 확인할 때.\n사전통지는 2024-01-01부터, 나머지 쟁점은 2026-07-01부터 응답의 '확인 기준일'까지 판정한다.\n날짜는 YYYY-MM-DD, 금액은 원 단위. 판정·사유·추가 필요 사실·시행 여부·원문 링크를 쟁점별로 반환한다.\n읽기 전용, 외부 호출 없음.",
         "inputSchema": {
           "properties": {
             "issues": {
@@ -7680,7 +7680,7 @@
   ],
   "sha256": {
     "initialize": "7d94abe44abc98a31e86cfb51f46f6d94936c6e571f77e404a90bb67511a9ab3",
-    "tools_list": "c187c7909ea979928ebae9a451db0b6011c7b4ba7874724266ff0ad12f2d9ad7",
+    "tools_list": "4f6518bf9ce58e210a7fd13e4b5af141211b380c1efe8da1a46a3d506c2c97a7",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

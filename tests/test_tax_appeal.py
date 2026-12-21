@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -64,13 +65,42 @@ def test_local_objection_requests_missing_authority_facts():
 
 
 @pytest.mark.parametrize("dates", [
-    {"as_of": "2026-10-01"}, {"as_of": "2026-12-04"}, {"received_on": "2026-10-01"},
+    {"as_of": "2026-10-01"}, {"as_of": "2026-12-22"}, {"received_on": "2026-10-01"},
 ])
 def test_local_objection_leaves_values_empty_for_unverified_edition(dates):
     result = _call(tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세", **dates)
     assert result["상태"] == "미지원 시행본"
     assert result["접수처"] is result["마지막 날"] is result["법령 시행본"] is None
     assert "부칙" in result["이유"]
+
+
+@pytest.mark.parametrize("day", ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-21"])
+def test_local_objection_verified_through_review_date(day):
+    result = _call(as_of=day, tax_system="지방세", local_jurisdiction="서울특별시",
+                   local_tax_item="취득세", received_on="2026-10-03", extra_holidays=[])
+    assert result["확인 기준일"] >= "2026-12-21"
+    assert result["법령 시행본"] == {"시행일": "2026-10-02", "공포번호": "22017"}
+    assert (result["상태"], result["접수처"], result["마지막 날"]) == ("기한 내", "서울특별시장", "2027-01-04")
+
+
+@pytest.mark.parametrize(("args", "status", "law"), [
+    ({"tax_system": "지방세", "local_jurisdiction": "서울특별시", "local_tax_item": "취득세",
+      "received_on": "2026-10-03"}, "미지원 시행본", "지방세기본법"),
+    ({"received_on": "2026-10-01"}, "판단 불가", "국세기본법"),
+])
+def test_appeal_after_verification_explains_how_to_check(args, status, law):
+    verified = _call(**args, as_of="2026-12-21")["확인 기준일"]
+    day = (date.fromisoformat(verified) + timedelta(days=1)).isoformat()
+    result = _call(**args, as_of=day, extra_holidays=[])
+    assert result["확인 기준일"] == verified
+    assert result["상태"] == status
+    assert result["마지막 날"] is result["법령 시행본"] is None
+    if law == "지방세기본법":
+        assert result["접수처"] is None
+    else:
+        assert result["경로"] == []
+    assert "이후" in result["이유"] and "부칙" in result["이유"]
+    assert all(word in result["다시 조회"] for word in (day, law, "수령일", "부칙"))
 
 
 def test_local_objection_checks_variable_holidays_before_confirming_deadline():
@@ -192,6 +222,10 @@ def test_unsupported_period_names_articles_to_check(date_inputs, field):
     ("2026-08-11", "2026-11-10", "2026-11-09", "기한 지남"),
     ("2026-10-01", "2026-10-01", "2026-12-30", "기한 내"),
     ("2026-10-01", "2026-12-03", "2026-12-30", "기한 내"),
+    ("2026-10-01", "2026-12-17", "2026-12-30", "기한 내"),
+    ("2026-10-01", "2026-12-18", "2026-12-30", "기한 내"),
+    ("2026-10-01", "2026-12-19", "2026-12-30", "기한 내"),
+    ("2026-10-01", "2026-12-21", "2026-12-30", "기한 내"),
 ])
 def test_prior_notice_uses_receipt_edition(received, today, deadline, status):
     result = _call(received_on=received, as_of=today, extra_holidays=[])

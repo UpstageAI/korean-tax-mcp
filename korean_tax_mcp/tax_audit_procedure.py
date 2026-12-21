@@ -98,7 +98,7 @@ _NOTICE_CHANGE = date(2025, 1, 1)
 _ALL_ISSUES = date(2026, 7, 1)
 _DELAY_CHANGE = date(2026, 8, 11)
 _OCTOBER = date(2026, 10, 2)
-_LAST_VERIFIED = date(2026, 12, 3)
+_LAST_VERIFIED = date(2026, 12, 21)
 
 
 def _verdict(ok, reason, *missing, **details):
@@ -317,6 +317,7 @@ def _citation(text, day, decree=False, in_force=True):
     anchor = f"J{number}:{branch.removeprefix('의') or '0'}"
     return {
         "법령": "국세기본법 시행령" if decree else "국세기본법",
+        "시행일": f"{effective[:4]}-{effective[4:6]}-{effective[6:]}",
         "조문": title, "원문": text, "기준일 시행 중": in_force,
         "링크": (
             "https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202"
@@ -369,10 +370,20 @@ def check(issues: list[Issue], facts: AuditFacts, as_of: date) -> dict:
         if supported:
             citations = _citations(issue, facts, as_of)
             result = _CHECKS[issue](facts, as_of)
+        elif as_of > _LAST_VERIFIED:
+            citations = []
+            result = _verdict(None, "확인 기준일 이후의 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
+                              "기준일에 시행 중인 법률·시행령 원문 및 부칙")
         else:
             citations = []
             result = _verdict(None, "원문 확인 필요", "기준일에 시행 중인 법률·시행령 원문 및 부칙")
         rows.append({
             "쟁점": issue, "기준일 시행 원문 확인": supported, "근거": citations, **result,
         })
-    return {"기준일": as_of.isoformat(), "판정": rows}
+    response = {"기준일": as_of.isoformat(), "확인 기준일": _LAST_VERIFIED.isoformat(), "판정": rows}
+    if as_of > _LAST_VERIFIED:
+        response["다시 조회"] = (
+            "국가법령정보센터에서 국세기본법과 같은 법 시행령의 연혁을 열고, "
+            f"{as_of} 시행본의 해당 쟁점 조문과 부칙의 적용례를 확인하세요."
+        )
+    return response
