@@ -66,8 +66,14 @@ def test_local_objection_requests_missing_authority_facts():
 @pytest.mark.parametrize("dates", [
     {"as_of": "2026-10-01"}, {"as_of": "2026-12-04"}, {"received_on": "2026-10-01"},
 ])
-def test_local_objection_leaves_values_empty_for_unverified_edition(dates):
+def test_local_objection_at_prior_edition_and_after_verification(dates):
     result = _call(tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세", **dates)
+    if "2026-10-01" in dates.values():
+        assert result["법령 시행본"] == {"시행일": "2026-02-05", "공포번호": "21326"}
+        assert result["접수처"] == "서울특별시장"
+        assert result["상태"] == "추가 사실 필요"
+        assert result["마지막 날"] is None
+        return
     assert result["상태"] == "미지원 시행본"
     assert result["접수처"] is result["마지막 날"] is result["법령 시행본"] is None
     assert "부칙" in result["이유"]
@@ -162,10 +168,10 @@ def test_registered_immediately_after_tribunal():
 @pytest.mark.parametrize(
     ("date_inputs", "field"),
     [
-        pytest.param({"as_of": "2026-08-10"}, "기준일", id="as-of"),
-        pytest.param({"received_on": "2026-08-10"}, "처분 수령일", id="received-on"),
+        pytest.param({"as_of": "2026-06-01"}, "기준일", id="as-of"),
+        pytest.param({"received_on": "2026-06-01"}, "처분 수령일", id="received-on"),
         pytest.param(
-            {"stage": "이의신청 결정 받음", "decision_received_on": "2026-08-10"},
+            {"stage": "이의신청 결정 받음", "decision_received_on": "2026-06-01"},
             "결정 수령일",
             id="decision-received-on",
         ),
@@ -174,8 +180,8 @@ def test_registered_immediately_after_tribunal():
 def test_unsupported_period_names_articles_to_check(date_inputs, field):
     result = _call(**date_inputs)
     assert result["상태"] == "지원 시기 밖"
-    assert result["지원 시기 밖 날짜"] == {field: "2026-08-10"}
-    assert result["지원 시작일"] == "2026-08-11"
+    assert result["지원 시기 밖 날짜"] == {field: "2026-06-01"}
+    assert result["지원 시작일"] == "2026-06-02"
     assert result["법령 시행본"] is None
     assert result["확인할 조"] == {
         "직접 심판청구": ["국세기본법 제68조제1항"],
@@ -262,11 +268,13 @@ def test_prior_notice_with_unverified_facts_leaves_deadline_empty(dates, fact):
     assert any(fact in needed for needed in result["필요 사실"])
 
 
-def test_prior_preassessment_keeps_original_support_boundary():
+def test_prior_preassessment_requires_calendar_confirmation():
     result = _call("과세예고 통지", received_on="2026-10-01")
-    assert result["상태"] == "지원 시기 밖"
-    assert result["지원 시작일"] == "2026-10-02"
-    assert result["마지막 날"] is None
+    route = _route(result, "과세전적부심사")
+    assert result["법령 시행본"] == "2026-08-11"
+    assert route["상태"] == "판단 불가"
+    assert route["마지막 날"] is None
+    assert route["변동 공휴일 확인 전 예상 마지막 날"] == "2026-11-02"
 
 
 @pytest.mark.parametrize(
@@ -351,3 +359,108 @@ def test_preassessment_notice_item_keeps_deadline_and_period_basis():
             "원문 발췌": "통지를 받은 날부터 30일 이내에",
             "링크": "https://www.law.go.kr/법령/국세기본법/제81조의15",
         }
+
+
+@pytest.mark.parametrize(("received", "edition", "seq", "deadline"), [
+    ("2026-08-10", "2026-06-02", "286425", "2026-11-09"),
+    ("2026-08-11", "2026-08-11", "288571", "2026-11-09"),
+])
+@pytest.mark.parametrize("kind", ["고지", "경정청구 거부"])
+def test_historical_tribunal_on_both_sides_of_amendment(received, edition, seq, deadline, kind):
+    args = dict(disposition=kind, received_on=received, extra_holidays=[])
+    result = _call(as_of=deadline, **args)
+    route = _route(result, "심판청구")
+    assert result["법령 시행본"] == edition
+    assert route["기산사실일"] == received
+    assert (route["상태"], route["마지막 날"]) == ("기한 내", deadline)
+    assert all(seq in row["링크"] for row in route["근거"])
+    assert _route(_call(as_of="2026-11-10", **args), "심판청구")["상태"] == "기한 지남"
+
+
+@pytest.mark.parametrize(("received", "edition", "deadline"), [
+    ("2026-08-10", "2026-06-02", "2026-09-09"),
+    ("2026-08-11", "2026-08-11", "2026-09-10"),
+    ("2026-07-16", "2026-06-02", "2026-08-18"),
+])
+@pytest.mark.parametrize("kind", ["과세예고 통지", "세무조사 결과 서면통지"])
+def test_historical_preassessment_uses_notice_item_and_calendar(kind, received, edition, deadline):
+    result = _call(kind, as_of="2026-09-10", received_on=received, preassessment_excluded=False,
+                   extra_holidays=[])
+    route = _route(result, "과세전적부심사")
+    assert result["법령 시행본"] == edition
+    assert (route["기산사실일"], route["마지막 날"]) == (received, deadline)
+    assert route["근거"][1]["조문"].endswith("제2호" if kind == "과세예고 통지" else "제1호")
+    assert all(edition.replace("-", "") in row["링크"] for row in route["근거"])
+
+
+def test_decision_after_amendment_restarts_tribunal_clock():
+    result = _call(received_on="2026-08-10", stage="이의신청 결정 받음",
+                   decision_received_on="2026-10-03", extra_holidays=[])
+    route = _route(result, "심판청구")
+    assert result["고지 수령일 시행본"] == "2026-06-02"
+    assert result["법령 시행본"] == "2026-10-02"
+    assert (route["기산사실일"], route["마지막 날"]) == ("2026-10-03", "2027-01-04")
+
+
+@pytest.mark.parametrize(("received", "edition", "number", "deadline"), [
+    ("2026-02-05", "2026-02-05", "21326", "2026-05-06"),
+    ("2026-10-01", "2026-02-05", "21326", "2026-12-30"),
+    ("2026-10-02", "2026-10-02", "22017", "2026-12-31"),
+])
+@pytest.mark.parametrize("kind", ["고지", "경정청구 거부"])
+def test_local_deadline_and_authority_by_receipt(kind, received, edition, number, deadline):
+    result = _call(kind, tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세",
+                   received_on=received, extra_holidays=[])
+    assert result["법령 시행본"] == {"시행일": edition, "공포번호": number}
+    assert (result["기산사실일"], result["기한 일수"], result["마지막 날"]) == (received, 90, deadline)
+    assert result["접수처"] == "서울특별시장"
+    if number == "21326":
+        assert all("lsiSeq=283257" in row["링크"] for row in result["기한 근거"] + result["접수처 근거"])
+        assert "제22017호" in result["부칙 근거"]["적용례"]
+
+
+def test_local_before_first_verified_edition():
+    result = _call(tax_system="지방세", received_on="2026-02-04", extra_holidays=[])
+    assert result["상태"] == "미지원 시행본"
+    assert result["마지막 날"] is result["법령 시행본"] is result["접수처"] is None
+
+
+def test_local_unconfirmed_calendar_is_distinct_from_expiry():
+    args = dict(tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세",
+                received_on="2026-06-26", as_of="2026-10-01")
+    preliminary = _call(**args)
+    assert (preliminary["상태"], preliminary["마지막 날"]) == ("추가 사실 필요", None)
+    assert preliminary["변동 공휴일 확인 전 예상 마지막 날"] == "2026-09-28"
+    confirmed = _call(**args, extra_holidays=[])
+    assert (confirmed["상태"], confirmed["마지막 날"]) == ("기한 지남", "2026-09-28")
+
+
+def test_deadline_uses_following_years_lunar_and_substitute_holidays():
+    args = dict(received_on="2026-11-08", as_of="2026-12-03")
+    assert _route(_call(**args), "심판청구")["마지막 날"] == "2027-02-10"
+    local = _call(**args, tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세",
+                  extra_holidays=["2027-02-10"])
+    assert local["마지막 날"] == "2027-02-11"
+
+
+def test_rollover_into_year_without_calendar_does_not_declare_expiry():
+    result = _call(received_on="2027-10-03", as_of="2028-02-01", extra_holidays=[])
+    route = _route(result, "심판청구")
+    assert (route["상태"], route["마지막 날"]) == ("판단 불가", None)
+    assert any("공휴일 자료가 미확인" in fact for fact in route["필요 사실"])
+
+
+def test_historical_preassessment_leaves_edition_open_when_notice_date_is_unknown():
+    result = _call("세무조사 결과 서면통지", as_of="2026-08-10", preassessment_excluded=False)
+    assert result["법령 시행본"] is None
+    assert result["상태"] == "판단 불가"
+    assert result["경로"] == []
+    assert any("수령일" in fact for fact in result["필요 사실"])
+
+
+def test_expired_verification_points_to_preassessment_article():
+    result = _call("과세예고 통지", received_on="2026-08-10", as_of="2026-12-22")
+    assert result["법령 시행본"] is result["마지막 날"] is None
+    assert result["상태"] == "판단 불가"
+    assert all(word in result["이유"] for word in ("이후", "부칙"))
+    assert all(word in result["다시 조회"] for word in ("제81조의15", "수령일", "2026-12-22"))
