@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -138,3 +138,35 @@ def test_registered_tool_accepts_multiple_issues():
     result = asyncio.run(call())
     assert not result.is_error
     assert [row["판정"] for row in json.loads(result.content[0].text)["판정"]] == ["요건 충족", "판단 불가"]
+
+
+def audit_on(day):
+    response = asyncio.run(mcp.call_tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": day,
+    }))
+    assert not response.is_error
+    return json.loads(response.content[0].text)
+
+
+@pytest.mark.parametrize("day", ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-21"])
+def test_verified_audit_editions(day):
+    result = audit_on(day)
+    row, = result["판정"]
+    assert result["확인 기준일"] >= "2026-12-21"
+    assert row["판정"] == "요건 충족"
+    assert row["기준일 시행 원문 확인"]
+    assert [(entry["법령"], entry["시행일"]) for entry in row["근거"]] == [
+        ("국세기본법", "2026-10-02"), ("국세기본법 시행령", "2026-07-01"),
+    ]
+
+
+def test_audit_after_verification_explains_how_to_check():
+    verified = audit_on("2026-12-21")["확인 기준일"]
+    day = (date.fromisoformat(verified) + timedelta(days=1)).isoformat()
+    result = audit_on(day)
+    row, = result["판정"]
+    assert result["확인 기준일"] == verified
+    assert row["판정"] == "판단 불가"
+    assert not row["기준일 시행 원문 확인"] and not row["근거"]
+    assert "확인 기준일 이후" in row["사유"]
+    assert all(word in result["다시 조회"] for word in (day, "국세기본법", "시행령", "부칙"))
