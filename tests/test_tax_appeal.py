@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -121,7 +122,7 @@ def test_deadlines_after_objection_decision():
     ],
 )
 def test_tribunal_deadline_after_weekend_or_holiday_notice(received_on, deadline):
-    result = _call(received_on=received_on, as_of=deadline)
+    result = _call(received_on=received_on, as_of="2026-12-21")
     route = _route(result, "심판청구")
     assert route["기산사실일"] == received_on
     assert route["마지막 날"] == deadline
@@ -137,7 +138,8 @@ def test_preassessment_deadline_and_consecutive_holidays():
 
 
 def test_deadline_expired():
-    result = _call(received_on="2026-10-05", as_of="2027-01-05", nts_commissioner_case=False)
+    result = _call("경정청구 거부", received_on="2026-08-11", as_of="2026-11-10",
+                   nts_commissioner_case=False, extra_holidays=[])
     for name in ("이의신청", "심사청구", "심판청구"):
         assert _route(result, name)["상태"] == "기한 지남"
 
@@ -181,7 +183,7 @@ def test_unsupported_period_names_articles_to_check(date_inputs, field):
     result = _call(**date_inputs)
     assert result["상태"] == "지원 시기 밖"
     assert result["지원 시기 밖 날짜"] == {field: "2026-06-01"}
-    assert result["지원 시작일"] == "2026-06-02"
+    assert result["지원 시작일"] == "2026-07-01"
     assert result["법령 시행본"] is None
     assert result["확인할 조"] == {
         "직접 심판청구": ["국세기본법 제68조제1항"],
@@ -362,7 +364,7 @@ def test_preassessment_notice_item_keeps_deadline_and_period_basis():
 
 
 @pytest.mark.parametrize(("received", "edition", "seq", "deadline"), [
-    ("2026-08-10", "2026-06-02", "286425", "2026-11-09"),
+    ("2026-08-10", "2026-07-01", "280373", "2026-11-09"),
     ("2026-08-11", "2026-08-11", "288571", "2026-11-09"),
 ])
 @pytest.mark.parametrize("kind", ["고지", "경정청구 거부"])
@@ -378,9 +380,9 @@ def test_historical_tribunal_on_both_sides_of_amendment(received, edition, seq, 
 
 
 @pytest.mark.parametrize(("received", "edition", "deadline"), [
-    ("2026-08-10", "2026-06-02", "2026-09-09"),
+    ("2026-08-10", "2026-07-01", "2026-09-09"),
     ("2026-08-11", "2026-08-11", "2026-09-10"),
-    ("2026-07-16", "2026-06-02", "2026-08-18"),
+    ("2026-07-16", "2026-07-01", "2026-08-18"),
 ])
 @pytest.mark.parametrize("kind", ["과세예고 통지", "세무조사 결과 서면통지"])
 def test_historical_preassessment_uses_notice_item_and_calendar(kind, received, edition, deadline):
@@ -397,7 +399,7 @@ def test_decision_after_amendment_restarts_tribunal_clock():
     result = _call(received_on="2026-08-10", stage="이의신청 결정 받음",
                    decision_received_on="2026-10-03", extra_holidays=[])
     route = _route(result, "심판청구")
-    assert result["고지 수령일 시행본"] == "2026-06-02"
+    assert result["고지 수령일 시행본"] == "2026-07-01"
     assert result["법령 시행본"] == "2026-10-02"
     assert (route["기산사실일"], route["마지막 날"]) == ("2026-10-03", "2027-01-04")
 
@@ -444,7 +446,10 @@ def test_deadline_uses_following_years_lunar_and_substitute_holidays():
 
 
 def test_rollover_into_year_without_calendar_does_not_declare_expiry():
-    result = _call(received_on="2027-10-03", as_of="2028-02-01", extra_holidays=[])
+    # 추가 휴일이 연이어 표의 마지막 해를 넘는 경우도 이월 단계마다 검사한다.
+    first = date(2026, 12, 21) + timedelta(days=90)
+    extra = [(first + timedelta(days=i)).isoformat() for i in range((date(2028, 1, 1) - first).days)]
+    result = _call(received_on="2026-12-21", as_of="2026-12-21", extra_holidays=extra)
     route = _route(result, "심판청구")
     assert (route["상태"], route["마지막 날"]) == ("판단 불가", None)
     assert any("공휴일 자료가 미확인" in fact for fact in route["필요 사실"])
@@ -464,3 +469,87 @@ def test_expired_verification_points_to_preassessment_article():
     assert result["상태"] == "판단 불가"
     assert all(word in result["이유"] for word in ("이후", "부칙"))
     assert all(word in result["다시 조회"] for word in ("제81조의15", "수령일", "2026-12-22"))
+
+@pytest.mark.parametrize(("nominal", "last"), [
+    ("2027-05-02", "2027-05-04"), ("2027-05-03", "2027-05-04"), ("2027-05-04", "2027-05-04"),
+    ("2027-07-18", "2027-07-20"), ("2027-07-19", "2027-07-20"), ("2027-07-20", "2027-07-20"),
+    ("2027-06-06", "2027-06-07"),  # 제3조제1항제1호에서 현충일은 제외
+])
+def test_2027_holiday_boundaries(nominal, last):
+    # 우주항공청 2027년 월력요항의 연휴 문단과 제36290호 제3조제1항제1호.
+    received = date.fromisoformat(nominal) - timedelta(days=90)
+    assert tax_appeal._last_day(received, 90, set()) == date.fromisoformat(last)
+    result = _call(received_on=received.isoformat(), as_of=nominal, extra_holidays=[])
+    assert result["마지막 날"] is result["법령 시행본"] is None
+    assert any("수령일" in fact and "부칙" in fact for fact in result["필요 사실"])
+
+
+@pytest.mark.parametrize("received", ["2026-06-02", "2026-06-30"])
+def test_june_unverified_text_withholds_deadline(received):
+    result = _call(received_on=received, extra_holidays=[])
+    assert result["경로"] == []
+    assert result["상태"] == "판단 불가"
+    assert result["법령 시행본"] is result["마지막 날"] is None
+    assert "제21712호" in result["필요 사실"][0]
+    assert "286425" in result["다시 조회"]
+
+
+def test_july_split_effective_date_and_notice_quote():
+    result = _call(received_on="2026-07-01", as_of="2026-07-01", extra_holidays=[])
+    assert result["법령 시행본"] == result["기준일 시행본"] == "2026-07-01"
+    assert result["공포번호"] == "제21212호"
+    assert "2026년 7월 1일부터 시행" in result["부칙 근거"][0]["원문 발췌"]
+    route = _route(result, "심판청구")
+    assert route["마지막 날"] == "2026-09-29"
+    assert "90일 이내에" in route["근거"][0]["원문 발췌"]
+
+
+def test_local_prior_edition_holiday_name():
+    result = _call(tax_system="지방세", received_on="2026-03-01", extra_holidays=[])
+    assert "제24조(기한의 특례)" in result["부칙 근거"]["원문 위치"]
+    assert "「노동절 제정에 관한 법률」에 따른 노동절" in result["기한 근거"][2]["원문 발췌"]
+    assert "lsiSeq=283257" in result["부칙 근거"]["제24조 원문"]
+
+
+def test_tool_calendar_argument_and_result():
+    tool = next(t for t in asyncio.run(mcp.list_tools()) if t.name == "tax_appeal_path")
+    description = tool.description
+    assert all(s in description for s in ("2026-07-01", "2026-08-11", "2026-02-05", "과세전적부심사"))
+    arg = tool.input_schema["properties"]["extra_holidays"]
+    assert arg["default"] is None
+    assert all(s in arg["description"] for s in ("추가 휴일", "생략", "예상일", "[]"))
+    args = dict(received_on="2026-08-11", as_of="2026-11-10")
+    pending = _route(_call(**args), "심판청구")
+    assert pending["마지막 날"] is None
+    assert pending["변동 공휴일 확인 전 예상 마지막 날"] == "2026-11-09"
+    assert "기본표 외" in pending["필요 사실"][0]
+    assert _route(_call(**args, extra_holidays=[]), "심판청구")["마지막 날"] == "2026-11-09"
+    assert _route(_call(**args, extra_holidays=["2026-11-09"]), "심판청구")["마지막 날"] == "2026-11-10"
+
+
+def test_historical_exclusion_must_be_checked_before_confirming_deadline():
+    result = _call("과세예고 통지", received_on="2026-08-11", extra_holidays=[])
+    route = _route(result, "과세전적부심사")
+    assert route["상태"] == "판단 불가"
+    assert route["마지막 날"] is None
+    assert any("제외 여부" in fact for fact in route["필요 사실"])
+
+
+@pytest.mark.parametrize("as_of", ["2026-12-22", "2027-01-05", "2028-02-01"])
+def test_unverified_as_of_with_verified_receipt(as_of):
+    result = _call(received_on="2026-10-05", as_of=as_of, extra_holidays=[])
+    assert result["확인 기준일"] == "2026-12-21"
+    assert result["경로"] == [] and result["상태"] == "판단 불가"
+    assert result["마지막 날"] is result["법령 시행본"] is None
+    assert as_of in result["다시 조회"] and "부칙" in result["다시 조회"]
+
+
+@pytest.mark.parametrize(("nominal", "last"), [
+    ("2026-04-30", "2026-04-30"), ("2026-05-01", "2026-05-04"), ("2026-05-02", "2026-05-04"),
+    ("2026-05-10", "2026-05-11"), ("2026-05-11", "2026-05-11"), ("2026-05-12", "2026-05-12"),
+    ("2026-07-16", "2026-07-16"), ("2026-07-17", "2026-07-20"), ("2026-07-18", "2026-07-20"),
+])
+def test_calendar_at_split_commencement(nominal, last):
+    # 제36290호 부칙 본문(5월 1일)·단서(5월 11일). 국경일 규정 시행일 자체는 평일이다.
+    receipt = date.fromisoformat(nominal) - timedelta(days=30)
+    assert tax_appeal._last_day(receipt, 30, set()) == date.fromisoformat(last)
