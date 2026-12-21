@@ -811,26 +811,46 @@ def edition_addenda(edition, norm, event_date=""):
         result["시행일과 비교"] = (
             "시행일 전" if event_date < effective else "시행일 당일" if event_date == effective else "시행일 후"
         )
-    if not date or not number:
+
+    def unverified(reason):
+        result["안내"] = reason
+        result["대체 조회"] = (
+            "원문 위치에서 해당 시행본의 부칙을 확인하세요. article_addenda에 같은 법령명과 "
+            "공포일(promulgated)을 넣으면 그날의 부칙을, 조 번호(article)를 넣으면 관련 부칙을 볼 수 있습니다. 공포번호도 대조하세요."
+        )
         return result
+
+    if not date or not number:
+        return unverified("시행본의 공포일 또는 공포번호를 확인할 수 없습니다.")
     try:
         raw = _eflaw(mst, effective)
     except (OSError, RuntimeError, ValueError, AttributeError):
         # 부칙 조회 실패는 이미 받은 조문 응답에 영향을 주지 않는다.
-        return result
-    addenda = raw.get("부칙") if isinstance(raw, dict) else None
+        return unverified("부칙 원문 조회 실패. 받은 조문 본문은 그대로 볼 수 있습니다.")
+    if not isinstance(raw, dict) or not raw or raw.get("error"):
+        return unverified("부칙 원문 조회 실패. 법제처 응답을 확인하세요.")
+    metadata = raw.get("기본정보") or {}
+    if not isinstance(metadata, dict) or not law_article._same_edition(edition, metadata, edition.get("법령명한글", "")):
+        return unverified("부칙 원문과 조문이 가리키는 시행본 정보가 다릅니다.")
+    addenda = raw.get("부칙")
+    if not addenda and ("기본정보" in raw or "조문" in raw or "부칙" in raw):
+        return unverified("조회한 시행본 응답에 부칙 없음.")
     if not isinstance(addenda, dict):
-        return result
+        return unverified("부칙 원문 조회 실패. 부칙 목록을 확인할 수 없습니다.")
     units = _list(addenda.get("부칙단위"))
+    if not units:
+        return unverified("조회한 시행본 응답에 부칙 없음.")
     matched = [
         unit for unit in units
         if isinstance(unit, dict)
         and str(unit.get("부칙공포일자") or "") == str(date)
         and str(unit.get("부칙공포번호") or "").lstrip("0") == str(number).lstrip("0")
     ]
+    if not matched:
+        return unverified("해당 공포일과 공포번호에 일치하는 부칙을 찾지 못했습니다.")
     texts = ["\n".join(_texts({"부칙내용": unit.get("부칙내용")})) for unit in matched]
     if not any(text.strip() for text in texts):
-        return result
+        return unverified("일치하는 부칙의 본문이 비어 있습니다.")
     full_text = "\n".join(text for text in texts if text.strip())
     result["전문"] = full_text
     headings = list(_ADDENDA_HEADING.finditer(full_text))
@@ -849,7 +869,8 @@ def edition_addenda(edition, norm, event_date=""):
                 result["조문별 적용례"].append(excerpt)
     if all(text.strip() for text in texts) and not re.search(r"(?m)(?:^|\s)생략[. ]*$", full_text):
         result["확인 상태"] = "원문 확인"
-    return result
+        return result
+    return unverified("부칙 원문에 생략 표시 또는 빈 본문이 있습니다.")
 
 
 def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None, line_offset=0):

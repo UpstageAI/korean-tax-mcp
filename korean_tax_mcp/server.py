@@ -470,7 +470,7 @@ def law_article(
     with_rules: Annotated[bool, Field(description="True면 그 조의 기본통칙 전문과 집행기준 항목도 함께")] = False,
     keyword: Annotated[str, Field(description="키워드가 들어간 항만 반환. 긴 조문(4,000자 초과)에서 항 번호 모를 때 사용")] = "",
     paragraph: Annotated[str, Field(description="원하는 항만 지정. '1'·'제1항'·'2' 등. 호 지정: '제2항 제2호', 여러 호: '제1항 제5호,제6호'·'제1항 제5호~제6호'(항을 빼면 제1항의 호로 봄), 여러 항: '2,3'·'제2항, 제3항'. 그 항·호만 반환")] = "",
-    with_addenda: Annotated[bool, Field(description="True면 지방세법 제7조의 같은 개정 부칙 전문과 적용례를 함께 반환(부칙 포함)")] = False,
+    with_addenda: Annotated[bool, Field(description="True면 조회한 법령 시행본의 부칙 전문과 해당 조문의 적용례를 함께 반환")] = False,
     event_date: Annotated[str | int, Field(description="사건일 YYYYMMDD. 부칙 포함 시 as_of가 없으면 시행본 기준일로 쓰고, 있으면 그 시행본 시행일과 비교")] = "",
 ) -> dict:
     """Get statute text as in force on a date, with optional Act → Decree → Rule chain. 조문 원문(기준일 시행본)과 3단 위임.
@@ -483,12 +483,18 @@ def law_article(
     행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.
     반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
     읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.
-    부칙 포함: 지방세법 제7조에 with_addenda=True를 주면 공포 정보가 같은 개정의 부칙 적용례를 함께 반환. 사건일은 적용례 원문과 대조한다.
+    부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.
     전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.
     """
     with net.budget(LAW_ARTICLE_BUDGET):
-        return _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
-                            with_addenda, event_date)
+        result = _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
+                              with_addenda, event_date)
+    if with_addenda and "부칙 적용례" not in result:
+        result["부칙 적용례"] = {
+            "확인 상태": "원문 확인 필요", "안내": "요청한 조문과 시행본을 함께 확인할 수 없습니다.",
+            "대체 조회": "국가법령정보센터에서 법령명과 기준일로 시행본을 선택하고 해당 조문과 부칙을 확인하세요.",
+        }
+    return result
 
 
 # law_article 전체 시간 예산(초). MCP 클라이언트의 흔한 60초 제한보다 짧게 — 넘기면 받은 부분만 돌려준다.
@@ -524,14 +530,11 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                  with_addenda=False, event_date=""):
     event = ""
     edition = None
-    include_addenda = False
-    if with_addenda and law._name_key(law_name) == "지방세법":
+    if with_addenda and str(event_date or "").strip():
         try:
-            include_addenda = law.normalize_article(article)[0] == "제7조"
-            if include_addenda and str(event_date or "").strip():
-                event = law.as_of_or_today(event_date)
-                if not str(as_of or "").strip():
-                    as_of = event
+            event = law.as_of_or_today(event_date)
+            if not str(as_of or "").strip():
+                as_of = event
         except ValueError as e:
             return {"error": _mask_oc(str(e))}
     given = bool(str(as_of or "").strip())   # 기준일을 받았는지 — 없으면 오늘 기준이라는 안내를 붙인다
@@ -542,9 +545,14 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         ap = law.appendix(law_name, article, ef, keyword)     # '별표 1' — 시행본에 딸린 별표 원문
         if ap is not None:
             if not given and "error" not in ap: ap["기준일 안내"] = "as_of를 주지 않아 오늘 시행본입니다 — 사안의 연도가 있으면 그 기간 말일을 넣어 다시 조회"
+            if with_addenda:
+                ap["부칙 적용례"] = {
+                    "확인 상태": "미지원", "안내": "별표에는 조문별 부칙을 연결하지 않습니다.",
+                    "대체 조회": "국가법령정보센터에서 해당 시행본의 부칙을 보거나 article_addenda에 법령명과 공포일(promulgated)을 입력하세요.",
+                }
             return ap
         norm, hang = law.normalize_article(article)
-        if include_addenda:
+        if with_addenda:
             edition = law.version_row(law_name, ef)
         if LANG.get() == "en" and not with_delegation:   # 영어: 공식 영문 번역본 + 한국어 원문 시행본
             out = law.article_en(law_name, norm)
@@ -588,6 +596,11 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             if given and "기준일" not in adm:
                 adm["주의"] = adm.get("주의", "") + " / 이름이 정확히 일치하는 연혁을 찾지 못해 현행본으로 답함(as_of 미적용)"
             out = adm
+            if with_addenda:
+                out["부칙 적용례"] = {
+                    "확인 상태": "미지원", "안내": "행정규칙에는 법령의 공포번호로 부칙을 연결할 수 없습니다.",
+                    "대체 조회": "as_of를 지정해 행정규칙 응답의 부칙을 보거나 국가법령정보센터의 행정규칙 연혁에서 해당 발령본을 확인하세요.",
+                }
             body = adm.get("본문", "")
             reading.attach_reading_notes(out, _admrul_lines(body, split_sentences=False))
             out["본문"] = _truncate_text(body)
@@ -667,13 +680,15 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             parts = ds.split(".")
             out["최근 개정"] = f"이 조문은 {parts[0]}년 {int(parts[1])}월 {int(parts[2])}일에 개정되었습니다. 그 전 기간의 사안에는 개정 전 조문이 적용될 수 있습니다."
 
-    if include_addenda and edition and "error" not in out:
+    if with_addenda and edition and "error" not in out and "부칙 적용례" not in out:
         if with_delegation:
-            source = next((tier for tier in out["위임체계"]
-                           if tier["단계"] == "법률" and tier["조"] == norm), {})
+            source = next((tier for tier in out.get("위임체계", [])
+                           if law._name_key(tier["법령"]) == law._name_key(law_name) and tier["조"] == norm), {})
         else:
             source = out.get("원문(한국어)", out)
-        if source.get("적용 시행일") == edition["시행일자"]:
+        scope = source.get("확인 범위", source.get("verification_scope", ""))
+        if (not source.get("error") and source.get("적용 시행일") == edition["시행일자"]
+                and "조문 미확인" not in scope):
             out["부칙 적용례"] = law.edition_addenda(edition, norm, event)
 
     return out
@@ -1727,6 +1742,7 @@ def article_addenda(
     line_offset: Annotated[int, Field(description="부칙의 다음 줄 오프셋으로 이어서 조회", ge=0)] = 0,
 ) -> dict:
     """Addenda (부칙): from when does an amendment apply? 개정 조문의 시행일·적용례·경과조치.
+    기준일 시행본 한 건의 조문과 부칙을 함께 보려면 law_article(as_of=기준일, with_addenda=True)를 사용한다.
     언제: 연중 개정된 규정을 어느 과세기간·어느 지급/양도분부터 적용하는지 판단할 때. article_history로 바뀐 시점(공포일)을 찾고 이 도구로 그 부칙을 읽는다.
     입력: 법령명 → law_name, 조 → article(그 조를 언급한 부칙 줄), 공포일 → promulgated(그 개정 부칙 전문), 이후만 → since, 개수 → n.
     반환: {법령, 조, 부칙: [{부칙, 공포일, 이 조 관련 / 시행일·일반 적용례 | 전문}], 읽는 법, 주의}.
