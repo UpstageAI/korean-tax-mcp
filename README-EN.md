@@ -34,6 +34,9 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 
 Most tools work without any key. Only statute lookups and Tax Tribunal decisions need `LAW_OC` (free, [open.law.go.kr](https://open.law.go.kr)). The last two entries (calculator and document companions) are optional.
 
+- The default transport is stdio. To serve over HTTP, run `korean-tax-mcp --http` (default `127.0.0.1:8000`, path `/mcp`; change with `--host` and `--port`).
+- To listen on an address other than this machine, `KTM_HTTP_TOKEN` and `KTM_HTTP_HOSTS` are required. Saving Word files (`build_tax_memo`) is not available in HTTP mode.
+
 ## How it works
 
 ```mermaid
@@ -73,17 +76,20 @@ Judgment and conclusions stay with your AI and a professional. This server fetch
 
 | Question | Tool |
 |---|---|
-| *"Find recent NTS rulings on deemed interest for loans to related parties (lang=en)."* | `search_tax_rulings` → `get_tax_ruling` |
 | *"Show Corporate Tax Act Enforcement Rule Art. 43 as in force on 2023-12-31."* | `law_article` (`as_of`) |
+| *"Find rulings and cases on two issues separately: deemed interest on loans to related parties, and non-deductible interest on non-business assets."* | `search_rulings_by_issue` → `get_tax_ruling` |
+| *"Tax Tribunal decisions on recapture of an acquisition tax reduction."* | `search_tribunal_decisions` → `get_tribunal_decision` |
+| *"I received a Seoul acquisition tax notice on 2026-11-03. Where and by when do I file an objection?"* | `tax_appeal_path` (`tax_system="지방세"`) |
+| *"Our company has only a dedicated R&D department. Do the CEO's 2024 wages qualify for the R&D tax credit?"* | `rnd_credit_requirements_guide` |
+| *"A US citizen CEO spent 200 days in Korea last year; family stays in the US. Is the CEO a Korean tax resident?"* | `residency_check` → `residency_report` |
+| *"Our US engineers will install equipment at a Korean plant for 7 months. Does that create a permanent establishment?"* | `permanent_establishment_guide` → `tax_treaty` |
 | *"What is the treaty cap on royalties a Korean subsidiary pays to its US parent? Quote the clause."* | `treaty_withholding_rates` |
+| *"Turn the sources and numbers we found into a tax memo (Word)."* | `tax_memo_guide` → statute, treaty and calculator tools → `build_tax_memo` |
 | *"We pay patent royalties to our US parent and the patent is not registered in Korea. What rate do we withhold, and when must the reduced-rate application be received?"* | `royalty_withholding_guide` → `treaty_withholding_rates` |
 | *"We pay interest on a loan from our overseas parent. The reduced-rate application is three years old — can we still use the treaty rate? Do we withhold on accrued interest now?"* | `interest_withholding_guide` → `treaty_withholding_rates` |
-| *"A US citizen seconded to Seoul spent 200 days in Korea last year; family stays in the US. Is she a Korean tax resident?"* | `residency_check` → `residency_report` |
-| *"Our US engineers will install equipment at a Korean plant for 7 months. Does that create a permanent establishment?"* | `permanent_establishment_guide` → `tax_treaty` |
 | *"Which transfer pricing method applies to sales to our US distributor? Show decisions too."* | `transfer_pricing_guide` → `transfer_pricing_cases` |
-| *"Summarise this NTS ruling in English."* | `get_tax_ruling` with `lang="en"` |
-| *"Turn the sources and numbers we found into a tax memo (Word)."* | `tax_memo_guide` → statute, treaty and calculator tools → `build_tax_memo` |
-| *"Gather the statute, basic rules and rulings on Corporate Tax Act Art. 52 for the 2019 business year."* | `research_issue` |
+
+To check several statements against the statute text yourself, call `judge_options` with `mode="evidence"`, `as_of` (base date), `statements` (ids and statements) and `references` (per id, a list of `law_name` and `article`). Read the returned text and in-force dates, and follow `final_checklist` just before you answer. Look up again any source marked ‘원문 미확인’ (text not confirmed).
 
 **Links** — [Korean README](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md) · [Site](https://upstageai.github.io/korean-tax-mcp/) · [Use cases for foreign companies and expats](https://upstageai.github.io/korean-tax-mcp/use-cases/) · [llms.txt](https://github.com/UpstageAI/korean-tax-mcp/blob/main/llms.txt) · [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md) · companions [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (calculation) · [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx) (HWPX documents)
 
@@ -92,13 +98,31 @@ Judgment and conclusions stay with your AI and a professional. This server fetch
 <details>
 <summary><b>How it works in detail</b></summary>
 
-1. **Statutes** — picks the version in force on the base date from law.go.kr and returns the text with provisos and Act → Decree → Rule links. Without a date, today is used. Addenda (`article_addenda`) show from when an amendment applies; annexes are read with `law_article` ('Annex 1' style). Names not found among statutes (administrative rules such as the Foreign Exchange Transactions Regulation) are looked up as administrative rules.
-2. **Rulings and cases** — searches the NTS system for rulings, court and tribunal decisions, basic rules and execution standards, with document numbers, links and full text. A question with several issues is searched issue by issue (`search_rulings_by_issue`). Tax Tribunal decisions come from law.go.kr (special administrative appeal decisions; `search_tribunal_decisions`, `get_tribunal_decision`, `LAW_OC` needed), and local-tax questions get them added in the same call. Wins and losses on the same issue can be compared (`compare_outcomes`), or matched against your facts (`compare_with_case`).
-3. **Base year** — gathers the statute, basic rules and rulings for the base date of each tax type and flags changes against today's text. Timing rules (income recognition, VAT supply time) come first from the `timing_rules` table (90 rules).
-4. **Requirement guides** — for rules whose conditions change by tax year or date of the act, returns the conditions checked against that year's statute and addenda: R&D tax credit (`rnd_credit_requirements_guide`, 2016–2026), employment credits (`employment_credit_requirements_guide`, 2018–2026), SME incentives (`sme_tax_incentives_guide`), seven income types (wage, interest, dividend, business, pension, other, retirement — `wage_income_guide` etc., 2016–2026), one-house CGT exemption (`one_house_exemption_guide`), family business succession (`family_business_succession_guide`), VAT exemption and zero rating (`vat_exempt_zero_rate_guide`), nominee-held property (`nominee_trust_guide`), tax crime provisions (`tax_crime_guide`) and investigation procedure (`tax_crime_procedure_guide`). Given a list of employees or costs, the credit guides judge each item. What could not be confirmed is listed under limits.
+1. **Statutes** — picks the version in force on the base date from law.go.kr and returns the text with provisos and Act → Decree → Rule links. Without a date, today is used.
+   - Each result carries a `원문 위치` (source location, `source_location` in English output) that reopens that version, and a `확인 범위` (`verification_scope`) showing what was actually checked. If the article is not found or a different version comes back, it is marked ‘조문 미확인’ (article not confirmed).
+   - When a long article is shortened, conditions in the omitted part (‘only if’, ‘applies mutatis mutandis’ and the like) are listed first under ‘읽기 주의’ (reading notes).
+   - Addenda: give `law_article` an `as_of` and `with_addenda=True` to get the addenda of the same version and the application rules for that article. To compare addenda across several amendments, use `article_addenda`.
+   - Annexes such as rate or useful-life tables are read with `law_article` ('별표 1', i.e. Annex 1). Names not found among statutes (administrative rules such as the Foreign Exchange Transactions Regulation or NTS notices) are looked up as administrative rules.
+2. **Rulings and cases** — searches the NTS system for rulings, court and tribunal decisions, basic rules and execution standards, with document numbers, links and full text. A question with several issues is searched issue by issue (`search_rulings_by_issue`). Tax Tribunal decisions come from law.go.kr (special administrative appeal decisions; `search_tribunal_decisions`, `get_tribunal_decision`, `LAW_OC` needed), and local-tax questions get them added in the same call. Wins and losses on the same issue can be compared (`compare_outcomes`), or matched against your facts (`compare_with_case`). `tax_appeal_path` gives the appeal route and last filing day under the version in force on the day the notice was received (national tax appeals to the Tax Tribunal and pre-assessment review, local tax objection authorities from 2026-02-05; weekends and 2026–2027 public holidays applied automatically).
+3. **Base year** — gathers the statute, basic rules and rulings for the base date of each tax type and flags changes against today's text (`research_issue`). If the statute cannot be fetched, it still returns the reason together with the basic rules, rulings and cases it did get; if the in-force date of either point in time cannot be confirmed, it marks the comparison ‘확인 불가’ (cannot confirm) instead of calling it the same version. Timing rules (income recognition, VAT supply time) come first from the `timing_rules` table (90 rules).
+4. **Requirement guides** — for rules whose conditions change by tax year or date of the act, returns the conditions checked against that year's statute and addenda: R&D tax credit (`rnd_credit_requirements_guide`, 2016–2026), employment credits (`employment_credit_requirements_guide`, 2018–2026), SME incentives (`sme_tax_incentives_guide`), seven income types (wage, interest, dividend, business, pension, other, retirement — `wage_income_guide` etc., 2016–2026), one-house CGT exemption (`one_house_exemption_guide`), family business succession (`family_business_succession_guide`), VAT exemption and zero rating (`vat_exempt_zero_rate_guide`), nominee-held property (`nominee_trust_guide`), tax crime provisions (`tax_crime_guide`), tax crime investigation procedure (`tax_crime_procedure_guide`) and tax audit procedure (`tax_audit_procedure_check`). Given a list of employees or costs, the credit guides judge each item. What could not be confirmed is listed under limits.
 5. **Transfer pricing** — applicable rules and arm's-length methods (`transfer_pricing_guide`), functions-assets-risks analysis (`transfer_pricing_far`), the 24-item local file outline (`transfer_pricing_report`), decisions on 10 issues including comparable selection and independence (`transfer_pricing_cases`), an AI comparability review of each candidate comparable (`tp_comparability_review` — per case-law signal such as products, trade level and marketing: verdict, quoted evidence and layered sources (statute, NTS basic rules, OECD Guidelines, NTS practice guide, cases), then include / human review / exclude; people approve or amend) and OECD Guidelines paragraphs (`oecd_tp_guidelines`). Comparable screening thresholds come with their nature (statute, NTS basic rule, practice), source and date, in the calculator's input format. It does not compute or judge an arm's-length price.
 6. **Treaties, residency and PE** — text of 96 tax treaties (Korean and English), reduced rates on dividends, interest and royalties, and a 3-step resident / non-resident test (`residency_check`). `permanent_establishment_guide` tests a Korean permanent establishment element by element under Corporate Tax Act Art. 94 and Income Tax Act Art. 120 (2016–2026).
-7. **Compare and verify** — checks statements and options against the statute text word by word (`verify_statement`, `judge_options`) and checks that cited document numbers and articles exist (`verify_citations`).
+7. **Compare and verify** — checks statements against the statute text word by word (`verify_statement`, `judge_options`) and checks that cited document numbers and articles exist (`verify_citations`).
+   - `judge_options`: when one sentence of the text supports ‘correct’ and another supports ‘incorrect’, both are shown under `상반 근거` (conflicting evidence) and the verdict stays ‘판단 불가’ (cannot decide).
+   - `verify_citations`: an article confirmed only down to the version list or article title is marked ‘확인 불가’ (cannot confirm) with the reason, and `위치` (location) shows only the article, paragraph and item actually found.
+   - `correction_claim_deadline` classifies the grounds for a correction claim and gives its filing deadline.
+
+More example questions:
+
+- *"Show recent rulings and cases that cite Corporate Tax Act Art. 52."* → `rulings_by_article`
+- *"Gather the statute, basic rules and rulings on Corporate Tax Act Art. 52 for the 2019 business year."* → `research_issue`
+- *"'Condolence gifts are deductible without receipts up to KRW 100,000 each' — does that match Decree Art. 41 as in force in 2026?"* → `verify_statement`
+- *"An employee hired in 2021 at 31 served two years in the military. Does this employee count as a youth employee for the employment increase credit?"* → `employment_credit_requirements_guide`
+- *"Show the addenda for the 2025 amendment of the integrated employment credit: from which hires does it apply?"* → `article_addenda`
+- *"Show Corporate Tax Act Art. 52 as in force on 2024-12-31 together with the addenda of that version."* → `law_article` (`as_of`, `with_addenda=True`)
+- *"I think I overpaid 2023 global income tax. By when can I file a correction claim?"* → `correction_claim_deadline`
+- *"We got the tax audit advance notice 10 days before the audit started. Is the procedure valid?"* → `tax_audit_procedure_check`
 
 </details>
 
@@ -143,7 +167,7 @@ If you are a foreign parent company with a Korean subsidiary, a Korean company p
 Example questions:
 
 - *"What is the treaty withholding rate on royalties a Korean subsidiary pays to its US parent? Quote the clause and tell me whether local income tax is on top (lang=en)."*
-- *"A US citizen is seconded to our Seoul subsidiary for two years and keeps a home in the US. Is she a Korean tax resident for 2026, and how does the Korea–US treaty tie-breaker apply?"*
+- *"A US citizen is seconded to our Seoul subsidiary for two years and keeps a home in the US. Is this employee a Korean tax resident for 2026, and how does the Korea–US treaty tie-breaker apply?"*
 - *"Search the NTS publications for what the 2026 overseas-expansion tax guidebook says about reporting overseas subsidiaries."*
 
 For the numbers — withholding tax on payments to non-residents (`nonresident_withholding`), VAT reverse charge on services from foreign suppliers (`vat_reverse_charge`), expat cost recharges (`expat_cost_recharge`), dividends from foreign subsidiaries (`foreign_subsidiary_dividend`), the flat tax for foreign workers (`foreign_worker_flat_tax`), the foreign expert reduction (`foreign_expert_income_reduction`), branch profits tax (`branch_profits_tax`), non-resident capital gains withholding (`nonresident_capital_gains_withholding`), non-resident inheritance and gift tax (`nonresident_inheritance_gift`), exit tax on emigration (`emigration_exit_tax`), foreign tax credits and CFC rules — install the companion [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp). Worked examples with real calls and results: [use cases](https://upstageai.github.io/korean-tax-mcp/use-cases/).
@@ -177,7 +201,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 
 | Group | Tool | What it does |
 |---|---|---|
-| Statutes (4) | `law_article` | text in force on a date, table of contents, delegation links, provisos |
+| Statutes (4) | `law_article` | text in force on a date, table of contents, delegation links, provisos, source location and verification scope; with `with_addenda=True`, the addenda and application rules of the same version |
 | | `find_article` | find articles by keyword |
 | | `article_history` | when an article changed, upcoming amendments |
 | | `article_addenda` | addenda — from when an amendment applies (effective date, application rules, transitional rules) |
@@ -186,12 +210,12 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `get_tax_ruling` | full text of a document |
 | | `search_tribunal_decisions` | Tax Tribunal decisions (special administrative appeal decisions) search — national and local tax, also by case number ('2023서9158') |
 | | `get_tribunal_decision` | full text of one Tax Tribunal decision |
-| | `tax_appeal_path` | national tax appeal routes and litigation prerequisites, plus local tax objection filing authorities and deadlines |
+| | `tax_appeal_path` | national tax appeal routes (Tax Tribunal appeal after a notice or after an objection, refused correction claims, pre-assessment review) and litigation prerequisites, plus the filing authority and 90-day deadline for a first local tax objection — judged under the version in force on the day the notice was received; weekends and 2026–2027 public holidays applied automatically, newly designated holidays via `extra_holidays` |
 | | `rulings_by_article` | rulings citing a given article |
 | | `basic_rules` | NTS basic rules |
 | | `execution_standards` | execution standards: item, page, link |
 | | `casebook_search` | NTS 2025 casebook (96 cases) |
-| Base year (2) | `research_issue` | statute, rules and rulings for the base date; changes vs today |
+| Base year (2) | `research_issue` | statute, rules and rulings for the base date; changes vs today — if the statute lookup fails, returns the reason and the remaining sources |
 | | `timing_rules` | timing rules table — tax liability establishment, profit/loss attribution, income receipt timing, VAT supply timing |
 | Requirement guides and checks (17) | `rnd_credit_requirements_guide` | R&D tax credit requirements by tax year — recognized lab, eligible staff, controlling-shareholder executives excluded, grant-funded spending excluded, excluded activities, records; per-person, per-cost and per-contractor checks (STTCA Enforcement Decree Table 6, Enforcement Rule Art. 7, 2016–2026) |
 | | `employment_credit_requirements_guide` | Employment tax credit requirements by tax year — regular and youth-or-equivalent employees, headcount rules, follow-up rules, overlap with the startup reduction, carryforward, with per-employee checks (STTCA Art. 29-7 and 29-8, 2018–2026) |
@@ -209,28 +233,28 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `nominee_trust_guide` | Deemed gift on nominee-held property (IGTA Art. 45-2) by deemed gift date — covered assets, tax-avoidance presumption and rebuttal, failure to transfer title, timing and valuation date, taxpayer (actual owner from 2019-01-01, nominee's property liability), aggregation, assessment period, repeated-taxation case law, corporate links, Real Estate Real Name Act pointer (from 2016-01-01) |
 | | `tax_crime_guide` | Tax crime provisions as in force on the date of the act — applicable article, elements, statutory penalty, amount thresholds, aggravated punishment, complaint requirement, limitation period, corporate liability (acts from 2016-01-01) |
 | | `tax_crime_procedure_guide` | Tax crime investigation procedure by date — selection triggers, deliberation committee, investigation, notice disposition/complaint/no-charge, who decides, complaint duties, deadlines, limitation suspension (from 2016-01-01) |
-| | `tax_audit_procedure_check` | Tax audit procedure check under the National Tax Basic Act — repeat audits, advance notice, postponement, duration and extensions, scope expansion, and results notice with date-specific citations |
+| | `tax_audit_procedure_check` | Tax audit procedure check under the National Tax Basic Act — repeat audits, advance notice, postponement, duration and extensions, scope expansion, and results notice with date-specific citations (advance notice from 2024-01-01, other issues from 2026-07-01, up to the verification date in the response) |
 | Transfer pricing (6) | `transfer_pricing_guide` | transfer pricing guide — applicable rule (ITA Act vs CITA art.52), arm's length methods, selection criteria, transaction-specific rules, comparable selection criteria (independence and quartile basic rules, related-party sales and purchase share signals (50% human review, gift-tax reference line, no automatic exclusion), threshold sources, values to pass to the calculator) |
 | | `transfer_pricing_far` | functions-assets-risks analysis — risk allocation steps, tested party candidate, method suitability and profit level indicators |
 | | `transfer_pricing_report` | transfer pricing report outline following the Korean Local File form (24 items: how to write, facts, basis, OECD paragraphs, decisions) |
 | | `transfer_pricing_cases` | transfer pricing decisions by issue (10 issues, incl. comparable selection and independence) — taxpayer wins, upheld assessments and split outcomes side by side |
 | | `tp_comparability_review` | AI comparability review of candidate comparables — verdict per case-law signal (products, trade level, marketing, R&D, related-party share, size, inventory) with quoted evidence, confidence and cases; quotes not found in the source are downgraded to unknown; recommends include / human review / exclude (Solar or the host AI) |
 | | `oecd_tp_guidelines` | OECD Transfer Pricing Guidelines 2022 — paragraph lookup, keyword search, crosswalk to the Korean statute (1,391 paragraphs) |
-| Compare and judge (6) | `verify_citations` | do cited document numbers and articles exist |
+| Compare and judge (6) | `verify_citations` | do cited document numbers and articles exist — an article whose text could not be fully checked is marked ‘확인 불가’ (cannot confirm) with the reason |
 | | `verify_statement` | one statement vs statute text |
-| | `judge_options` | Quote and check each option with `check_options=True`; verify the final choice with `selected_answer` |
+| | `judge_options` | check several statements against 1–5 articles at once — quote and check each with `check_options=True`, verify the final choice with `selected_answer`, gather source text only with `mode="evidence"`; conflicting evidence is shown under `상반 근거` with ‘판단 불가’ (cannot decide) |
 | | `compare_outcomes` | taxpayer wins vs losses on one issue |
 | | `compare_with_case` | your facts vs rulings: supports / contradicts / distinguish |
 | | `correction_claim_deadline` | classifies ordinary and subsequent grounds for national tax correction claims and calculates the filing deadline |
 | Tax memo (2) | `tax_memo_guide` | logic line for a tax memo or opinion — 3-point executive summary, question, short answer, facts and assumptions, issues in examiner order (characterization, taxability, rate, treaty, procedure, related taxes), calculation, risks, next steps, footnotes — with the JSON schema and an illustrative example of the shape (English / Korean, made-up case) |
-| | `build_tax_memo` | validates the structure against that line (48 rules, incl. the optional blocks — key-figures table, review of past handling, action list, limitations — a check that a memo sent with Excel workings (`head.workings`) records how the workbook amounts were checked against the calculators (`workings_check`: `verify_workbook` on the workbook you built, or `export_workbook` for a statutory form, both in [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp); unchecked amounts go under limitations), and a length check against `target_pages`, default 5: rule/application/conclusion and a citation per issue, summary amounts vs the calculation table, totals, footnote ids …) and writes a Word .docx with real footnotes — no file on errors, warnings to fix and rebuild |
+| | `build_tax_memo` | validates the structure against that line and writes a Word .docx with real footnotes — checks: 3-point summary, rule, application, conclusion and citation per issue, summary amounts vs the calculation table, totals, footnote ids, optional blocks (key-figures table, review of past handling, action list, limitations), and when Excel workings are sent (`head.workings`) whether the calculator check result (`workings_check`) is recorded, plus a length check against `target_pages` (default 5). Amounts marked as having unconfirmed credit conditions or unsupported calculations, and the totals that include them, are held back from being final. No file on errors; fix warnings and rebuild. Saved inside `KTM_WORK_DIR` (default `~/korean-tax-mcp`) |
 | Treaties, residency, PE (7) | `tax_treaty` | treaties with 96 countries (Korean / English) |
 | | `treaty_withholding_rates` | withholding caps on dividends, interest, royalties |
 | | `residency_check` | 3-stage residence determination (rules) |
 | | `residency_report` | review report (your own AI by default, Solar optional) |
-| | `permanent_establishment_guide` | Korean PE test under domestic law (CITA Art. 94, ITA Art. 120) by element and year, 2016-2026 |
-| | `royalty_withholding_guide` | withholding on cross-border royalties: characterization, Korean source (CITA Art. 93 item 8), treaty cap, local income tax, procedure (Art. 98-6), gross-up, transfer pricing, by payment date 2016-2026, individual recipients under the Income Tax Act, with the 2025 en banc decision on unregistered patents |
-| | `interest_withholding_guide` | withholding on cross-border interest: characterization (guarantee fees told apart), Korean source (CITA Art. 93 item 1), rate (14 or 20 percent), treaty cap, local income tax, beneficial owner, application (before payment, three years, 2026 filing duty), timing (accrued, capitalized, waived), gross-up; thin capitalization and the interest cap go to the calculation MCP; by payment date 2016-2026, individual recipients under the Income Tax Act |
+| | `permanent_establishment_guide` | Korean PE test under domestic law (CITA Art. 94, ITA Art. 120) by element and year, 2016–2026 |
+| | `royalty_withholding_guide` | withholding on cross-border royalties: characterization, Korean source (CITA Art. 93 item 8), treaty cap, local income tax, procedure (Art. 98-6), gross-up, transfer pricing, by payment date 2016–2026, individual recipients under the Income Tax Act, with the 2025 en banc decision on unregistered patents |
+| | `interest_withholding_guide` | withholding on cross-border interest: characterization (guarantee fees told apart), Korean source (CITA Art. 93 item 1), rate (14 or 20 percent), treaty cap, local income tax, beneficial owner, application (before payment, three years, 2026 filing duty), timing (accrued, capitalized, waived), gross-up; thin capitalization and the interest cap go to the calculation MCP; by payment date 2016–2026, individual recipients under the Income Tax Act |
 | Documents (3) | `search_forms` | annexes and official forms |
 | | `search_nts_publications` | NTS guidebooks |
 | | `search_local_documents` | PDFs on your PC (`KOREAN_TAX_MCP_DOCS`) |
@@ -272,8 +296,10 @@ Bundled tables return the statute version and the date they were checked. Re-che
 | none | rulings, basic rules, standards, casebook, treaties, forms, publications, outcome comparison, requirement guides, transfer pricing, residency and PE tests |
 | `LAW_OC` (free, [open.law.go.kr](https://open.law.go.kr)) | statute lookup, find, history, addenda, Tax Tribunal decisions, base-year bundle, statement comparison, citation check (statutes) |
 | `UPSTAGE_API_KEY` (optional) | Solar does fact comparison, outcome summaries, translation and the residency report; otherwise your AI does |
-| `KOREAN_TAX_MCP_SOLAR_BASE_URL` (optional) | in-house Solar on a closed network |
+| `KOREAN_TAX_MCP_SOLAR_BASE_URL` (optional) | in-house Solar on a closed network; set `KOREAN_TAX_MCP_SOLAR_KEY` (in-house key) and `KOREAN_TAX_MCP_MODEL` (model name) if needed |
 | `KOREAN_TAX_MCP_DOCS` (optional) | PDF folder searched by `search_local_documents` |
+| `KTM_WORK_DIR` (optional) | folder where `build_tax_memo` saves Word files (default `~/korean-tax-mcp`; `output_dir` must stay inside it) |
+| `KTM_HTTP_TOKEN`, `KTM_HTTP_HOSTS` (HTTP mode) | required when listening on an address other than this machine — access token and allowed hosts; `KTM_HTTP_ORIGINS` to allow browser origins |
 
 - **Data transmission** — By default the server calls only the public APIs of the Ministry of Government Legislation and the National Tax Service, and AI judgment, summaries, translation and the residency report are done by your own AI — nothing is sent to Upstage. Optional: when `UPSTAGE_API_KEY` is set, Solar performs the comparison, summary, translation and report, and then the input is sent to the Upstage API (api.upstage.ai) — **do not enter personal or other sensitive data**. In air-gapped environments, set `KOREAN_TAX_MCP_SOLAR_BASE_URL` to an in-house Solar to avoid any external transmission.
 
@@ -300,7 +326,7 @@ When answering Korean tax questions, use korean-tax-mcp and korean-tax-calc-mcp 
 
 **Authorship notice:** Versions 0.7.0–0.11.1 (2026-10-13 to 10-19) were written by **Solar Pro 4** (Solar Work CLI), reviewed by CodeSolar and cross-checked with tests by Claude (in 0.10.0 only the table of contents was Solar's; the rest was written by Claude). **From 0.12.0 (2026-10-28) on, the existing skeleton remains Solar Pro 4's, while audits, bug fixes and additions are written by Claude (Anthropic)** and reviewed by CodeSolar. **From 0.12.15 (2026-11-10), additions start with Claude writing the spec and answer tests, Solar Pro 4 implementing the skeleton, and Claude reviewing and completing it** (author marked per commit). Each [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md) section states who wrote it.
 
-**Evaluation:** an end-to-end evaluation in which Solar Pro 4 uses these MCP servers as tools to answer multiple-choice Korean tax questions is in the `eval/` folder. Per-tool accuracy is measured in `bench/`.
+**Evaluation:** an end-to-end evaluation in which Solar Pro 4 uses these MCP servers as tools to answer Korean tax questions is in the `eval/` folder. Per-tool accuracy is measured in `bench/`.
 
 </details>
 
@@ -310,7 +336,7 @@ When answering Korean tax questions, use korean-tax-mcp and korean-tax-calc-mcp 
 - Rulings and court decisions reflect the law at the time they were issued. Check the article in force for your tax year with `law_article` (`as_of`).
 - NTS public lookups are cached for one day and spaced 0.5 seconds apart. Execution standards are given as item, page and link only.
 - When the public services (law.go.kr, taxlaw.nts.go.kr) are slow or under maintenance, the affected tools return an error.
-- For Korean law in general, pair it with [korean-law-mcp](https://github.com/chrisryugj/korean-law-mcp).
+- Built-in rule tables and the appeal and tax audit procedure guides are checked up to the verification date stated in each result. For later dates, re-check the version in force and its addenda as the result instructs.
 
 </details>
 
