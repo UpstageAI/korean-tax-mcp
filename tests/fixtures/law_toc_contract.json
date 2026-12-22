@@ -10,7 +10,7 @@
         "listChanged": false
       },
       "tools": {
-        "listChanged": false
+        "listChanged": true
       }
     },
     "serverInfo": {
@@ -19,7 +19,7 @@
       "version": "0.29.0",
       "description": "Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing."
     },
-    "instructions": "한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, 조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. 특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, 해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. 귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. 여러 보기의 판단이 필요한 질문은 judge_options 원문 모드로 보기별 근거를 받은 뒤, 답변 직전에 응답 끝 확인 목록을 따르세요. 계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. 도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. 세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. 사용자가 메모·보고서·의견서·Word(.docx) 파일을 원하면: 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 부른다. build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려주므로, docx를 직접 만들거나 일반 문서 도구로 대신하지 않는다. 세무 메모·의견서·검토 보고(Word)를 원하면 tax_memo_guide로 따지는 순서와 구조를 받고 → 이 서버의 요건·조약·조문 도구로 근거를, korean-tax-calc-mcp 계산기로 숫자를 받아 구조를 채운 뒤 → build_tax_memo로 만들고 경고를 고쳐 다시 만든다. Excel을 함께 내면 메모를 쓰기 전에 엑셀을 먼저 끝낸다 — 계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 금액은 korean-tax-calc-mcp 계산 도구로 얻고, 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. 도구 결과나 사용자가 준 사실에 없는 내용은 단정하지 않는다. 도구 결과는 한국어로 나오지만, 답변은 사용자가 질문한 언어로 작성한다(국문 용어는 괄호로 병기). Tool results are mostly in Korean; always answer in the language the user asked in, keeping key Korean terms in parentheses. If the user wants a memo, report, opinion or Word (.docx) file: requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo. build_tax_memo writes the finished .docx and returns its path — do not build the docx yourself or with a generic document tool. If an Excel file goes with the memo, build the workings workbook yourself (the layout is yours — only the lines the reader's questions need), take the amounts from the korean-tax-calc-mcp calculators, save it and run verify_workbook (korean-tax-calc-mcp) on the saved file to check the amount cells, then record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file."
+    "instructions": "목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. 한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, 조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. 특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, 해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. 귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. 여러 보기의 판단이 필요한 질문은 judge_options 원문 모드로 보기별 근거를 받은 뒤, 답변 직전에 응답 끝 확인 목록을 따르세요. 계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. 도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. 세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. 사용자가 메모·보고서·의견서·Word(.docx) 파일을 원하면: 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 부른다. build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려주므로, docx를 직접 만들거나 일반 문서 도구로 대신하지 않는다. 세무 메모·의견서·검토 보고(Word)를 원하면 tax_memo_guide로 따지는 순서와 구조를 받고 → 이 서버의 요건·조약·조문 도구로 근거를, korean-tax-calc-mcp 계산기로 숫자를 받아 구조를 채운 뒤 → build_tax_memo로 만들고 경고를 고쳐 다시 만든다. Excel을 함께 내면 메모를 쓰기 전에 엑셀을 먼저 끝낸다 — 계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 금액은 korean-tax-calc-mcp 계산 도구로 얻고, 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. 도구 결과나 사용자가 준 사실에 없는 내용은 단정하지 않는다. 도구 결과는 한국어로 나오지만, 답변은 사용자가 질문한 언어로 작성한다(국문 용어는 괄호로 병기). Tool results are mostly in Korean; always answer in the language the user asked in, keeping key Korean terms in parentheses. If the user wants a memo, report, opinion or Word (.docx) file: requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo. build_tax_memo writes the finished .docx and returns its path — do not build the docx yourself or with a generic document tool. If an Excel file goes with the memo, build the workings workbook yourself (the layout is yours — only the lines the reader's questions need), take the amounts from the korean-tax-calc-mcp calculators, save it and run verify_workbook (korean-tax-calc-mcp) on the saved file to check the amount cells, then record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file."
   },
   "tools_list": {
     "tools": [
@@ -110,7 +110,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -208,7 +208,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -266,7 +266,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -300,7 +300,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -496,7 +496,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -531,7 +531,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -559,7 +559,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "세법 이름(정식 명칭). 예: '법인세법', '부가가치세법', '소득세법', '상속세 및 증여세법', '국세기본법'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -639,7 +639,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -668,7 +668,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "세법 이름(정식 명칭). 예: '법인세법', '부가가치세법', '소득세법', '상속세 및 증여세법', '국세기본법'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -699,7 +699,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -727,7 +727,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "세법 이름(정식 명칭). 예: '법인세법', '부가가치세법', '소득세법', '상속세 및 증여세법', '국세기본법'. 소득세는 '소득세법'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -758,7 +758,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -823,7 +823,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -851,7 +851,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "법령 정식 명칭. 예: '법인세법', '법인세법 시행령', '법인세법 시행규칙'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -870,7 +870,7 @@
                 }
               ],
               "default": "",
-              "description": "기준일 YYYYMMDD. 사실관계에 사업연도·귀속연도·과세기간이 있으면 그 기간 말일을 넣는다(생략하면 오늘 시행본). 거래처·거래일처럼 특정 날짜가 필요하면 그 날짜",
+              "description": "기준일 YYYYMMDD. 과세기간 말일 또는 거래일, 생략하면 오늘",
               "title": "As Of"
             },
             "with_delegation": {
@@ -918,7 +918,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -961,7 +961,7 @@
                 }
               ],
               "default": null,
-              "description": "법령명(정식 명칭). 생략하면 주요 세법 전부(국세기본법·징수법·소득세법·법인세법·부가가치세법·상속세및증여세법·조세특례제한법·국제조세조정법 + 각 시행령)에서 조회",
+              "description": "정식 법령명. 생략하면 주요 세법과 그 시행령을 검색",
               "title": "Law Name"
             },
             "as_of": {
@@ -999,7 +999,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1072,7 +1072,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1136,7 +1136,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1165,7 +1165,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "세법 이름(정식 명칭). 예: '법인세법', '부가가치세법', '소득세법', '상속세 및 증여세법', '국세기본법'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -1239,7 +1239,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1275,13 +1275,13 @@
             },
             "as_of": {
               "default": "",
-              "description": "조문 존재를 확인할 기준일 YYYYMMDD. 생략하면 오늘",
+              "description": "기준일 YYYYMMDD. 생략하면 오늘",
               "title": "As Of",
               "type": "string"
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1446,7 +1446,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1488,7 +1488,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1530,7 +1530,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1609,7 +1609,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1700,7 +1700,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1797,7 +1797,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1894,7 +1894,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -1973,7 +1973,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -2267,7 +2267,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -2394,7 +2394,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -2733,7 +2733,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -2994,7 +2994,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -3151,7 +3151,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -3418,7 +3418,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -3498,7 +3498,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -3641,7 +3641,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -3869,7 +3869,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -4155,7 +4155,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -4208,7 +4208,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5079,7 +5079,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5158,7 +5158,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5196,7 +5196,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5270,7 +5270,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5321,7 +5321,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5407,7 +5407,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5478,7 +5478,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5530,7 +5530,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5589,7 +5589,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5617,7 +5617,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "법령 정식 명칭. 예: '법인세법', '법인세법 시행규칙'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -5636,7 +5636,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5665,7 +5665,7 @@
         "inputSchema": {
           "properties": {
             "law_name": {
-              "description": "법령 정식 명칭. 예: '소득세법', '소득세법 시행령'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -5710,7 +5710,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5743,7 +5743,7 @@
               "type": "string"
             },
             "law_name": {
-              "description": "정식 법령명. 예: '국세징수법', '소득세법', '법인세법', '국세기본법'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -5773,7 +5773,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -5826,7 +5826,7 @@
             },
             "law_name": {
               "default": "",
-              "description": "세법 이름(정식 명칭). 예: '법인세법', '부가가치세법', '소득세법', '상속세 및 증여세법', '국세기본법'",
+              "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
               "title": "Law Name",
               "type": "string"
             },
@@ -5946,7 +5946,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -6227,7 +6227,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -6485,7 +6485,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -6735,7 +6735,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -7049,7 +7049,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -7334,7 +7334,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -7432,7 +7432,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -7595,7 +7595,7 @@
             },
             "lang": {
               "default": "ko",
-              "description": "Output language. 'en': English keys and labels, official English texts where available (tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'",
+              "description": "Output language. English labels and official texts where available.",
               "enum": [
                 "ko",
                 "en"
@@ -7679,8 +7679,8 @@
     "wage_income_guide"
   ],
   "sha256": {
-    "initialize": "7d94abe44abc98a31e86cfb51f46f6d94936c6e571f77e404a90bb67511a9ab3",
-    "tools_list": "4f6518bf9ce58e210a7fd13e4b5af141211b380c1efe8da1a46a3d506c2c97a7",
+    "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
+    "tools_list": "5583422871ca2adf9a7543370e8114290b5dfbc3d26ae212caeec0c34c92b5ac",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

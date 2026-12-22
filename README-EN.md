@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [한국어](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md)
 
-**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (57 tools — 56 read-only; `build_tax_memo` alone writes one Word file). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
+**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 57 tools — 56 read-only; `build_tax_memo` alone writes one Word file). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
 
 ![Demo: facts in → issue-by-issue legal analysis (related party, company-house exception, denial of unfair transactions) → similar Tax Tribunal decisions → draft review memo (HWPX)](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -33,6 +33,14 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 ```
 
 Most tools work without any key. Only statute lookups and Tax Tribunal decisions need `LAW_OC` (free, [open.law.go.kr](https://open.law.go.kr)). The last two entries (calculator and document companions) are optional.
+
+New connections list `find_article` and `law_article` for statute searches and dated text, `search_tax_rulings` and `get_tax_ruling` for decisions and rulings, and `find_tool` for discovery. Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
+
+Call `find_tool()` for group names or `find_tool(query="addenda")` for matching tools and their groups. Call `find_tool(group="history")` and refresh the tool list to add amendment history and addenda. Groups stay open together on the same connection. Existing tools remain callable by name.
+
+To restore the original full list at startup, add `--tool-profile full` to the server arguments or set `"KTCM_TOOL_PROFILE": "full"` in its `env`, then reconnect. To start with selected groups, set e.g. `"KTCM_TOOL_GROUPS": "history,local_tax"`. Startup precedence is `--tool-profile`, then `KTCM_TOOL_GROUPS`, then `KTCM_TOOL_PROFILE`. During a connection, use `group="default"` to reset or `group="full"` for the original list. Stateless HTTP clients get the original full list by default. Choose groups for these clients at server startup.
+
+Run `python -m scripts.measure_tool_catalog` from the repository to measure default, full and grouped lists offline. Add `--format json` for machine-readable output.
 
 ## How it works
 

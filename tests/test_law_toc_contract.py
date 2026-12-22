@@ -159,7 +159,8 @@ def direct_capture(server):
 
 
 def child_environment():
-    return {"PYTHONPATH": str(ROOT), "PYTHONUTF8": "1", "TZ": "Asia/Seoul"}
+    # Capture every historical tool even when the client default is selective.
+    return {"PYTHONPATH": str(ROOT), "PYTHONUTF8": "1", "TZ": "Asia/Seoul", "KTCM_TOOL_PROFILE": "full"}
 
 
 async def wire_capture():

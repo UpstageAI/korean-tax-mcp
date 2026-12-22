@@ -9,4 +9,6 @@ Free, open-source MCP servers that let AI assistants answer Korean tax questions
 
 Install (Claude Desktop / Claude Code): `uvx korean-tax-mcp`, `uvx korean-tax-calc-mcp` and `uvx korean-report-hwpx`.
 
+The tax law server starts with statute and ruling lookups. Call `find_tool()` to browse groups, then `find_tool(group="history")` and refresh the list to add tools. Start with `--tool-profile full` to use the original full list. Stateless HTTP clients receive the full list by default.
+
 *Not tax advice — verify against the statute and with a qualified professional.*
