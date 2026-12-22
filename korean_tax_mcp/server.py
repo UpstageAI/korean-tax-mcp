@@ -302,7 +302,7 @@ def tax_appeal_path(
     decision_received_on: Annotated[str | None, Field(description="해당 절차의 결정 통지 수령일 YYYY-MM-DD")] = None,
     nts_commissioner_case: Annotated[bool | None, Field(description="국세청장이 조사·결정·처리했거나 했어야 할 처분인지")] = None,
     preassessment_excluded: Annotated[bool | None, Field(description="제81조의15제3항 또는 시행령상 과세전적부심사 제외 여부")] = None,
-    extra_holidays: Annotated[list[str] | None, Field(description="말일에 영향을 주는 음력·대체·임시공휴일 및 선거일 YYYY-MM-DD 목록")] = None,
+    extra_holidays: Annotated[list[str] | None, Field(description="2026·2027년 기본 공휴일표 외에 말일을 미루는 추가 휴일(YYYY-MM-DD). 과거 국세·지방세는 생략하면 예상일만 표시하며, 추가 휴일이 없음을 확인했으면 []")] = None,
     special_case: Annotated[bool, Field(description="기한 연장, 국제거래 기간 특례, 부적법 결정 등 개별 검토가 필요한 경우")] = False,
     tax_system: Annotated[Literal["국세", "지방세"], Field(description="취득세·재산세 등 지방세 이의신청은 지방세 선택")] = "국세",
     local_jurisdiction: Annotated[str | None, Field(description="제90조상 접수 권한을 가진 지자체의 정식 명칭. 시·군은 성남시 또는 경기도 성남시처럼 입력하고, 구는 서울특별시 강남구처럼 상위 시를 포함. 고지서 발급 기관과 구별")] = None,
@@ -311,14 +311,15 @@ def tax_appeal_path(
 ) -> dict:
     """Guide national tax appeals and local tax objections, including filing authorities and deadlines.
 
-    언제: 국세 고지·경정청구 거부·과세예고 통지를 받은 뒤 불복 경로, 청구기한과 행정소송 전치를 확인할 때.
-    2026-10-02 시행본의 통상 절차를 적용하며 날짜와 예외 여부를 확인합니다. 네트워크 호출 없음.
-    2026-08-11 시행본이 걸친 국세 고지의 통상 심판청구는 고지 또는 이의신청 결정 수령일에 맞는 조문과 기한을 안내합니다.
-    이 경로에서 마지막 날을 확정하려면 말일 부근의 변동 공휴일을 extra_holidays에 입력합니다. 없으면 빈 목록을 전달합니다.
-    확인 범위 밖의 날짜에는 적용 시행본과 부칙 확인을 안내합니다.
-    취득세·재산세 등 지방세 처분에 대한 최초 이의신청은 tax_system=지방세로 접수처와 마지막 날을 확인합니다.
-    예: 서울 취득세는 local_jurisdiction=서울특별시, local_tax_item=취득세를 사용합니다.
-    지방세의 마지막 날을 확정할 때는 변동 공휴일을 확인하여 extra_holidays에 입력합니다. 해당일이 없으면 빈 목록을 전달합니다.
+    언제 청구해야 하는지와 행정소송 전치 여부를 2026-10-02 국세 시행본으로 확인합니다. 2026-07-01·2026-08-11 시행본에서는
+    고지의 직접·이의신청 후 심판청구, 경정청구 거부의 통상 불복, 과세예고·세무조사 결과 서면통지의 과세전적부심사를 다룹니다.
+    이의신청 뒤에는 decision_received_on에 결정 통지 수령일을 입력합니다. 6월 2~30일 국세는 시행본 본문 확인이 필요합니다.
+    지방세는 2026-02-05부터 고지·경정청구 거부에 대한 최초 이의신청의 접수처와 90일 기한을 안내합니다.
+    서울 취득세는 tax_system=지방세, local_jurisdiction=서울특별시, local_tax_item=취득세로 조회합니다.
+    주말과 2026·2027년의 음력·대체공휴일, 표에 수록한 선거일은 자동 반영합니다. 새로 지정된 휴일은 extra_holidays에 더합니다.
+    과거 국세와 지방세는 이를 생략하면 예상일만 표시합니다. 확인한 추가 휴일이 없으면 []를 입력합니다.
+    10월 2일 시행본만 적용하는 국세는 2026-12-21까지의 기준일을 확인했습니다. 이후 기준일은 시행본과 부칙을 다시 확인합니다.
+    확인 범위 밖의 시행본·부칙이나 휴일 자료가 없는 연도는 추가 확인이 필요합니다.
     """
     if tax_system == "지방세":
         return tax_appeal.local_objection(
