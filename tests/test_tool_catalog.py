@@ -49,7 +49,7 @@ def test_connection_catalog(mode):
             assert invalid.is_error
             assert await names(first) == selection("local_tax,history")
             await find(first, group="full")
-            assert await names(first) == {t.name for t in await mcp.list_tools()}
+            assert await names(first) == {t.name for t in await mcp.list_tools()} | {"find_tool"}
             await find(first, group="default")
             assert await names(first) == CORE
 
@@ -68,10 +68,31 @@ def test_startup_catalog(env, args, expected):
         async with stdio_client(params) as streams, ClientSession(*streams) as client:
             assert (await client.initialize()).capabilities.tools.list_changed
             tools = (await client.list_tools()).tools
-            wanted = ({t.name for t in await mcp.list_tools()} if expected == "full" else selection(expected))
+            wanted = ({t.name for t in await mcp.list_tools()} | {"find_tool"} if expected == "full"
+                      else selection(expected))
             assert {t.name for t in tools} == wanted
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("route", ["connection", "env", "argument"])
+def test_full_catalog_keeps_find_tool(route):
+    # A client that only calls listed tools must still be able to return to default.
+    async def listed(session):
+        return [t.name for t in (await session.list_tools()).tools]
+
+    async def exercise():
+        if route == "connection":
+            async with Client(mcp) as client:
+                assert not (await client.session.call_tool("find_tool", {"group": "full"})).is_error
+                return await listed(client.session)
+        env, args = ({"KTCM_TOOL_PROFILE": "full"}, []) if route == "env" else ({}, ["--tool-profile", "full"])
+        params = StdioServerParameters(command=sys.executable, args=["-m", "korean_tax_mcp", *args], env=env)
+        async with stdio_client(params) as streams, ClientSession(*streams) as client:
+            await client.initialize()
+            return await listed(client)
+
+    assert asyncio.run(exercise()).count("find_tool") == 1
 
 
 def test_invalid_startup_group(monkeypatch):
@@ -117,7 +138,7 @@ def test_http_connections_and_stateless_fallback(monkeypatch):
         version = LATEST_MODERN_VERSION
         modern = {"mcp-protocol-version": version, "mcp-method": "tools/list"}
         params = {"_meta": {PROTOCOL_VERSION_META_KEY: version, CLIENT_CAPABILITIES_META_KEY: {}}}
-        assert names(modern, params) == {t.name for t in asyncio.run(mcp.list_tools())}
+        assert names(modern, params) == {t.name for t in asyncio.run(mcp.list_tools())} | {"find_tool"}
         monkeypatch.setattr(mcp, "initial_selection", selection("history"))
         assert names(modern, params) == selection("history")
 

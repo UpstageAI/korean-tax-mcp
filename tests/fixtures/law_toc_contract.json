@@ -24,6 +24,72 @@
   "tools_list": {
     "tools": [
       {
+        "name": "find_tool",
+        "description": "Find tax law tools by topic or name. 도구 찾기. 언제: 도구 이름을 모르거나 분야별 도구를 열 때.\nCall without arguments for groups. Call with group, then refresh tools/list.",
+        "inputSchema": {
+          "properties": {
+            "query": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "도구 이름이나 한글·영문 검색어",
+              "title": "Query"
+            },
+            "n": {
+              "default": 5,
+              "description": "최대 검색 결과 수",
+              "maximum": 10,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            },
+            "keyword": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "query의 별칭",
+              "title": "Keyword"
+            },
+            "group": {
+              "default": "",
+              "description": "추가할 묶음 이름. default는 초기화, full은 전체 목록",
+              "title": "Group",
+              "type": "string"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "응답 언어 / Response language",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "find_toolArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
         "name": "search_tax_rulings",
         "description": "Search Korean tax rulings and decisions by keyword. 국세청 해석(질의회신·과세기준자문·사전답변)과 판례(법원·조세심판·이의·심사)를 키워드로 찾는다.\n언제: 쟁점은 있는데 조문을 모를 때 첫 단계로. 조문을 알면 rulings_by_article, 사례집 요약만 필요하면 casebook_search.\n반환: {결과: [{구분, 문서번호, 제목, 요지(400자), 세목, 일자, id, 링크}], 주의}. 본문은 get_tax_ruling(id).\n읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시.",
         "inputSchema": {
@@ -7680,7 +7746,7 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "4f867d8959509848875074cac132b27670a6527649d60ab050361173f1eea71d",
+    "tools_list": "6cef7a82ac6d99ec28ea90e2cf1aa1055deb59cc5de20293dd0b0880f35f3f02",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

@@ -70,12 +70,13 @@ class CatalogServer(MCPServer):
     async def tools_for(self, names):
         tools = await super().list_tools()
         if names is None:
-            return [tool for tool in tools if tool.name != "find_tool"]
+            # Keep find_tool so a full-list client can still return to default.
+            return tools
         return [tool for tool in tools if tool.name in names]
 
     async def list_tools(self):
         """All domain tools for in-process catalog consumers and documentation."""
-        return await self.tools_for(None)
+        return [tool for tool in await self.tools_for(None) if tool.name != "find_tool"]
 
     async def _handle_list_tools(self, ctx, params):
         connection = connection_for(ctx)
