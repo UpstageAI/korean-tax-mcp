@@ -5244,6 +5244,75 @@
         }
       },
       {
+        "name": "sponsorship_payment_guide",
+        "description": "Sponsorship fees paid in cash to influencers, row by row: withholding (basis and rate), evidence, VAT, values to pass to the calculation server, and fact questions. It assembles existing guides and does not decide in-kind payments.\n\n협찬비(현금) 지급 행 판정 — 받는 쪽(국내 개인·국내 과세사업자·해외 개인·해외 법인)별로 원천징수 여부·세율의 근거 조문, 증빙, 부가가치세 처리, 계산 MCP에 넘길 값을 한 번에 돌려준다.\n언제: 인플루언서·크리에이터에게 준 광고·게시 대가를 여러 건 점검할 때.\n반환: {지급일, 요약, 행: [{행, 상태(판정함·확인 필요·판정하지 않음), 결론, 판정, 확인할 사실, 넘길 값, 쓴 도구}], 질문 목록: [{질문, 답에 따라 바뀌는 것, 행}], 한계, 확인 시행본}.\n새 판정 규칙이 아니라 other_income_guide·royalty_withholding_guide와 원문 대조 조문을 조립한다. 모르는 사실은 되묻지 않고 질문 목록으로 낸다.\n제품으로 준 대가, 게시 의무 없는 제공, 판매 연동 수수료, 해외 무상 발송은 해석을 찾지 못해 판정하지 않고 사유와 질문만 낸다. 세액은 계산 MCP. 읽기 전용.",
+        "inputSchema": {
+          "properties": {
+            "payment_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급일 YYYY-MM-DD(2026-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 생략하면 입력값 목록",
+              "title": "Payment Date"
+            },
+            "rows": {
+              "anyOf": [
+                {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급 행 목록(50행까지). 행 키: 받는_사람(국내개인 | 국내과세사업자 | 해외개인 | 해외법인), 형태(현금 | 제품 | 판매연동수수료, 기본 현금), 금액(원), 이름, 게시_의무, 계속_반복, 물적시설_고용, 국가, 용역_제공_장소(국내 | 국외), 콘텐츠_이용허락 — true/false 값은 모르면 생략",
+              "title": "Rows"
+            },
+            "payer_vat_exempt_business": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급자가 면세사업을 하는지 — 해외 행의 부가가치세 대리납부 판정(선택)",
+              "title": "Payer Vat Exempt Business"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "sponsorship_payment_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "transfer_pricing_report",
         "description": "Transfer pricing report outline following the Korean Local File form — per item: how to write it, facts to prepare, statutory basis, OECD guideline paragraphs, related decisions.\n\n정상가격 검토 보고서 뼈대 — 개별기업보고서(국조칙 별지 제13호) 목차 24개 항목별 작성방법, 준비할 사실·자료, 근거 조문, OECD 이전가격지침 문단, 쓸 도구, 관련 결정례 + 분석절차 아홉 단계(시행규칙 제7조).\n언제: 해외 자회사·모회사와의 거래에 대해 정상가격 검토 보고서나 개별기업보고서를 쓸 때 무엇을 어떤 순서로 채울지 정할 때.\n반환: {항목: [{번호, 장, 제목, 작성방법, 준비할 사실·자료, 근거, OECD 지침 문단?, 도구?, 관련 결정례?}], 전체건수, 분석절차, 제출 의무, 확인 시행본, 한계, 다음 단계}.\n목차와 작성방법은 서식 원문(2026.3.20. 시행본)을 옮긴 것. 정상가격을 산출하지 않고 거래가격이 정상가격인지 판정하지 않는다. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
@@ -7728,6 +7797,7 @@
     "search_tax_rulings",
     "search_tribunal_decisions",
     "sme_tax_incentives_guide",
+    "sponsorship_payment_guide",
     "tax_appeal_path",
     "tax_crime_guide",
     "tax_crime_procedure_guide",
@@ -7746,9 +7816,9 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "4625a347eaf978c8509866872e6faba5aa634286665134ab4203c30c24f062f0",
+    "tools_list": "ead17985685663f716fcb6a3ea47957ff6589393f621329cbdf76b95690479ba",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
-    "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
+    "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },

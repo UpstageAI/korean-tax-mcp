@@ -42,6 +42,7 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 | Rate tables, useful-life tables, official forms | `search_forms` |
 | Requirements that change by tax year (R&D credit, employment credit, SME incentives, family business succession, one-house CGT exemption, VAT exemption/zero rate) | `rnd_credit_requirements_guide`, `employment_credit_requirements_guide`, `sme_tax_incentives_guide`, `family_business_succession_guide`, `one_house_exemption_guide`, `vat_exempt_zero_rate_guide` |
 | Income type rules (wage incl. flat rate for foreign employees, interest, dividend, business, pension, other, retirement income) | `wage_income_guide`, `interest_income_guide`, `dividend_income_guide`, `business_income_guide`, `pension_income_guide`, `other_income_guide`, `retirement_income_guide` |
+| Sponsorship fees paid in cash to influencers, by recipient (withholding basis, evidence, VAT, fact questions) | `sponsorship_payment_guide` |
 | Tax crime provisions and investigation procedure | `tax_crime_guide`, `tax_crime_procedure_guide`; nominee-held property: `nominee_trust_guide` |
 | Do the repeat-audit, notice, postponement, duration, scope or results-notice rules apply? | `tax_audit_procedure_check` |
 | What is the filing deadline for an ordinary or subsequent-ground national tax correction claim? | `correction_claim_deadline` |

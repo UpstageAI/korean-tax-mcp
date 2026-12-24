@@ -19,7 +19,7 @@ GROUPS = {
     )),
     "income": ("소득 구분·과세 요건", (
         "interest_income_guide", "dividend_income_guide", "wage_income_guide", "business_income_guide",
-        "pension_income_guide", "retirement_income_guide", "other_income_guide",
+        "pension_income_guide", "retirement_income_guide", "other_income_guide", "sponsorship_payment_guide",
     )),
     "property": ("주택 양도·가업승계·명의신탁", (
         "one_house_exemption_guide", "family_business_succession_guide", "nominee_trust_guide",
