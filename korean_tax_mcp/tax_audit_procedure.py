@@ -98,6 +98,7 @@ _NOTICE_CHANGE = date(2025, 1, 1)
 _ALL_ISSUES = date(2026, 7, 1)
 _DELAY_CHANGE = date(2026, 8, 11)
 _OCTOBER = date(2026, 10, 2)
+_JANUARY_2027 = date(2027, 1, 1)
 _LAST_VERIFIED = date(2026, 12, 21)
 
 
@@ -310,8 +311,11 @@ def _citation(text, day, decree=False, in_force=True):
         sequence, effective = 286425, "20260602"
     elif day < _OCTOBER:
         sequence, effective = 288571, "20260811"
-    else:
+    elif day < _JANUARY_2027:
         sequence, effective = 289999, "20261002"
+    else:
+        # 법률 제22143호 시행본. 이 도구가 싣는 조문 원문은 2026-10-02 시행본과 같다(2026-12-24 조 단위 대조).
+        sequence, effective = 292967, "20270101"
     title = text.split("(", 1)[0]
     number, _, branch = title.removeprefix("제").partition("조")
     anchor = f"J{number}:{branch.removeprefix('의') or '0'}"
