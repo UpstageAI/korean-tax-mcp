@@ -1,0 +1,257 @@
+"""지급 검토 메모 두 벌(세무사용·대표용)과 '드러날 가능성' 등급 — build_tax_memo(payment_review=...).
+
+두 벌이 같은 판정에서 나오는지(행·금액·등급·세율), 근거 조문 없는 등급이 없는지, 대표용에 조문 번호·세무 용어가 없는지,
+payment_review를 주지 않으면 메모 도구가 전과 같은지 본다. 외부 호출 없음(연혁 행은 고정 응답).
+등급 근거 조문은 법제처 2026.12.24. 시행본 대조(2026-12-24).
+"""
+import asyncio
+import copy
+import itertools
+import json
+import re
+import zipfile
+
+import pytest
+
+from korean_tax_mcp import law, payment_memo, sponsorship, tax_memo
+from korean_tax_mcp.server import mcp
+from test_sponsorship_1224 import ROWS
+
+D = "2026-11-10"
+HEAD = {"head": {"prepared_by": "작성자", "date": "2026-11-20", "re": "협찬비 지급 검토", "scope": "2026년 11월 지급분"}}
+SAMPLE = [
+    {"이름": "가", "받는_사람": "국내개인", "금액": 500_000, "게시_의무": True, "계속_반복": True, "물적시설_고용": False},
+    {"이름": "나", "받는_사람": "국내개인", "금액": 300_000, "게시_의무": True},
+    {"이름": "다", "받는_사람": "국내과세사업자", "금액": 1_000_000, "게시_의무": True},
+    {"이름": "라", "받는_사람": "해외개인", "금액": 2_000_000, "게시_의무": True, "국가": "미국"},
+    {"이름": "마", "받는_사람": "국내개인", "형태": "제품", "게시_의무": True},
+    {"이름": "바", "받는_사람": "국내개인", "금액": 100_000, "게시_의무": True, "계속_반복": False},
+]
+
+
+def _matrix():
+    """받는 쪽·형태·사실 값의 조합 — 도구가 낼 수 있는 행 종류를 고루 만든다."""
+    rows = []
+    for rec, fac, ob, amt in itertools.product((True, False, None), (True, False, None), (True, None), (40_000, 700_000, None)):
+        row = {"받는_사람": "국내개인"}
+        for k, v in (("계속_반복", rec), ("물적시설_고용", fac), ("게시_의무", ob), ("금액", amt)):
+            if v is not None: row[k] = v
+        rows.append(row)
+    for who, place, lic in itertools.product(("해외개인", "해외법인"), ("국내", "국외", None), (True, False, None)):
+        row = {"받는_사람": who, "국가": "미국", "금액": 3_000_000, "게시_의무": True}
+        if place: row["용역_제공_장소"] = place
+        if lic is not None: row["콘텐츠_이용허락"] = lic
+        rows.append(row)
+    rows += [{"받는_사람": "국내과세사업자", "금액": 1_100_000, "게시_의무": True}, {"받는_사람": "국내과세사업자"},
+             {"받는_사람": "국내개인", "형태": "제품", "게시_의무": True}, {"받는_사람": "국내개인", "형태": "제품", "게시_의무": False},
+             {"받는_사람": "국내개인", "형태": "판매연동수수료"}, {"받는_사람": "해외개인", "형태": "제품", "국가": "미국"},
+             {"받는_사람": "국내개인", "금액": 50_000, "게시_의무": False}, {"받는_사람": "해외법인", "금액": 10_000}]
+    return [{"이름": f"r{n}", **r} for n, r in enumerate(rows, 1)]
+
+
+MATRIX = _matrix()
+CHUNKS = [MATRIX[i:i + sponsorship.MAX_ROWS] for i in range(0, len(MATRIX), sponsorship.MAX_ROWS)]
+
+
+@pytest.fixture
+def history(monkeypatch):
+    monkeypatch.undo()   # conftest가 꺼 둔 연혁 재확인을 이 시험에서는 켠다
+    monkeypatch.setattr(law, "_versions", lambda name: [dict(r) for r in ROWS.get(name, [])])
+    monkeypatch.setattr(law, "today", lambda: "20261224")
+
+
+def _two(rows=SAMPLE, day=D):
+    r = payment_memo.two_versions(day, copy.deepcopy(rows))
+    assert "error" not in r, r
+    return r
+
+
+# ── 기본 출력은 그대로 ──
+def test_ordinary_memo_is_untouched_without_the_new_arguments():
+    r = tax_memo.build(tax_memo.example("ko"), check_only=True)
+    assert r["ok"] and not r["warnings"] and "세무사용" not in r and "paths" not in r
+
+
+def test_new_arguments_default_to_the_ordinary_memo():
+    tool = next(t for t in asyncio.run(mcp.list_tools()) if t.name == "build_tax_memo")
+    props = tool.input_schema["properties"]
+    assert props["audience"]["default"] == "" and props["payment_review"]["default"] is None
+    assert tool.input_schema["required"] == ["structure"]
+
+
+def test_audience_alone_is_refused():
+    r = tax_memo.build(HEAD, audience="owner")
+    assert "payment_review" in r["error"]
+
+
+# ── 두 벌이 같은 판정에서 나온다 ──
+@pytest.mark.parametrize("rows", CHUNKS + [SAMPLE])
+def test_two_versions_agree_on_every_row_kind(rows):
+    r = _two(rows)
+    assert r["대조"] == {"일치": True, "어긋남": []}
+    tool = sponsorship.guide(D, copy.deepcopy(rows))
+    a, o = r["세무사용"], r["대표용"]
+    assert [d["결론"] for d in a["2. 행별 판정과 근거"]] == [e.get("결론", "") for e in tool["행"]]   # 판정은 도구 결과 그대로
+    assert a["6. 질문 목록"] == tool["질문 목록"] and a["요약"] == tool["요약"]
+    assert len(o["지금 할 일"]) + len(o["판단하지 않은 것"]) == len(rows)
+
+
+def test_2027_rate_reaches_both_versions(history):
+    r = _two([SAMPLE[0], SAMPLE[1]], "2027-01-05")
+    assert r["대조"]["일치"]
+    assert "지급액의 2%" in r["대표용"]["지금 할 일"][0]["할 일"] and "2%" in r["세무사용"]["2. 행별 판정과 근거"][0]["결론"]
+    assert "지급액의 2%" in r["대표용"]["답해 주실 질문"][0]["답에 따라 달라지는 것"]
+
+
+def test_owner_amounts_are_the_tool_amounts():
+    r = _two()
+    todo = {t["대상"]: t for t in r["대표용"]["지금 할 일"]}
+    assert {"항목": "떼어 둘 소득세(판정 확인용)", "금액": "15,000원"} in todo["가"]["금액"]          # 500,000 × 3%
+    assert {"항목": "세금계산서를 받지 않았을 때 가산세", "금액": "20,000원"} in todo["다"]["금액"]     # 1,000,000 × 2%
+    assert [a["금액"] for a in todo["나"]["금액"]] == ["300,000원", "9,000원", "24,000원"]              # 두 결과의 세액을 모두 싣는다
+    assert r["대표용"]["한 줄 결론"].startswith("협찬비 6건 가운데 처리 방법이 정해진 것은 3건, 답을 주셔야 정해지는 것은 2건, 이번에 판단하지 않은 것은 1건")
+
+
+@pytest.mark.parametrize("damage, word", [
+    (lambda o: o["지금 할 일"][0]["금액"].__setitem__(1, {"항목": "떼어 둘 소득세(판정 확인용)", "금액": "16,000원"}), "금액"),
+    (lambda o: o["지금 할 일"][0].__setitem__("드러날 가능성", "낮음"), "등급"),
+    (lambda o: o["지금 할 일"][0].__setitem__("할 일", "줄 때 지급액의 5%를 세금으로 뗍니다."), "5%"),
+    (lambda o: o.__setitem__("한 줄 결론", o["한 줄 결론"].replace("3건", "4건")), "건수"),
+    (lambda o: o["지금 할 일"].pop(), "1:1"),
+    (lambda o: o["판단하지 않은 것"][0].__setitem__("까닭", "소득세법 제129조에 따라 판단하지 않았습니다."), "조문"),
+    (lambda o: o["지금 할 일"][2].__setitem__("할 일", "원천징수는 하지 않습니다."), "세무 용어"),
+    (lambda o: o["답해 주실 질문"][0].__setitem__("답에 따라 달라지는 것", "계속하는 일이면 지급액의 8%를 뗍니다."), "8%"),
+    (lambda o: o["지금 할 일"][0].__setitem__("할 일", "세금 15,000원을 뗍니다."), "금액 칸"),
+])
+def test_cross_check_catches_a_version_that_drifts(damage, word):
+    r = _two()
+    owner = copy.deepcopy(r["대표용"])
+    damage(owner)
+    found = payment_memo.cross_check(r["세무사용"], owner)
+    assert not found["일치"] and any(word in x for x in found["어긋남"]), found
+
+
+def test_cross_check_catches_a_grade_without_basis():
+    r = _two()
+    adviser = copy.deepcopy(r["세무사용"])
+    adviser["4. 드러날 가능성"]["행"][0]["항목"][0]["근거"] = ""
+    assert any("근거 조문" in x for x in payment_memo.cross_check(adviser, r["대표용"])["어긋남"])
+
+
+# ── 등급 ──
+def test_every_grade_names_the_records_and_a_statute():
+    for key, x in payment_memo.EXPOSURE.items():
+        assert x["어긋나는 경우"] and "↔" in x["맞춰 보는 자료"] or "제출되는 자료가 아님" in x["맞춰 보는 자료"] or "횟수" in x["맞춰 보는 자료"], key
+        assert re.search(r"제\d+조", x["근거"]), key
+        assert x["등급"] in payment_memo.GRADES or (x["등급"] is None and x["등급을 붙이지 않은 까닭"]), key
+    assert set(payment_memo.GRADE_DEF) == set(payment_memo.GRADES)
+
+
+def test_grades_by_row_kind():
+    r = _two()
+    by = {x["행"]: x for x in r["세무사용"]["4. 드러날 가능성"]["행"]}
+    kinds = lambda name: [(i["구분"], i.get("등급")) for i in by[name]["항목"]]
+    assert kinds("가") == [("사업소득 신고", "높음"), ("국내 사실", "낮음")] and by["가"]["등급"] == "높음"
+    assert kinds("다") == [("세금계산서", "높음")]
+    assert kinds("라") == [("해외 지급", None), ("해외 사실", "낮음")] and by["라"]["등급"] == "낮음"     # 통보 범위를 대조하지 않아 등급 없음
+    assert kinds("바") == [("반복 지급", "중간")]                                                          # 뗄 세액이 없는 행
+    assert "마" not in by                                                                                  # 해석 미확보 행에는 등급 없음
+    assert "고시를 대조하지 않았습니다" in by["라"]["항목"][0]["등급을 붙이지 않은 까닭"]
+
+
+def test_grade_is_kept_apart_from_amounts_and_never_predicts_enforcement():
+    r = _two(MATRIX[:50])
+    text = json.dumps(r, ensure_ascii=False)
+    for x in r["세무사용"]["4. 드러날 가능성"]["행"]:
+        assert not re.search(r"\d{1,3}(,\d{3})+원", json.dumps(x, ensure_ascii=False))
+    for word in ("추징됩니다", "추징될", "적발", "처벌", "세무조사를 받"):
+        assert word not in text
+    assert "추징·제재가 있을지는 이 도구가 말하지 않습니다" in r["세무사용"]["4. 드러날 가능성"]["주의"]
+
+
+# ── 대표용은 쉬운 말 ──
+@pytest.mark.parametrize("rows", CHUNKS)
+def test_owner_version_has_no_citation_or_jargon(rows):
+    o = _two(rows)["대표용"]
+    shown = [o["한 줄 결론"], o["안내"]] + [t["할 일"] for t in o["지금 할 일"]] + [t["까닭"] for t in o["판단하지 않은 것"]] \
+        + [q["답에 따라 달라지는 것"] for q in o["답해 주실 질문"]]
+    for text in shown:
+        assert not re.search(r"제\s*\d+\s*조|시행령|\[\^", text), text
+        assert not [w for w in payment_memo.JARGON if w in text], text
+
+
+@pytest.mark.parametrize("rows", CHUNKS)
+def test_every_owner_question_has_a_plain_wording_with_the_same_numbers(rows):
+    r = _two(rows)
+    original = {}
+    for q in r["세무사용"]["6. 질문 목록"]:
+        original.setdefault(q["질문"], []).append(q["답에 따라 바뀌는 것"])
+    assert r["대표용"]["답해 주실 질문"]
+    for q in r["대표용"]["답해 주실 질문"]:
+        assert q["질문"] in payment_memo.PLAIN_CHANGES, q["질문"]                # 쉬운 말이 없는 질문이 대표용에 가지 않는다
+        assert q["답에 따라 달라지는 것"] not in original[q["질문"]]
+        nums = set(re.findall(r"\d+", q["답에 따라 달라지는 것"]))
+        assert any(nums <= set(re.findall(r"\d+", src)) for src in original[q["질문"]]), q
+
+
+def test_questions_of_undecided_rows_stay_in_the_adviser_version():
+    r = _two()
+    assert all("마" not in q["대상"] for q in r["대표용"]["답해 주실 질문"])
+    undecided = r["세무사용"]["5. 판정하지 않은 것"][0]
+    assert undecided["행"] == "마" and undecided["확인할 사실"] and undecided["내용"]["구분"] == "제품"
+
+
+def test_rows_with_the_same_action_share_one_line():
+    rows = [{"이름": f"사업자{n}", "받는_사람": "국내과세사업자", "금액": 1_000_000 * n, "게시_의무": True} for n in (1, 2, 3)]
+    r = _two(rows)
+    table = payment_memo.owner_sections(r["대표용"])[1]["table"]
+    assert len(table["rows"]) == 1 and len(r["대표용"]["지금 할 일"]) == 3
+    assert "지급액 합계 6,000,000원(3건)" in table["rows"][0]["cells"][2]
+
+
+# ── 파일 ──
+def _docx_text(path):
+    return re.sub(r"<[^>]+>", "", zipfile.ZipFile(path).read("word/document.xml").decode("utf-8"))
+
+
+def test_build_writes_both_files_from_the_same_review():
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE})
+    assert r["errors"] == [] and r["대조"]["일치"] and set(r["paths"]) == {"세무사용", "대표용"}
+    adviser, owner = _docx_text(r["paths"]["세무사용"]), _docx_text(r["paths"]["대표용"])
+    assert "소득세법 제129조제1항제3호" in adviser and "드러날 가능성" in adviser and "질문 목록" in adviser
+    assert "제129조" not in owner and "원천징수" not in owner and "지금 할 일" in owner and "15,000원" in owner
+    assert r["대표용 글"].startswith("# 지급 검토 메모 — 대표용(한 장)")
+
+
+def test_audience_picks_one_file_and_check_only_writes_none(tmp_path):
+    review = {"payment_date": D, "rows": SAMPLE[:1]}
+    r = tax_memo.build(HEAD, payment_review=json.dumps(review, ensure_ascii=False), audience="owner")
+    assert list(r["paths"]) == ["대표용"] and r["path"].endswith("_대표용.docx") and r["ok"]
+    r = tax_memo.build(HEAD, payment_review=review, check_only=True)
+    assert "paths" not in r and r["path"] == "" and r["대표용"]["지금 할 일"]
+    assert sorted(p.name for p in tmp_path.rglob("*.docx")) == ["세무메모_협찬비_지급_검토_대표용.docx"]
+
+
+def test_long_owner_version_is_flagged():
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": MATRIX[:50]}, check_only=True)
+    assert not r["ok"] and any("한 장을 넘습니다" in w for w in r["warnings"]) and r["대조"]["일치"]
+
+
+@pytest.mark.parametrize("structure, review, word", [
+    ({"head": {"date": "2026-11-20"}}, {"payment_date": D, "rows": SAMPLE}, "head.prepared_by"),
+    (HEAD, {"payment_date": D, "rows": SAMPLE, "extra": 1}, "알 수 없는 키"),
+    (HEAD, {"payment_date": "2025-06-01", "rows": SAMPLE}, "2025.12.31. 이전"),
+    (HEAD, {"payment_date": D, "rows": [{"받는_사람": "누구"}]}, "받는_사람"),
+    (HEAD, {}, "payment_date"),
+    (HEAD, [1], "객체"),
+])
+def test_bad_input_writes_nothing(structure, review, word, tmp_path):
+    r = tax_memo.build(structure, payment_review=review)
+    assert word in json.dumps(r, ensure_ascii=False) and not r.get("paths")
+    assert not list(tmp_path.rglob("*.docx"))
+
+
+def test_structure_content_beyond_head_is_reported_not_used():
+    s = {**HEAD, "summary": [{"conclusion": "원천징수 5%", "basis": "x"}]}
+    r = tax_memo.build(s, payment_review={"payment_date": D, "rows": SAMPLE[:1]}, check_only=True)
+    assert any("head만" in w for w in r["warnings"]) and "5%" not in json.dumps(r["대표용"], ensure_ascii=False)

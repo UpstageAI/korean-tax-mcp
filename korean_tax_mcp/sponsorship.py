@@ -403,7 +403,7 @@ def guide(payment_date=None, rows=None, payer_vat_exempt_business=None):
            "질문 안내": "도구는 되묻지 않습니다 — 질문마다 답에 따라 바뀌는 것을 붙였습니다. 답을 받으면 해당 키를 채워 다시 부르세요.",
            "한계": LIMITS,
            "다음 단계": ("금액은 행마다 '넘길 값'의 계산 MCP 도구로 계산. 원문은 law_article(law_name='소득세법', article='제129조', as_of=지급일), "
-                      "서면 메모는 tax_memo_guide → build_tax_memo, 인용은 verify_citations"),
+                      "서면 메모는 tax_memo_guide → build_tax_memo — 이 판정을 세무사용·대표용 두 벌로 내려면 build_tax_memo(structure={head}, payment_review={같은 입력}). 인용은 verify_citations"),
            "확인 시행본": VERIFIED}
     if rechecked:
         out["연혁 재확인"] = rechecked
