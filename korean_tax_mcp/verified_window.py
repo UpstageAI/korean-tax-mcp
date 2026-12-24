@@ -55,6 +55,9 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | Non
                 promulgated = str(row.get("공포일자") or "")
                 if not (_DAY.fullmatch(effective) and _DAY.fullmatch(promulgated)):
                     return None
+                # 확인 기준일까지 이미 공포·시행된 시행본은 손으로 대조한 범위 안이다.
+                if promulgated <= lower and effective <= lower:
+                    continue
                 number = str(row.get("공포번호") or "").lstrip("0")
                 record = reviewed.get(number)
                 if record and record["공포일"] == promulgated and min(record["시행"]) <= effective:

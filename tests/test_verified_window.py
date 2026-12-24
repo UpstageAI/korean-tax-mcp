@@ -257,6 +257,18 @@ def test_reviewed_amendment_with_another_promulgation_date_or_unreviewed_law_blo
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복") is None
 
 
+def test_reviewed_amendment_already_inside_a_later_verified_date_is_skipped(history, monkeypatch):
+    # 확인 기준일을 개정 시행일 뒤로 옮긴 뒤에는 그 시행분을 다시 따지지 않는다
+    history["국세기본법"] += AMENDMENT_22143
+    monkeypatch.setattr(law, "today", lambda: "20280105")
+    record = verified_window.recheck(("국세기본법",), date(2027, 1, 10), date(2027, 1, 20))
+    assert record and "반영한 개정" not in record
+    assert verified_window.recheck(("국세기본법",), date(2027, 4, 2), date(2027, 4, 9), "세무조사")
+    later = verified_window.recheck(("국세기본법",), date(2027, 1, 10), date(2027, 4, 1), "불복")
+    assert [row["시행일"] for row in later["반영한 개정"]] == ["2027-04-01"]
+    assert verified_window.recheck(("국세기본법",), date(2028, 1, 2), date(2028, 1, 4))
+
+
 def test_tools_answer_on_new_year_day_with_reviewed_amendment(history, monkeypatch):
     history["국세기본법"] += AMENDMENT_22143
     args = {"disposition": "고지", "received_on": "2026-12-28", "extra_holidays": []}
