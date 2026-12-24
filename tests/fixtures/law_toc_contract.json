@@ -390,7 +390,7 @@
       },
       {
         "name": "tax_appeal_path",
-        "description": "Guide national tax appeals and local tax objections, including filing authorities and deadlines.\n\n언제 청구해야 하는지와 행정소송 전치 여부를 2026-10-02 국세 시행본으로 확인합니다. 2026-07-01·2026-08-11 시행본에서는\n고지의 직접·이의신청 후 심판청구, 경정청구 거부의 통상 불복, 과세예고·세무조사 결과 서면통지의 과세전적부심사를 다룹니다.\n이의신청 뒤에는 decision_received_on에 결정 통지 수령일을 입력합니다. 6월 2~30일 국세는 시행본 본문 확인이 필요합니다.\n지방세는 2026-02-05부터 고지·경정청구 거부에 대한 최초 이의신청의 접수처와 90일 기한을 안내합니다.\n서울 취득세는 tax_system=지방세, local_jurisdiction=서울특별시, local_tax_item=취득세로 조회합니다.\n주말과 2026·2027년의 음력·대체공휴일, 표에 수록한 선거일은 자동 반영합니다. 새로 지정된 휴일은 extra_holidays에 더합니다.\n과거 국세와 지방세는 이를 생략하면 예상일만 표시합니다. 확인한 추가 휴일이 없으면 []를 입력합니다.\n결과의 '확인 기준일' 뒤 오늘까지의 기준일은 법제처 연혁에 새 시행본이 없을 때만 답하고 '연혁 재확인'을 붙입니다(LAW_OC 필요).\n새 시행본이 있거나 조회하지 못하면 시행본과 부칙을 다시 확인하라고 안내합니다.\n확인 범위 밖의 시행본·부칙이나 휴일 자료가 없는 연도는 추가 확인이 필요합니다.",
+        "description": "Guide national tax appeals and local tax objections, including filing authorities and deadlines.\n\n언제 청구해야 하는지와 행정소송 전치 여부를 2026-10-02 국세 시행본으로 확인합니다. 2026-07-01·2026-08-11 시행본에서는\n고지의 직접·이의신청 후 심판청구, 경정청구 거부의 통상 불복, 과세예고·세무조사 결과 서면통지의 과세전적부심사를 다룹니다.\n이의신청 뒤에는 decision_received_on에 결정 통지 수령일을 입력합니다. 6월 2~30일 국세는 시행본 본문 확인이 필요합니다.\n지방세는 2026-02-05부터 고지·경정청구 거부에 대한 최초 이의신청의 접수처와 90일 기한을 안내합니다.\n서울 취득세는 tax_system=지방세, local_jurisdiction=서울특별시, local_tax_item=취득세로 조회합니다.\n주말과 2026·2027년의 음력·대체공휴일, 표에 수록한 선거일은 자동 반영합니다. 새로 지정된 휴일은 extra_holidays에 더합니다.\n과거 국세와 지방세는 이를 생략하면 예상일만 표시합니다. 확인한 추가 휴일이 없으면 []를 입력합니다.\n결과의 '확인 기준일' 뒤 기준일은 법제처 연혁에 새 시행본이 없을 때만 답하고 '연혁 재확인'을 붙입니다(LAW_OC 필요).\n오늘보다 뒤의 기준일은 오늘 공포된 개정까지만 반영하고 '연혁 재확인'에 '앞날 기준일'을 적습니다.\n새 시행본이 있거나 조회하지 못하면 시행본과 부칙을 다시 확인하라고 안내합니다.\n확인 범위 밖의 시행본·부칙이나 휴일 자료가 없는 연도는 추가 확인이 필요합니다.",
         "inputSchema": {
           "properties": {
             "disposition": {
@@ -4242,7 +4242,7 @@
       },
       {
         "name": "tax_audit_procedure_check",
-        "description": "Check Korean tax audit procedure against the National Tax Basic Act as of a given date.\n\n언제: 중복조사 금지, 사전통지 기한·생략, 연기신청, 조사기간·연장, 범위확대, 결과 서면통지 기한을 확인할 때.\n사전통지는 2024-01-01부터, 나머지 쟁점은 2026-07-01부터 응답의 '확인 기준일'까지 판정한다.\n날짜는 YYYY-MM-DD, 금액은 원 단위. 판정·사유·추가 필요 사실·시행 여부·원문 링크를 쟁점별로 반환한다.\n확인 기준일 뒤 오늘까지의 기준일은 법제처 연혁에 새 시행본이 없을 때만 판정하고 '연혁 재확인'을 붙인다(LAW_OC 필요).\n읽기 전용. 확인 기준일 이내는 외부 호출 없음.",
+        "description": "Check Korean tax audit procedure against the National Tax Basic Act as of a given date.\n\n언제: 중복조사 금지, 사전통지 기한·생략, 연기신청, 조사기간·연장, 범위확대, 결과 서면통지 기한을 확인할 때.\n사전통지는 2024-01-01부터, 나머지 쟁점은 2026-07-01부터 응답의 '확인 기준일'까지 판정한다.\n날짜는 YYYY-MM-DD, 금액은 원 단위. 판정·사유·추가 필요 사실·시행 여부·원문 링크를 쟁점별로 반환한다.\n확인 기준일 뒤 기준일은 법제처 연혁에 새 시행본이 없을 때만 판정하고 '연혁 재확인'을 붙인다(LAW_OC 필요).\n오늘보다 뒤의 기준일은 오늘 공포된 개정까지만 반영하고 '앞날 기준일'을 적는다.\n읽기 전용. 확인 기준일 이내는 외부 호출 없음.",
         "inputSchema": {
           "properties": {
             "issues": {
@@ -7746,7 +7746,7 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "13ff789c9c56b1ea808fa7ccf5dcb8087d34bb6e14f891077bfada5308561ea6",
+    "tools_list": "4625a347eaf978c8509866872e6faba5aa634286665134ab4203c30c24f062f0",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

@@ -191,14 +191,16 @@ REVIEWED["관세법 시행령"] = _same_day(
 def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | None = None) -> dict | None:
     """확인 기준일 뒤 as_of까지 laws에 새로 시행되거나 공포된 시행본이 없으면 재확인 기록을, 아니면 None을 돌려준다.
 
-    앞날은 아직 공포되지 않은 개정을 알 수 없어 오늘(한국 날짜)까지만 넓힌다.
+    앞날 기준일(오늘 한국 날짜보다 뒤)은 오늘 공포돼 있는 개정까지만 알 수 있다. 그래서 같은 대조를 거친 뒤 올해 안이거나, 그 해에 시행되는
+    개정의 원문 대조를 마친 해일 때만 넓히고 기록에 '앞날 기준일' 한 줄을 붙인다 — 연말 개정을 아직 보지 못한 해는 넓히지 않는다.
     키가 없거나 조회에 실패하면 넓히지 않는다.
     scope: 부르는 도구("불복"·"세무조사"·"기타소득" 등). 원문 대조를 마친 개정이 시행된 뒤에는 그 도구에 영향 없음이 적혔거나
     그 개정을 도구 규칙에 반영했다고 적힌 경우에만 넓힌다.
     """
     today = datetime.strptime(law.today(), "%Y%m%d").date()
-    if not verified < as_of <= today:
+    if as_of <= verified:
         return None
+    future = as_of > today
     lower, upper = verified.strftime("%Y%m%d"), as_of.strftime("%Y%m%d")
     editions, scheduled, applied, grouped = [], [], [], {}
     try:
@@ -251,22 +253,35 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | Non
             editions.append({"법령": name, "시행일": _iso(str(current["시행일자"]))})
     except Exception:
         return None
+    # 앞날이 다음 해 이후면 그 해에 시행되는 개정을 원문으로 대조한 기록이 있어야 한다(연말 세법 개정을 본 해까지만).
+    if future and as_of.year > today.year and not any(entry["시행일"][:4] == str(as_of.year) for entry in applied):
+        return None
     content = f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 새로 시행된 시행본이 없음을 법제처 연혁으로 확인"
     if applied:
         content = (f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 원문 대조를 마친 개정 말고는 "
                    "새로 시행되거나 공포된 개정이 없음을 법제처 연혁으로 확인")
+    if future:
+        content = (f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 시행되는 개정 가운데 {today.isoformat()} 현재 공포된 것은 "
+                   + ("원문 대조를 마친 개정뿐임" if applied else "없음") + "을 법제처 연혁으로 확인")
     record = {
         "확인 시작일": verified.isoformat(), "확인 끝일": as_of.isoformat(),
         "확인한 날": today.isoformat(),
         "내용": content,
         "기준일 시행본": editions,
     }
+    if future:
+        record["앞날 기준일"] = future_note(today)
     if applied:
         record["반영한 개정"] = applied
     if scheduled:
         record["시행 예정 개정"] = scheduled
         record["안내"] = "시행 예정 개정의 시행일부터는 그 시행본과 부칙을 다시 확인하세요."
     return record
+
+
+def future_note(today: date) -> str:
+    """오늘보다 뒤의 기준일로 답할 때 붙이는 한 줄."""
+    return f"{today.isoformat()} 현재 공포된 개정 기준 — 이후 공포되는 개정(특히 2월쯤 시행령)은 반영 안 됨"
 
 
 def beyond(laws: tuple[str, ...], verified: date, limit: date, day: date, scope: str) -> tuple[dict | None, str | None]:
@@ -281,8 +296,9 @@ def beyond(laws: tuple[str, ...], verified: date, limit: date, day: date, scope:
     record = recheck(laws, verified, day, scope)
     if record:
         return record, None
-    return None, (f"{limit.isoformat()} 뒤의 기준일은 오늘(한국 날짜)까지, 그리고 법제처 연혁에 원문 대조를 마친 개정 말고 새로 공포·시행된 개정이 "
-                  f"없을 때만 답합니다 — {day.isoformat()}은 확인되지 않았습니다(앞날이거나, 대조하지 않은 개정이 있거나, LAW_OC가 없거나 조회 실패). "
+    return None, (f"{limit.isoformat()} 뒤의 기준일은 법제처 연혁에 원문 대조를 마친 개정 말고 새로 공포·시행된 개정이 없을 때만 답합니다"
+                  "(앞날은 올해 말까지, 다음 해 이후는 그 해에 시행되는 개정의 원문 대조를 마친 해만) — "
+                  f"{day.isoformat()}은 확인되지 않았습니다(대조하지 않은 개정이 있거나, 대조를 마치지 않은 해이거나, LAW_OC가 없거나 조회 실패). "
                   "원문은 law_article(as_of=기준일)로 확인하세요.")
 
 

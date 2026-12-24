@@ -446,7 +446,7 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
     elif year > SMALL_HOUSE_UNTIL:
         문제.append(f"year={year!r} — 소형주택 특례 기한(2029.12.31.) 뒤 과세기간은 원문과 대조하지 않아 적용 규칙이 확인되지 않았습니다")
     elif year not in YEARS:
-        # 과세기간(귀속연도) 기준 — 끝난 과세기간은 12.31. 시행본, 진행 중인 과세기간은 오늘 시행본, 시작 전 과세기간은 답하지 않는다
+        # 과세기간(귀속연도) 기준 — 끝난 과세기간은 12.31. 시행본, 진행 중인 과세기간은 오늘 시행본, 시작 전 과세기간은 1.1. 시행 예정본(대조를 마친 해만)
         today = datetime.strptime(law.today(), "%Y%m%d").date()
         as_of = date(year, 12, 31) if year < today.year else today if year == today.year else date(year, 1, 1)
         rechecked, blocked = verified_window.beyond(LAWS, CHECKED, date(YEARS[-1], 12, 31), as_of, SCOPE)
@@ -485,8 +485,10 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
         industry = "부동산임대업"
     out = {"과세기간": y, "업종": industry}
     if as_of and as_of != date(y, 12, 31):
-        out["과세기간 주의"] = (f"{y}년 과세기간이 끝나지 않음 — {as_of.isoformat()} 현재 시행본으로 판정. 남은 기간에 공포되는 개정(통상 2월 시행령 개정, 연말 법 개정)이 "
-                          f"{y}년 과세기간에 적용될 수 있으니 신고 전에 다시 확인")
+        ahead = as_of > datetime.strptime(law.today(), "%Y%m%d").date()
+        out["과세기간 주의"] = ((f"{y}년 과세기간이 시작되지 않음 — {as_of.isoformat()} 시행 예정본(오늘 공포된 개정 기준)으로 판정. 앞으로 " if ahead else
+                           f"{y}년 과세기간이 끝나지 않음 — {as_of.isoformat()} 현재 시행본으로 판정. 남은 기간에 ")
+                          + f"공포되는 개정(통상 2월 시행령 개정, 연말 법 개정)이 {y}년 과세기간에 적용될 수 있으니 신고 전에 다시 확인")
     판정 = []
     group = None
     if industry:
