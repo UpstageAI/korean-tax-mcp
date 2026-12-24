@@ -4,13 +4,16 @@
 법제처 연혁에 새 시행본이 없을 때에만 같은 규칙을 그대로 적용한다.
 """
 
+import re
 from datetime import date, datetime
 
 from . import law
 
+_DAY = re.compile(r"[0-9]{8}")
+
 
 def recheck(laws: tuple[str, ...], verified: date, as_of: date) -> dict | None:
-    """확인 기준일 뒤 as_of까지 laws에 새 시행본이 없으면 재확인 기록을, 아니면 None을 돌려준다.
+    """확인 기준일 뒤 as_of까지 laws에 새로 시행되거나 공포된 시행본이 없으면 재확인 기록을, 아니면 None을 돌려준다.
 
     앞날은 아직 공포되지 않은 개정을 알 수 없어 오늘(한국 날짜)까지만 넓힌다.
     키가 없거나 조회에 실패하면 넓히지 않는다.
@@ -28,9 +31,10 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date) -> dict | None:
             for row in rows:
                 effective = str(row.get("시행일자") or "")
                 promulgated = str(row.get("공포일자") or "")
-                if not effective:
+                if not (_DAY.fullmatch(effective) and _DAY.fullmatch(promulgated)):
                     return None
-                if effective <= upper and (effective > lower or promulgated > lower):
+                # 확인 기준일 뒤에 공포된 개정은 시행 전이어도 부칙·경과조치를 대조하지 않았으므로 넓히지 않는다.
+                if promulgated > lower or lower < effective <= upper:
                     return None
             current = law.version_row(name, upper)
             if not current:
@@ -40,7 +44,20 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date) -> dict | None:
     except Exception:
         return None
     return {
+        "확인 시작일": verified.isoformat(), "확인 끝일": as_of.isoformat(),
         "확인한 날": today.isoformat(),
         "내용": f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 새 시행본이 없음을 법제처 연혁으로 확인",
         "기준일 시행본": editions,
     }
+
+
+def span(rechecked: dict | None) -> tuple[date, date] | None:
+    """재확인 기록 → (시작일, 끝일). 규칙 모듈은 이 구간이 자기 확인 기준일에서 이어질 때만 넓힌다."""
+    if not rechecked:
+        return None
+    return date.fromisoformat(rechecked["확인 시작일"]), date.fromisoformat(rechecked["확인 끝일"])
+
+
+def used(result: dict) -> bool:
+    """재확인으로 답한 결과인지 — 여전히 막힌 결과에는 재확인 기록을 붙이지 않는다."""
+    return result.get("상태") not in ("판단 불가", "미지원 시행본")

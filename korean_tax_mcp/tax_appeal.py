@@ -207,6 +207,13 @@ def _notice_tribunal(
     }
 
 
+def _extended(verified: date, rechecked: tuple[date, date] | None) -> date:
+    """손으로 대조한 확인 기준일을, 그 날에서 끊김 없이 이어지는 재확인 구간의 끝일까지 넓힌다."""
+    if rechecked and rechecked[0] <= verified < rechecked[1]:
+        return rechecked[1]
+    return verified
+
+
 def _local_rules_on(day: date) -> dict:
     prior = _LOCAL_RULES["직전 시행본"]
     if day >= _date(_LOCAL_RULES["시행일"]):
@@ -233,8 +240,9 @@ def local_objection(
     tax_item: str | None,
     extra_holidays: list[str] | None,
     special_case: bool,
-    verified_through: date | None = None,
+    rechecked: tuple[date, date] | None = None,
 ) -> dict:
+    """rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
     rules = _LOCAL_RULES
     needed: list[str] = []
     result = {
@@ -251,7 +259,8 @@ def local_objection(
     rules = _local_rules_on(min(today, received or today))
     start = _date(rules["시행일"])
     verified = _date(rules["확인 기준일"])
-    if today > max(verified, verified_through or verified):
+    # 재확인 구간이 이 시행본의 확인 기준일에서 끊김 없이 이어질 때만 넓힌다.
+    if today > _extended(verified, rechecked):
         return {
             **result, "상태": "미지원 시행본",
             "이유": f"{verified} 이후의 지방세기본법 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
@@ -325,13 +334,13 @@ def appeal_path(
     preassessment_excluded: bool | None = None,
     extra_holidays: list[str] | None = None,
     special_case: bool = False,
-    verified_through: date | None = None,
+    rechecked: tuple[date, date] | None = None,
 ) -> dict:
     """국세의 일반 처분과 일반 결정 통지에 대한 불복 안내.
 
-    verified_through: 손으로 대조한 확인 기준일 뒤에도 법령 연혁에 새 시행본이 없음을 확인한 마지막 날."""
-    tribunal_verified = max(TRIBUNAL_VERIFIED_THROUGH, verified_through or TRIBUNAL_VERIFIED_THROUGH)
-    current_verified = max(CURRENT_LAW_VERIFIED_THROUGH, verified_through or CURRENT_LAW_VERIFIED_THROUGH)
+    rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
+    tribunal_verified = _extended(TRIBUNAL_VERIFIED_THROUGH, rechecked)
+    current_verified = _extended(CURRENT_LAW_VERIFIED_THROUGH, rechecked)
     routes: list[dict] = []
     result = {"기준일": as_of, "법령 시행본": LAW_DATE.isoformat(), "경로": routes}
 

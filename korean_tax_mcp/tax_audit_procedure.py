@@ -362,8 +362,11 @@ def _citations(issue, facts, day):
     return [_citation(text, day) for text in laws] + [_citation(text, day, decree=True) for text in decrees]
 
 
-def check(issues: list[Issue], facts: AuditFacts, as_of: date, verified_through: date | None = None) -> dict:
-    last_verified = max(_LAST_VERIFIED, verified_through or _LAST_VERIFIED)
+def check(issues: list[Issue], facts: AuditFacts, as_of: date, rechecked: tuple[date, date] | None = None) -> dict:
+    """rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
+    last_verified = _LAST_VERIFIED
+    if rechecked and rechecked[0] <= _LAST_VERIFIED < rechecked[1]:
+        last_verified = rechecked[1]
     rows = []
     for issue in dict.fromkeys(issues):
         first = _FIRST_NOTICE if issue == "사전통지" else _ALL_ISSUES

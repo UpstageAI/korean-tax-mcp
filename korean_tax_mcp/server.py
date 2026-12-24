@@ -328,25 +328,26 @@ def tax_appeal_path(
     except ValueError:
         day = None
     local = tax_system == "지방세"
+    # 확인 기준일이 여럿이면 가장 늦은 날에서 재확인한다. 더 이른 확인 기준일을 쓰는 경로는 구간이 이어지지 않아 넓어지지 않는다.
     verified = (date.fromisoformat(tax_appeal._LOCAL_RULES["확인 기준일"]) if local
-                else min(tax_appeal.CURRENT_LAW_VERIFIED_THROUGH, tax_appeal.TRIBUNAL_VERIFIED_THROUGH))
+                else max(tax_appeal.CURRENT_LAW_VERIFIED_THROUGH, tax_appeal.TRIBUNAL_VERIFIED_THROUGH))
     rechecked = day and _verified_window.recheck(("지방세기본법" if local else "국세기본법",), verified, day)
-    through = day if rechecked else None
+    span = _verified_window.span(rechecked)
     if local:
         result = tax_appeal.local_objection(
             as_of, received_on, jurisdiction=local_jurisdiction, tax_scope=local_tax_scope,
             tax_item=local_tax_item, extra_holidays=extra_holidays,
             special_case=(special_case or disposition not in ("고지", "경정청구 거부")
                           or stage != "없음" or decision_received_on is not None),
-            verified_through=through,
+            rechecked=span,
         )
     else:
         result = tax_appeal.appeal_path(
             disposition, as_of, received_on, stage, decision_received_on,
             nts_commissioner_case=nts_commissioner_case, preassessment_excluded=preassessment_excluded,
-            extra_holidays=extra_holidays, special_case=special_case, verified_through=through,
+            extra_holidays=extra_holidays, special_case=special_case, rechecked=span,
         )
-    if rechecked:
+    if rechecked and _verified_window.used(result):
         result["연혁 재확인"] = rechecked
     return result
 
@@ -1525,7 +1526,7 @@ def tax_audit_procedure_check(
     읽기 전용. 확인 기준일 이내는 외부 호출 없음.
     """
     rechecked = _verified_window.recheck(("국세기본법", "국세기본법 시행령"), _tax_audit_proc._LAST_VERIFIED, as_of)
-    result = _tax_audit_proc.check(issues, facts, as_of, as_of if rechecked else None)
+    result = _tax_audit_proc.check(issues, facts, as_of, _verified_window.span(rechecked))
     if rechecked:
         result["연혁 재확인"] = rechecked
     return i18n.english(result, translate=False) if lang == "en" else result
