@@ -1994,7 +1994,7 @@
                 }
               ],
               "default": null,
-              "description": "공급일 YYYY-MM-DD(2016-01-01~2026-12-31). 그 날의 시행본으로 판정. 생략하면 유형 목록과 날짜별 변화",
+              "description": "공급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 그 날의 시행본으로 판정. 생략하면 유형 목록과 날짜별 변화",
               "title": "Supply Date"
             },
             "category": {
@@ -2494,7 +2494,7 @@
                 }
               ],
               "default": null,
-              "description": "상속개시일 YYYY-MM-DD(2016-01-01~2026-12-31, 선택). 생략하면 상속개시일별로 달라진 요건 목록",
+              "description": "상속개시일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만, 선택). 생략하면 상속개시일별로 달라진 요건 목록",
               "title": "Inheritance Date"
             },
             "company_size": {
@@ -7746,7 +7746,7 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "19a439c16559fc616186309ae4f8086dcc1fc4c36647d916ae7153d05d1850de",
+    "tools_list": "a60ef3e6cf335e029ba54f4bd18682d8207489240ae4ce0e7afc4d95d8077f07",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",
