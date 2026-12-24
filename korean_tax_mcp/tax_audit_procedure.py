@@ -362,15 +362,19 @@ def _citations(issue, facts, day):
     return [_citation(text, day) for text in laws] + [_citation(text, day, decree=True) for text in decrees]
 
 
-def check(issues: list[Issue], facts: AuditFacts, as_of: date) -> dict:
+def check(issues: list[Issue], facts: AuditFacts, as_of: date, rechecked: tuple[date, date] | None = None) -> dict:
+    """rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
+    last_verified = _LAST_VERIFIED
+    if rechecked and rechecked[0] <= _LAST_VERIFIED < rechecked[1]:
+        last_verified = rechecked[1]
     rows = []
     for issue in dict.fromkeys(issues):
         first = _FIRST_NOTICE if issue == "사전통지" else _ALL_ISSUES
-        supported = first <= as_of <= _LAST_VERIFIED
+        supported = first <= as_of <= last_verified
         if supported:
             citations = _citations(issue, facts, as_of)
             result = _CHECKS[issue](facts, as_of)
-        elif as_of > _LAST_VERIFIED:
+        elif as_of > last_verified:
             citations = []
             result = _verdict(None, "확인 기준일 이후의 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
                               "기준일에 시행 중인 법률·시행령 원문 및 부칙")
@@ -381,7 +385,7 @@ def check(issues: list[Issue], facts: AuditFacts, as_of: date) -> dict:
             "쟁점": issue, "기준일 시행 원문 확인": supported, "근거": citations, **result,
         })
     response = {"기준일": as_of.isoformat(), "확인 기준일": _LAST_VERIFIED.isoformat(), "판정": rows}
-    if as_of > _LAST_VERIFIED:
+    if as_of > last_verified:
         response["다시 조회"] = (
             "국가법령정보센터에서 국세기본법과 같은 법 시행령의 연혁을 열고, "
             f"{as_of} 시행본의 해당 쟁점 조문과 부칙의 적용례를 확인하세요."

@@ -207,6 +207,13 @@ def _notice_tribunal(
     }
 
 
+def _extended(verified: date, rechecked: tuple[date, date] | None) -> date:
+    """손으로 대조한 확인 기준일을, 그 날에서 끊김 없이 이어지는 재확인 구간의 끝일까지 넓힌다."""
+    if rechecked and rechecked[0] <= verified < rechecked[1]:
+        return rechecked[1]
+    return verified
+
+
 def _local_rules_on(day: date) -> dict:
     prior = _LOCAL_RULES["직전 시행본"]
     if day >= _date(_LOCAL_RULES["시행일"]):
@@ -233,7 +240,9 @@ def local_objection(
     tax_item: str | None,
     extra_holidays: list[str] | None,
     special_case: bool,
+    rechecked: tuple[date, date] | None = None,
 ) -> dict:
+    """rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
     rules = _LOCAL_RULES
     needed: list[str] = []
     result = {
@@ -250,7 +259,8 @@ def local_objection(
     rules = _local_rules_on(min(today, received or today))
     start = _date(rules["시행일"])
     verified = _date(rules["확인 기준일"])
-    if today > verified:
+    # 재확인 구간이 이 시행본의 확인 기준일에서 끊김 없이 이어질 때만 넓힌다.
+    if today > _extended(verified, rechecked):
         return {
             **result, "상태": "미지원 시행본",
             "이유": f"{verified} 이후의 지방세기본법 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
@@ -324,8 +334,13 @@ def appeal_path(
     preassessment_excluded: bool | None = None,
     extra_holidays: list[str] | None = None,
     special_case: bool = False,
+    rechecked: tuple[date, date] | None = None,
 ) -> dict:
-    """국세의 일반 처분과 일반 결정 통지에 대한 불복 안내."""
+    """국세의 일반 처분과 일반 결정 통지에 대한 불복 안내.
+
+    rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
+    tribunal_verified = _extended(TRIBUNAL_VERIFIED_THROUGH, rechecked)
+    current_verified = _extended(CURRENT_LAW_VERIFIED_THROUGH, rechecked)
     routes: list[dict] = []
     result = {"기준일": as_of, "법령 시행본": LAW_DATE.isoformat(), "경로": routes}
 
@@ -364,7 +379,7 @@ def appeal_path(
             "마지막 날": None,
         }
     # 제21712호 개정문과 부칙만으로 통지 당시 본문 인용을 확정하지 않는다.
-    if today <= TRIBUNAL_VERIFIED_THROUGH and any(
+    if today <= tribunal_verified and any(
         day and _edition(day) == date(2026, 6, 2) for day in dates.values()
     ):
         return {**result, "법령 시행본": None, "마지막 날": None, "상태": "판단 불가",
@@ -373,7 +388,7 @@ def appeal_path(
     historical = any(day and day < LAW_DATE for day in dates.values())
     if historical:
         result["법령 시행본"] = None
-    if historical and not notice_tribunal and today > TRIBUNAL_VERIFIED_THROUGH:
+    if historical and not notice_tribunal and today > tribunal_verified:
         articles = "제81조의15" if preassessment else "제55·61·66·68조"
         return {
             **result, "상태": "판단 불가", "법령 시행본": None, "마지막 날": None,
@@ -383,7 +398,7 @@ def appeal_path(
             "다시 조회": f"국가법령정보센터에서 수령일과 {today}의 {articles} 및 부칙을 확인하세요.",
         }
     if historical and notice_tribunal:
-        if today > TRIBUNAL_VERIFIED_THROUGH:
+        if today > tribunal_verified:
             return {**result, "법령 시행본": None, "마지막 날": None, "상태": "판단 불가",
                     "확인 기준일": TRIBUNAL_VERIFIED_THROUGH.isoformat(),
                     "이유": "확인 기준일 이후의 국세기본법 개정 및 부칙 적용 여부를 확인하지 못했습니다.",
@@ -391,7 +406,7 @@ def appeal_path(
                     "다시 조회": "국가법령정보센터의 국세기본법 연혁에서 고지 또는 이의신청 결정 "
                                  f"수령일과 {today}에 적용되는 제61·68조 및 부칙을 확인하세요."}
         return _notice_tribunal(today, received, decision, stage, holidays, extra_holidays is not None, special_case)
-    if not historical and today > CURRENT_LAW_VERIFIED_THROUGH:
+    if not historical and today > current_verified:
         return {**result, "법령 시행본": None, "마지막 날": None, "상태": "판단 불가",
                 "확인 기준일": CURRENT_LAW_VERIFIED_THROUGH.isoformat(),
                 "필요 사실": [f"{today} 기준 국세기본법 시행본·부칙과 처분 또는 결정 통지 수령일"],

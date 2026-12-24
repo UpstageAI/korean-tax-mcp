@@ -30,3 +30,13 @@ def _block_net(monkeypatch, tmp_path):
 
     monkeypatch.setattr(urllib.request, "urlopen", refused)
     monkeypatch.setattr(ntis, "CACHE", tmp_path / "ntis-cache")
+
+
+@pytest.fixture(autouse=True)
+def _no_edition_recheck(request, monkeypatch):
+    """확인 기준일 뒤 연혁 재확인은 법제처를 부른다. 그 시험만 켜고 나머지는 끈다."""
+    if request.node.path.name == "test_verified_window.py":
+        return
+    from korean_tax_mcp import verified_window
+
+    monkeypatch.setattr(verified_window, "recheck", lambda *a, **k: None)
