@@ -70,7 +70,7 @@ def g(**kw):
 
 def test_overview_and_errors():
     r = G.guide()
-    assert len(r["요소"]) == 9 and len(r["결정 트리"]) == 7 and len(r["지급일별로 달라지는 것"]) == 10
+    assert len(r["요소"]) == 9 and len(r["결정 트리"]) == 7 and len(r["지급일별로 달라지는 것"]) == 11
     assert len(r["미등록 특허 판례"]["전원합의체 판결"]["변경된 판례"]) == 8
     for bad in (dict(payment_date="2015-12-31"), dict(payment_date="2027-01-01"), dict(payment_date="2026/01/01"),
                 dict(payment_date="2026-01-01", licensed=["영업권"]), dict(payment_date="2026-01-01", recipient_type="조합"),
