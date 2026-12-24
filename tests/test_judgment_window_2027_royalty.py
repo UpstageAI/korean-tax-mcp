@@ -95,9 +95,12 @@ def test_unreviewed_effective_dates_block(history):
 
 def test_future_new_amendment_and_lookup_failure_block(history, monkeypatch):
     monkeypatch.setattr(law, "today", lambda: "20261224")
-    assert "확인되지 않았습니다" in ask("2027-01-01")["error"]
+    ahead = ask("2027-01-01")["연혁 재확인"]
+    assert ahead["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준") and ahead["확인한 날"] == "2026-12-24"
+    assert "확인되지 않았습니다" in ask("2028-01-01")["error"]
     monkeypatch.setattr(law, "today", lambda: "20270102")
-    assert "연혁 재확인" in ask("2027-01-01")
+    assert "앞날 기준일" not in ask("2027-01-01")["연혁 재확인"]
+    monkeypatch.setattr(law, "today", lambda: "20261224")   # 아래 막힘은 앞날 기준일에서도 같다
     history["법인세법 시행령"] += _rows([("20270101", "20261231", "37100")])
     assert "확인되지 않았습니다" in ask("2027-01-01")["error"]
     history["법인세법 시행령"].pop()

@@ -12,7 +12,7 @@ import urllib.request
 KEYS = {
     # tax_audit_procedure_check
     "확인 기준일": "verified_through",
-    "연혁 재확인": "edition_history_recheck", "확인한 날": "checked_on",
+    "연혁 재확인": "edition_history_recheck", "앞날 기준일": "future_as_of", "확인한 날": "checked_on",
     "확인 시작일": "recheck_from", "확인 끝일": "recheck_through", "시행 예정 개정": "scheduled_amendments", "반영한 개정": "reviewed_amendments", "개정 조문": "amended_articles",
     "판단": "assessment", "원문 대조일": "text_checked_on", "공포번호": "promulgation_no",
     "기준일 시행 원문 확인": "in_force_text_verified", "기준일 시행 중": "in_force_as_of",

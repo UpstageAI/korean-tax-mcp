@@ -55,13 +55,65 @@ def test_scheduled_edition_after_as_of_does_not_block(history):
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 24))
 
 
-@pytest.mark.parametrize("as_of", [date(2026, 12, 21), date(2026, 12, 25)])
-def test_inside_window_or_future_is_not_rechecked(history, monkeypatch, as_of):
-    def called(name):
-        raise AssertionError("확인 기준일 이내·앞날에는 연혁을 조회하지 않는다")
+def test_inside_window_is_not_rechecked(history, monkeypatch):
+    called = []
+    monkeypatch.setattr(law, "_versions", lambda name: called.append(name) or [])
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 21)) is None
+    assert not called
 
-    monkeypatch.setattr(law, "_versions", called)
-    assert verified_window.recheck(("국세기본법",), VERIFIED, as_of) is None
+
+FUTURE_NOTE = "2026-12-24 현재 공포된 개정 기준 — 이후 공포되는 개정(특히 2월쯤 시행령)은 반영 안 됨"
+
+
+def test_future_day_in_the_same_year_answers_with_a_future_note(history):
+    today = verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 24))
+    assert "앞날 기준일" not in today                       # 오늘까지는 표시가 없다
+    ahead = verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 31))
+    assert ahead["앞날 기준일"] == FUTURE_NOTE and ahead["확인한 날"] == "2026-12-24" and ahead["확인 끝일"] == "2026-12-31"
+    assert "2026-12-24 현재 공포된 것은 없음" in ahead["내용"]
+
+
+@pytest.mark.parametrize("row", [
+    {"시행일자": "20261228", "공포일자": "20261201"},   # 기준일 전에 시행되는 미대조 개정
+    {"시행일자": "20270101", "공포일자": "20261223"},   # 확인 기준일 뒤 공포 — 부칙 미대조
+])
+def test_future_day_with_unreviewed_amendment_blocks(history, row):
+    history["국세기본법"].append(row)
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 31)) is None
+
+
+def test_future_day_in_a_later_year_needs_a_reviewed_amendment_of_that_year(history, monkeypatch):
+    # 다음 해에 시행되는 개정을 대조한 기록이 없으면 연혁이 조용해도 넓히지 않는다(연말 개정을 아직 보지 못한 해)
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1)) is None
+    assert verified_window.recheck(("지방세기본법",), VERIFIED, date(2027, 1, 1)) is None
+    history["국세기본법"] += [{"시행일자": day, "공포일자": "20261222", "공포번호": "22143"}
+                          for day in ("20270101", "20270401", "20270623")]
+    for scope, last, first_blocked in (("불복", date(2027, 12, 31), date(2028, 1, 1)),
+                                       ("세무조사", date(2027, 3, 31), date(2027, 4, 1))):
+        answered = verified_window.recheck(("국세기본법",), VERIFIED, last, scope)
+        assert answered["앞날 기준일"] == FUTURE_NOTE and answered["반영한 개정"][0]["시행일"] == "2027-01-01"
+        assert verified_window.recheck(("국세기본법",), VERIFIED, first_blocked, scope) is None
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "기타소득") is None   # 대조 기록에 없는 도구
+    # 날이 지나 기준일이 과거가 되면 앞날 표시 없이 기존 길로 답한다
+    monkeypatch.setattr(law, "today", lambda: "20270102")
+    past = verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복")
+    assert past and "앞날 기준일" not in past and past["확인한 날"] == "2027-01-02"
+
+
+def test_future_tools_carry_the_note(history):
+    history["국세기본법"] += [{"시행일자": "20270101", "공포일자": "20261222", "공포번호": "22143"}]
+    appeal = _tool("tax_appeal_path", {
+        "disposition": "고지", "as_of": "2027-01-04", "received_on": "2026-12-10", "extra_holidays": [],
+    })
+    assert "상태" not in appeal and appeal["연혁 재확인"]["앞날 기준일"] == FUTURE_NOTE
+    audit = _tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2027-01-04",
+    })
+    assert audit["연혁 재확인"]["앞날 기준일"] == FUTURE_NOTE and audit["판정"][0]["판정"] != "판단 불가"
+    english = _tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2027-01-04", "lang": "en",
+    })
+    assert "future_as_of" in english["edition_history_recheck"]
 
 
 def test_inside_window_tools_make_no_history_call(history, monkeypatch):
@@ -142,10 +194,14 @@ def test_national_appeal_answers_after_verified_date(history):
     })
     assert changed["상태"] == "판단 불가" and "연혁 재확인" not in changed
     del history["국세기본법"][-1]
-    blocked = _tool("tax_appeal_path", {
+    ahead = _tool("tax_appeal_path", {
         "disposition": "고지", "as_of": "2026-12-25", "received_on": "2026-10-05", "extra_holidays": [],
     })
-    assert blocked["상태"] == "판단 불가" and "연혁 재확인" not in blocked
+    assert "상태" not in ahead and ahead["연혁 재확인"]["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준")
+    blocked = _tool("tax_appeal_path", {
+        "disposition": "고지", "as_of": "2027-01-01", "received_on": "2026-10-05", "extra_holidays": [],
+    })
+    assert blocked["상태"] == "판단 불가" and "연혁 재확인" not in blocked   # 2027년 시행 개정의 대조 기록이 연혁에 없다
 
 
 def test_local_objection_answers_after_verified_date(history):

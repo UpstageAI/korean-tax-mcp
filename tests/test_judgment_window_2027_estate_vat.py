@@ -82,9 +82,15 @@ def test_unreviewed_effective_dates_block(history, scope):
 @pytest.mark.parametrize("scope", list(CALLS))
 def test_future_new_amendment_and_lookup_failure_block(history, monkeypatch, scope):
     monkeypatch.setattr(law, "today", lambda: "20261224")
-    assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
+    ahead = CALLS[scope]("2027-01-01")["연혁 재확인"]
+    assert ahead["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준") and ahead["확인한 날"] == "2026-12-24"
+    last, blocked_from = EDGES[scope]
+    blocked_from = blocked_from if blocked_from and blocked_from < "2028" else "2028-01-01"   # 대조하지 않은 해는 앞날로 답하지 않는다
+    assert "확인되지 않았습니다" in str(CALLS[scope](blocked_from))
+    assert "앞날 기준일" in CALLS[scope](min(last, "2027-12-31"))["연혁 재확인"]
     monkeypatch.setattr(law, "today", lambda: "20270102")
-    assert "연혁 재확인" in CALLS[scope]("2027-01-01")
+    assert "앞날 기준일" not in CALLS[scope]("2027-01-01")["연혁 재확인"]
+    monkeypatch.setattr(law, "today", lambda: "20261224")   # 아래 막힘은 앞날 기준일에서도 같다
     name = "부가가치세법 시행령" if scope.startswith("부가세") else "상속세 및 증여세법 시행령"
     history[name] += _rows([("20270101", "20261231", "37100")])
     assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))

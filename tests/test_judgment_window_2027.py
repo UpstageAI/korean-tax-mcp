@@ -80,10 +80,24 @@ def test_new_year_day_answers_with_reviewed_amendments(history, scope):
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
-def test_future_day_is_not_answered(history, monkeypatch, scope):
+def test_future_day_answers_only_within_the_reviewed_year(history, monkeypatch, scope):
     monkeypatch.setattr(law, "today", lambda: "20261224")
-    result = CALLS[scope]("2027-01-01")
-    assert "error" in result and "확인되지 않았습니다" in str(result)
+    for day in ("2027-01-01", "2027-09-08"):
+        result = CALLS[scope](day)
+        assert "error" not in result
+        assert result["연혁 재확인"]["앞날 기준일"] == "2026-12-24 현재 공포된 개정 기준 — 이후 공포되는 개정(특히 2월쯤 시행령)은 반영 안 됨"
+        assert result["연혁 재확인"]["확인한 날"] == "2026-12-24"
+    # 대조하지 않은 시행분(2027-09-09 타법개정, 2028-01-01 시행분)부터는 앞날이어도 막는다
+    for day in ("2027-09-09", "2028-01-01"):
+        result = CALLS[scope](day)
+        assert "error" in result and "확인되지 않았습니다" in str(result)
+    # 오늘 공포돼 있는 미대조 개정이 하나라도 있으면 막는다
+    history["소득세법"] += _rows([("20270101", "20261223", "22300")])
+    assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
+    history["소득세법"].pop()
+    # 날이 지나 기준일이 과거가 되면 앞날 표시가 없다
+    monkeypatch.setattr(law, "today", lambda: "20270102")
+    assert "앞날 기준일" not in CALLS[scope]("2027-01-01")["연혁 재확인"]
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
@@ -188,8 +202,12 @@ def test_business_income_2027_by_taxable_period(history, monkeypatch):
     assert 2027 not in [p for p in business_income.guide(2026, "도매·소매업", revenue_prev=400_000_000)["판정"] if p["항목"] == "현금영수증"][0]["별표 3의3 연도별 추가 업종"]
     # 시작하지 않은 과세기간은 답하지 않는다
     assert "error" in business_income.guide(2028, "도매·소매업")
+    # 시작 전 과세기간 — 1.1. 시행 예정본을 대조한 해만 앞날 표시와 함께 답한다
     monkeypatch.setattr(law, "today", lambda: "20261224")
-    assert "확인되지 않았습니다" in str(business_income.guide(2027, "도매·소매업"))
+    ahead = business_income.guide(2027, "도매·소매업")
+    assert "2027년 과세기간이 시작되지 않음 — 2027-01-01 시행 예정본" in ahead["과세기간 주의"]
+    assert ahead["연혁 재확인"]["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준")
+    assert "error" in business_income.guide(2028, "도매·소매업")
     # 끝난 과세기간은 12.31. 시행본까지 연혁이 이어져야 한다 — 2027-09-09 타법개정을 대조하지 않아 막힌다
     monkeypatch.setattr(law, "today", lambda: "20280105")
     assert "확인되지 않았습니다" in str(business_income.guide(2027, "도매·소매업"))

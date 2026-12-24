@@ -79,6 +79,10 @@ def test_law_article_as_of_formats(drf):
     t = law.today()
     assert r["적용 기준일"] == f"{t[:4]}년 {int(t[4:6])}월 {int(t[6:8])}일" and "기준일 안내" in r
     assert "2025-3-1" in _call("law_article", {"law_name": "국세징수법", "article": "제7조", "as_of": "2025-3-1"})["error"]
+    # 앞날 기준일 — 오늘 공포된 개정까지만 반영했다는 한 줄을 붙인다(오늘·과거 기준일에는 없다)
+    ahead = _call("law_article", {"law_name": "국세징수법", "article": "제7조", "as_of": "2099-01-01"})
+    assert ahead["기준일 안내"] == f"앞날 기준일 — {t[:4]}-{t[4:6]}-{t[6:]} 현재 공포된 개정 기준, 이후 공포되는 개정(특히 2월쯤 시행령)은 반영 안 됨"
+    assert "기준일 안내" not in _call("law_article", {"law_name": "국세징수법", "article": "제7조", "as_of": t})
 
 
 def test_find_article_as_of_formats(drf, monkeypatch):
