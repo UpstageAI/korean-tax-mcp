@@ -246,3 +246,42 @@ def test_registered_in_group_not_in_first_list():
     tool = mcp._tool_manager.get_tool("sponsorship_payment_guide")
     assert tool.annotations.read_only_hint is True and len(tool.description) < 1100
     assert {"payment_date", "rows", "payer_vat_exempt_business", "lang"} <= set(tool.parameters["properties"])
+
+
+def test_small_one_off_payment_follows_the_floor_verdict_of_the_base_tool():
+    r, row = _one(받는_사람="국내개인", 금액=125_000, 게시_의무=True, 계속_반복=False)
+    base = other_income.guide(D, "일시적인적용역", 125_000, {})
+    floor = next(p["판정"] for p in base["판정"] if p["항목"] == "과세최저한")
+    assert "과세 안 함" in floor and row["결론"] == f"기타소득(일시적 인적용역) — {floor}, 원천징수할 세액 없음"
+    assert "원천징수세액(소득세)" not in row and "제출 예외" in row["판정"][-1]["사유"]
+    r, row = _one(받는_사람="국내개인", 금액=125_001, 게시_의무=True, 계속_반복=False)
+    assert row["결론"].endswith("20%, 필요경비를 뺀 금액에 적용") and row["원천징수세액(소득세)"]["금액"] == "10,000원"
+    r, row = _one(받는_사람="국내개인", 금액=100_000, 게시_의무=True)                           # 모를 때의 '일시적' 쪽도 같은 결론
+    assert "과세 안 함" in row["가능한 결과"][1]["결론"]
+
+
+def test_rulings_of_the_recurring_call_are_carried():
+    looked = other_income.guide(D, "일시적인적용역", 500_000, {"recurring": True})
+    plain = other_income.guide(D, "일시적인적용역", 500_000, {})
+    numbers = lambda items: [i["문서번호"] for i in items]
+    r, row = _one(받는_사람="국내개인", 금액=500_000, 게시_의무=True, 계속_반복=True, 물적시설_고용=False)
+    assert set(numbers(looked["관련 해석"])) | set(numbers(plain["관련 해석"])) == set(numbers(row["관련 해석"]))
+    assert len(numbers(row["관련 해석"])) == len(set(numbers(row["관련 해석"])))
+    r, row = _one(받는_사람="국내개인", 금액=500_000, 게시_의무=True, 계속_반복=False)
+    assert row["관련 해석"] == plain["관련 해석"]
+
+
+def test_same_question_with_different_consequences_is_listed_separately():
+    r = sponsorship.guide(D, [
+        {"이름": "가", "받는_사람": "국내개인", "게시_의무": True, "물적시설_고용": True},
+        {"이름": "나", "받는_사람": "국내개인", "게시_의무": True, "물적시설_고용": False},
+    ])
+    asked = [(q["행"], q["답에 따라 바뀌는 것"]) for q in r["질문 목록"] if q["질문"] == sponsorship.Q_RECURRING[0]]
+    assert [rows for rows, _ in asked] == [["가"], ["나"]]
+    assert "원천징수 대상이 아니고" in asked[0][1] and "3% 원천징수" in asked[1][1]
+
+
+def test_mixed_license_fee_is_not_passed_as_a_service_amount():
+    r, row = _one(받는_사람="해외법인", 국가="미국", 금액=1_000_000, 게시_의무=True, 용역_제공_장소="국외", 콘텐츠_이용허락=True)
+    assert row["결론"].startswith("용역과 콘텐츠 이용허락이 섞인 대가: ") and "amount" not in row["넘길 값"]["인자"]
+    assert "나눈 뒤" in row["넘길 값"]["주의"] and "이용허락 부분은 사용료" in row["전제"][-1]

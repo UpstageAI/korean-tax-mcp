@@ -142,10 +142,30 @@ def _cash_without_obligation():
             "확인할 사실": [{"질문": a, "답에 따라 바뀌는 것": b} for a, b in u["질문"]], "넘길 값": None}
 
 
+def _one_off_conclusion(one_off):
+    """일시적(기타소득) 행의 결론 한 줄 — 기존 도구의 과세최저한·원천징수세율 판정을 그대로 옮긴다."""
+    verdict = {p["항목"]: p["판정"] for p in one_off["판정"]}
+    floor = verdict.get("과세최저한", "")
+    if "과세 안 함" in floor:
+        return f"기타소득(일시적 인적용역) — {floor}, 원천징수할 세액 없음"
+    return "기타소득(일시적 인적용역) — " + verdict.get("원천징수세율", "원천징수세율 확인") + ", 필요경비를 뺀 금액에 적용"
+
+
+def _merge_rulings(*lists):
+    seen, out = set(), []
+    for items in lists:
+        for item in items or []:
+            key = item.get("문서번호") if isinstance(item, dict) else str(item)
+            if key not in seen:
+                seen.add(key)
+                out.append(item)
+    return out
+
+
 def _one_off_basis(one_off):
     """일시적(기타소득) — 기존 도구의 판정 줄에 지급명세서 줄만 더한다."""
     return list(one_off["판정"]) + [
-        _j("증빙", "지급명세서 제출", "기타소득을 국내에서 지급하는 자는 지급명세서를 제출합니다. 제출기한은 이 도구가 대조하지 않았습니다 — law_article로 확인.",
+        _j("증빙", "지급명세서 제출", "기타소득을 국내에서 지급하는 자는 지급명세서를 제출합니다. 제출기한과 제출 예외(과세최저한 해당분 등)는 이 도구가 대조하지 않았습니다 — law_article로 확인.",
            "소득세법 제164조제1항제6호")]
 
 
@@ -196,8 +216,7 @@ def _domestic_individual(d, row, amount):
         return {"결론": "판정하지 않음", "오류": one_off["error"], "넘길 값": None}, None
     rechecked = one_off.get("연혁 재확인")
     if recurring is False:
-        out = {"결론": "기타소득(일시적 인적용역) — " + next((p["판정"] for p in one_off["판정"] if p["항목"] == "원천징수세율"), "원천징수세율 확인")
-                       + ", 필요경비를 뺀 금액에 적용",
+        out = {"결론": _one_off_conclusion(one_off),
                "쓴 도구": ["other_income_guide(income_item='일시적인적용역')"], "판정": _one_off_basis(one_off), "확인할 사실": []}
         if "원천징수세액(소득세)" in one_off:
             out["원천징수세액(소득세)"] = one_off["원천징수세액(소득세)"]
@@ -213,11 +232,13 @@ def _domestic_individual(d, row, amount):
                    "쓴 도구": ["other_income_guide(income_item='일시적인적용역')", "other_income_guide(facts.recurring)"],
                    "가능한 결과": [{"전제": "계속·반복", "결론": biz["결론"], "판정": biz["판정"], "넘길 값": biz["넘길 값"],
                                  **({"원천징수세액(소득세)": biz["원천징수세액(소득세)"]} if "원천징수세액(소득세)" in biz else {})},
-                                {"전제": "일시적", "결론": "기타소득(일시적 인적용역)", "판정": _one_off_basis(one_off), "넘길 값": one_off.get("계산 다음 단계"),
+                                {"전제": "일시적", "결론": _one_off_conclusion(one_off), "판정": _one_off_basis(one_off), "넘길 값": one_off.get("계산 다음 단계"),
                                  **({"원천징수세액(소득세)": one_off["원천징수세액(소득세)"]} if "원천징수세액(소득세)" in one_off else {})}],
                    "확인할 사실": [_q(Q_RECURRING_FACILITY) if facility else _q(Q_RECURRING, rate=rate)] + biz["확인할 사실"], "넘길 값": None}
-    if one_off.get("관련 해석"):
-        out["관련 해석"] = one_off["관련 해석"]
+    # 계속·반복 쪽을 본 행은 그 호출(facts.recurring)이 돌려준 해석도 함께 싣는다
+    rulings = _merge_rulings(one_off.get("관련 해석"), None if recurring is False else looked.get("관련 해석"))
+    if rulings:
+        out["관련 해석"] = rulings
     return out, rechecked
 
 
@@ -249,26 +270,29 @@ def _overseas(d, row, amount, corp, payer_vat_exempt_business):
         return {"결론": "판정하지 않음", "오류": r["error"], "넘길 값": None}, None
     wanted = ("국내원천(용역)", "국내 세율", "절차 — 원천징수·납부", "절차 — 지급명세서", "부가가치세 대리납부", "소득 구분(저작권)", "소득 구분(혼합계약)", "국내원천")
     decision = r["결정"]
-    out = {"결론": "용역 대가로 볼 때: " + decision["결론"], "쓴 도구": [f"royalty_withholding_guide(licensed={kinds})"],
+    out = {"결론": ("용역과 콘텐츠 이용허락이 섞인 대가: " if lic else "용역 대가로 볼 때: ") + decision["결론"], "쓴 도구": [f"royalty_withholding_guide(licensed={kinds})"],
            "판정": [p for p in r["판정"] if p["항목"] in wanted], "확인할 사실": []}
     for key in ("가능한 결과", "전제", "구성요소"):
         if decision.get(key):
             out[key] = decision[key]
     out.setdefault("전제", [])
     out["전제"] = list(out["전제"]) + [
-        "광고·게시 대가를 인적용역 대가로 본 결과입니다. " + ("외국법인이 받는 대가가 인적용역소득(법인세법 제93조제6호)인지 사업소득(제5호)인지는 계약 내용과 시행령으로 확인해야 합니다."
+        ("용역 부분은 인적용역 대가로, 이용허락 부분은 사용료로 본 결과입니다 — 금액을 두 부분으로 나누는 기준은 계약 내용으로 정합니다. " if lic
+         else "광고·게시 대가를 인적용역 대가로 본 결과입니다. ") + ("외국법인이 받는 대가가 인적용역소득(법인세법 제93조제6호)인지 사업소득(제5호)인지는 계약 내용과 시행령으로 확인해야 합니다."
                                               if corp else "개인의 인적용역은 조세조약의 독립적 인적용역·예능인 조항에 따라 달라집니다 — tax_treaty로 확인.")]
     if place is None:
         out["확인할 사실"].append(_q(Q_PLACE))
     if lic is None:
         out["확인할 사실"].append(_q(Q_LICENSE))
     args = {"income_kind": "인적용역", "recipient_type": "법인" if corp else "개인", "residence_country": country, "year": d.year}
-    if amount is not None:
+    if amount is not None and not lic:
         args["amount"] = int(amount)
     if place:
         args["service_location"] = place
     out["넘길 값"] = {"도구": "계산 MCP nonresident_withholding", "인자": args,
-                   "주의": "용역 수행 장소와 조약 조항을 확인한 뒤 계산. 이용허락 대가가 섞였으면 그 부분은 income_kind='사용료'로 따로. 인자 이름·허용값은 그 도구 설명으로 확인"}
+                   "주의": ("이용허락 대가가 섞여 있어 금액을 넣지 않았습니다 — 용역분과 이용허락분으로 나눈 뒤 용역분은 이 인자에 amount를 더해, 이용허락분은 income_kind='사용료'로 따로 계산. "
+                          if lic else "용역 수행 장소와 조약 조항을 확인한 뒤 계산. 이용허락 대가가 섞였으면 그 부분은 income_kind='사용료'로 따로. ")
+                         + "인자 이름·허용값은 그 도구 설명으로 확인"}
     if d.year > 2026:
         out["넘길 값"]["주의"] += f". 계산 도구의 year 범위가 {d.year}년을 받지 않으면 그 도구 설명을 확인"
     return out, r.get("연혁 재확인")
@@ -367,7 +391,9 @@ def guide(payment_date=None, rows=None, payer_vat_exempt_business=None):
             state = "판정함"
         counts[state] += 1
         for q in res.get("확인할 사실") or []:
-            questions.setdefault(q["질문"], {"질문": q["질문"], "답에 따라 바뀌는 것": q["답에 따라 바뀌는 것"], "행": []})["행"].append(label)
+            # 같은 질문이라도 답에 따라 바뀌는 것이 다르면 따로 싣는다(행마다 이미 준 사실이 다를 수 있다)
+            questions.setdefault((q["질문"], q["답에 따라 바뀌는 것"]),
+                                 {"질문": q["질문"], "답에 따라 바뀌는 것": q["답에 따라 바뀌는 것"], "행": []})["행"].append(label)
         entry = {"행": label, "받는 사람": who, "형태": form, **({"금액": _won(amount)} if amount is not None else {}), "상태": state, **res}
         if sub and "연혁 재확인" not in entry:
             entry["기존 도구의 연혁 재확인"] = sub
