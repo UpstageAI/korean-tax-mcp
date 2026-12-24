@@ -18,7 +18,6 @@ import urllib.request
 from datetime import date
 from typing import Annotated, Literal
 
-from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -42,12 +41,14 @@ from . import nominee_trust as _nominee_trust
 from . import vat_exempt_zero_rate as _vat_ezr
 from . import tax_memo as _tax_memo
 from .security import HTTP_MODE
+from .tool_catalog import CatalogServer, startup_selection
 
-mcp = MCPServer(
+mcp = CatalogServer(
     "korean-tax-mcp", title="Korea Tax Law (한국 세법 근거)", version=__version__,
     description="Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, "
                 "point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing.",
-    instructions="한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, "
+    instructions="목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. "
+                 "한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, "
                  "조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. "
                  "특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, "
                  "해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. "
@@ -99,7 +100,7 @@ TAXES = tuple(ntis.TAX_CODES)
 RO = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
 Tax = Literal["법인", "부가", "소득", "양도", "상증", "국기", "국징", "조특", "국조", "종부"]
 Kind = Literal["해석", "판례"]
-LAW = "세법 이름(정식 명칭). 예: '법인세법', '부가가치세법', '소득세법', '상속세 및 증여세법', '국세기본법'"
+LAW = "정식 법령명(예: 법인세법, 법인세법 시행령)"
 ART = "조문 번호. '제52조' 또는 '제28조의2' 형식"
 NTIS_NOTE = "읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시."
 
@@ -111,8 +112,7 @@ def _err(e):
 
 import contextvars
 LANG = contextvars.ContextVar("lang", default="ko")
-LangT = Annotated[Literal["ko", "en"], Field(description="Output language. 'en': English keys and labels, official English texts where available "
-                                                     "(tax treaties, statutes), other Korean texts returned with a host_ai_translate instruction (your AI translates); Solar machine translation only when UPSTAGE_API_KEY or on-prem Solar is configured. 기본 'ko'")]
+LangT = Annotated[Literal["ko", "en"], Field(description="Output language. English labels and official texts where available.")]
 
 
 MEMO_NEXT = {"ko": "서면 결과물(메모·보고서·의견서·Word 파일)을 요청받았으면 반드시 tax_memo_guide → build_tax_memo를 부른다 — build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려준다. docx를 직접 만들지 않는다. Excel을 함께 내면 계산 근거 통합 문서는 직접 짜고(구성 자유, 금액은 계산 MCP 도구로 얻음), 저장한 뒤 계산 MCP의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook.",
@@ -406,7 +406,7 @@ def basic_rules(
 @mcp.tool(annotations=RO)
 @bilingual
 def execution_standards(
-    law_name: Annotated[str, Field(description=LAW + ". 소득세는 '소득세법'")],
+    law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description="법 조문('제52조'). 주면 그 조의 집행기준 항목만")] = "",
     keyword: Annotated[str, Field(description="항목 제목 검색어 (선택)")] = "",
     as_of: Annotated[str | int, Field(description="선택. 최신본만 제공하므로 기준일 적용 여부를 안내")] = "",
@@ -464,9 +464,9 @@ def _truncate_text(text, limit=RESP_MAX_CHARS):
 @mcp.tool(annotations=RO)
 @bilingual
 def law_article(
-    law_name: Annotated[str, Field(description="법령 정식 명칭. 예: '법인세법', '법인세법 시행령', '법인세법 시행규칙'")],
+    law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description=ART + ". '제52조 제1항'처럼 항을 함께 줄 수 있음. 별표는 '별표 1', 목록은 '별표'")],
-    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 사실관계에 사업연도·귀속연도·과세기간이 있으면 그 기간 말일을 넣는다(생략하면 오늘 시행본). 거래처·거래일처럼 특정 날짜가 필요하면 그 날짜")] = "",
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 과세기간 말일 또는 거래일, 생략하면 오늘")] = "",
     with_delegation: Annotated[bool, Field(description="True면 법률 조문에 연결된 시행령·시행규칙 위임 조문 전부(3단)")] = False,
     with_rules: Annotated[bool, Field(description="True면 그 조의 기본통칙 전문과 집행기준 항목도 함께")] = False,
     keyword: Annotated[str, Field(description="키워드가 들어간 항만 반환. 긴 조문(4,000자 초과)에서 항 번호 모를 때 사용")] = "",
@@ -699,7 +699,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
 @bilingual
 def find_article(
     keyword: Annotated[str, Field(description="찾을 키워드(공백으로 여러 단어). 예: '압류금지 생계비계좌'")],
-    law_name: Annotated[str | None, Field(description="법령명(정식 명칭). 생략하면 주요 세법 전부(국세기본법·징수법·소득세법·법인세법·부가가치세법·상속세및증여세법·조세특례제한법·국제조세조정법 + 각 시행령)에서 조회")] = None,
+    law_name: Annotated[str | None, Field(description="정식 법령명. 생략하면 주요 세법과 그 시행령을 검색")] = None,
     as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
     n: Annotated[int, Field(description="반환 건수(1~20)", ge=1, le=20)] = 5,
     include_subordinate: Annotated[bool, Field(description="법률 하나를 지정할 때 시행령·시행규칙도 조회")] = True,
@@ -918,7 +918,7 @@ def research_issue(
 @bilingual
 def verify_citations(
     text: Annotated[str, Field(description="보고서·의견서·답변 초안 (해석·판례 문서번호와 '법인세법 제52조' 같은 조문 인용이 들어간 글, 최대 2만 자)")],
-    as_of: Annotated[str, Field(description="조문 존재를 확인할 기준일 YYYYMMDD. 생략하면 오늘")] = "",
+    as_of: Annotated[str, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
 ) -> dict:
     """Check that cited rulings, decisions and statute articles actually exist. 인용 검증 — 초안의 문서번호·조문이 실제로 있는지 확인.
     언제: AI나 사람이 쓴 초안을 내보내기 전. 지어낸 문서번호·없는 조문을 걸러낸다.
@@ -1711,7 +1711,7 @@ def search_forms(
 @mcp.tool(annotations=RO)
 @bilingual
 def article_history(
-    law_name: Annotated[str, Field(description="법령 정식 명칭. 예: '법인세법', '법인세법 시행규칙'")],
+    law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description=ART)],
     last: Annotated[int, Field(description="비교할 최근 시행본 수 2~20 (시행예정 포함)", ge=2, le=20)] = 8,
 ) -> dict:
@@ -1734,7 +1734,7 @@ def article_history(
 @mcp.tool(annotations=RO)
 @bilingual
 def article_addenda(
-    law_name: Annotated[str, Field(description="법령 정식 명칭. 예: '소득세법', '소득세법 시행령'")],
+    law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description="이 조를 언급한 부칙만(예 '제87조'). promulgated를 주면 생략 가능")] = "",
     promulgated: Annotated[str, Field(description="특정 개정의 공포일 YYYYMMDD — 그 부칙 전문(시행일·일반 적용례·경과조치). article_history의 공포일을 그대로")] = "",
     since: Annotated[str, Field(description="이 날짜(YYYYMMDD) 이후 공포된 부칙만")] = "",
@@ -1767,7 +1767,7 @@ def article_addenda(
 @bilingual
 def verify_statement(
     statement: Annotated[str, Field(description="대조할 진술·한 문장·주장. 예: '관할 세무서장은 체납자가 2회 체납하고 체납액이 2천만원인 경우 사업의 정지 또는 허가등의 취소를 요구할 수 있다.'")],
-    law_name: Annotated[str, Field(description="정식 법령명. 예: '국세징수법', '소득세법', '법인세법', '국세기본법'")],
+    law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description="조문 번호. '제112조' 또는 '제21조' 형식")],
     as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
     paragraph: Annotated[str, Field(description="특정 항만 대조. '제2항'·'2' 등. 주면 그 항·하위 단위만 대조")] = "",
@@ -2569,7 +2569,12 @@ def main():
     p.add_argument("--http", action="store_true", help="HTTP(streamable) 모드 — 기본은 stdio")
     p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
     p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--tool-profile", help="default, full 또는 쉼표로 구분한 묶음 이름")
     a = p.parse_args()
+    try:
+        mcp.initial_selection = startup_selection(a.tool_profile)
+    except ValueError as e:
+        p.error(str(e))
     if a.http:
         import uvicorn
         from .security import http_app

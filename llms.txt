@@ -4,6 +4,12 @@
 
 Install: `uvx korean-tax-mcp` (Claude Code: `claude mcp add korean-tax -- uvx korean-tax-mcp`). Most tools need no key. Statute tools (law_article, find_article, article_history, article_addenda, research_issue, verify_statement, judge_options) and Tax Tribunal tools (search_tribunal_decisions, get_tribunal_decision) need a free law.go.kr Open API key in `LAW_OC` (see the key table in the README). `UPSTAGE_API_KEY` is optional (Solar summaries and translation; otherwise your own AI does it).
 
+New connections list `find_article` and `law_article` for statute searches and dated text, `search_tax_rulings` and `get_tax_ruling` for decisions and rulings, and `find_tool` for discovery. Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
+
+Call `find_tool()` for group names or `find_tool(query="addenda")` for matching tools and their groups. Call `find_tool(group="history")` and refresh the tool list to add amendment history and addenda. Groups stay open together on the same connection. Existing tools remain callable by name.
+
+To restore the original full list at startup, add `--tool-profile full` to the server arguments or set `"KTCM_TOOL_PROFILE": "full"` in its `env`, then reconnect. To start with selected groups, set e.g. `"KTCM_TOOL_GROUPS": "history,local_tax"`. Startup precedence is `--tool-profile`, then `KTCM_TOOL_GROUPS`, then `KTCM_TOOL_PROFILE`. During a connection, use `group="default"` to reset or `group="full"` for the original list. Stateless HTTP clients get the original full list by default. Choose groups for these clients at server startup.
+
 Registry name: `io.github.UpstageAI/korean-tax-mcp` · PyPI: `korean-tax-mcp` · License: MIT
 
 Tool names and descriptions start with English; the rest of each description and most source texts are Korean. Statute and treaty tools return official English texts where they exist.
@@ -14,6 +20,7 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 
 | Question | Tool |
 |---|---|
+| Which tools cover this topic? | `find_tool(query="addenda")`, then `find_tool(group="history")` and refresh the list |
 | I have an issue but no article number — what rulings and cases exist? | `search_tax_rulings` (one issue) or `search_rulings_by_issue` (several issues), then `get_tax_ruling` for the full text |
 | Which article governs this? | `find_article`, then `law_article` |
 | What did the article say on a given date (tax year end, payment date)? | `law_article` with `as_of` (YYYYMMDD) |
