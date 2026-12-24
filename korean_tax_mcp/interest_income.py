@@ -21,9 +21,15 @@
     (대통령령 제35349호 부칙 제5조)
   · 이자소득등의 종합과세기준금액 2천만원(법 제14조제3항제6호): 2016~2026년 같음"""
 
-from datetime import date
+from datetime import date, datetime
 
-DATE_MIN, DATE_MAX = date(2016, 1, 1), date(2026, 12, 31)
+from . import law, verified_window
+
+DATE_MIN, DATE_MAX = date(2016, 1, 1), date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+# 2026-12-24 법제처 시행본 대조: 소득세법 2027.1.1. 시행본에서 이 도구가 쓰는 제12조제1호·제14조제3항제3호·제6호·제16조·제129조제1항제1호·제2항은 바뀌지 않음.
+# 시행령 제24조~제26조·제45조·제51조·제187조·제188조도 2026.12.3.·2027.1.1. 시행본에서 같음. 금융실명법은 2026-11-14 뒤 개정 없음.
+LAWS = ("소득세법", "소득세법 시행령", "금융실명거래 및 비밀보장에 관한 법률")
+CHECKED, SCOPE = date(2026, 11, 14), "이자소득"
 _L, _D = "소득세법", "소득세법 시행령"
 MAN = 10_000
 EOK = 100_000_000
@@ -335,7 +341,7 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
         return {"error": "premium_type은 '일시납·일반'·'월적립식'·'종신형 연금' 중 하나"}
     if payment_date is None and year is None:
         if income_type or f:
-            return {"error": "payment_date(YYYY-MM-DD) 또는 year(2016~2026)를 주어야 판정"}
+            return {"error": "payment_date(YYYY-MM-DD) 또는 year(2016~)를 주어야 판정"}
         return _overview()
     basis_note = None
     if payment_date is not None:
@@ -348,18 +354,26 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
     else:
         try:
             y = int(year)
+            d = date(y, 12, 31)
         except Exception:
-            return {"error": "year는 2016~2026 정수"}
-        d = date(y, 12, 31)
+            return {"error": "year는 2016 이후의 정수"}
         basis_note = f"지급일을 주지 않아 {y}.12.31.로 봄 — 원천징수세율은 지급일 기준이고 {y}년 중 바뀐 것이 있으면 지급일로 다시 볼 것" + (
             "(2025.2.28. 저축성보험 유사 계약 제외)" if y == 2025 else "")
+        today = datetime.strptime(law.today(), "%Y%m%d").date()
+        if y > DATE_MAX.year and today.year == y:
+            # 진행 중인 해는 남은 기간의 개정을 알 수 없으므로 오늘까지만 본다
+            d = today
+            basis_note = f"지급일을 주지 않아 오늘({today.isoformat()})로 봄 — {y}년 남은 기간에 시행되는 개정은 반영되지 않음. 지급일이 정해지면 그 날짜로 다시 볼 것"
     if f.get("contract_date"):
         try:
             _d(f["contract_date"])
         except Exception:
             return {"error": "contract_date는 YYYY-MM-DD"}
-    if not (DATE_MIN <= d <= DATE_MAX):
-        return {"error": "지급일·귀속연도는 2016-01-01~2026-12-31"}
+    if d < DATE_MIN:
+        return {"error": "지급일·귀속연도는 2016-01-01부터"}
+    rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
+    if blocked:
+        return {"error": f"지급일·귀속연도 {d} — {blocked}"}
 
     out = {"기준일": d.isoformat(), "귀속연도": d.year}
     if basis_note:
@@ -377,7 +391,7 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
                        "근거": f"{_L} 제19조제1항제11호, 기본통칙 16-26…1"})
             out["판정"] = 판정
             out.update(_tail(d, kind))
-            return out
+            return _rechecked(out, rechecked)
         if kind == "비영업대금의 이익":
             why = "금전 대여를 사업목적으로 하지 않는 자의 일시적·우발적 대여 이자·수수료" + (
                 "" if f.get("lending_business") is False else " — 대금업 표방·불특정다수 대여(lending_business)면 사업소득")
@@ -405,6 +419,12 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
         out["판정"] = 판정
     out["요건"] = _requirements(d)
     out.update(_tail(d, kind))
+    return _rechecked(out, rechecked)
+
+
+def _rechecked(out, rechecked):
+    if rechecked:
+        out["연혁 재확인"] = rechecked
     return out
 
 

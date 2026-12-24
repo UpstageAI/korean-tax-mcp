@@ -1709,7 +1709,7 @@
                 }
               ],
               "default": null,
-              "description": "지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 원천징수세율·저축성보험 범위는 지급일 기준. 생략하면 year로 판정",
+              "description": "지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 원천징수세율·저축성보험 범위는 지급일 기준. 생략하면 year로 판정",
               "title": "Payment Date"
             },
             "year": {
@@ -1722,7 +1722,7 @@
                 }
               ],
               "default": null,
-              "description": "귀속연도(2016~2026, 선택). payment_date가 없으면 그 해 12월 31일로 봄",
+              "description": "귀속연도(2016~2026, 그 뒤는 법제처 연혁에 새 개정이 없을 때만, 선택). payment_date가 없으면 그 해 12월 31일(진행 중인 해는 오늘)로 봄",
               "title": "Year"
             },
             "income_type": {
@@ -2073,7 +2073,7 @@
                 }
               ],
               "default": null,
-              "description": "수령일(지급일) YYYY-MM-DD(2016-01-01~2026-12-31). 그 날의 시행본·과세기간으로 판정. 생략하면 구분·날짜별 변화·입력 안내",
+              "description": "수령일(지급일) YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 그 날의 시행본·과세기간으로 판정. 생략하면 구분·날짜별 변화·입력 안내",
               "title": "Receipt Date"
             },
             "pension_type": {
@@ -2833,7 +2833,7 @@
                 }
               ],
               "default": null,
-              "description": "과세기간(2016~2026, 선택). 생략하면 과세기간별로 달라진 기준과 업종 구분 목록",
+              "description": "과세기간(2016~2026, 그 뒤는 법제처 연혁에 새 개정이 없을 때만, 선택). 생략하면 과세기간별로 달라진 기준과 업종 구분 목록",
               "title": "Year"
             },
             "industry": {
@@ -3741,7 +3741,7 @@
                 }
               ],
               "default": null,
-              "description": "퇴직일 YYYY-MM-DD(2016-01-01~2026-12-31). 중간정산은 지급받은 날, 퇴직판정 특례는 사유 발생일. 생략하면 퇴직일별로 달라진 요건 목록",
+              "description": "퇴직일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 중간정산은 지급받은 날, 퇴직판정 특례는 사유 발생일. 생략하면 퇴직일별로 달라진 요건 목록",
               "title": "Retirement Date"
             },
             "executive": {
@@ -5179,7 +5179,7 @@
                 }
               ],
               "default": null,
-              "description": "지급일(수입시기) YYYY-MM-DD(2016-01-01~2026-12-31) — 서화·골동품은 양도일, 투표권 환급금·슬롯머신은 원인 발생일. 생략하면 날짜별 변화와 입력값 목록",
+              "description": "지급일(수입시기) YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만) — 서화·골동품은 양도일, 투표권 환급금·슬롯머신은 원인 발생일. 생략하면 날짜별 변화와 입력값 목록",
               "title": "Date"
             },
             "income_item": {
@@ -7746,7 +7746,7 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "3a74b4af2186c5d46780359196601e2fd99a2f2adce51fbc73cf375e3692509e",
+    "tools_list": "19a439c16559fc616186309ae4f8086dcc1fc4c36647d916ae7153d05d1850de",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

@@ -1087,8 +1087,8 @@ InterestType = Literal["채권·증권 이자", "예금 이자", "신용계·신
 @mcp.tool(annotations=RO)
 @bilingual
 def interest_income_guide(
-    payment_date: Annotated[str | None, Field(description="지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 원천징수세율·저축성보험 범위는 지급일 기준. 생략하면 year로 판정")] = None,
-    year: Annotated[int | None, Field(description="귀속연도(2016~2026, 선택). payment_date가 없으면 그 해 12월 31일로 봄")] = None,
+    payment_date: Annotated[str | None, Field(description="지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 원천징수세율·저축성보험 범위는 지급일 기준. 생략하면 year로 판정")] = None,
+    year: Annotated[int | None, Field(description="귀속연도(2016~2026, 그 뒤는 법제처 연혁에 새 개정이 없을 때만, 선택). payment_date가 없으면 그 해 12월 31일(진행 중인 해는 오늘)로 봄")] = None,
     income_type: Annotated[InterestType | None, Field(description="이자 유형 — 채권·증권 이자 | 예금 이자 | 신용계·신용부금 | 환매조건부 매매차익 | 저축성보험 보험차익 | 직장공제회 초과반환금 | 비영업대금의 이익 | 유사 이자 | 파생결합 이익 | 법원 보증금·경락대금 이자")] = None,
     facts: Annotated[dict | None, Field(description="사실관계(선택, 아는 것만 — 생략하고 부르면 '입력 안내'에 키 목록). 저축성보험 {contract_date: 'YYYY-MM-DD', holding_years: 10, premium_type: '일시납·일반'|'월적립식'|'종신형 연금', "
                                                      "total_premium: 원, monthly_premium: 원, payment_years: 5, equal_monthly: true, annuity_within_10y: false, lifetime_annuity_ok: true, injury_benefit: false, similar_contract: false}, "
@@ -1182,7 +1182,7 @@ def vat_exempt_zero_rate_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def pension_income_guide(
-    receipt_date: Annotated[str | None, Field(description="수령일(지급일) YYYY-MM-DD(2016-01-01~2026-12-31). 그 날의 시행본·과세기간으로 판정. 생략하면 구분·날짜별 변화·입력 안내")] = None,
+    receipt_date: Annotated[str | None, Field(description="수령일(지급일) YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 그 날의 시행본·과세기간으로 판정. 생략하면 구분·날짜별 변화·입력 안내")] = None,
     pension_type: Annotated[Literal["공적연금", "연금저축계좌", "퇴직연금계좌"] | None, Field(description="공적연금(국민연금·공무원연금 등) | 연금저축계좌 | 퇴직연금계좌(DC·IRP 등)")] = None,
     age: Annotated[int | None, Field(description="수령일 현재 나이(선택) — 55세 요건과 원천징수세율(70세·80세 구간)")] = None,
     join_date: Annotated[str | None, Field(description="연금계좌 가입일 YYYY-MM-DD(선택) — 가입 5년 경과, 2013.3.1. 전 가입이면 기산연차 6년차")] = None,
@@ -1290,7 +1290,7 @@ def family_business_succession_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def business_income_guide(
-    year: Annotated[int | None, Field(description="과세기간(2016~2026, 선택). 생략하면 과세기간별로 달라진 기준과 업종 구분 목록")] = None,
+    year: Annotated[int | None, Field(description="과세기간(2016~2026, 그 뒤는 법제처 연혁에 새 개정이 없을 때만, 선택). 생략하면 과세기간별로 달라진 기준과 업종 구분 목록")] = None,
     industry: Annotated[str | None, Field(description="업종(선택) — 농업·임업·어업 | 작물재배업 | 곡물·식량작물 재배업 | 광업 | 도매·소매업 | 부동산매매업 | 비주거용 건물 건설업 | 그 밖의 사업 | 제조업 | 숙박·음식점업 | "
                                                      "전기·가스·증기·공기조절 공급업 | 수도·하수·폐기물처리·원료재생업 | 건설업 | 주거용 건물 개발·공급업 | 운수·창고업 | 정보통신업 | 금융·보험업 | 상품중개업 | "
                                                      "부동산임대업 | 부동산업(매매업 제외) | 전문·과학·기술서비스업 | 사업시설관리·사업지원·임대서비스업 | 교육서비스업 | 보건업·사회복지서비스업 | "
@@ -1443,7 +1443,7 @@ def tax_crime_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def retirement_income_guide(
-    retirement_date: Annotated[str | None, Field(description="퇴직일 YYYY-MM-DD(2016-01-01~2026-12-31). 중간정산은 지급받은 날, 퇴직판정 특례는 사유 발생일. 생략하면 퇴직일별로 달라진 요건 목록")] = None,
+    retirement_date: Annotated[str | None, Field(description="퇴직일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 중간정산은 지급받은 날, 퇴직판정 특례는 사유 발생일. 생략하면 퇴직일별로 달라진 요건 목록")] = None,
     executive: Annotated[bool | None, Field(description="임원(법인세법 시행령 제40조제1항 각 호의 직무 종사자)인지(선택) — 임원 퇴직소득 한도 판정")] = None,
     event: Annotated[Literal["퇴직", "종업원이 임원", "조직변경·전출", "상근임원이 비상근임원", "비정규직이 정규직", "중간정산"] | None, Field(description="사유(선택, 기본 퇴직) — 시행령 제43조 퇴직판정 특례·중간정산")] = None,
     benefit_paid: Annotated[bool | None, Field(description="퇴직판정 특례 사유에서 퇴직급여를 실제로 받았는지(선택)")] = None,
@@ -1573,7 +1573,7 @@ def nominee_trust_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def other_income_guide(
-    date: Annotated[str | None, Field(description="지급일(수입시기) YYYY-MM-DD(2016-01-01~2026-12-31) — 서화·골동품은 양도일, 투표권 환급금·슬롯머신은 원인 발생일. 생략하면 날짜별 변화와 입력값 목록")] = None,
+    date: Annotated[str | None, Field(description="지급일(수입시기) YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만) — 서화·골동품은 양도일, 투표권 환급금·슬롯머신은 원인 발생일. 생략하면 날짜별 변화와 입력값 목록")] = None,
     income_item: Annotated[str | None, Field(description="기타소득 항목: 상금 | 공익상금 | 복권 | 경품 | 사행행위 | 투표권환급금 | 저작권양도 | 영화필름등 | 산업재산권등 | 일시대여 | 통신판매중개대여 | 지역권지상권 | 위약금배상금 | 주택입주지체상금 | 유실물 | 무주물 | 특수관계경제적이익 | 슬롯머신 | 원고료인세 | 알선수수료 | 사례금 | 공제부금해지 | 일시적인적용역 | 기타소득처분 | 연금외수령 | 주식매수선택권 | 직무발명보상금 | 뇌물 | 알선수재 | 서화골동품 | 종교인소득 | 가상자산 (강연료·원고료·위약금·서화 같은 별칭도 됨)")] = None,
     amount: Annotated[float | None, Field(description="받은 금액(원, 건별, 선택) — 의제 필요경비·기타소득금액·과세최저한·원천징수세액 계산")] = None,
     facts: Annotated[dict | None, Field(description="사실관계(선택) — recurring(계속·반복), deposit_forfeited(계약금이 위약금으로 대체), holding_10y(서화 보유 10년 이상), living_domestic_artist(생존 국내 원작자), business_premises(서화 사업장·사업자등록), national_heritage, to_museum, nontaxable_award(시행령 제18조제1항 상 등), retired(직무발명 퇴직 후), related_party, employment_exempt_used(원), religious_as_wage(종교인소득 근로소득 선택), unpaid_committee(무보수 위원 수당), actual_expense(원), annual_rent_8_2(원), ticket_total(원), refund_per_vote(원), refund_multiple, annual_separable_income(원), withheld")] = None,
