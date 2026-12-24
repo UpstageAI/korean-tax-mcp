@@ -212,3 +212,8 @@ def test_rule_changes_already_enacted_are_hard_stops(history, monkeypatch):
     for year in (2030, 10000):
         late = business_income.guide(year, "도매·소매업")
         assert "error" in late and "확인되지 않았습니다" in str(late)
+
+
+@pytest.mark.parametrize("year", [0, -1, 10000, 10**20])
+def test_interest_year_out_of_calendar_range_is_input_error(year):
+    assert "error" in interest_income.guide(year=year)

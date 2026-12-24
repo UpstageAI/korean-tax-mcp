@@ -354,9 +354,9 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
     else:
         try:
             y = int(year)
+            d = date(y, 12, 31)
         except Exception:
             return {"error": "year는 2016 이후의 정수"}
-        d = date(y, 12, 31)
         basis_note = f"지급일을 주지 않아 {y}.12.31.로 봄 — 원천징수세율은 지급일 기준이고 {y}년 중 바뀐 것이 있으면 지급일로 다시 볼 것" + (
             "(2025.2.28. 저축성보험 유사 계약 제외)" if y == 2025 else "")
         today = datetime.strptime(law.today(), "%Y%m%d").date()
