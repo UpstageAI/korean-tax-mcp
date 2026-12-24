@@ -18,7 +18,13 @@
 
 from datetime import date, timedelta
 
-DATE_MIN, DATE_MAX = date(2016, 1, 1), date(2026, 12, 31)
+from . import verified_window
+
+DATE_MIN, DATE_MAX = date(2016, 1, 1), date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+# 2026-12-24 법제처 시행본 대조: 법률 제22150호(2026.12.22. 공포)는 2027.1.1.에 제18조의2 가운데 제10항만 바꾸고, 본문 개정은 2027.7.1. 이후
+# 상속개시분부터다(부칙 제1조제1호·제2조제2항). 2027.7.1. 시행분은 대조하지 않았으므로 그 날부터는 연혁 재확인이 막는다.
+LAWS = ("상속세 및 증여세법", "상속세 및 증여세법 시행령")
+CHECKED, SCOPE = date(2026, 11, 14), "가업상속"
 SIZES = ("중소기업", "중견기업", "일반")
 EVENTS = ("가업용 자산 처분", "가업 미종사", "지분 감소", "고용 미달", "조세포탈·회계부정 형 확정")
 _L, _D = "상속세 및 증여세법", "상속세 및 증여세법 시행령"
@@ -174,14 +180,19 @@ def guide(inheritance_date=None, company_size=None, avg_revenue=None, prior_year
     문제 = []
     if inheritance_date is None:
         return {"상속개시일별 변화": [x.strip(" ·") for x in __doc__.split("상속개시일별로 달라진 것(법):")[1].strip().split("\n")],
-                "입력": "inheritance_date(2016-01-01~2026-12-31)를 주면 그 상속개시일의 요건과 사실관계 판정",
+                "입력": "inheritance_date(2016-01-01~2026-12-31, 그 뒤는 연혁 재확인이 될 때)를 주면 그 상속개시일의 요건과 사실관계 판정",
                 "기업 구분": list(SIZES), "사후관리 사유": list(EVENTS), "확인 시행본": _CHECKED}
     try:
         d = _d(inheritance_date)
     except Exception:
         return {"error": "입력 확인 필요", "문제": [f"inheritance_date={inheritance_date!r} — YYYY-MM-DD"]}
-    if not DATE_MIN <= d <= DATE_MAX:
-        문제.append(f"inheritance_date={inheritance_date!r} — 2016-01-01~2026-12-31")
+    rechecked = None
+    if d < DATE_MIN:
+        문제.append(f"inheritance_date={inheritance_date!r} — 2016-01-01부터")
+    else:
+        rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
+        if blocked:
+            문제.append(f"inheritance_date={inheritance_date!r} — {blocked}")
     if company_size is not None and company_size not in SIZES:
         문제.append(f"company_size={company_size!r} — {' | '.join(SIZES)}")
     for i, e in enumerate(post_events or []):
@@ -425,6 +436,11 @@ def guide(inheritance_date=None, company_size=None, avg_revenue=None, prior_year
     out["다음 단계"] = (f"원문: law_article(law_name='{_L}', article='{'제18조의2' if d >= date(2023, 1, 1) else '제18조'}', as_of='{d.isoformat()}') · "
                      f"시행령 제15조(as_of 상속개시일) · 부칙: article_addenda · 해석: search_tax_rulings('가업상속공제 사후관리')")
     out["확인 시행본"] = _CHECKED
+    if rechecked:
+        out["연혁 재확인"] = rechecked
+        out["한계"].append("2027.1.1. 개정(법률 제22150호): 사후관리 위반으로 상속세를 부과할 때 공제하는 소득세 상당액에 의제배당 소득세(소득세법 제17조제5항제2호)가 추가됨"
+                         "(제18조의2제10항, 2027.1.1. 이후 상속세를 부과하는 분부터 — 부칙 제2조제1항). 이 공제액은 이 도구가 계산하지 않음. "
+                         "제18조의2 본문 개정은 2027.7.1. 이후 상속개시분부터라 그 날부터는 이 도구가 답하지 않음")
     return out
 
 

@@ -1157,7 +1157,7 @@ def sme_tax_incentives_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def vat_exempt_zero_rate_guide(
-    supply_date: Annotated[str | None, Field(description="공급일 YYYY-MM-DD(2016-01-01~2026-12-31). 그 날의 시행본으로 판정. 생략하면 유형 목록과 날짜별 변화")] = None,
+    supply_date: Annotated[str | None, Field(description="공급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 그 날의 시행본으로 판정. 생략하면 유형 목록과 날짜별 변화")] = None,
     category: Annotated[str | None, Field(description="공급 유형 — 면세: 미가공식료품 | 의료보건 | 교육 | 금융·보험 | 주택 임대 | 토지 공급 | 도서·신문 | 여객운송 | 국민주택 공급. "
                                                       "영세율: 직수출 | 중계무역 등 수출 | 내국신용장·구매확인서 | 비거주자 지정 인도 재화 | 국외 제공 용역 | 외국항행 용역 | 외화 획득 용역 | 수출재화임가공 | 외항선박 등 공급 | 외교공관등 공급 | 외교관 면세판매 | 주한 국제연합군·미군 공급 | 외국인 관광객 관광알선")] = None,
     facts: Annotated[dict | None, Field(description="사실관계(선택, 유형별 키 — 생략하고 부르면 '입력 안내'에 키 목록). 예: 의료보건 {provider: '의사등', cosmetic_listed: true}, "
@@ -1246,7 +1246,7 @@ def rnd_credit_requirements_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def family_business_succession_guide(
-    inheritance_date: Annotated[str | None, Field(description="상속개시일 YYYY-MM-DD(2016-01-01~2026-12-31, 선택). 생략하면 상속개시일별로 달라진 요건 목록")] = None,
+    inheritance_date: Annotated[str | None, Field(description="상속개시일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만, 선택). 생략하면 상속개시일별로 달라진 요건 목록")] = None,
     company_size: Annotated[str | None, Field(description="중소기업 | 중견기업 | 일반(선택). 상속개시일이 속하는 과세기간 직전 과세기간 말 기준")] = None,
     avg_revenue: Annotated[float | None, Field(description="직전 3개 과세기간·사업연도 매출액 평균(원, 선택) — 2017년 이후 상속개시분의 중견기업 기준(3천억·4천억·5천억원) 판정")] = None,
     prior_year_revenue: Annotated[float | None, Field(description="직전 사업연도 매출액(원, 선택) — 2016년 상속개시분의 '규모 확대로 중소기업에서 벗어난 기업' 기준(3천억원) 판정")] = None,

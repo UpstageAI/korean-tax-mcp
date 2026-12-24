@@ -32,8 +32,16 @@
 """
 import datetime
 
+from . import verified_window
+
 _V, _R = "부가가치세법", "부가가치세법 시행령"
-DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)
+DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+# 2026-12-24 법제처 시행본 대조: 부가가치세법 2027.1.1. 시행본(법률 제22149호)에서 이 도구가 판정하는 제21조~제25조, 제26조제1항제1호·제5호~제8호·
+# 제11호·제12호·제14호, 제28조는 그대로. 제26조제1항제10호(담배)·제27조제14호 삭제, 제17호에 문학관 추가는 판정하지 않는 호라 안내만 한다.
+# 국민주택 공급은 조세특례제한법 제106조제1항제4호와 시행령 제106조·제51조의2를 쓰므로 그 유형에서만 두 법령의 연혁도 함께 본다.
+LAWS = ("부가가치세법", "부가가치세법 시행령", "부가가치세법 시행규칙")
+LAWS_HOUSING = LAWS + ("조세특례제한법", "조세특례제한법 시행령")
+CHECKED, SCOPE = datetime.date(2026, 11, 14), "부가세면세영세"
 D2016_7 = datetime.date(2016, 7, 1)
 D2017_2 = datetime.date(2017, 2, 7)
 D2019 = datetime.date(2019, 1, 1)
@@ -640,8 +648,15 @@ def guide(supply_date=None, category=None, facts=None, waive_exemption=None):
     d = _d(supply_date, 문제) if supply_date is not None else None
     if supply_date is None:
         문제.append("supply_date(공급일 YYYY-MM-DD)가 필요 — 공급일의 시행본으로 판정")
-    if d and not DATE_MIN <= d <= DATE_MAX:
-        문제.append("supply_date — 2016-01-01~2026-12-31(그 밖은 시행본을 대조하지 않음)")
+    rechecked = None
+    if d and d < DATE_MIN:
+        문제.append("supply_date — 2016-01-01부터(그 전은 시행본을 대조하지 않음)")
+    elif d:
+        # 유형을 주지 않았거나 국민주택 공급이면 조세특례제한법까지 본다
+        laws = LAWS if category in CATEGORIES and category != "국민주택 공급" else LAWS_HOUSING
+        rechecked, blocked = verified_window.beyond(laws, CHECKED, DATE_MAX, d, SCOPE)
+        if blocked:
+            문제.append(f"supply_date {d} — {blocked}")
     if facts is not None and not isinstance(facts, dict):
         문제.append("facts — {키: 값} 객체")
     if isinstance(facts, dict) and facts.get("filed_or_assessed_on") is not None and not _iso(facts.get("filed_or_assessed_on")):
@@ -652,7 +667,8 @@ def guide(supply_date=None, category=None, facts=None, waive_exemption=None):
         return {"error": "입력 확인 필요", "문제": 문제, "입력 안내": {"category": list(CATEGORIES)}}
     f = facts or {}
     if category is None:
-        return {"공급일": d.isoformat(), "안내": "category를 주면 판정합니다.", "면세 유형": list(EXEMPT), "영세율 유형": list(ZERO), "facts 키": FACTS, "한계": _LIMITS, "확인 시행본": VERIFIED}
+        return _after_2026({"공급일": d.isoformat(), "안내": "category를 주면 판정합니다.", "면세 유형": list(EXEMPT), "영세율 유형": list(ZERO), "facts 키": FACTS,
+                            "한계": _LIMITS, "확인 시행본": VERIFIED}, rechecked)
 
     if category in EXEMPT:
         if category == "미가공식료품":
@@ -698,6 +714,18 @@ def guide(supply_date=None, category=None, facts=None, waive_exemption=None):
                     f"해석례: search_tax_rulings(query='{category} 면세 영세율', tax='부가')" + (" / get_tax_ruling(id)로 위 관련 해석 전문" if rel else ""),
                     "공급시기: 한국 세금 계산 MCP의 vat_supply_timing / 과세표준·세액(면세·영세율 공급가액 구분): vat_return_general"]
     out["확인 시행본"] = VERIFIED
+    return _after_2026(out, rechecked)
+
+
+def _after_2026(out, rechecked):
+    """범위 끝 뒤 기준일로 답한 결과에 재확인 기록과 2027.1.1. 개정 안내를 붙인다."""
+    if rechecked:
+        out["연혁 재확인"] = rechecked
+        out["2027.1.1. 달라진 것"] = [
+            {"항목": "담배 면세 삭제", "내용": "판매가격이 일정 금액 이하인 담배·특수용담배의 공급 면세와 그 수입 면세가 없어짐(이 도구가 판정하지 않는 호)",
+             "근거": "부가가치세법 제26조제1항제10호·제27조제14호 삭제(법률 제22149호, 2027.1.1. 시행)"},
+            {"항목": "문학관 입장 면세", "내용": "도서관·과학관·박물관·미술관 등에 입장하게 하는 것의 면세에 문학관 추가(이 도구가 판정하지 않는 호)",
+             "근거": "부가가치세법 제26조제1항제17호(법률 제22149호)"}]
     return out
 
 
