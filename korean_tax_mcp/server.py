@@ -2441,7 +2441,7 @@ def permanent_establishment_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def royalty_withholding_guide(
-    payment_date: Annotated[str | None, Field(description="사용료 지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 생략하면 요소 목록·지급일별 변화·결정 트리·미등록 특허 판례")] = None,
+    payment_date: Annotated[str | None, Field(description="사용료 지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 생략하면 요소 목록·지급일별 변화·결정 트리·미등록 특허 판례")] = None,
     recipient_country: Annotated[str | None, Field(description="수취인 거주지국(한글). 예: '미국', '일본', '싱가포르'. 조세조약 사용료 조문을 조회해 세율·요건에 씀")] = None,
     recipient_type: Annotated[Literal["법인", "개인", "corporation", "individual"], Field(description="수취인이 외국법인인지 비거주자 개인인지. 개인은 사용료를 소득세법(제119조제10호·제156조·제156조의6·제156조의8)으로 안내하고, 개인의 인적용역은 조약 조항 확인으로 돌림")] = "법인",
     licensed: Annotated[list[Literal["특허", "노하우", "상표", "저작권", "소프트웨어", "용역", "권리 양도",

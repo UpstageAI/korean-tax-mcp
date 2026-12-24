@@ -6835,7 +6835,7 @@
                 }
               ],
               "default": null,
-              "description": "사용료 지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 생략하면 요소 목록·지급일별 변화·결정 트리·미등록 특허 판례",
+              "description": "사용료 지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 생략하면 요소 목록·지급일별 변화·결정 트리·미등록 특허 판례",
               "title": "Payment Date"
             },
             "recipient_country": {
@@ -7746,7 +7746,7 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "a60ef3e6cf335e029ba54f4bd18682d8207489240ae4ce0e7afc4d95d8077f07",
+    "tools_list": "13ff789c9c56b1ea808fa7ccf5dcb8087d34bb6e14f891077bfada5308561ea6",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "d9a94beb887a924ca886f9f3a64357cae06d50c708f4774cbb227b69ed80aa88",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",
