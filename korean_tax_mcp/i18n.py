@@ -13,7 +13,7 @@ KEYS = {
     # tax_audit_procedure_check
     "확인 기준일": "verified_through",
     "연혁 재확인": "edition_history_recheck", "확인한 날": "checked_on",
-    "확인 시작일": "recheck_from", "확인 끝일": "recheck_through", "시행 예정 개정": "scheduled_amendments",
+    "확인 시작일": "recheck_from", "확인 끝일": "recheck_through", "시행 예정 개정": "scheduled_amendments", "공포번호": "promulgation_no",
     "기준일 시행 원문 확인": "in_force_text_verified", "기준일 시행 중": "in_force_as_of",
     "추가 필요 사실": "additional_facts_needed", "통지 간격(일)": "actual_notice_days",
     "법정 통지 간격(일)": "required_notice_days", "기간(일)": "period_days",

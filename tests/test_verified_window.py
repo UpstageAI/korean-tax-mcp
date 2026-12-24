@@ -176,6 +176,18 @@ def test_english_result_translates_recheck_keys(history):
     assert record["version_at_base_date"][0] == {"law": "국세기본법", "effective": "2026-10-02"}
 
 
+def test_english_result_translates_scheduled_amendment_keys(history):
+    history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261222", "공포번호": "22143"})
+    result = _tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2026-12-24", "lang": "en",
+    })
+    record = result["edition_history_recheck"]
+    assert record["scheduled_amendments"] == [
+        {"law": "국세기본법", "promulgation_no": "22143", "promulgated": "2026-12-22", "effective": "2027-01-01"},
+    ]
+    assert not [key for key in list(record) + list(record["scheduled_amendments"][0]) if not key.isascii()]
+
+
 def test_reviewed_scheduled_amendment_does_not_block_before_it_takes_effect(history):
     # 확인 기준일 뒤 공포, 부칙 시행일(2027-01-01)을 원문으로 대조해 둔 개정
     history["국세기본법"] += [
