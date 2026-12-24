@@ -199,3 +199,16 @@ def test_business_income_blocks_when_new_amendment_appears(history):
     history["소득세법 시행령"] += _rows([("20270101", "20261231", "37000")])
     assert "확인되지 않았습니다" in str(business_income.guide(2027, "도매·소매업"))
     assert "error" not in business_income.guide(2026, "도매·소매업")
+
+
+def test_rule_changes_already_enacted_are_hard_stops(history, monkeypatch):
+    # 연혁에 대조하지 않은 개정이 하나도 없어도, 내장 규칙이 없는 날짜는 답하지 않는다
+    monkeypatch.setattr(law, "_versions", lambda name: [{"시행일자": "20260701", "공포일자": "20251223", "공포번호": "21221"}])
+    monkeypatch.setattr(law, "today", lambda: "20310105")
+    assert "연혁 재확인" in other_income.guide("2028-12-31", "강연료", 1_000_000)
+    crypto = other_income.guide("2029-01-01", "강연료", 1_000_000)
+    assert set(crypto) == {"error"} and "확인되지 않았습니다" in crypto["error"]
+    assert "연혁 재확인" in business_income.guide(2029, "도매·소매업")
+    for year in (2030, 10000):
+        late = business_income.guide(year, "도매·소매업")
+        assert "error" in late and "확인되지 않았습니다" in str(late)

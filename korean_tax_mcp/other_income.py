@@ -475,6 +475,9 @@ def guide(date=None, income_item=None, amount=None, facts=None):
     d, err = _date(date, "date")
     if err:
         return err
+    if d >= D_CRYPTO:
+        # 가상자산소득 과세가 시작되는 시행본의 규칙(250만원 공제·분리과세·원천징수)은 이 도구에 없다 — 연혁이 그대로여도 답하지 않는다
+        return {"error": f"date {d} — 가상자산소득 과세가 시작되는 {D_CRYPTO.isoformat()} 이후 시행본은 원문과 대조하지 않아 적용 규칙이 확인되지 않았습니다. law_article(as_of)로 확인"}
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
         return {"error": f"date {d} — {blocked}"}

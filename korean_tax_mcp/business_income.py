@@ -22,6 +22,7 @@ from datetime import date, datetime
 from . import law, verified_window
 
 _L, _D = "소득세법", "소득세법 시행령"
+SMALL_HOUSE_UNTIL = 2029    # 소형주택 주택 수 제외 특례의 끝 과세기간(법 제25조제1항, 2026.12.22. 개정 — 2029.12.31.까지). 그 뒤는 답하지 않는다
 YEARS = range(2016, 2027)   # 내장 연도표를 그대로 답하는 과세기간 — 그 뒤 과세기간은 연혁 재확인이 될 때만(늘리지 않는다)
 # 2026-12-24 법제처 시행본 대조(소득세법 2027.1.1. 시행본, 시행령 2026.12.3.·2027.1.1. 시행본의 조문과 별표 11개):
 #  · 법 제12조제2호나목 — 1주택 비과세가 '1개의 주택을 소유하는 거주자'로 바뀜(법률 제22151호 부칙 제2조제1항: 시행 전에 발생한 주택임대소득은 종전 규정)
@@ -442,6 +443,8 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
     rechecked = as_of = None
     if isinstance(year, bool) or not isinstance(year, int) or year < YEARS[0]:
         문제.append(f"year={year!r} — 2016 이후의 정수")
+    elif year > SMALL_HOUSE_UNTIL:
+        문제.append(f"year={year!r} — 소형주택 특례 기한(2029.12.31.) 뒤 과세기간은 원문과 대조하지 않아 적용 규칙이 확인되지 않았습니다")
     elif year not in YEARS:
         # 과세기간(귀속연도) 기준 — 끝난 과세기간은 12.31. 시행본, 진행 중인 과세기간은 오늘 시행본, 시작 전 과세기간은 답하지 않는다
         today = datetime.strptime(law.today(), "%Y%m%d").date()

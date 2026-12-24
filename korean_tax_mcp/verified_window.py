@@ -177,6 +177,8 @@ def beyond(laws: tuple[str, ...], verified: date, limit: date, day: date, scope:
     """내장 규칙의 범위 끝(limit) 뒤 기준일 — (재확인 기록, 막힌 이유). 범위 안이면 (None, None).
 
     범위 끝을 날짜 상수로 늘리지 않는다. 그 뒤 기준일은 부를 때마다 연혁을 보고, 원문 대조를 마친 개정 말고 새 개정이 없을 때만 답한다.
+    verified는 도구가 법령 전체를 대조한 날이다. 그 뒤 공포·시행된 개정을 대조해도 이 날짜는 옮기지 않고 REVIEWED에 개정별 기록을 넣는다 —
+    날짜를 옮기면 그 사이의 다른 개정까지 본 것으로 넘어가기 때문이다.
     """
     if day <= limit:
         return None, None
