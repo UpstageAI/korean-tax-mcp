@@ -21,8 +21,15 @@
 """
 import datetime
 
+from . import verified_window
+
 _L, _R = "소득세법", "소득세법 시행령"
-DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)
+DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+# 2026-12-24 법제처 시행본 대조: 소득세법 2027.1.1. 시행본에서 제12조제4호·제14조제3항제9호·제20조의3·제21조제1항제21호·제22조·제47조의2·제64조의4·
+# 제129조제1항제5호의2·제5호의3·제146조는 바뀌지 않음(제59조의3 연금계좌세액공제 개정은 이 도구 범위 밖). 시행령 제20조의2·제40조~제40조의4·제187조의2·
+# 제187조의3·제202조의2는 2026.12.3.·2027.1.1. 시행본에서 같음. 시행규칙 제11조의2는 2026.7.1.·2027.1.1. 시행본에서 같음.
+LAWS = ("소득세법", "소득세법 시행령", "소득세법 시행규칙")
+CHECKED, SCOPE = datetime.date(2026, 11, 14), "연금소득"
 D2017_2 = datetime.date(2017, 2, 3)
 D2020 = datetime.date(2020, 1, 1)
 D2022_2 = datetime.date(2022, 2, 15)
@@ -61,7 +68,7 @@ _LIMITS = [
     "'그 밖의 이연소득'은 가목~다목(이연퇴직소득·세액공제 받은 납입액·운용수익) 중 어디에 해당하는지 확인하라고 돌려줌",
     "공적연금 연말정산·간이세액표 금액, 연금계좌세액공제(법 제59조의3)·납입 요건(시행령 제40조의2제2항), 연금계좌 승계(법 제44조제2항)·이체(시행령 제40조의4) 세부는 다루지 않음",
     "나이는 입력값(연금수령일 현재)을 그대로 씀. 가입 5년 경과는 가입일의 5년 뒤 같은 날부터 '경과'로 봄(초일 불산입 가정)",
-    "2027년 이후 수령분은 대조하지 않음(2027.1.1. 시행본의 연금 조문은 2026.7.1. 시행본과 같음을 확인했으나 시행령은 미대조)",
+    "2026.12.31. 뒤 수령분은 법제처 연혁에 원문 대조를 마친 개정 말고 새 개정이 없을 때만 답함('연혁 재확인') — 2027.1.1. 시행본(법·시행령·시행규칙)의 연금 조문은 그 전 시행본과 같음(2026-12-24 대조)",
 ]
 
 _RULINGS = [
@@ -380,7 +387,7 @@ def _taxation(d, src, mode, f):
 
 
 def _overview():
-    return {"안내": "receipt_date(수령일 YYYY-MM-DD, 2016-01-01~2026-12-31)와 pension_type을 주면 그 날의 시행본으로 판정합니다.",
+    return {"안내": "receipt_date(수령일 YYYY-MM-DD, 2016-01-01~2026-12-31, 그 뒤는 연혁 재확인이 될 때)와 pension_type을 주면 그 날의 시행본으로 판정합니다.",
             "입력 안내": {"pension_type": list(TYPES), "source(연금계좌 재원)": list(SOURCES), "reason(부득이한 인출 사유)": list(REASONS),
                        "public_benefit": list(PUBLIC_BENEFITS), "public_fund": list(PUBLIC_FUNDS),
                        "그 밖": "age(수령일 현재 나이), join_date(가입일), start_requested(연금수령 개시 신청 후 인출), account_value(과세기간 개시일 평가액), pension_year(연금수령연차), "
@@ -409,8 +416,13 @@ def guide(receipt_date=None, pension_type=None, age=None, join_date=None, source
     if receipt_date is None:
         문제.append("receipt_date(수령일 YYYY-MM-DD)가 필요 — 수령일의 시행본으로 판정")
     d = _d(receipt_date, "receipt_date", 문제) if receipt_date is not None else None
-    if d and not DATE_MIN <= d <= DATE_MAX:
-        문제.append("receipt_date — 2016-01-01~2026-12-31(그 밖은 시행본을 대조하지 않음)")
+    rechecked = None
+    if d and d < DATE_MIN:
+        문제.append("receipt_date — 2016-01-01부터(그 전은 시행본을 대조하지 않음)")
+    elif d:
+        rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
+        if blocked:
+            문제.append(f"receipt_date {d} — {blocked}")
     if pension_type is not None and pension_type not in TYPES:
         문제.append(f"pension_type — {' | '.join(TYPES)}")
     if source is not None and source not in SOURCES:
@@ -433,7 +445,8 @@ def guide(receipt_date=None, pension_type=None, age=None, join_date=None, source
     if 문제:
         return {"error": "입력 확인 필요", "문제": 문제, "입력 안내": {"pension_type": list(TYPES), "source": list(SOURCES), "reason": list(REASONS)}}
     if pension_type is None:
-        return {"수령일": d.isoformat(), "안내": "pension_type을 주면 판정합니다.", "입력 안내": _overview()["입력 안내"], "한계": _LIMITS, "확인 시행본": VERIFIED}
+        return {"수령일": d.isoformat(), "안내": "pension_type을 주면 판정합니다.", "입력 안내": _overview()["입력 안내"], "한계": _LIMITS, "확인 시행본": VERIFIED,
+                **({"연혁 재확인": rechecked} if rechecked else {})}
 
     out = {"수령일": d.isoformat(), "과세기간": d.year, "연금 구분": pension_type}
     if pension_type == "공적연금":
@@ -489,4 +502,6 @@ def guide(receipt_date=None, pension_type=None, age=None, join_date=None, source
     out["다음 단계"] = [nxt_calc, f"원문: {law} — 부칙 적용례는 article_addenda",
                     "해석례: search_tax_rulings(query='연금계좌 연금수령', tax='소득') / get_tax_ruling(id)로 위 관련 해석 전문"]
     out["확인 시행본"] = VERIFIED
+    if rechecked:
+        out["연혁 재확인"] = rechecked
     return out

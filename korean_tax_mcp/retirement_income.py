@@ -19,9 +19,16 @@
 
 import datetime as _dt
 
+from . import verified_window
+
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
-DATE_MIN, DATE_MAX = D(2016, 1, 1), D(2026, 12, 31)
+DATE_MIN, DATE_MAX = D(2016, 1, 1), D(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+# 2026-12-24 법제처 시행본 대조: 소득세법 2027.1.1. 시행본에서 제14조제6항·제22조·제48조·제55조·제146조·제147조와 제12조제3호 다목·라목·바목·사목은 바뀌지 않음
+# (제12조제3호는 머목·처목만 개정). 시행령 제42조의2·제43조·제50조·제105조·제202조의2·제202조의3·제203조는 2026.12.3.·2027.1.1. 시행본에서 같음.
+# 근로자퇴직급여 보장법 시행령은 2026-11-14 뒤 개정 없음.
+LAWS = ("소득세법", "소득세법 시행령", "근로자퇴직급여 보장법 시행령")
+CHECKED, SCOPE = D(2026, 11, 14), "퇴직소득"
 EXEC_2020 = D(2020, 1, 1)       # 법률 제16834호(2019.12.31.) 부칙 제1조·제3조·제14조 — 시행 이후 퇴직분
 DEC_2020 = D(2020, 2, 11)       # 대통령령 제30395호 부칙 제1조(공포한 날 시행)·제5조·제6조·제32조·제33조
 SVC_2023 = D(2023, 1, 1)        # 법률 제19196호(2022.12.31.) 부칙 제1조·제13조 — 시행 전 퇴직은 종전 근속연수공제
@@ -250,12 +257,17 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
     if retirement_date is None:
         sec = __doc__.split("퇴직일에 따라 달라지는 것:")[1].strip().lstrip("· ")
         return {"퇴직일별 변화": [" ".join(x.split()) for x in sec.split("\n  · ")],
-                "입력": "retirement_date(2016-01-01~2026-12-31)를 주면 그 퇴직일의 요건과 사실관계 판정",
+                "입력": "retirement_date(2016-01-01~2026-12-31, 그 뒤는 연혁 재확인이 될 때)를 주면 그 퇴직일의 요건과 사실관계 판정",
                 "사유 구분": list(EVENTS), "중간정산 사유": list(INTERIM), "과세이연": list(DEFERRAL), "확인 시행본": VERIFIED}
     문제 = []
     t = _date(retirement_date, "retirement_date", 문제)
-    if t and not (DATE_MIN <= t <= DATE_MAX):
-        문제.append("retirement_date — 2016-01-01~2026-12-31 퇴직분만")
+    rechecked = None
+    if t and t < DATE_MIN:
+        문제.append("retirement_date — 2016-01-01 이후 퇴직분만")
+    elif t:
+        rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, t, SCOPE)
+        if blocked:
+            문제.append(f"retirement_date {t} — {blocked}")
     s = _date(service_start_date, "service_start_date", 문제)
     pd_ = _date(paid_date, "paid_date", 문제)
     dd = _date(pension_deposit_date, "pension_deposit_date", 문제)
@@ -401,4 +413,6 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
     out["다음 단계"] = (f"원문: law_article(law_name='{_L}', article='22', as_of=퇴직일) · 제48조·제146조 · {_D} 제42조의2·제43조 · 부칙: article_addenda · "
                     "해석: search_tax_rulings('임원 퇴직소득 한도') · 세액: 계산 MCP retirement_income_tax(income=퇴직소득금액, years_of_service, retire_year)")
     out["확인 시행본"] = VERIFIED
+    if rechecked:
+        out["연혁 재확인"] = rechecked
     return out
