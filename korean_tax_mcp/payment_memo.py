@@ -105,7 +105,16 @@ def exposure(row, entry):
     items = [{"구분": k, **{f: v for f, v in EXPOSURE[k].items() if v is not None}} for k in _exposure_keys(row, entry)]
     graded = [i["등급"] for i in items if i.get("등급")]
     top = min(graded, key=GRADES.index) if graded else None
-    return {"등급": top, "항목": items}
+    return {"등급": top, "등급 없는 항목": [i["구분"] for i in items if not i.get("등급")], "항목": items}
+
+
+def grade_label(x):
+    """대표용에 적는 등급 — 등급을 붙이지 못한 항목이 있으면 숨기지 않고 함께 적는다."""
+    if not x or not x.get("항목"):
+        return "등급 없음"
+    if not x.get("등급"):
+        return "등급 없음"
+    return x["등급"] + (" · 일부는 등급 없음" if x.get("등급 없는 항목") else "")
 
 
 def _amounts(entry):
@@ -180,7 +189,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
     rate = sponsorship.business_rate(datetime.date.fromisoformat(r["지급일"]))
     head = dict(head or {})
     facts, decisions, money, exposures, undecided = [], [], [], [], []
-    todo, not_judged = [], []
+    todo, not_judged, asked = [], [], {}
     for n, (row, e) in enumerate(zip(rows, r["행"]), 1):
         label = e["행"]
         given = {k: row[k] for k in sponsorship.ROW_KEYS if k in row and k not in ("이름", "금액")}
@@ -203,13 +212,12 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
         else:
             todo.append({"세무사용 행": n, "대상": label, "할 일": _plain_action(row, e, rate),
                          "금액": [{"항목": a["항목"], "금액": a["금액"]} for a in amounts],
-                         "드러날 가능성": x["등급"] or "등급 없음"})
-    judged = {t["대상"] for t in todo}
-    ask = []
-    for q in r["질문 목록"]:
-        on = [x for x in q["행"] if x in judged]          # 판단하지 않은 행의 질문은 세무사용에만 둔다
-        if on:
-            ask.append({"질문": q["질문"], "답에 따라 달라지는 것": _plain_change(q["질문"], q["답에 따라 바뀌는 것"], rate), "대상": on})
+                         "드러날 가능성": grade_label(x)})
+            for q in e.get("확인할 사실") or []:          # 판단한 행의 질문만(행 번호로) — 판단하지 않은 행의 질문은 세무사용에만 둔다
+                key = (q["질문"], _plain_change(q["질문"], q["답에 따라 바뀌는 것"], rate))
+                asked.setdefault(key, []).append((n, label))
+    ask = [{"질문": q, "답에 따라 달라지는 것": plain, "대상": [label for _, label in on], "세무사용 행": [n for n, _ in on]}
+           for (q, plain), on in asked.items()]
     c = r["요약"]
     total = sum(c.values())
     line = (f"협찬비 {total}건 가운데 처리 방법이 정해진 것은 {c['판정함']}건, 답을 주셔야 정해지는 것은 {c['확인 필요']}건, "
@@ -232,7 +240,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
         "답해 주실 질문": ask,
         "판단하지 않은 것": not_judged,
         "안내": ("'드러날 가능성'은 세금 크기가 아니라, 세무서에 내는 자료끼리 맞춰 보면 어긋남이 보이는지를 뜻합니다(높음·중간·낮음). "
-               "근거 조문과 계산은 세무사용 메모의 같은 번호 행에 있습니다."),
+               "'일부는 등급 없음'은 근거를 확인하지 못해 등급을 매기지 않은 부분이 있다는 뜻입니다. 근거 조문과 계산은 세무사용 메모의 같은 번호 행에 있습니다."),
     }
     return {"세무사용": adviser, "대표용": owner, "대조": cross_check(adviser, owner)}
 
@@ -253,7 +261,7 @@ def cross_check(adviser, owner):
     bad = []
     rows = {d["번호"]: d for d in adviser["2. 행별 판정과 근거"]}
     money = {m["번호"]: m for m in adviser["3. 금액"]["행"]}
-    grade = {x["번호"]: x["등급"] for x in adviser["4. 드러날 가능성"]["행"]}
+    grade = {x["번호"]: x for x in adviser["4. 드러날 가능성"]["행"]}
     todo = {t["세무사용 행"]: t for t in owner["지금 할 일"]}
     skipped = {t["세무사용 행"] for t in owner["판단하지 않은 것"]}
     if set(todo) & skipped or set(todo) | skipped != set(rows):
@@ -271,7 +279,7 @@ def cross_check(adviser, owner):
         for a in t["금액"]:
             if (a["항목"], a["금액"]) not in have:
                 bad.append(f"{n}행: 대표용 금액 {a['항목']} {a['금액']}이 세무사용에 없음")
-        if (grade.get(n) or "등급 없음") != t["드러날 가능성"]:
+        if grade_label(grade.get(n)) != t["드러날 가능성"]:
             bad.append(f"{n}행: 등급이 두 벌에서 다름")
         source = " ".join(_walk(rows.get(n, {})))
         for pct in _PCT.findall(t["할 일"]):
@@ -281,18 +289,21 @@ def cross_check(adviser, owner):
             bad.append(f"{n}행: 대표용 할 일 문장에 금액 {amt} — 금액은 금액 칸에만 둠")
     for x in adviser["4. 드러날 가능성"]["행"]:
         for i in x["항목"]:
-            if i.get("등급") and not (i.get("근거") and i.get("맞춰 보는 자료")):
+            if i.get("등급") and not (re.search(r"제\d+조", i.get("근거") or "") and i.get("맞춰 보는 자료")):
                 bad.append(f"{x['번호']}행: 근거 조문이나 맞춰 보는 자료 없이 등급이 붙음")
     originals = {q["질문"]: q["답에 따라 바뀌는 것"] for q in adviser["6. 질문 목록"]}
     for q in owner["답해 주실 질문"]:
         src = " ".join(v for k, v in ((x["질문"], x["답에 따라 바뀌는 것"]) for x in adviser["6. 질문 목록"]) if k == q["질문"])
         if q["질문"] not in originals:
             bad.append(f"대표용 질문이 세무사용 질문 목록에 없음: {q['질문'][:20]}")
+        if not set(q.get("세무사용 행") or [0]) <= set(todo):
+            bad.append(f"질문 '{q['질문'][:20]}…': 판단하지 않은 행의 질문이 대표용에 있음")
         for pct in _PCT.findall(q["답에 따라 달라지는 것"]):
             if not re.search(rf"(?<![\d.]){re.escape(pct)}\s*%", src):
                 bad.append(f"질문 '{q['질문'][:20]}…': 대표용의 {pct}%가 세무사용 문구에 없음")
     shown = [owner["한 줄 결론"]] + [t["할 일"] for t in owner["지금 할 일"]] + [q["답에 따라 달라지는 것"] for q in owner["답해 주실 질문"]] \
-        + [t["까닭"] for t in owner["판단하지 않은 것"]]
+        + [t["까닭"] for t in owner["판단하지 않은 것"]] + [q["질문"] for q in owner["답해 주실 질문"]] \
+        + [a["항목"] for t in owner["지금 할 일"] for a in t["금액"]] + [owner.get("안내", "")]
     for text in shown:
         if _CITE.search(text):
             bad.append(f"대표용에 조문 번호: {text[:30]}")
@@ -338,7 +349,7 @@ def owner_sections(o):
                 money = (f"지급액 합계 {sum(paid):,}원({len(paid)}건) — " if paid else "") + "행별 금액은 세무사용 3절"
             rows.append(_cells(who, action, money, grade))
         out.append({"h": "지금 할 일", "table": {"title": "", "note": o["안내"], "recommended": "",
-                    "columns": ["대상(세무사용 행)", "할 일", "금액", "드러날 가능성"], "rows": rows, "weights": [17, 40, 30, 13]}})
+                    "columns": ["대상(세무사용 행)", "할 일", "금액", "드러날 가능성"], "rows": rows, "weights": [17, 38, 29, 16]}})
     if o["답해 주실 질문"]:
         out.append({"h": "답해 주실 질문", "table": {"title": "", "note": "", "recommended": "", "columns": ["질문", "답에 따라 달라지는 것", "대상"], "weights": [40, 46, 14],
                     "rows": [_cells(q["질문"], q["답에 따라 달라지는 것"], ", ".join(q["대상"])) for q in o["답해 주실 질문"]]}})
@@ -442,12 +453,12 @@ def _write(doc, dst):
     raise ValueError("사용할 수 있는 출력 파일명이 없습니다")
 
 
-def build(structure, payment_review, audience="", output_dir=".", filename=None, check_only=False):
+def build(structure, payment_review, audience="", output_dir=".", filename=None, check_only=False, lang=""):
     """지급 검토 메모 두 벌을 만든다. {ok, errors, warnings, 대조, 세무사용, 대표용, 대표용 글, paths, path, next}.
     structure에서는 머리(head)만 쓴다 — 판정·금액·등급·질문은 모두 서버가 sponsorship.guide를 돌려 채운다."""
     import json
     from . import tax_memo as M
-    structure = M._as_structure(structure)
+    structure = M._as_structure(structure)          # 객체가 아니면 ValueError — 서버가 오류 응답으로 바꾼다
     if payment_review is None:
         return {"error": "audience는 payment_review와 함께 씁니다 — payment_review={payment_date, rows, payer_vat_exempt_business?}(sponsorship_payment_guide와 같은 입력). "
                          "일반 세무 메모는 audience 없이 지금처럼 만듭니다."}
@@ -468,7 +479,7 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
     extra = sorted(k for k in structure if k not in ("head", "lang", "title", "notice") and structure[k])
     if extra:
         warnings.append(f"payment_review를 주면 structure는 head만 씁니다 — {extra}는 쓰지 않았습니다(판정·금액·등급은 서버가 도구 결과로 채움)")
-    if _s_lang(structure) == "en":
+    if "en" in (_s_lang(structure), str(lang or "").strip().lower()):
         warnings.append("이 틀은 국문으로만 만듭니다")
     out = {"path": "", "ok": False, "lang": "ko", "errors": errors, "warnings": warnings}
     if errors:

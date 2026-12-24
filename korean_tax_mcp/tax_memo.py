@@ -1075,7 +1075,7 @@ def build(structure, output_dir=".", filename=None, lang="", check_only=False, t
     audience나 payment_review를 주면 지급 검토 메모 두 벌(세무사용·대표용)을 만든다(payment_memo) — 주지 않으면 아래 길 그대로다."""
     if audience or payment_review is not None:
         from . import payment_memo
-        return payment_memo.build(structure, payment_review, audience, output_dir, filename, check_only)
+        return payment_memo.build(structure, payment_review, audience, output_dir, filename, check_only, lang)
     structure = _as_structure(structure)
     if _s(english) and isinstance(structure, dict): structure = {**structure, "english": english}   # 도구 인자가 structure.english보다 앞선다
     lang, s, errors, warnings = check(structure, lang, target_pages)
