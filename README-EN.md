@@ -340,7 +340,7 @@ When answering Korean tax questions, use korean-tax-mcp and korean-tax-calc-mcp 
 - Rulings and court decisions reflect the law at the time they were issued. Check the article in force for your tax year with `law_article` (`as_of`).
 - NTS public lookups are cached for one day and spaced 0.5 seconds apart. Execution standards are given as item, page and link only.
 - When the public services (law.go.kr, taxlaw.nts.go.kr) are slow or under maintenance, the affected tools return an error.
-- The appeal and tax audit procedure guides are checked against versions and addenda up to a point set in the tool. If no last day or decision comes back, read the status and reason fields of the result and check the article for that date (`as_of` of `law_article`) and its addenda yourself.
+- The appeal and tax audit procedure guides are checked against versions and addenda up to a point set in the tool. For later dates up to today, they answer with the same rules only when the law.go.kr history shows no new version, and add `edition_history_recheck` to the result (needs `LAW_OC`). If no last day or decision comes back, read the status and reason fields of the result and check the article for that date (`as_of` of `law_article`) and its addenda yourself.
 - The timing rules table (`timing_rules`) follows the versions checked when the table was compiled, listed in the result under `확인 시행본` (`verified_versions`). For cases that may involve a recent amendment, check the article with `law_article`.
 
 </details>
