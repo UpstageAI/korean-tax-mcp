@@ -483,6 +483,35 @@ class Doc:
                 '</w:styles>')
 
 
+class Sheet(Doc):
+    """정해진 구획(제목·문단·표·글머리표)만 그리는 문서 — 지급 검토 메모 두 벌(payment_memo). 각주 없이 근거를 칸에 적는다."""
+
+    def build(self):
+        s = self.s
+        self.add(self.p(self.run(s["title"], "sans", 28, bold=True, color=ACCENT, spacing=40), after=100, line=0))
+        self.head_table()
+        self.block = "analysis"
+        for sec in s["sections"]:
+            self.h1(sec["h"])
+            for text in sec.get("paras") or []: self.add(self.p(self.inline(text, notes=False)))
+            if sec.get("table"): self.sheet_table(sec["table"])
+            for text in sec.get("bullets") or []:
+                self.add(self.p(self.inline(text, notes=False, size=self.z["body"] - 1), after=30, line=CELL_LINE, num=1))
+        return self
+
+    def sheet_table(self, tb):
+        """열 너비를 비율(weights)로 받는 표 — 머리 행 반복, 행은 쪽에서 갈라지지 않음."""
+        n = len(tb["columns"]); weights = tb.get("weights") or [1] * n
+        ws = [W * w // sum(weights) for w in weights]; ws[-1] += W - sum(ws)
+        rows = [[self.hd(c, ws[i]) for i, c in enumerate(tb["columns"])]]
+        for r in tb["rows"]:
+            cells = (r["cells"] + [""] * n)[:n]
+            rows.append([self.tc(c or "—", ws[i], notes=False) for i, c in enumerate(cells)])
+        self.table(ws, rows)
+        if tb.get("note"):
+            self.add(self.p(self.inline(tb["note"], notes=False, italic=True, color=MUTED, size=self.z["body"] - 2), before=60))
+
+
 CONTENT_TYPES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
                  + "".join(f'<Override PartName="/word/{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{t}+xml"/>'
@@ -505,9 +534,9 @@ FONT_TABLE = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:font
               '<w:font w:name="Arial"><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font></w:fonts>')
 
 
-def build(s, dst):
+def build(s, dst, doc=Doc):
     """정리된 구조 s를 dst(.docx)에 쓴다. 각주 수를 돌려준다. 같은 입력이면 같은 바이트가 나오도록 날짜를 고정한다."""
-    d = Doc(s).build()
+    d = doc(s).build()
     core = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
             f'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{_t(M.plain(s["head"]["re"]))}</dc:title><dc:creator>korean-tax-mcp</dc:creator></cp:coreProperties>')
     parts = [("[Content_Types].xml", CONTENT_TYPES), ("_rels/.rels", RELS), ("word/document.xml", d.document()),
