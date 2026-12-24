@@ -53,7 +53,7 @@ def _basis(row, item):
 def test_overview_without_arguments():
     r = sponsorship.guide()
     assert set(r["입력"]["rows"]) == set(sponsorship.ROW_KEYS)
-    assert set(r["판정하지 않는 것"]) == {"제품", "게시 의무 없음", "판매연동수수료", "해외 무상 발송"}
+    assert set(r["판정하지 않는 것"]) == {"제품", "게시 의무 없음", "판매연동수수료", "해외 무상 발송", "약정 없이 준 현금"}
 
 
 def test_one_off_individual_is_the_other_income_tool_result():
@@ -63,7 +63,7 @@ def test_one_off_individual_is_the_other_income_tool_result():
     assert row["원천징수세액(소득세)"] == base["원천징수세액(소득세)"] and row["원천징수세액(소득세)"]["금액"] == "40,000원"
     assert row["넘길 값"] == base["계산 다음 단계"]
     assert row["넘길 값"]["도구"] == "계산 MCP other_income_aggregate" and row["넘길 값"]["인자"]["items"] == [{"kind": "일시적인적용역", "amount": 500_000}]
-    assert _basis(row, "증빙")["근거"] == "소득세법 제164조제1항제6호"
+    assert row["판정"][-1]["근거"] == "소득세법 제164조제1항제6호" and len(row["판정"]) == len(base["판정"]) + 1
     assert r["질문 목록"] == []
 
 
@@ -97,6 +97,27 @@ def test_unknown_facts_become_questions_with_what_changes():
     assert [q["질문"] for q in r["질문 목록"]] == [sponsorship.Q_OBLIGATION[0], sponsorship.Q_RECURRING[0], sponsorship.Q_FACILITY[0]]
     for q in r["질문 목록"]:
         assert q["답에 따라 바뀌는 것"] and q["행"] == ["1행"] and "{" not in q["답에 따라 바뀌는 것"]
+    one_off = row["가능한 결과"][1]["판정"]
+    assert one_off[-1]["근거"] == "소득세법 제164조제1항제6호"                                    # 모를 때의 '일시적' 쪽도 확정 때와 같은 줄
+
+
+def test_question_does_not_contradict_a_given_facility_answer():
+    r, row = _one(받는_사람="국내개인", 금액=500_000, 게시_의무=True, 물적시설_고용=True)
+    assert row["가능한 결과"][0]["결론"].startswith("원천징수 대상 아님") and row["가능한 결과"][0]["넘길 값"] is None
+    (q,) = row["확인할 사실"]
+    assert q["질문"] == sponsorship.Q_RECURRING[0] and "원천징수 대상이 아니고" in q["답에 따라 바뀌는 것"] and "3%" not in q["답에 따라 바뀌는 것"]
+
+
+def test_cash_without_a_posting_promise_is_out_of_scope_not_a_goods_question():
+    r, row = _one(받는_사람="국내과세사업자", 게시_의무=False, 금액=100_000)
+    assert row["상태"] == "판정하지 않음" and row["결론"] == "판정하지 않음 — 대조하지 않음" and "해석 미확보" not in row
+    text = json.dumps(row, ensure_ascii=False)
+    assert "견본품" not in text and "물품" not in text and "%" not in text and not row.get("판정") and row["넘길 값"] is None
+    r, row = _one(받는_사람="국내과세사업자", 형태="제품", 게시_의무=False)                      # 사업자라고 준 행에 사업자인지 되묻지 않는다
+    assert sponsorship.Q_IS_BUSINESS[0] not in [q["질문"] for q in row["확인할 사실"]] and row["확인할 사실"]
+    r, row = _one(받는_사람="국내개인", 형태="제품", 게시_의무=False)
+    assert sponsorship.Q_IS_BUSINESS[0] in [q["질문"] for q in row["확인할 사실"]]
+    assert "2026.12.24. 시행본" in row["해석 미확보"]["문언 확인"]
 
 
 def test_domestic_vat_business_gets_tax_invoice_not_withholding():
@@ -141,7 +162,7 @@ def test_overseas_individual_stays_unconfirmed_and_license_goes_to_royalty():
     ({"받는_사람": "국내개인", "형태": "제품", "게시_의무": True, "금액": 80_000}, "제품"),
     ({"받는_사람": "국내개인", "형태": "제품", "금액": 80_000}, "제품"),
     ({"받는_사람": "국내개인", "형태": "제품", "게시_의무": False}, "게시 의무 없음"),
-    ({"받는_사람": "국내과세사업자", "게시_의무": False, "금액": 100_000}, "게시 의무 없음"),
+    ({"받는_사람": "국내과세사업자", "형태": "제품", "게시_의무": False, "금액": 100_000}, "게시 의무 없음"),
     ({"받는_사람": "국내개인", "형태": "판매연동수수료", "계속_반복": True, "금액": 100_000}, "판매연동수수료"),
     ({"받는_사람": "해외개인", "형태": "제품", "국가": "미국"}, "해외 무상 발송"),
     ({"받는_사람": "해외법인", "형태": "제품", "국가": "미국", "게시_의무": True}, "제품"),
