@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [English](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md)
 
-세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 57개 — 56개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
+세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 58개 — 57개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
 
 ![데모: 사실관계 입력 → 쟁점별 법리(특수관계인·사택 제공 예외·부당행위계산) → 유사 심판례 → 한글(HWPX) 검토서 초안](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -196,7 +196,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><b>도구 전체 (57개)</b></summary>
+<summary><b>도구 전체 (58개)</b></summary>
 
 | 묶음 | 도구 | 하는 일 |
 |---|---|---|
@@ -225,6 +225,7 @@ flowchart LR
 | | `business_income_guide` | 사업소득 요건 안내 — 과세기간별 사업소득 범위·비과세(1주택 9억→12억원 등), 주택임대 분리과세·간주임대료, 복식부기·간편장부, 성실신고확인, 기준·단순경비율 (2016–2026) |
 | | `pension_income_guide` | 연금소득 요건 안내 — 수령일별 공적·사적연금 구분, 연금수령 요건(55세·5년·한도), 연금외수령 과세, 부득이한 인출, 분리과세 기준(1,200만→1,500만원), 원천징수세율, 비과세 연금 (2016–2026) |
 | | `other_income_guide` | 기타소득 요건 안내 — 소득 구분·필요경비 의제율(80→70→60%, 수입시기 기준)·과세최저한·분리과세·원천징수세율·비과세 (2016–2026) |
+| | `sponsorship_payment_guide` | 협찬비(현금) 지급 행 판정 — 받는 쪽(국내 개인·과세사업자·해외 개인·법인)별 원천징수 근거·증빙·부가가치세·계산 MCP에 넘길 값·확인할 질문 (2026–) |
 | | `retirement_income_guide` | 퇴직소득 요건 안내 — 퇴직일별 범위, 현실적 퇴직·특례, 중간정산, 임원 한도(2012–2019 근무 3배·2020년부터 2배, 초과분 근로소득), 근속연수공제(2023 개정표)·환산급여공제, 과세이연 (2016–2026) |
 | | `one_house_exemption_guide` | 1세대 1주택 비과세 요건 안내 — 양도일별 보유·거주기간, 조정대상지역 거주요건, 일시적 2주택 처분기한, 고가주택 기준(9억·12억원), 상속·동거봉양·혼인·농어촌주택 특례 판정(소득세법 제89조, 시행령 제152조의3·제154조–제156조, 2016–2026) |
 | | `family_business_succession_guide` | 가업상속공제 요건 안내 — 상속개시일별 매출액 기준·공제 한도·피상속인·상속인 요건·사후관리와 추징·납부유예(2016–2026) |
