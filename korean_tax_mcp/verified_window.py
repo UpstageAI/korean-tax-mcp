@@ -10,6 +10,10 @@ from datetime import date, datetime
 from . import law
 
 _DAY = re.compile(r"[0-9]{8}")
+# 확인 기준일 뒤에 공포됐지만 부칙 시행일을 원문으로 대조한 개정 — {법령: {공포번호: 가장 이른 시행일}}.
+# 가장 이른 시행일 전의 기준일에는 시행 중인 조문이 바뀌지 않으므로 막지 않는다.
+# 국세기본법 법률 제22143호(2026-12-22 공포) 부칙 제1조: "이 법은 2027년 1월 1일부터 시행한다."(단서의 개정규정은 그 뒤 시행)
+REVIEWED_SCHEDULED = {"국세기본법": {"22143": "20270101"}}
 
 
 def recheck(laws: tuple[str, ...], verified: date, as_of: date) -> dict | None:
@@ -22,9 +26,10 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date) -> dict | None:
     if not verified < as_of <= today:
         return None
     lower, upper = verified.strftime("%Y%m%d"), as_of.strftime("%Y%m%d")
-    editions = []
+    editions, scheduled = [], []
     try:
         for name in laws:
+            reviewed = REVIEWED_SCHEDULED.get(name, {})
             rows = law._versions(name)
             if not rows:
                 return None
@@ -33,22 +38,36 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date) -> dict | None:
                 promulgated = str(row.get("공포일자") or "")
                 if not (_DAY.fullmatch(effective) and _DAY.fullmatch(promulgated)):
                     return None
+                first_effective = reviewed.get(str(row.get("공포번호") or "").lstrip("0"))
+                if first_effective and first_effective <= effective and upper < first_effective:
+                    note = {"법령": name, "공포번호": str(row["공포번호"]).lstrip("0"), "공포일": _iso(promulgated),
+                            "시행일": _iso(first_effective)}
+                    if note not in scheduled:
+                        scheduled.append(note)
+                    continue
                 # 확인 기준일 뒤에 공포된 개정은 시행 전이어도 부칙·경과조치를 대조하지 않았으므로 넓히지 않는다.
                 if promulgated > lower or lower < effective <= upper:
                     return None
             current = law.version_row(name, upper)
             if not current:
                 return None
-            effective = str(current["시행일자"])
-            editions.append({"법령": name, "시행일": f"{effective[:4]}-{effective[4:6]}-{effective[6:]}"})
+            editions.append({"법령": name, "시행일": _iso(str(current["시행일자"]))})
     except Exception:
         return None
-    return {
+    record = {
         "확인 시작일": verified.isoformat(), "확인 끝일": as_of.isoformat(),
         "확인한 날": today.isoformat(),
-        "내용": f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 새 시행본이 없음을 법제처 연혁으로 확인",
+        "내용": f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 새로 시행된 시행본이 없음을 법제처 연혁으로 확인",
         "기준일 시행본": editions,
     }
+    if scheduled:
+        record["시행 예정 개정"] = scheduled
+        record["안내"] = "시행 예정 개정의 시행일부터는 그 시행본과 부칙을 다시 확인하세요."
+    return record
+
+
+def _iso(day: str) -> str:
+    return f"{day[:4]}-{day[4:6]}-{day[6:]}"
 
 
 def span(rechecked: dict | None) -> tuple[date, date] | None:

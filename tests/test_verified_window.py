@@ -174,3 +174,26 @@ def test_english_result_translates_recheck_keys(history):
     record = result["edition_history_recheck"]
     assert {"checked_on", "recheck_from", "recheck_through", "content", "version_at_base_date"} <= set(record)
     assert record["version_at_base_date"][0] == {"law": "국세기본법", "effective": "2026-10-02"}
+
+
+def test_reviewed_scheduled_amendment_does_not_block_before_it_takes_effect(history):
+    # 확인 기준일 뒤 공포, 부칙 시행일(2027-01-01)을 원문으로 대조해 둔 개정
+    history["국세기본법"] += [
+        {"시행일자": "20270101", "공포일자": "20261222", "공포번호": "22143"},
+        {"시행일자": "20270401", "공포일자": "20261222", "공포번호": "22143"},
+    ]
+    record = verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 24))
+    assert record["시행 예정 개정"] == [
+        {"법령": "국세기본법", "공포번호": "22143", "공포일": "2026-12-22", "시행일": "2027-01-01"},
+    ]
+    assert record["기준일 시행본"] == [{"법령": "국세기본법", "시행일": "2026-10-02"}]
+    # 대조하지 않은 다른 개정이 같이 있으면 막는다
+    history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261223", "공포번호": "22999"})
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 24)) is None
+
+
+def test_reviewed_amendment_blocks_once_in_force(history, monkeypatch):
+    history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261222", "공포번호": "22143"})
+    monkeypatch.setattr(law, "today", lambda: "20270102")
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1)) is None
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 31))
