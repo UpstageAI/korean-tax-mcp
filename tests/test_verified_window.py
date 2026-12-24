@@ -204,8 +204,95 @@ def test_reviewed_scheduled_amendment_does_not_block_before_it_takes_effect(hist
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 24)) is None
 
 
-def test_reviewed_amendment_blocks_once_in_force(history, monkeypatch):
-    history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261222", "공포번호": "22143"})
+AMENDMENT_22143 = [
+    {"시행일자": day, "공포일자": "20261222", "공포번호": "22143"}
+    for day in ("20270101", "20270401", "20270623", "20280101")
+]
+
+
+def test_reviewed_amendment_needs_a_tool_scope_once_in_force(history, monkeypatch):
+    history["국세기본법"] += AMENDMENT_22143
     monkeypatch.setattr(law, "today", lambda: "20270102")
+    # 어느 도구인지 밝히지 않으면 시행일부터 막는다
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1)) is None
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 31))
+    record = verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복")
+    assert record["기준일 시행본"] == [{"법령": "국세기본법", "시행일": "2027-01-01"}]
+    applied, = record["반영한 개정"]
+    assert (applied["공포번호"], applied["시행일"], applied["원문 대조일"]) == ("22143", "2027-01-01", "2026-12-24")
+    assert "제47조의4" in applied["개정 조문"] and "제61조" not in applied["개정 조문"]
+    assert record["시행 예정 개정"] == [
+        {"법령": "국세기본법", "공포번호": "22143", "공포일": "2026-12-22", "시행일": "2027-04-01"},
+    ]
+    assert "원문 대조를 마친 개정" in record["내용"]
+
+
+@pytest.mark.parametrize(("scope", "as_of", "answers"), [
+    ("불복", "2026-12-31", True), ("불복", "2027-01-01", True), ("불복", "2027-03-31", True),
+    ("불복", "2027-04-01", True), ("불복", "2027-06-23", True), ("불복", "2027-12-31", True),
+    ("불복", "2028-01-01", False),      # 2028-01-01 시행분은 대조하지 않았다
+    ("세무조사", "2026-12-31", True), ("세무조사", "2027-01-01", True), ("세무조사", "2027-03-31", True),
+    ("세무조사", "2027-04-01", False),  # 근거로 싣는 제11조 원문이 바뀐다
+    ("세무조사", "2027-06-23", False),
+])
+def test_reviewed_amendment_boundaries_by_tool(history, monkeypatch, scope, as_of, answers):
+    history["국세기본법"] += AMENDMENT_22143
+    monkeypatch.setattr(law, "today", lambda: "20280102")
+    record = verified_window.recheck(("국세기본법",), VERIFIED, date.fromisoformat(as_of), scope)
+    assert bool(record) is answers
+
+
+def test_reviewed_amendment_with_another_promulgation_date_or_unreviewed_law_blocks(history, monkeypatch):
+    monkeypatch.setattr(law, "today", lambda: "20270102")
+    history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261223", "공포번호": "22143"})
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복") is None
+    del history["국세기본법"][-1]
+    history["국세기본법"] += AMENDMENT_22143
+    # 같은 번호의 시행령 개정은 대조 기록이 없다
+    history["국세기본법 시행령"].append({"시행일자": "20270101", "공포일자": "20261230", "공포번호": "22143"})
+    assert verified_window.recheck(("국세기본법", "국세기본법 시행령"), VERIFIED, date(2027, 1, 1), "세무조사") is None
+    # 대조하지 않은 다른 개정이 새해에 같이 시행되면 막는다
+    del history["국세기본법 시행령"][-1]
+    history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261229", "공포번호": "22200"})
+    assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복") is None
+
+
+def test_tools_answer_on_new_year_day_with_reviewed_amendment(history, monkeypatch):
+    history["국세기본법"] += AMENDMENT_22143
+    args = {"disposition": "고지", "received_on": "2026-12-28", "extra_holidays": []}
+    monkeypatch.setattr(law, "today", lambda: "20261231")
+    before = _tool("tax_appeal_path", {**args, "as_of": "2026-12-31"})
+    monkeypatch.setattr(law, "today", lambda: "20270101")
+    after = _tool("tax_appeal_path", {**args, "as_of": "2027-01-01"})
+    assert "상태" not in before and "상태" not in after
+    assert [row["마지막 날"] for row in after["경로"]] == [row["마지막 날"] for row in before["경로"]]
+    assert "반영한 개정" not in before["연혁 재확인"]
+    assert after["연혁 재확인"]["반영한 개정"][0]["시행일"] == "2027-01-01"
+
+    audit = _tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2027-01-01",
+    })
+    row, = audit["판정"]
+    assert row["판정"] == "요건 충족" and row["기준일 시행 원문 확인"]
+    law_basis = [item for item in row["근거"] if item["법령"] == "국세기본법"]
+    assert law_basis and all(item["시행일"] == "2027-01-01" and "lsiSeq=292967" in item["링크"] for item in law_basis)
+    assert audit["연혁 재확인"]["반영한 개정"][0]["공포번호"] == "22143"
+
+    monkeypatch.setattr(law, "today", lambda: "20270401")
+    blocked = _tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2027-04-01",
+    })
+    assert blocked["판정"][0]["판정"] == "판단 불가" and "연혁 재확인" not in blocked
+    still = _tool("tax_appeal_path", {**args, "as_of": "2027-04-01"})
+    assert still.get("상태") != "판단 불가" and len(still["연혁 재확인"]["반영한 개정"]) == 2
+
+
+def test_english_result_translates_reviewed_amendment_keys(history, monkeypatch):
+    history["국세기본법"] += AMENDMENT_22143
+    monkeypatch.setattr(law, "today", lambda: "20270101")
+    result = _tool("tax_audit_procedure_check", {
+        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2027-01-01", "lang": "en",
+    })
+    applied, = result["edition_history_recheck"]["reviewed_amendments"]
+    assert {"promulgation_no", "effective", "amended_articles", "assessment", "text_checked_on"} <= set(applied)
+    assert not [key for key in applied if not key.isascii()]

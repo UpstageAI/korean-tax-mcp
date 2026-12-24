@@ -331,7 +331,8 @@ def tax_appeal_path(
     # 확인 기준일이 여럿이면 가장 늦은 날에서 재확인한다. 더 이른 확인 기준일을 쓰는 경로는 구간이 이어지지 않아 넓어지지 않는다.
     verified = (date.fromisoformat(tax_appeal._LOCAL_RULES["확인 기준일"]) if local
                 else max(tax_appeal.CURRENT_LAW_VERIFIED_THROUGH, tax_appeal.TRIBUNAL_VERIFIED_THROUGH))
-    rechecked = day and _verified_window.recheck(("지방세기본법" if local else "국세기본법",), verified, day)
+    rechecked = day and _verified_window.recheck(
+        ("지방세기본법" if local else "국세기본법",), verified, day, None if local else "불복")
     span = _verified_window.span(rechecked)
     if local:
         result = tax_appeal.local_objection(
@@ -1525,7 +1526,8 @@ def tax_audit_procedure_check(
     확인 기준일 뒤 오늘까지의 기준일은 법제처 연혁에 새 시행본이 없을 때만 판정하고 '연혁 재확인'을 붙인다(LAW_OC 필요).
     읽기 전용. 확인 기준일 이내는 외부 호출 없음.
     """
-    rechecked = _verified_window.recheck(("국세기본법", "국세기본법 시행령"), _tax_audit_proc._LAST_VERIFIED, as_of)
+    rechecked = _verified_window.recheck(
+        ("국세기본법", "국세기본법 시행령"), _tax_audit_proc._LAST_VERIFIED, as_of, "세무조사")
     result = _tax_audit_proc.check(issues, facts, as_of, _verified_window.span(rechecked))
     if rechecked:
         result["연혁 재확인"] = rechecked
