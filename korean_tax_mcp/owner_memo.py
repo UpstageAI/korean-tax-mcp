@@ -53,7 +53,7 @@ def _small(text, i):
             continue
         if last is None:
             return value, m.end()
-        if not scale and value < last and (j == end or re.match(_WON, text[m.end():])):          # '3천500'·'3천 500원'은 한 수, '3천 10%'는 두 수
+        if not scale and value < last and (j == end or re.match(_WON, text[m.end():]) or _scale(text, m.end(), _BIG)):          # '3천500'·'3천 500원'·'3천 500만'은 한 수, '3천 10%'는 두 수
             total, end = total + value, m.end()
         break
     return (total, end) if last is not None else None
