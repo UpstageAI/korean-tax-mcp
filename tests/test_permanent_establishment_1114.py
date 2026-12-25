@@ -11,7 +11,7 @@ def J(r):
 
 def test_overview_and_errors():
     r = G.guide()
-    assert len(r["연도별로 달라지는 것"]) == 5 and "세분화 방지" in r["요소"]
+    assert len(r["연도별로 달라지는 것"]) == 6 and "세분화 방지" in r["요소"]
     assert "error" in G.guide(2015) and "error" in G.guide(2027) and "error" in G.guide(2024, taxpayer="법인")
     assert "error" in G.guide(2024, place_types=["공장"]) and "error" in G.guide(2024, service_months_in_12=13)
 
