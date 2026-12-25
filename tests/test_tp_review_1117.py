@@ -1195,3 +1195,43 @@ def test_blockers_branches_1225():
     assert m["광고·마케팅 수행"]["상태"].startswith("자료는 있음") and "엇갈림" in m["광고·마케팅 수행"]["까닭"]
     m = b({**t, "advert": 0.01}, {"name": "아", "description": "가상상사 주식회사는 산업용 기계를 판매한다.", "advert": 0.08})
     assert "공시 숫자 차이" in m and "광고·마케팅 수행 다름" not in m                                 # 같은 숫자 차이를 두 줄로 적지 않음
+
+
+def test_related_party_amount_facts_1226():
+    """도구가 특수관계 금액을 못 읽은 후보 — 주석 원문을 요청에 싣고, 모델이 읽은 금액은 인용문·숫자·단위 표기를 원문과 대조해 통과한 것만 곱하고 더한다. 0으로 간주하지 않는다."""
+    t = {"role": "판매", "limited_risk": True, "products": "산업용 기계", "channel": "국내 제조업체에 도매로 판매"}
+    note = "특수관계자와의 거래\n(단위: 천원)\n구분 | 회사명 | 매출 | 매입\n지배기업 | 가상홀딩스 | 1,200,000 | 300,000\n기타 | 가상물류 | 50,000 | 20,000\n합계 | 1,250,000 | 320,000"
+    c = {"name": "가", "description": "가상상사 주식회사는 산업용 기계를 판매한다.", "related_note": {"text": note, "truncated": False, "need": ["매출", "매입"]}}
+    c2 = {"name": "나", "description": "가상물산 주식회사는 산업용 기계를 판매한다."}
+    r = T.review(t, [c, c2], judgments={"판정": []})
+    ask = r["특수관계 사실 요청"]
+    assert list(ask["후보별"]) == ["가"] and ask["후보별"]["가"]["주석 원문"] == note and ask["후보별"]["가"]["뽑을 항목"] == ["특수관계 매출 금액", "특수관계 매입 금액"]
+    f = lambda item, v, q, u="천원", uq="(단위: 천원)", who="가": {"후보": who, "항목": item, "값": v, "단위": u, "인용문": q, "단위 인용문": uq}
+    tot = "합계 | 1,250,000 | 320,000"
+    r = T.review(t, [c, c2], facts={"사실": [f("특수관계 매출 금액", "1,250,000", tot), f("특수관계 매입 금액", "320,000", tot)]})
+    x = next(z for z in r["후보별 권고"] if z["후보"] == "가")["선별에 넘길 특수관계 값"]
+    assert x["related_party_revenue"] == 1_250_000_000 and x["related_party_purchase"] == 320_000_000 and "특수관계 사실 요청" not in r
+    assert "선별에 넘길 특수관계 값" not in next(z for z in r["후보별 권고"] if z["후보"] == "나")
+    rows = [f("특수관계 매출 금액", "1,200,000", "지배기업 | 가상홀딩스 | 1,200,000 | 300,000"), f("특수관계 매출 금액", "50,000", "기타 | 가상물류 | 50,000 | 20,000")]
+    r = T.review(t, [c, c2], facts={"사실": rows + rows})                                          # 거래 상대별 줄은 더하고, 같은 줄을 두 번 넣어도 한 번만
+    x = next(z for z in r["후보별 권고"] if z["후보"] == "가")["선별에 넘길 특수관계 값"]
+    assert x["related_party_revenue"] == 1_250_000_000 and "related_party_purchase" not in x and r["특수관계 사실 요청"]["후보별"]["가"]["뽑을 항목"] == ["특수관계 매입 금액"]
+    bad = [f("특수관계 매출 금액", "1,250,000", "합계 | 9,999,999 | 320,000"),            # 인용문이 원문에 없음
+           f("특수관계 매출 금액", "1,250,001", tot),                                     # 숫자가 인용문에 없음
+           f("특수관계 매출 금액", "250,000", tot),                                       # 숫자의 일부만
+           f("특수관계 매출 금액", "1,250,000", tot, "백만원", "(단위: 천원)"),              # 단위가 표기와 다름
+           f("특수관계 매출 금액", "1,250,000", tot, "천원", "(단위: 백만원)"),              # 단위 표기가 원문에 없음
+           f("특수관계 매출 금액", "1,250,000", tot, "원", "(단위: 천원)"),
+           f("특수관계 매출 금액", "1,250,000", tot, who="나"),                            # 주석 원문을 받지 않은 후보
+           f("특수관계 매입 금액", "약 3억", tot)]
+    r = T.review(t, [c, c2], facts={"사실": bad})
+    assert len(r["모델이 읽은 사실"]["버린 특수관계 사실"]) == len(bad) and all("선별에 넘길 특수관계 값" not in z for z in r["후보별 권고"])
+    r = T.review(t, [c, c2], facts={"사실": [f("특수관계 매입 금액", "항목 없음", "구분 | 회사명 | 매출 | 매입", "", "")]})
+    x = next(z for z in r["후보별 권고"] if z["후보"] == "가")["선별에 넘길 특수관계 값"]
+    assert "related_party_purchase" not in x and "항목 없음" in x["data_gaps"]["related_party_purchase"]      # 0으로 보지 않음
+    r = T.review(t, [c, c2], facts={"사실": [f("특수관계 매입 금액", "항목 없음", "구분 | 회사명 | 매출 | 매입", "", ""), f("특수관계 매입 금액", "320,000", tot)]})
+    assert all("선별에 넘길 특수관계 값" not in z for z in r["후보별 권고"]) and len(r["모델이 읽은 사실"]["버린 특수관계 사실"]) == 2
+    p = {"company_name": "다", "business_desc": {"value": "가상정공 주식회사는 산업용 기계를 판매한다.", "status": "확보", "evidence": {}, "note": ""},
+         "related_note": {"value": {"text": note, "truncated": True, "chars": 20000, "need": ["매입"]}, "status": "확보", "evidence": {}, "note": ""}}
+    a = T.review(t, [p], judgments={"판정": []})["특수관계 사실 요청"]["후보별"]["다"]
+    assert a["뽑을 항목"] == ["특수관계 매입 금액"] and a["잘림"] is True and "20000" in a["안내"]
