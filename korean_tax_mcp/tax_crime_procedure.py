@@ -19,6 +19,8 @@
 """
 import datetime
 
+from .periods import iso_text_or_problem as _d
+
 _P = "조세범 처벌절차법"
 VERIFIED = ("조세범 처벌절차법 2012.7.1.·2016.3.29.·2019.1.1.·2023.1.17. 시행본과 부칙, 시행령 2014.6.30.·2016.12.5.·2019.2.12.·2023.2.28.·2026.2.27. 시행본, "
             "국세기본법 제55조①1호·국세징수법 제12조①(현행) — 국세법령정보시스템 연혁본으로 대조(2026-11-14). "
@@ -52,16 +54,6 @@ def _term(art, proviso, para):
     if para in by:
         return by[para], f"제{art}조제{para}항 " + (f"{by[para]}년" if by[para] else "벌금형만"), None
     return None, "항에 따라 다름: " + ", ".join(f"제{k}항 " + (f"{v}년" if v else "벌금형만") for k, v in by.items()), by
-
-
-def _d(s, name, 문제):
-    if s is None:
-        return None
-    try:
-        return datetime.date.fromisoformat(s)
-    except (TypeError, ValueError):
-        문제.append(f"{name} — YYYY-MM-DD")
-        return None
 
 
 def _rules(d):

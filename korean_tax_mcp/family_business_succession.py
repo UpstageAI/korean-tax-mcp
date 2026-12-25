@@ -20,6 +20,7 @@ from datetime import date
 
 from . import verified_window
 from .periods import add_years as _add_years
+from .periods import dotted_date as _d
 
 DATE_MIN, DATE_MAX = date(2016, 1, 1), date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
 # 2026-12-24 법제처 시행본 대조: 법률 제22150호(2026.12.22. 공포)는 2027.1.1.에 제18조의2 가운데 제10항만 바꾸고, 본문 개정은 2027.7.1. 이후
@@ -51,13 +52,6 @@ _RULINGS = [   # 국세법령정보시스템 문서 본문(요지·회신)을 �
     {"문서번호": "서면-2021-법규재산-6258(2023.9.5.)", "주제": "사후관리",
      "내용": "기획재정부 재산세제과-1039(2023.9.4.) 인용 — 사후관리 위반으로 추징세액을 신고할 때 연부연납 적용 가능(전문 확인)"},
 ]
-
-
-def _d(s):
-    if isinstance(s, date):
-        return s
-    y, m, d = (int(x) for x in str(s).strip().replace(".", "-").split("-")[:3])
-    return date(y, m, d)
 
 
 def article(d):

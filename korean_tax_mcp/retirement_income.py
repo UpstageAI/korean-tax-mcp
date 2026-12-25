@@ -20,6 +20,7 @@
 import datetime as _dt
 
 from . import verified_window
+from .periods import iso_date_or_problem as _date
 
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
@@ -89,16 +90,6 @@ _RULINGS = [
     {"문서번호": "원천세과-425(2012.8.16.)", "주제": "과세이연 60일",
      "내용": "60일이 되는 날이 공휴일이어서 그 다음 날 입금하면 과세이연 안 됨(요지) — 2012년 구 시행령 제42조의2제5항('퇴직한 날부터 60일') 당시 해석, 현행 법 제146조제2항제2호는 '지급받은 날부터 60일'"},
 ]
-
-
-def _date(v, name, 문제):
-    if v is None:
-        return None
-    try:
-        return D.fromisoformat(str(v))
-    except ValueError:
-        문제.append(f"{name}={v!r} — YYYY-MM-DD")
-        return None
 
 
 def _add_months(d, n):

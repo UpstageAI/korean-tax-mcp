@@ -19,7 +19,8 @@
 import datetime as _dt
 
 from .periods import HOLIDAYS as _HOLIDAYS   # 2026년부터의 공휴일표(관공서의 공휴일에 관한 규정)
-from .periods import add_years as _add_years, last_day_counting_first_day, reached_counting_first_day
+from .periods import add_years as _add_years, last_day_counting_first_day, next_open_day, reached_counting_first_day
+from .periods import iso_date_or_problem as _date
 
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
@@ -77,22 +78,9 @@ _RULINGS = [
 ]
 
 
-def _date(v, name, 문제):
-    if v is None:
-        return None
-    try:
-        return D.fromisoformat(str(v))
-    except ValueError:
-        문제.append(f"{name}={v!r} — YYYY-MM-DD")
-        return None
-
-
 def _roll(until):
     """기간의 말일이 토요일·공휴일이면 그 다음 날로 만료(민법 제161조). 공휴일표가 없는 해는 주말과 양력 공휴일만 반영한다."""
-    d = until
-    while d.weekday() >= 5 or (d in _HOLIDAYS[d.year] if d.year in _HOLIDAYS else (d.month, d.day) in _FIXED):
-        d += _dt.timedelta(days=1)
-    return d
+    return next_open_day(until, lambda d: d.weekday() >= 5 or (d in _HOLIDAYS[d.year] if d.year in _HOLIDAYS else (d.month, d.day) in _FIXED))
 
 
 def _by_deadline(day, until):

@@ -24,3 +24,22 @@ def test_last_day_with_and_without_first_day(start, n, same_day, counted):
 def test_one_holiday_table_is_shared():
     assert tax_appeal._HOLIDAYS is periods.HOLIDAYS is one_house_exemption._HOLIDAYS
     assert all(isinstance(d, date) for days in periods.HOLIDAYS.values() for d in days)
+
+
+def test_next_open_day_moves_past_closed_days_only():
+    sat = date(2026, 12, 26)
+    weekend = lambda d: d.weekday() >= 5
+    assert periods.next_open_day(sat, weekend) == date(2026, 12, 28)
+    assert periods.next_open_day(date(2026, 12, 24), weekend) == date(2026, 12, 24)
+
+
+def test_date_readers_report_problems_in_their_own_wording():
+    problems = []
+    assert periods.iso_date_or_problem(None, "a", problems) is None and problems == []
+    assert periods.iso_date_or_problem("2026-02-30", "a", problems) is None
+    assert periods.iso_text_or_problem(20260101, "b", problems) is None
+    assert problems == ["a='2026-02-30' — YYYY-MM-DD", "b — YYYY-MM-DD"]
+    assert periods.iso_date_or_problem("2026-12-25", "a", problems) == date(2026, 12, 25)
+    assert periods.dotted_date("2024.3.1.") == periods.dotted_date(date(2024, 3, 1)) == date(2024, 3, 1)
+    with pytest.raises(ValueError):
+        periods.dotted_date("2024-13-01")
