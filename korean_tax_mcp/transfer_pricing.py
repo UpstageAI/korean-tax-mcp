@@ -71,6 +71,8 @@ def selection_criteria(transaction="재화", comparable=None):
         codes = _FUNCTION_CODES[fn]
         note.append(f"후보 탐색 업종 코드는 분석대상 기능({fn})에 맞춘다 — {codes['맞는 코드']}. {codes['다른 코드']}를 넣으면 기능이 다른 회사가 후보로 들어와 "
                     "선별의 기능 대분류(S0)에서 빠진다. 등록 업종 코드만으로 빼지는 않고(코드 오등록이 있음) 매출 구성으로 가른다(시행령 제14조제2항, 수원고법 2023누16871)")
+        note.append(f"계산 MCP kr_comparable_candidates에 tested_function={fn!r}을 넘기면 기능이 다른 입력 코드를 빼고 이유를 적는다. product_keywords에 분석대상 제품군 낱말(예: ['기계'])을 주면 "
+                    "같은 기능의 분류를 도구가 골라 이유와 함께 적는다 — 후보 탐색을 분석대상의 기능에 맞춤(시행령 제14조제2항, OECD 이전가격지침 3.4의 7단계)")
     if cmp_.get("economic_crisis"):
         row = next(x for x in c["tp_comparable_screen"] if x["키"] == "crisis_exception")
         row["값"] = True
@@ -88,9 +90,7 @@ def selection_criteria(transaction="재화", comparable=None):
     out = {**c, "확인 질문": qs, "입력": {"거래 유형": transaction, "역할": role or "판매·제조(지정 안 함)", **{k: v for k, v in cmp_.items() if k != "role"}},
            "넘길 값": {"kr_comparable_profile_compare": {"rules": prof},
                      "tp_comparable_screen": {"screens": scr, "quartile_method": qm, **({"tested_party": {"function": fn}} if fn else {})},
-                     **({"kr_comparable_candidates": {"tested_function": fn, "industry_codes 안내": _FUNCTION_CODES[fn],
-                                                     "product_keywords 안내": "분석대상 제품군 낱말(예: ['기계'])을 주면 같은 기능의 분류를 도구가 골라 이유와 함께 적음 — 후보 탐색을 분석대상의 기능에 맞춤"
-                                                                           "(국조법 시행령 제14조제2항, OECD 이전가격지침 3.4의 7단계)"}} if fn else {})},
+                     **({"kr_comparable_candidates": {"tested_function": fn}} if fn else {})},     # 실제 인자만 — 안내 글은 주의에
            "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 선별(tp_comparable_screen)에 related_max·related_purchase_max로 넘김 — 뺀 회사는 manual_decisions accept(사유)로 되살림",
                             "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence · tp_comparable_screen screens.related_max·related_purchase_max"},
                             "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "뜻", "성격", "출처", "대기업 보조선")} | {"넘기는 키": "없음 — tp_comparability_review가 후보마다 표시(company_size)"},

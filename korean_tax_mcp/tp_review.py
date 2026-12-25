@@ -318,7 +318,11 @@ def _missed(tested, candidates, pre):
     n = len(candidates)
     if _tested_major(tested) is None:
         out.append("제조·유통 가르기(1층)를 못 함 — 분석대상 기능이 없음(tested.role 또는 function)")
-    no = [c["name"] for c in candidates if pre[c["name"]].get("못 함") and pre[c["name"]]["대분류"] in ("자료 없음", "판단불가")]
+    und = [c["name"] for c in candidates if pre[c["name"]].get("못 함") and pre[c["name"]]["대분류"] == "판단불가"]
+    if und:                                              # 자료는 넘겼는데 가르지 못한 후보 — '자료를 넘기라'는 안내를 붙이지 않음
+        out.append(f"제조·유통 가르기(1층)를 못 한 후보 {len(und)}곳(전체 {n}곳) — 넘긴 매출 구성·원가 자료로는 가르지 못함(값이 비었거나 커버리지 밖). 후보별 '깔때기'의 대분류 근거를 보고 "
+                   "매출 가운데 제품·상품·용역 비중을 사람이 확인 — 선별(tp_comparable_screen)에서 미확인으로 남음: " + ", ".join(und[:10]) + (" 등" if len(und) > 10 else ""))
+    no = [c["name"] for c in candidates if pre[c["name"]].get("못 함") and pre[c["name"]]["대분류"] == "자료 없음"]
     if no:
         out.append(f"제조·유통 가르기(1층)를 못 한 후보 {len(no)}곳(전체 {n}곳) — 매출 구성 자료(mix 또는 goods_merch_ratio)가 없음. 권고가 '포함'이어도 기능 대분류는 확인되지 않은 것 — 선별(tp_comparable_screen)에서 미확인으로 남음. "
                    "계산 MCP kr_comparable_candidates의 후보_프로필(mix_*·goods_merch_ratio)을 후보의 mix·goods_merch_ratio로 넘기세요: " + ", ".join(no[:10]) + (" 등" if len(no) > 10 else ""))
@@ -370,8 +374,8 @@ def _facts_save(d):
         p.parent.mkdir(parents=True, exist_ok=True)
         if len(d) > FACTS_MAX:
             d = dict(list(d.items())[-FACTS_MAX:])
-        tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        tmp = p.with_suffix(f".{os.getpid()}.tmp")       # 동시에 도는 다른 실행과 임시 파일이 겹치지 않게
+        tmp.write_text(json.dumps({**_facts_load(), **d}, ensure_ascii=False), encoding="utf-8")   # 그 사이 다른 실행이 저장한 것도 살림
         os.replace(tmp, p)
     except OSError:
         pass                                             # 저장을 못 해도 판정은 그대로 — 다음에 다시 뽑을 뿐
@@ -383,7 +387,8 @@ _RUN = {"n": 0}      # 판정을 여러 번 받을 때(repeat)의 회차 — 회
 def _fact_key(tested, c, sigs, group):
     import hashlib
     blob = json.dumps([FACTS_VERSION, solar.config()[2], *([f"run{_RUN['n']}"] if _RUN["n"] else []), {k: tested.get(k) for k in ("role", "limited_risk", "products", "channel", "description")},
-                       c["name"], str(c.get("description", ""))[:1500], c.get("sales_lines", []), _channel_text(c), sorted(sigs), list(group)],
+                       c["name"], str(c.get("description", ""))[:1500], c.get("sales_lines", []), _channel_text(c), sorted(sigs), list(group),
+                       _instruction(), _schema()],        # 지시문·판정 형식이 바뀌면 예전 저장분을 쓰지 않음
                       ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 

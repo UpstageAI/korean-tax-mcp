@@ -685,3 +685,13 @@ def test_repeat_marks_split_recommendation_1225(monkeypatch):
     assert calls["n"] == n1 and "판정 반복" not in one and "회차별 권고" not in one["후보별 권고"][0]
     from korean_tax_mcp import server as S
     assert S.tp_comparability_review(t, cands, repeat=2)["판정 반복"]["횟수"] == 2
+def test_missed_check_wording_differs_when_data_was_given_1225(monkeypatch):
+    """자료를 넘겼는데 가르지 못한 후보에게 '자료를 넘기라'고 안내하지 않는다."""
+    monkeypatch.setattr(solar, "mode", lambda: "host_ai")
+    tested = {"role": "판매", "products": "산업용 기계"}
+    cands = [{"name": "넘김", "description": "기계 도매업", "goods_merch_ratio": None, "related_sales": 0.0}, {"name": "안 넘김", "description": "기계 도매업", "related_sales": 0.0}]
+    top = T.review(tested, cands)["못 한 검사"]
+    given = next(t for t in top if "넘김" in t.split(": ")[-1].split(", ") and "가르지 못함" in t)
+    assert "넘기세요" not in given and "안 넘김" not in given.split(": ")[-1]
+    absent = next(t for t in top if "넘기세요" in t)
+    assert absent.endswith("안 넘김")
