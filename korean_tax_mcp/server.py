@@ -508,7 +508,7 @@ def law_article(
     조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.
     결과의 '연결'에 상위·하위 조문 위치가 있으니 그 조를 law_article로 이어서 조회.
     행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.
-    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
+    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
     읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.
     부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.
     전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.
@@ -677,6 +677,18 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     # 적용 기준일 — as_of가 있으면 그 날짜, 없으면 오늘(KST)을 사람이 읽는 형식으로
     y, m, d = ef[:4], ef[4:6], ef[6:8]
     out["적용 기준일"] = f"{y}년 {int(m)}월 {int(d)}일"
+
+    # 공포됐지만 기준일에는 아직 시행 전인 개정본이 있으면 한 줄로 알린다(본문은 기준일에 시행 중인 판 그대로)
+    try:
+        ahead = law.upcoming(law_name, ef)
+        if ahead and "error" not in out:
+            fmt = lambda s: f"{s[:4]}.{int(s[4:6])}.{int(s[6:8])}."
+            first, pub = ahead[0]
+            out["시행 예정 개정 안내"] = (f"{fmt(first)} 시행 예정 개정 있음(공포 {fmt(pub)})"
+                                  + (f", 그 뒤 {', '.join(fmt(e) for e, _ in ahead[1:4])}{' 등' if len(ahead) > 4 else ''} 시행분도 있음" if len(ahead) > 1 else "")
+                                  + f" — 이 조회는 {fmt(ef)} 기준 시행본. 이 조가 바뀌는지는 article_history, 시행 뒤 조문은 law_article(as_of='{first}')")
+    except Exception:
+        pass        # 알림을 만들지 못해도 받은 조문 응답은 그대로 돌려준다
 
     kst_today = law.today()
     if given and ef > kst_today:
@@ -1692,7 +1704,7 @@ def tp_comparability_review(
     judgments: Annotated[dict | None, Field(description="사용자 AI가 채운 문장 신호 판정(host_ai 2단계) — 1단계 결과의 '판정 형식' 그대로 {판정: [{후보, 신호, 판정, 이유, 근거 문장, 확신도}]}. 주면 근거 문장을 원문과 대조하고 권고를 붙임")] = None,
     rules: Annotated[dict | None, Field(description="숫자 신호 기준값 바꾸기(선택) — advert_abs_tol, rnd_abs_tol, size_ratio, export_abs_tol, ratio_low, ratio_high(관행 기본값, 법령 숫자 아님), related_review(사용자 검토선, 기본값 없음 — 안 주면 의존 신호 50%: 국조법 시행령 제2조제2항제3호 다목 준용)")] = None,
     decisions: Annotated[list[dict] | None, Field(description="사람이 제외로 확정한 후보와 사유(선택) — [{name, reason}]. 같은 사유가 남긴 후보 설명에도 있는지 대조(정성 선정 일관성)")] = None,
-    facts: Annotated[dict | None, Field(description="사용자 AI가 후보 원문을 읽어 뽑은 사실(선택) — 결과의 '사실 요청' 형식 그대로 {사실: [{후보, 항목(거래단계|직접 제조|광고·마케팅 수행|연구개발·자체 브랜드|주된 품목), 값, 인용문}]}. 인용문이 그 후보 원문에 글자 그대로 있어야 받고(없으면 버림), 같음·다름은 도구 규칙이 정함. 거래단계는 판매 상대가 적힌 문장만(도소매업 같은 업종 표현은 받지 않음). 받을 때마다 값이 달라 '사실 갈림'이 된 후보는 사람이 확인한 사실과 함께 '저장분 바꿈': true를 주면 저장분이 그것으로 바뀜")] = None,
+    facts: Annotated[dict | None, Field(description="사용자 AI가 후보 원문을 읽어 뽑은 사실(선택) — 결과의 '사실 요청' 형식 그대로 {사실: [{후보, 항목(거래단계|직접 제조|광고·마케팅 수행|연구개발·자체 브랜드|주된 품목), 값, 인용문}]}. 인용문이 그 후보 원문에 글자 그대로 있어야 받고(없으면 버림), 같음·다름은 도구 규칙이 정함. 거래단계는 판매 상대가 적힌 문장만(도소매업 같은 업종 표현은 받지 않음). 받을 때마다 값이 달라 '사실 갈림'이 된 후보는 사람이 확인한 사실과 함께 '저장분 바꿈': true를 주면 그 후보의 그 항목 저장분만 그것으로 바뀜. 분석대상 쪽은 거래단계·광고·마케팅 수행·연구개발·자체 브랜드만 받음(제조 여부·품목은 입력으로 정함)")] = None,
     repeat: Annotated[int, Field(description="같은 후보를 따로 판정할 횟수(기본 1, 최대 3 — Solar 판정일 때만). 권고를 정하는 신호는 규칙이 정해 회차가 달라도 권고는 같고, 모델이 판정하는 참고 신호가 회차마다 갈린 것을 '갈린 신호'로 적음(다수결 아님). 모델 호출이 그만큼 늘어남", ge=1, le=3)] = 1,
 ) -> dict:
     """Comparability review of transfer pricing comparables — the tool extracts facts from the source text and disclosed figures and decides each core signal (products, trade level, marketing, R&D, related-party share, size, segments, inventory) by rule, so the same input gives the same result; AI judges only reference signals. It recommends include / human review / exclude with the deciding case law. People approve or amend.
