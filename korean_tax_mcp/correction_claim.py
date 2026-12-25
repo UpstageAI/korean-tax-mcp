@@ -263,7 +263,7 @@ def assess(
             limit = _calendar_end(known_on, 3)
             result["기간 규칙"] = "사유를 안 날부터 3개월"
         result["적용례"].append("법률 제13552호 부칙 제2조")
-        if filing == "기한 내" or (filing == "기한후" and today >= date(2020, 1, 1)):
+        if filing_deadline >= date(2010, 1, 1) and (filing == "기한 내" or (filing == "기한후" and today >= date(2020, 1, 1))):
             end3 = _roll_deadline(_calendar_end(filing_deadline, 36), holidays)
             three = today < date(2015, 1, 1) or end3 < date(2015, 1, 1)          # 제1항 경로와 같은 조건(법률 제12848호 부칙 제7조)
             ordinary_end = end3 if three else _roll_deadline(_calendar_end(filing_deadline, 60), holidays)
