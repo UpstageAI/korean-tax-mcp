@@ -22,6 +22,7 @@
 import datetime
 
 from . import verified_window
+from .periods import add_years as _add_years
 
 _L, _R = "소득세법", "소득세법 시행령"
 DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
@@ -119,13 +120,6 @@ def _j(항목, 판정, 사유, 근거):
 
 def _won(x):
     return f"{int(round(x)):,}원"
-
-
-def _add_years(d, n):
-    try:
-        return d.replace(year=d.year + n)
-    except ValueError:            # 2월 29일
-        return d.replace(year=d.year + n, day=28)
 
 
 def threshold(d):

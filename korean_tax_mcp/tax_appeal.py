@@ -5,6 +5,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
 
+from . import periods
+
 Disposition = Literal["고지", "경정청구 거부", "과세예고 통지", "세무조사 결과 서면통지", "기타"]
 Stage = Literal[
     "없음", "과세전적부심사 결정 받음", "이의신청 결정 받음",
@@ -27,11 +29,7 @@ TRIBUNAL_EDITIONS = {
 }
 ONE_DAY = timedelta(days=1)
 _DATA = Path(__file__).with_name("data")
-_CALENDAR = json.loads((_DATA / "appeal_holidays.json").read_text(encoding="utf-8"))
-_HOLIDAYS = {
-    int(year): {date.fromisoformat(f"{year}-{day}") for day in days}
-    for year, days in _CALENDAR["연도"].items()
-}
+_HOLIDAYS = periods.HOLIDAYS
 _EXTRA_HOLIDAY_PROMPT = (
     "기본표 외에 말일을 미루는 임시공휴일 등 추가 휴일을 extra_holidays에 입력하세요. "
     "확인한 추가 휴일이 없으면 빈 목록을 입력하세요."

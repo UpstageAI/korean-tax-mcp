@@ -23,6 +23,7 @@ import datetime as _dt
 
 from . import royalty_withholding as R
 from . import verified_window
+from .periods import add_years
 
 OK, INFER, UNKNOWN, NOBASIS, NEED = R.OK, R.INFER, R.UNKNOWN, R.NOBASIS, R.NEED
 AUTO = "자동 추출(조문 확인 필요)"
@@ -196,10 +197,7 @@ def _app_status(d, app_d, before, changed):
     if app_d is not None:
         if app_d > d:
             return "지급 뒤 수령", f"신청서를 {app_d.isoformat()}에 받아 지급일({d.isoformat()}) 뒤 — '해당 국내원천소득을 지급받기 전까지' 제출 요건을 못 갖춤"
-        try:
-            ann = app_d.replace(year=app_d.year + 3)
-        except ValueError:          # 2월 29일
-            ann = app_d.replace(year=app_d.year + 3, day=28)
+        ann = add_years(app_d, 3)
         if d > ann:
             return "3년 경과", f"신청서 제출일 {app_d.isoformat()}부터 3년이 지난 뒤의 지급 — 다시 내지 않아도 되는 기간(제출된 날부터 3년 이내)이 지남, 지급 전에 새 신청서를 받아야 함"
         if d == ann:
