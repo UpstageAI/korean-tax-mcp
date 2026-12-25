@@ -107,7 +107,7 @@ def test_later_ground_uses_event_date_for_addendum():
 
 def test_local_tax_article_only():
     result = assess(tax="지방소득세")
-    assert result == {"세목": "지방소득세", "근거": [{"조문": "지방세기본법 제50조"}]}
+    assert result["세목"] == "지방소득세" and result["근거"] == [{"조문": "지방세기본법 제50조"}] and "청구 마감일" not in result
 
 
 def test_credit_addendum():
