@@ -46,7 +46,9 @@ def test_excess_interest_from_2019_fiscal_year_start():
 
 
 def test_order_rule_by_year():
-    assert R.guide(year=2020, **ALL_IN)["적용 순서"]["판정"] == "확인 필요"           # 2020년까지 순서 문언 없음
+    o19, o20 = R.guide(year=2019, **ALL_IN)["적용 순서"], R.guide(year=2020, **ALL_IN)["적용 순서"]
+    assert o19["판정"] == o20["판정"] == "적용" and "구 제16조제1항" in o19["내용"] and "같으면 제14조" in o20["내용"]
+    assert "제4조의2" not in o19["내용"] and "제4조의2" in o20["내용"]                 # 2019.12.31. 개정으로 추가
     assert R.guide(year=2018, **ALL_IN)["적용 순서"]["판정"] == "해당 없음"           # 과다이자가 아직 없음
     o24, o25 = R.guide(year=2024, **ALL_IN)["적용 순서"]["내용"], R.guide(year=2025, **ALL_IN)["적용 순서"]["내용"]
     assert "크게 계산되는 것 하나만" in o24 and "같으면 제22조" in o24
@@ -57,9 +59,14 @@ def test_order_rule_by_year():
 def test_hybrid_filing_and_early_years():
     assert _row(R.guide(year=2017, **ALL_IN), "혼성금융상품")["판정"] == "해당 없음"
     assert _row(R.guide(year=2018, **ALL_IN), "혼성금융상품")["판정"] == "확인 필요"   # 2019.1.1. 시행 뒤 끝나는 부분만
-    assert "제25조제3항" not in _row(R.guide(year=2021, **ALL_IN), "혼성금융상품")["사유"]
-    assert "확인 필요" in _row(R.guide(year=2022, **ALL_IN), "혼성금융상품")["사유"]
-    assert "제25조제3항 — 2023.1.1." in _row(R.guide(year=2023, **ALL_IN), "혼성금융상품")["사유"]
+    for y in (2021, 2022):        # 제출 의무는 별도 적용례가 없어 확인 필요, 과태료는 없음
+        s = _row(R.guide(year=y, **ALL_IN), "혼성금융상품")["사유"]
+        assert "제25조제3항" in s and "확인 필요" in s and "이 사업연도 지급분에는 없음" in s
+    s = _row(R.guide(year=2023, **ALL_IN), "혼성금융상품")["사유"]
+    assert "제25조제3항" in s and "제출하지 않으면 과태료" in s
+    # 금융·보험업 법인이 발행한 상품은 제외(시행령 제57조 단서) — 전부개정 전은 그해 시행령 확인
+    assert _row(R.guide(year=2024, **(ALL_IN | {"financial": True})), "혼성금융상품")["판정"] == "해당 없음"
+    assert _row(R.guide(year=2020, **(ALL_IN | {"financial": True})), "혼성금융상품")["판정"] == "확인 필요"
     assert _row(R.guide(year=2024, hybrid_instrument=True, taxed_by_counterpart=True), "혼성금융상품")["판정"] == "해당 없음"
 
 
@@ -69,8 +76,9 @@ def test_thin_cap_facts_and_calc_handoff():
     assert _row(R.guide(year=2024, guaranteed_by_controlling_shareholder=True, arm_length_proven=True), "과소자본")["판정"] == "해당 없음"
     r = R.guide(year=2024, **ALL_IN)
     assert _row(r, "과소자본")["판정"] == "적용 대상" and r["결론"].startswith("적용 대상")
-    tools = {c["도구"].split()[2]: c for c in r["계산 다음 단계"]}
-    assert tools["thin_capitalization_loans(차입금별)"]["인자"] == {"year": 2024, "ratio": 2}
+    tools = {c["도구"].split()[2].split("(")[0]: c for c in r["계산 다음 단계"]}
+    assert set(tools) == {"thin_capitalization", "excess_interest_limits"}       # 계산 MCP의 실제 도구 이름
+    assert tools["thin_capitalization"]["인자"] == {"year": 2024, "ratio": 2}
     assert tools["excess_interest_limits"]["인자"] == {"year": 2024, "financial": False}
     assert R.guide(year=2024, **(ALL_IN | {"financial": True}))["계산 다음 단계"][0]["인자"]["ratio"] == 6
     # 계산 MCP가 받지 않는 연도는 알림
@@ -84,4 +92,5 @@ def test_thin_cap_facts_and_calc_handoff():
 def test_old_law_permanent_establishment_scope_flagged():
     s = _row(R.guide(year=2020, borrower="외국법인 국내사업장", **ALL_IN), "소득 대비 과다이자")
     assert s["판정"] == "확인 필요" and "이 장에서 같다" in s["사유"]
+    assert _row(R.guide(year=2020, borrower="외국법인 국내사업장", **ALL_IN), "혼성금융상품")["판정"] == "확인 필요"
     assert _row(R.guide(year=2021, borrower="외국법인 국내사업장", **ALL_IN), "소득 대비 과다이자")["판정"] == "적용 대상"
