@@ -22,6 +22,8 @@
 
 import datetime as _dt
 
+from .periods import add_years as _add_years
+
 D = _dt.date
 _L, _D, _J, _JD = "소득세법", "소득세법 시행령", "조세특례제한법", "조세특례제한법 시행령"
 YEAR_MIN, YEAR_MAX = 2016, 2026
@@ -93,13 +95,6 @@ _RULINGS = [
 ]
 _TOPIC = {"식대": "식대", "자가운전보조금": "자가운전보조금", "보육수당": "보육수당", "출산지원금": "출산지원금", "야간근로수당": "야간근로수당", "국외근로": "국외근로",
           "직무발명보상금": "직무발명보상금"}
-
-
-def _add_years(d, n):
-    try:
-        return d.replace(year=d.year + n)
-    except ValueError:
-        return d.replace(year=d.year + n, day=28)
 
 
 def _date(v, name, 문제):

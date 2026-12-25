@@ -18,7 +18,8 @@
 
 import datetime as _dt
 
-from .tax_appeal import _HOLIDAYS   # 2026년부터의 공휴일표(관공서의 공휴일에 관한 규정)
+from .periods import HOLIDAYS as _HOLIDAYS   # 2026년부터의 공휴일표(관공서의 공휴일에 관한 규정)
+from .periods import add_years as _add_years, last_day_counting_first_day, reached_counting_first_day
 
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
@@ -76,13 +77,6 @@ _RULINGS = [
 ]
 
 
-def _add_years(d, n):
-    try:
-        return d.replace(year=d.year + n)
-    except ValueError:      # 2월 29일
-        return d.replace(year=d.year + n, day=28)
-
-
 def _date(v, name, 문제):
     if v is None:
         return None
@@ -91,17 +85,6 @@ def _date(v, name, 문제):
     except ValueError:
         문제.append(f"{name}={v!r} — YYYY-MM-DD")
         return None
-
-
-def _full_date(start, n):
-    """보유·거주기간이 n년이 되는 날 — 초일을 산입하므로 start의 n년 뒤 같은 날의 전날(해당일이 없으면 그 달 말일)."""
-    d = _add_years(start, n)
-    return d - _dt.timedelta(days=1) if d.day == start.day else d
-
-
-def _years_ok(start, end, n):
-    """취득일·전입일(초일)을 넣어 세어 end에 n년이 찼는지."""
-    return end >= _full_date(start, n)
 
 
 def _roll(until):
@@ -267,8 +250,8 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
             판정.append({"항목": "보유기간 기산일", "판정": "해당 없음", "사유": "다른 주택 처분일부터 기산하는 규정은 2021.1.1.~2022.5.9. 양도분에만 적용 — 취득일부터 기산",
                        "근거": f"{_D} 제154조제5항, 2019.2.12. 개정 부칙 제1조제3호, 2022.5.31. 개정 부칙"})
     if start:
-        ok = _years_ok(start, t, 2)
-        until = _full_date(start, 2)
+        ok = reached_counting_first_day(start, t, 2)
+        until = last_day_counting_first_day(start, 2)
         판정.append({"항목": "보유기간 2년", "판정": "충족" if ok else "미충족",
                    "사유": f"{start_why} {start} → 양도일 {t}. 2년이 되는 날 {until}(취득일을 넣어 셈 — 사전-2020-법령해석재산-0604)" + ("" if ok else " — 일시적 2주택이어도 양도하는 종전 주택은 이 요건을 갖춰야 함")
                            + (". 다른 주택을 처분한 뒤 1주택이 된 경우 — 대법원-2024-두-65645" if start is od else ""),
@@ -389,8 +372,8 @@ def _rental_why(t):
 def _residence(spans, acq, t, basis):
     if len(spans) == 1:
         a, b = spans[0]
-        ok = _years_ok(a, min(b, t), 2)
-        return {"항목": "거주기간 2년", "판정": "충족" if ok else "미충족", "사유": f"전입 {a} ~ 전출 {b} — 2년이 되는 날 {_full_date(a, 2)}(전입일을 넣어 셈 — 서면인터넷방문상담4팀-82)", "근거": basis}
+        ok = reached_counting_first_day(a, min(b, t), 2)
+        return {"항목": "거주기간 2년", "판정": "충족" if ok else "미충족", "사유": f"전입 {a} ~ 전출 {b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}(전입일을 넣어 셈 — 서면인터넷방문상담4팀-82)", "근거": basis}
     low = sum((min(b, t) - a).days for a, b in spans)            # 전입일을 넣지 않은 날수
     days = sum((min(b, t) - a).days + 1 for a, b in spans)        # 전입일을 넣은 날수
     res = "충족" if low >= 731 else "미충족" if days < 730 else "확인 필요"

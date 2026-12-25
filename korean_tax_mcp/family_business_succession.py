@@ -19,6 +19,7 @@
 from datetime import date, timedelta
 
 from . import verified_window
+from .periods import add_years as _add_years
 
 DATE_MIN, DATE_MAX = date(2016, 1, 1), date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
 # 2026-12-24 법제처 시행본 대조: 법률 제22150호(2026.12.22. 공포)는 2027.1.1.에 제18조의2 가운데 제10항만 바꾸고, 본문 개정은 2027.7.1. 이후
@@ -57,13 +58,6 @@ def _d(s):
         return s
     y, m, d = (int(x) for x in str(s).strip().replace(".", "-").split("-")[:3])
     return date(y, m, d)
-
-
-def _add_years(d, n):
-    try:
-        return d.replace(year=d.year + n)
-    except ValueError:      # 2월 29일
-        return d.replace(year=d.year + n, day=28)
 
 
 def _years_between(a, b):
