@@ -243,6 +243,8 @@ def guide(founded_on="", region="", youth=False, industry="", oem=None, venture_
             {"도구": "계산 MCP loss_carryback_refund", "용도": "결손금 소급공제 환급세액"},
             {"도구": "계산 MCP minimum_tax_adjustment", "용도": "감면 뒤 최저한세 조정"},
             {"도구": "계산 MCP rural_special_tax", "용도": "감면세액에 붙는 농어촌특별세"}]
+    if founded >= F2027 or (venture and venture >= F2027):
+        calc[0]["용도"] += " — 2027.1.1. 이후 창업분과 2027.1.1. 이후 벤처기업 확인분은 계산 MCP가 계산하지 않음(권역을 정하는 시행령 공포 전)"
     if not size:
         calc.insert(0, {"도구": "계산 MCP sme_status", "용도": "중소기업·소기업 판정(업종별 매출·자산·관계기업)"})
     out["계산 다음 단계"] = calc

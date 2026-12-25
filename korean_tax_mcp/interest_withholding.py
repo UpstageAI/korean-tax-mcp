@@ -447,7 +447,7 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
         check.append("보증인의 업종(금융업인지), 보증을 한 장소, 대주가 국내 은행인지 외국 은행 국내지점인지, 보증인의 국내사업장 유무")
     else:
         J.append(j("소득 구분", "국내원천 이자소득(국내원천 판정 전제)" if kind == "차입금 이자" else "채권 이자",
-                   f"{A['원천 조']}: 소득세법 제16조제1항의 이자소득(같은 항 제7호 제외)과 그 밖의 대금의 이자 및 신탁의 이익. "
+                   f"{A['원천 조']}: " + ("소득세법 제16조제1항에서 규정하는 이자(같은 항 제7호의 소득은 제외). " if ind else "소득세법 제16조제1항의 이자소득(같은 항 제7호 제외)과 그 밖의 대금의 이자 및 신탁의 이익. ")
                    + ("국가·지방자치단체·내국법인이 발행한 채권에서 생기는 이자는 14%, 그 밖의 이자(차입금 이자·비영업대금의 이익 포함)는 20%. "
                       "참고: 내국법인에 지급하는 비영업대금의 이익은 25%(법인세법 제73조제1항 단서)이나 외국법인 지급분은 제98조제1항의 이자 세율"),
                    src_basis + ", 법인세법 제73조제1항", OK))
@@ -538,7 +538,7 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
                              "그 실질귀속자에게서 신청서등을 받아야 함")
             J.append(j("절차 — 실질귀속자", NEED if beneficial_owner_confirmed is None or pass_through_obligation else "확인 필요(송금 계좌)",
                        "수취인이 국내원천소득의 실질귀속자여야 제한세율 적용 — 판정은 하지 않음. " + " ".join(extra) + " 해석·판례: " + bo_txt,
-                       f"{P}제1항·제3항, 국제조세조정에 관한 법률 제3조, " + ", ".join(x["문서"].split("(")[0] for x in BO_RULINGS[:4]), OK))
+                       f"{P}제1항·제3항, {R.substance_article(d)}, " + ", ".join(x["문서"].split("(")[0] for x in BO_RULINGS[:4]), OK))
             check.append("이자 수취 계좌 명의, 대주가 받은 이자를 다른 계열사에 넘길 계약상 의무(백투백 조달·지급 지시서), 대주의 자금 원천과 위험 부담, 실질귀속자 증명 서류")
         elif beneficial_owner_confirmed:
             J.append(j("절차 — 실질귀속자", "충족", "수취인이 실질귀속자라고 입력", f"{P}제1항", OK))
