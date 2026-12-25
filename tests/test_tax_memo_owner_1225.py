@@ -76,8 +76,39 @@ def test_a_number_that_is_not_in_the_item_stops_the_file(plain, bad, tmp_path):
     assert any(bad in e for e in r["errors"]) and "paths" not in r and not list(tmp_path.rglob("*.docx"))
 
 
-def test_percent_and_amount_are_not_confused():
-    assert owner_memo._numbers("3%") != owner_memo._numbers("3원") and owner_memo._numbers("1억 원") == owner_memo._numbers("100,000,000원")
+@pytest.mark.parametrize("plain, source, missing", [
+    ("3천만원", "30,000,000원", False), ("1억 5,000만원", "150,000,000원", False), ("1억 5천만원", "150,000,000원", False), ("3백만원", "3,000,000원", False),
+    ("33만원", "330,000", False), ("1억 원", "100,000,000원", False), ("3조원", "3,000,000,000,000원", False), ("3퍼센트", "3%", False),
+    ("3천만원", "예시세법 제3조, 3일 안에", True), ("1억원", "1억 5,000만원", True), ("3%", "3원", True), ("3원", "3%", True), ("12%", "제12조에 따라", True),
+    ("-330,000원", "330,000원", True), ("30%", "30일 늦게", True), ("10일", "10개월", True), ("300만원", "30만원", True)])
+def test_numbers_are_compared_by_value_and_unit(plain, source, missing):
+    assert bool(owner_memo._missing(plain, source)) is missing
+
+
+def test_the_condition_of_the_answer_is_never_dropped():
+    s = _memo()
+    s["short_answer"]["plain"] = "330,000원을 더 냅니다."
+    text = tax_memo.build(s, audience="owner", check_only=True)["대표용 글"]
+    assert "감면을 받지 않은 경우이다" in text
+    s["short_answer"]["conditions_plain"] = "30일 늦게 냈고 감면을 받지 않은 경우입니다."
+    text = tax_memo.build(s, audience="owner", check_only=True)["대표용 글"]
+    assert "감면을 받지 않은 경우입니다" in text and "경우이다" not in text
+
+
+@pytest.mark.parametrize("amount, shown", [("330,000", "330,000원"), ("₩330,000", "₩330,000"), ("$1,000", "$1,000"), ("—", "—"), ("330,000원", "330,000원")])
+def test_unit_is_added_only_to_a_bare_number(amount, shown):
+    s = _memo()
+    norm, _ = tax_memo.normalize(s, "ko")
+    norm["calculation"]["rows"] = [{"item": "합계", "basis": "", "amount": amount, "role": "total"}]
+    assert owner_memo.owner(norm, s)[0]["금액"] == [{"항목": "합계", "금액": shown}]
+
+
+def test_every_printed_field_is_checked_for_citations():
+    s = _full()
+    s["risks"][0]["point"] = "예시세법 제9조 해당 여부"
+    s["review"]["findings"][0]["action"] = "예시세법 제8조에 따라 고친다."
+    w = tax_memo.build(s, audience="owner", check_only=True)["warnings"]
+    assert any("risks[1].point" in x for x in w) and any("findings[1].action" in x for x in w)
 
 
 def test_citation_or_jargon_in_the_owner_text_is_flagged_and_plain_clears_it():

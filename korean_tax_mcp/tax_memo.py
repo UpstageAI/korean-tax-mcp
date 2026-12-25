@@ -97,7 +97,8 @@ SCHEMA = {
     "prepared_how": "str(required: tools used, date, which text governs)",
     "target_pages": "int(optional, default 5) — the length the memo should fit in (A4 pages); build_tax_memo estimates the length and warns when it is over, naming the longest blocks",
     "plain": "str(optional, Korean memos with audience) — add to short_answer or to any item of summary, next_steps, action_list, risks: one plain sentence used only in the owner version (대표용). "
-             "No statute numbers or tax terms; amounts and percentages must appear in the same item",
+             "No statute numbers or tax terms; amounts and percentages must appear in the same item. "
+             "short_answer.conditions_plain and review.findings[].action_plain do the same for the condition and the fix",
     "inline": "**bold** and [^footnote-id] may be used inside any text field",
 }
 

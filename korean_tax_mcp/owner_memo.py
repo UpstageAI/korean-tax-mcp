@@ -11,8 +11,11 @@ from . import payment_memo as P
 from . import tax_memo as M
 
 TITLE = "메모 — 대표용(한 장)"
-NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(%|퍼센트|억|만)?")
-SCALE = {"억": 100_000_000, "만": 10_000}
+_N, _SCALE = r"\d[\d,]*(?:\.\d+)?", {"조": 10**12, "억": 10**8, "천만": 10**7, "백만": 10**6, "십만": 10**5, "만": 10**4, "천": 10**3, "백": 100}
+_S = "|".join(sorted(_SCALE, key=len, reverse=True))
+NUMBER = re.compile(rf"((?<![\d\w])[-−△])?((?:{_N}\s?(?:{_S})(?![가-힣]*\s?항)\s?)+(?:{_N})?|{_N})\s*(%p|%|퍼센트|원|개월|일|년|월|명|건|회|배|세|주)?")
+_PART = re.compile(rf"({_N})\s?({_S})?")
+_ARTICLE = re.compile(r"제\s*\d+\s*(?:조|항|호|장|절|관)(?:의\s*\d+)?")
 MOVES = ("", "확인하지 못한 것의 내용(세무사용 '한계와 미확인 사항')", "우선순위가 '보통'인 확인 사항(세무사용 '위험과 확인할 점')")
 PLAIN_HELP = "그 항목에 plain(쉬운 말 한 문장)을 넣으면 대표용에만 그 문장을 씁니다"
 
@@ -28,12 +31,19 @@ def _plain(raw):
 
 
 def _numbers(text):
-    """글에 나온 숫자 — '33만원'과 '330,000원'은 같은 값으로, 비율(%)은 금액과 구별해서."""
+    """글에 나온 수 → {(값, 단위)}. '3천만원'·'30,000,000원'은 같은 값, '1억 5,000만원'은 한 수로 읽는다. 단위가 다르면(3%·3원·3일) 다른 수다.
+    조·항·호 번호는 금액이나 수량이 아니므로 뺀다."""
     out = set()
-    for digits, unit in NUMBER.findall(text):
-        value = round(float(digits.replace(",", "")) * SCALE.get(unit, 1), 6)
-        out.add(f"{value:,.6g}%" if unit in ("%", "퍼센트") else f"{value:,.6f}".rstrip("0").rstrip("."))
+    for sign, body, unit in NUMBER.findall(_ARTICLE.sub(" ", text)):
+        value = sum(float(n.replace(",", "")) * _SCALE.get(k, 1) for n, k in _PART.findall(body))
+        out.add((round(-value if sign else value, 6), {"퍼센트": "%"}.get(unit, unit)))
     return out
+
+
+def _missing(plain, source):
+    """plain에만 있는 수 — 단위 없이 적은 원문 숫자(계산 표의 금액 등)는 금액으로 볼 수 있다."""
+    have = _numbers(source)
+    return sorted(f"{v:,.10g}{u}" for v, u in _numbers(plain) if (v, u) not in have and not (u in ("원", "") and ((v, "") in have or (v, "원") in have)))
 
 
 def owner(s, structure):
@@ -43,9 +53,9 @@ def owner(s, structure):
     def say(where, raw, *source):
         """대표용에 실을 한 문장 — plain이 있으면 숫자를 원문과 대조해 쓰고, 없으면 원문(각주 표시를 뺌)."""
         original, mine = M.plain(source[0]), M.plain(_plain(raw))
-        extra = _numbers(mine) - _numbers(" ".join(M.plain(x) for x in source))
+        extra = _missing(mine, " ".join(M.plain(x) for x in source))
         if extra:
-            errors.append(f"{where}.plain의 숫자 {sorted(extra)}가 같은 항목의 원문에 없음 — 두 벌의 숫자가 어긋납니다")
+            errors.append(f"{where}.plain의 숫자 {extra}가 같은 항목의 원문에 없음 — 두 벌의 숫자가 어긋납니다")
         text = mine or original
         if P._CITE.search(text):
             warnings.append(f"대표용 {where}에 조문·규정 이름이 있음: '{text[:30]}…' — {PLAIN_HELP}")
@@ -55,12 +65,13 @@ def owner(s, structure):
         return text
 
     sa, raw_sa = s["short_answer"], structure.get("short_answer")
+    raw_cond = {"plain": raw_sa.get("conditions_plain")} if isinstance(raw_sa, dict) else None
     o = {"결론": say("short_answer", raw_sa, sa["answer"], sa["conditions"]),
-         "조건": "" if _plain(raw_sa) else say("short_answer.conditions", None, sa["conditions"]) if sa["conditions"] else ""}
+         "조건": say("short_answer.conditions", raw_cond, sa["conditions"], sa["answer"]) if sa["conditions"] else ""}          # 결론의 조건은 plain을 줘도 빼지 않는다
     o["핵심"] = [say(f"summary[{n}]", raw, it["conclusion"], it["basis"]) for n, (it, raw) in enumerate(zip(s["summary"], _raw(structure, "summary")), 1)]
     calc = s["calculation"] or {"rows": [], "scenarios": [], "currency": ""}
     unit = calc["currency"] if calc["currency"] in ("원", "") else f" {calc['currency']}"
-    money = lambda x: x if not x or re.search(r"[가-힣A-Za-z]", x) else x + (unit or "원")
+    money = lambda x: x + (unit or "원") if re.fullmatch(r"[-−△]?\s?\d[\d,]*(?:\.\d+)?", x or "") else x          # 숫자만 있을 때만 단위를 붙인다(₩·$·— 는 그대로)
     o["금액"] = [{"항목": M.plain(r["item"]), "금액": money(M.plain(r["amount"]))} for r in calc["rows"] if r["role"] == "total"]
     for sc in calc["scenarios"]:
         o["금액"] += [{"항목": f"{M.plain(sc['title'])} — {M.plain(r['item'])}", "금액": money(M.plain(r["amount"]))} for r in sc["rows"] if r["role"] == "total"]
@@ -72,13 +83,13 @@ def owner(s, structure):
     if rv:
         raws = [it for it in (raw_rv.get("findings") or []) if isinstance(it, dict)]
         o["지금까지의 처리"] = {"판단": say("review", raw_rv, rv["verdict"]),
-                          "발견": [{"내용": say(f"review.findings[{n}]", raw, it["finding"], it["detail"], it["amount"], it["action"]), "금액": M.plain(it["amount"]), "고칠 일": M.plain(it["action"])}
+                          "발견": [{"내용": say(f"review.findings[{n}]", raw, it["finding"], it["detail"], it["amount"], it["action"]), "금액": M.plain(it["amount"]), "고칠 일": say(f"review.findings[{n}].action", {"plain": raw.get("action_plain")}, it["action"], it["amount"], it["detail"]) if it["action"] else ""}
                                  for n, (it, raw) in enumerate(zip(rv["findings"], raws), 1)]}
     key = "action_list" if s["action_list"] else "next_steps"
     o["지금 할 일"] = [{"할 일": say(f"{key}[{n}]", raw, it["action"], it["deadline"]), "담당": M.plain(it["owner"]), "기한": M.plain(it["deadline"])}
                    for n, (it, raw) in enumerate(zip(s[key], _raw(structure, key)), 1)]
     order = M.PRIORITIES["ko"]
-    o["확인할 것"] = [{"확인": say(f"risks[{n}]", raw, it["check"] or it["point"], it["point"], it["why"]), "사항": M.plain(it["point"]) if not _plain(raw) else "", "우선순위": it["priority"]}
+    o["확인할 것"] = [{"확인": say(f"risks[{n}]", raw, it["check"] or it["point"], it["point"], it["why"]), "사항": say(f"risks[{n}].point", None, it["point"]) if not _plain(raw) and it["check"] else "", "우선순위": it["priority"]}
                   for n, (it, raw) in enumerate(zip(s["risks"], _raw(structure, "risks")), 1)]
     o["확인할 것"].sort(key=lambda x: order.index(x["우선순위"]) if x["우선순위"] in order else len(order))
     lim = s["limitations"] or {"text": "", "items": []}
