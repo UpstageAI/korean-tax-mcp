@@ -1024,6 +1024,16 @@ def _rel_locate(quote, text):
     return (keep[k], keep[k + len(nq) - 1] + 1) if k >= 0 else None
 
 
+def _rel_date_or_marker(text, m, ls, le):
+    """그 숫자가 날짜(연·월·일·기)나 항목 번호인가 — '거래 없음 명시' 인용문에는 이런 숫자만 있을 수 있다. 그 밖의 숫자는 모두 금액으로 보고 인용문을 받지 않는다."""
+    tok, before, after = m.group(0), text[ls:m.start()], text[m.end():le]
+    if re.fullmatch(r"(?:19|20)\d{2}(?:\.\d{1,2})?", tok):               # 연도(또는 연도.월) — 바로 뒤가 날짜 표기일 때만
+        return bool(re.match(r"\s*년|[.\-/]\s*\d", after))
+    if re.fullmatch(r"\d{1,2}", tok):                                     # 월·일·기수, 날짜의 뒷부분, 항목 번호
+        return bool(re.match(r"\s*(?:월|일|기|분기|\))", after) or re.search(r"(?:\d[.\-/]|\(|제)\s*$", before))
+    return False
+
+
 def _rel_lines(text, span):
     """그 자리가 걸친 원문 줄 — (줄 시작, 줄 끝, 줄 번호 집합)."""
     ls = text.rfind("\n", 0, span[0]) + 1
@@ -1103,8 +1113,7 @@ def _related_facts(facts, cand_by):
         elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
             text = str(note["text"])
             ls, le, _ = _rel_lines(text, span)
-            if val == REL_NONE_STATED and ("|" in text[ls:le] or any(re.match(r"\s*" + _REL_UNIT_WORD, text[m.end():le]) or (len(m.group(0).replace(",", "").replace(".", "")) >= 4 and not re.fullmatch(r"(?:19|20)\d{2}(?:\.\d{1,2})?", m.group(0)))
-                                                                  for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0])):
+            if val == REL_NONE_STATED and ("|" in text[ls:le] or any(not _rel_date_or_marker(text, m, ls, le) for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0])):
                 drop("'거래 없음 명시'는 표의 줄이나 금액이 적힌 문장이 아니라 거래가 없다고 적은 문장을 인용해야 함")
                 continue
             e = {"값": val, "인용문": quote[:300]}
