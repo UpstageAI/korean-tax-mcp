@@ -62,3 +62,13 @@ def test_assets_alone_do_not_settle_domicile():
     assert r.addr_judgment == "판단 보류" and r.overall == "판단 보류"
     assert _s1(2025, domestic_stay_days=10, domestic_assets=True, family_in_korea=True).overall == "거주자"
     assert _s1(2025, domestic_stay_days=200, domestic_assets=True).overall == "거주자"
+
+
+@pytest.mark.parametrize("year,days,overall", [(2014, 200, "판단 보류"), (2016, 150, "판단 보류"), (2016, 183, "거주자"), (2018, 150, "비거주자")])
+def test_older_years_use_their_own_test(year, days, overall):
+    """2014년 이전은 1년 이상 거소, 2015~2017년은 2과세기간에 걸쳐 183일(구 시행령 제4조③)."""
+    assert _s1(year, domestic_stay_days=days).overall == overall
+
+
+def test_older_years_still_settle_on_domicile():
+    assert _s1(2014, domestic_stay_days=10, family_in_korea=True).overall == "거주자"
