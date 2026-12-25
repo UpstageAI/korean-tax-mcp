@@ -202,6 +202,13 @@ def religious_expense(amount):
     return 32_000_000 + (amount - 60_000_000) * 0.2, "6천만원 초과 → 3,200만원 + (6천만원 초과분 × 20%)"
 
 
+def _multiple(f):
+    """단위투표금액당 환급금 배수 — 주지 않았어도 개별투표당 환급금과 단위투표금액(actual_expense)을 알면 나눠서 구한다."""
+    if f.get("refund_multiple") is None and f.get("refund_per_vote") and f.get("actual_expense"):
+        return f["refund_per_vote"] / f["actual_expense"]
+    return f.get("refund_multiple")
+
+
 def _calc_facts(item, d, f, todo):
     """이 도구가 받은 사실 → 계산 MCP other_income_aggregate의 같은 뜻 인자. 모르는 필수 값은 todo에 적는다.
     인자 이름은 korean-tax-calc-mcp 0.81.0에 실제로 넣어 확인했다(2026-12-25)."""
@@ -286,12 +293,12 @@ def _minimum(item, d, amount, exp, f):
     if item == "투표권환급금":
         if d < D_2016_07:
             rule = "건별 권면 합계 10만원 이하 + 단위투표금액당 환급금이 단위투표금액의 100배 이하(2016.6.30. 이전 원인 발생분 — 법률 제13558호 부칙 과세최저한 조정 경과조치)"
-            tt, m = f.get("ticket_total"), f.get("refund_multiple")
+            tt, m = f.get("ticket_total"), _multiple(f)
             ok = None if tt is None or m is None else (tt <= 1e5 and m <= 100)
         else:
             rule = ("건별 권면 합계 10만원 이하 + (적중한 개별투표당 환급금 10만원 이하 또는 100배 이하이면서 200만원 이하)"
                     "(2016.7.1. 이후 원인 발생분 — 법률 제13558호 부칙 시행일 단서·과세최저한 조정 적용례)")
-            tt, pv, m = f.get("ticket_total"), f.get("refund_per_vote", amount), f.get("refund_multiple")
+            tt, pv, m = f.get("ticket_total"), f.get("refund_per_vote", amount), _multiple(f)
             ok = None if tt is None or pv is None else (tt <= 1e5 and (pv <= 1e5 or (m is not None and m <= 100 and pv <= 2e6)))
         return {"판정": "과세최저한(과세 안 함)" if ok else ("과세" if ok is False else "기준 안내"), "기준": rule, "근거": f"{base}제1호"}
     if item == "슬롯머신":

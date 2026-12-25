@@ -1,0 +1,3 @@
+- 계산 MCP(korean-tax-calc-mcp 0.81.0)로 넘길 값에 빠진 칸을 채웠습니다. `other_income_guide`: 2016년 투표권·슬롯머신의 `occurred_on`, 퇴직 후 직무발명보상금의 `employment_exempt_used`·`related_party`·`paid_date`, 실제 필요경비(`actual_expense`·`unit_bet`·`stake`·`actual_cost`), 투표권 권면 합계와 개별투표당 환급금, 서화·골동품의 사업장·박물관·생존 작가 여부. 전에는 입력한 실제 필요경비가 넘어가지 않아 두 도구의 세액이 달라질 수 있었습니다.
+- `interest_withholding_guide`: 정상이자율(`arm_length_range`)의 분석대상 값·거주자 여부·방향을 함께 넘기고, 지급보증수수료의 소득 구분 자리에 문장이 들어가던 것을 뺐습니다.
+- 계산 도구가 꼭 받아야 하는데 아직 모르는 값은 `채울 인자`에 적습니다(0이나 추측으로 채우지 않습니다).
