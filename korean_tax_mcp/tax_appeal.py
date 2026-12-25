@@ -29,7 +29,6 @@ TRIBUNAL_EDITIONS = {
 }
 ONE_DAY = timedelta(days=1)
 _DATA = Path(__file__).with_name("data")
-_HOLIDAYS = periods.HOLIDAYS
 _EXTRA_HOLIDAY_PROMPT = (
     "기본표 외에 말일을 미루는 임시공휴일 등 추가 휴일을 extra_holidays에 입력하세요. "
     "확인한 추가 휴일이 없으면 빈 목록을 입력하세요."
@@ -116,12 +115,13 @@ def _edition(day: date) -> date:
     return max(effective for effective in TRIBUNAL_EDITIONS if effective <= day)
 
 
-def _last_day(event_date: date, days: int, holidays: set[date]) -> date | None:
+def _last_day(event_date: date, days: int, holidays: set[date], labor_day: bool = True) -> date | None:
     # 민법 제157조: 통지 등 기산 사실이 발생한 날의 다음 달력일이 제1일이다.
+    # 쉬는 날은 다른 기한 도구와 같은 달력(periods.closed_reason, 공휴일표 2016~2027)으로 읽는다. 표 밖의 해로 넘어가면 답하지 않는다.
     first_day = event_date + ONE_DAY
     last = first_day + timedelta(days=days - 1)
-    while last.year in _HOLIDAYS:
-        if last.weekday() < 5 and last not in _HOLIDAYS[last.year] and last not in holidays:
+    while periods.in_holiday_table(last):
+        if not periods.closed_reason(last, labor_day, holidays):
             return last
         last += ONE_DAY
     return None
@@ -447,7 +447,8 @@ def _appeal_path(
         name: str, start: date | None, days: int, keys: tuple[str, ...], next_step: str,
         requires: list[str] | None = None, blocked: str | None = None,
     ) -> None:
-        last = _last_day(start, days, holidays) if start and not blocked else None
+        # 행정소송 제소기간은 민법 제161조로 읽는다(노동절은 공휴일이 된 2026년부터) — 그 밖의 불복 청구는 국세기본법 제5조제1항
+        last = _last_day(start, days, holidays, labor_day=name != "행정소송") if start and not blocked else None
         needs_calendar = historical and extra_holidays is None and last is not None
         requires = list(requires or [])
         if start and not blocked and last is None:

@@ -124,7 +124,13 @@ def test_result_remainder_public_service_and_holiday():
     assert result["판정"] == "요건 충족"
     assert result["기간(일)"] == 40
     assert result["기산 사건일"] == "2026-08-30"
-    assert evaluate("결과통지", facts | {"result_deadline_nonbusiness_days": None})["판정"] == "판단 불가"
+    # 한글날(2026-10-09)은 공휴일표에 있어 입력하지 않아도 넘긴다
+    assert evaluate("결과통지", facts | {"result_deadline_nonbusiness_days": []})["판정"] == "요건 충족"
+    assert evaluate("결과통지", facts | {"result_deadline_nonbusiness_days": None})["판정"] == "요건 충족"
+    # 기한(10-12) 뒤 통지 — 임시공휴일 등 추가 휴일을 확인하지 않았으면 단정하지 않는다
+    late = facts | {"result_notice": "2026-10-13"}
+    assert evaluate("결과통지", late | {"result_deadline_nonbusiness_days": None})["판정"] == "판단 불가"
+    assert evaluate("결과통지", late | {"result_deadline_nonbusiness_days": []})["판정"] == "요건 불충족"
 
 
 def test_registered_tool_accepts_multiple_issues():

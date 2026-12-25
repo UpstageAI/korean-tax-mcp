@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from . import _tax_audit_text as source
-from .periods import next_open_day
+from .periods import roll_deadline
 
 Issue = Literal["중복조사", "사전통지", "연기", "기간연장", "범위확대", "결과통지"]
 Count = Annotated[int, Field(strict=True, ge=0)]
@@ -285,7 +285,8 @@ def _result(facts, day):
     allowance = 40 if facts.public_service_case else 20
     deadline = start + timedelta(days=allowance)
     holidays = facts.result_deadline_nonbusiness_days
-    deadline = next_open_day(deadline, lambda d: d.weekday() >= 5 or (holidays is not None and d in holidays))
+    # 쉬는 날은 다른 기한 도구와 같은 달력(국세기본법 제5조제1항 — 토·일요일, 공휴일·대체공휴일, 노동절)에 입력한 날을 더해 읽는다
+    deadline = roll_deadline(deadline, True, holidays or ())[0]
     details = {"기간(일)": allowance, "기산 사건일": start.isoformat()}
     if isinstance(notice, date) and notice <= deadline:
         return _verdict(True, "결과 서면통지를 기한 내에 했습니다.", **details)

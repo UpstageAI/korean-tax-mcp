@@ -1,5 +1,8 @@
 """사후 검토에서 나온 것(2026-12-26) — 국제조세조정에 관한 법률 시행령 제3조제2항, 법 제27조제2항."""
+from datetime import date
+
 from korean_tax_mcp import substance_attribution as S
+from korean_tax_mcp import tax_appeal, tax_audit_procedure
 
 
 def J(r):
@@ -21,3 +24,20 @@ def test_small_amount_exclusion_needs_both_amounts():
 def test_cfc_ten_percent_counts_related_parties():
     assert "특수관계인이 직접 보유한 지분을 포함" in str(S.guide(2025, "기지회사")["함께 걸리는 규정"])
     assert "그 해 조문으로 확인" in str(S.guide(2019, "기지회사")["함께 걸리는 규정"])
+
+
+def test_appeal_deadline_reads_the_shared_calendar():
+    # 2024-02-12(설 대체공휴일)이 90일째 — 공휴일표로 다음 날로 넘긴다(종전에는 2026~2027년만 답함)
+    assert tax_appeal._last_day(date(2023, 11, 14), 90, set()) == date(2024, 2, 13)
+    # 노동절: 국세기본법 제5조제1항은 모든 해, 민법 제161조(행정소송)는 공휴일이 된 2026년부터
+    assert tax_appeal._last_day(date(2025, 1, 31), 90, set()) == date(2025, 5, 2)
+    assert tax_appeal._last_day(date(2025, 1, 31), 90, set(), labor_day=False) == date(2025, 5, 1)
+    assert tax_appeal._last_day(date(2028, 1, 10), 90, set()) is None          # 표 밖의 해는 답하지 않음
+
+
+def test_audit_result_notice_deadline_rolls_over_public_holidays():
+    facts = tax_audit_procedure.AuditFacts.model_validate({
+        "audit_end": "2026-09-19", "result_notice": "2026-10-12", "result_stage": "전체", "result_exception": False,
+        "public_service_case": False, "result_deadline_nonbusiness_days": []})
+    # 20일째 2026-10-09(한글날, 금) → 토·일을 지나 10-12(월)까지 — 입력한 휴일이 없어도 공휴일표로 넘긴다
+    assert tax_audit_procedure.check(["결과통지"], facts, date(2026, 12, 3))["판정"][0]["판정"] == "요건 충족"
