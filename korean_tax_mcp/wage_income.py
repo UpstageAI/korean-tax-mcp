@@ -424,7 +424,8 @@ def _foreign(emp, y, daily, 문제):
     if emp.get("특수관계기업"):
         return {"판정": "대상 아님", "사유": "특수관계기업(대통령령으로 정하는 외국인투자기업 제외)에 근로를 제공하는 경우 제외", "근거": basis + ", " + _JD + " 제16조의2"}
     if start is None:
-        return {"판정": "확인 필요", "사유": f"{y}년 시행본 — " + (f"{dl.year}.{dl.month}.{dl.day}. 이전 국내 최초 근로 시작, " if dl else "") + f"최초 근로일부터 {n}년 이내에 끝나는 과세기간. 최초근로일 입력. " + common, "근거": basis}
+        return {"판정": "확인 필요", "사유": f"{y}년 시행본 — " + (f"{dl.year}.{dl.month}.{dl.day}. 이전 국내 최초 근로 시작, " if dl else "") + f"최초 근로일부터 {n}년 이내에 끝나는 과세기간. 최초근로일 입력. " + common, "근거": basis,
+                **({"2027.1.1. 시행 개정": FOREIGN_2027} if y == 2026 else {})}
     ye = D(y, 12, 31)
     if start < FOREIGN_OLD and y < 2023:
         if y <= 2016:
