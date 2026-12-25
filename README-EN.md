@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [한국어](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md)
 
-**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 67 tools — 66 read-only; `build_tax_memo` alone writes one Word file. These are task tools; the full list also includes the read-only `find_tool`). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
+**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 68 tools — 67 read-only; `build_tax_memo` alone writes one Word file. These are task tools; the full list also includes the read-only `find_tool`). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
 
 ![Demo: facts in → issue-by-issue legal analysis (related party, company-house exception, denial of unfair transactions) → similar Tax Tribunal decisions → draft review memo (HWPX)](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -206,7 +206,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 </details>
 
 <details>
-<summary><b>All tools (67)</b></summary>
+<summary><b>All tools (68)</b></summary>
 
 | Group | Tool | What it does |
 |---|---|---|
@@ -260,7 +260,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `correction_claim_deadline` | classifies ordinary and subsequent grounds for national tax correction claims and calculates the filing deadline |
 | Tax memo (2) | `tax_memo_guide` | logic line for a tax memo or opinion — 3-point executive summary, question, short answer, facts and assumptions, issues in examiner order (characterization, taxability, rate, treaty, procedure, related taxes), calculation, risks, next steps, footnotes — with the JSON schema and an illustrative example of the shape (English / Korean, made-up case) |
 | | `build_tax_memo` | validates the structure against that line and writes a Word .docx with real footnotes (Korean memos: `audience='both'` adds a one-page plain-language version for the owner) — checks: 3-point summary, rule, application, conclusion and citation per issue, summary amounts vs the calculation table, totals, footnote ids, optional blocks (key-figures table, review of past handling, action list, limitations), and when Excel workings are sent (`head.workings`) whether the calculator check result (`workings_check`) is recorded, plus a length check against `target_pages` (default 5). Amounts marked as having unconfirmed credit conditions or unsupported calculations, and the totals that include them, are held back from being final. No file on errors; fix warnings and rebuild. Saved inside `KTM_WORK_DIR` (default `~/korean-tax-mcp`) |
-| Treaties, residency, PE (14) | `tax_treaty` | treaties with 96 countries (Korean / English) |
+| Treaties, residency, PE (15) | `tax_treaty` | treaties with 96 countries (Korean / English) |
 | | `treaty_withholding_rates` | withholding caps on dividends, interest, royalties |
 | | `residency_check` | 3-stage residence determination (rules) |
 | | `residency_report` | review report (your own AI by default, Solar optional) |
@@ -272,6 +272,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `treaty_benefit_guide` | Treaty-benefit check — treaty in force, treaty residence, beneficial ownership (overseas investment vehicles), roundabout transactions, application procedure, refund-claim window |
 | | `global_minimum_tax_scope` | Global minimum tax scope — multinational group, EUR 750 million revenue test, excluded entities, domestic constituent entity, rules in force by fiscal year and the return deadline |
 | | `related_party_interest_guide` | Interest paid to foreign controlling shareholders and related parties — thin capitalization, the 30% earnings-stripping cap, hybrid instruments and their order, by fiscal year |
+| | `foreign_pass_through_entity_guide` | Elective pass-through treatment for foreign transparent entities — entity, local taxation of investors, eligible investor, application, effects and withdrawal, by application or filing date |
 | | `royalty_withholding_guide` | withholding on cross-border royalties: characterization, Korean source (CITA Art. 93 item 8), treaty cap, local income tax, procedure (Art. 98-6), gross-up, transfer pricing, by payment date 2016–2026, individual recipients under the Income Tax Act, with the 2025 en banc decision on unregistered patents |
 | | `interest_withholding_guide` | withholding on cross-border interest: characterization (guarantee fees told apart), Korean source (CITA Art. 93 item 1), rate (14 or 20 percent), treaty cap, local income tax, beneficial owner, application (before payment, three years, 2026 filing duty), timing (accrued, capitalized, waived), gross-up; thin capitalization and the interest cap go to the calculation MCP; by payment date 2016–2026, individual recipients under the Income Tax Act |
 | Documents (3) | `search_forms` | annexes and official forms |

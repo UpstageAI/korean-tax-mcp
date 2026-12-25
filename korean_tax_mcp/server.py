@@ -45,6 +45,7 @@ from . import offshore_case as _offshore
 from . import treaty_benefit as _treaty_benefit
 from . import global_minimum_tax as _gmt
 from . import related_party_interest as _rpi
+from . import pass_through_entity as _pte
 from . import tax_audit_procedure as _tax_audit_proc
 from . import tax_crime_procedure as _tax_crime_proc
 from . import nominee_trust as _nominee_trust
@@ -2447,6 +2448,33 @@ def related_party_interest_guide(
     """
     return _rpi.guide(year, borrower, from_controlling_shareholder, from_shareholder_related, guaranteed_by_controlling_shareholder,
                       from_foreign_related, financial, arm_length_proven, hybrid_instrument, taxed_by_counterpart)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def foreign_pass_through_entity_guide(
+    date: Annotated[str | None, Field(description="국외투과단체과세특례 적용 신청일 또는 소득세·법인세 과세표준 신고일(YYYY-MM-DD, 2026-12-31까지). 생략하면 요건 요지")] = None,
+    investor: Annotated[Literal["거주자", "내국법인", "투자신탁등", "비거주자·외국법인"] | None, Field(description="신청하려는 출자자(주주·출자자·수익자) 구분(선택) — 투자신탁등은 자본시장법상 투자신탁·투자합자조합·투자익명조합")] = None,
+    entity_form: Annotated[Literal["외국법인", "국외투자기구", "법인 아닌 단체와 유사한 단체", "해당 없음"] | None, Field(description="국외 단체의 형태(선택)")] = None,
+    established_abroad: Annotated[bool | None, Field(description="그 단체가 국외에서 설립되었는지(선택)")] = None,
+    investors_directly_liable: Annotated[bool | None, Field(description="설립지나 본점·주사무소 소재지국 세법에 따라 단체가 아닌 출자자가 그 소득에 직접 납세의무를 지는지(선택)")] = None,
+    no_tax_on_anyone: Annotated[bool | None, Field(description="그 나라가 개인과 법인의 소득 전부에 납세의무를 두지 않는 나라인지(선택)")] = None,
+    applied: Annotated[bool | None, Field(description="국외투과단체과세특례 적용 신청을 했는지(선택)")] = None,
+    still_meets_requirements: Annotated[bool | None, Field(description="적용받은 뒤에도 단체가 요건을 계속 충족하는지(선택) — 포기 판정")] = None,
+    tiered: Annotated[bool | None, Field(description="국외투과단체가 다른 국외투과단체에 투자하는 연속 구조인지(선택)")] = None,
+    exclusion_filed: Annotated[bool | None, Field(description="연속 구조에서 적용제외 신청서를 냈는지(선택)")] = None,
+) -> dict:
+    """Check Korea's elective pass-through treatment for foreign fiscally transparent entities (국외투과단체과세특례) — entity, local direct taxation of investors, eligible investor, application, effects and withdrawal, by application or filing date.
+
+    국외투과단체 과세특례 판정 — 국외에서 설립되어 현지에서 출자자가 직접 납세의무를 지는 단체의 소득을, 신청한 거주자·내국법인의 소득으로 보아 과세하는 국제조세조정에 관한 법률 제34조의2의 요건·신청·효과를 대어 본다.
+    언제: 해외 투과단체에 투자한 거주자·내국법인·펀드가 그 단체 소득을 바로 자기 소득으로 신고할 수 있는지, 신청하면 무엇이 달라지는지 볼 때.
+    입력: date, investor, entity_form, established_abroad, investors_directly_liable, no_tax_on_anyone, applied, still_meets_requirements, tiered, exclusion_filed.
+    반환: {기준일, 적용 기준, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당·해당 없음), 사유, 근거}], 확인 필요, 효과: [{효과, 근거}], 다음 단계, 한계, 확인 시행본}.
+    신청·신고 시점에 따라 다름: 2023.1.1. 이후 적용 신청을 하거나 과세표준을 신고하는 분부터(부칙 제19191호 제5조) — 그 전 날짜는 해당 없음.
+    효과: 소득구분 유지·즉시 귀속, 이후 실제 분배는 비과세, 외국 납부세액은 외국납부세액공제 대상, 특정외국법인 유보소득 배당간주(제27조) 배제. 요건 판정만 — 소득·결손금 배분과 공제 금액은 계산하지 않음. 시행령 제70조의2는 현행본으로 대조. 읽기 전용, 외부 호출 없음.
+    """
+    return _pte.guide(date, investor, entity_form, established_abroad, investors_directly_liable, no_tax_on_anyone, applied,
+                      still_meets_requirements, tiered, exclusion_filed)
 
 
 @mcp.tool(annotations=RO)
