@@ -59,3 +59,19 @@ def test_offshore_account_due_date_rolls_over_a_weekend():
     # 평일이면 그대로
     r = O.guide(2024, "개인", "거주자·내국법인", today=date(2026, 12, 26), **kw)
     assert crime(r)[0]["인자"]["act_date"] == "2025-07-01"
+
+
+def test_audit_result_notice_outside_the_holiday_table_is_not_called_late_within_a_week():
+    def verdict(notice, days):
+        facts = tax_audit_procedure.AuditFacts.model_validate({
+            "audit_end": "2028-01-07", "result_notice": notice, "result_stage": "전체", "result_exception": False,
+            "public_service_case": False, "result_deadline_nonbusiness_days": days})
+        # 기준일이 확인 범위 뒤면 check가 먼저 막으므로(그 판정은 다른 시험) 기한 계산만 따로 본다
+        return tax_audit_procedure._result(facts, date(2028, 3, 2))["판정"]
+    # 20일째 2028-01-27 — 표(2016~2027) 밖이라 설 연휴를 알 수 없다
+    assert verdict("2028-01-27", []) == "요건 충족"
+    assert verdict("2028-01-31", []) == "판단 불가"
+    assert verdict("2028-02-03", []) == "판단 불가"                  # 기한 뒤 7일째
+    assert verdict("2028-02-04", []) == "요건 불충족"
+    assert verdict("2028-01-31", ["2028-01-27", "2028-01-28"]) == "요건 충족"      # 확인한 휴일을 넣으면 그대로 넘긴다
+    assert verdict("2028-02-01", ["2028-01-27", "2028-01-28"]) == "요건 불충족"
