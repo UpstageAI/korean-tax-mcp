@@ -1141,4 +1141,41 @@ def test_blockers_for_screen_1225():
     assert next(z for z in lab["선별에 넘길 막는 사유"] if z["사유"] == "거래단계")["상태"].startswith("공개 자료에 없음")      # 업종 표현은 판매 상대 서술이 아님
     g = next(x for x in GOLD if x["id"] == "G01")
     one = T.review(g["tested"], [g["candidate"]], judgments={"판정": []})["후보별 권고"][0]
-    assert any(z["사유"].endswith("다름") and z["상태"].startswith("자료는 있음") for z in one["선별에 넘길 막는 사유"])
+    assert any(z["사유"] == "공시 숫자 차이" and z["상태"].startswith("자료는 있음") for z in one["선별에 넘길 막는 사유"])
+
+
+def test_blockers_branches_1225():
+    """막는 사유의 상태·받을 것이 실제 까닭과 맞는지 — 기능 대분류(판단불가·혼합), 분석대상 쪽 거래단계, 엇갈림, 원문 없음, 낱말 기준 없음, 업종 표현."""
+    t = {"role": "판매", "limited_risk": True, "products": "산업용 기계", "channel": "국내 제조업체에 도매로 판매"}
+    key = "선별에 넘길 막는 사유"
+
+    def b(tested, cand, **kw):
+        x = T.review(tested, [cand], **({"judgments": {"판정": []}} if "facts" not in kw else {}), **kw)["후보별 권고"][0]
+        assert x["권고"] == "사람 확인"
+        return {z["사유"]: z for z in x[key]}
+
+    base = "가상상사 주식회사는 산업용 기계를 국내 대리점에 공급한다."
+    m = b(t, {"name": "가", "description": base, "mix": {"coverage": 0.3}})
+    assert "공시 숫자 차이" not in m and m["기능 대분류"]["상태"].startswith("공개 자료에 없음") and "매출 구성" in m["기능 대분류"]["받으면_풀리는_것"]
+    m = b(t, {"name": "가", "description": base, "mix": {"product": 0.4, "merchandise": 0.3, "service": 0.3, "coverage": 1.0}})
+    assert "공시 숫자 차이" not in m and m["기능 대분류 혼합"]["상태"].startswith("자료는 있음") and "제14조" not in m["기능 대분류 혼합"]["받으면_풀리는_것"]
+    m = b(t, {"name": "가", "description": base})
+    assert "거래단계" in m and m["분석대상 거래단계"]["상태"].startswith("분석대상 입력에 없음")          # 양쪽 다 없으면 둘 다 적음
+    f = lambda who, item, v, q: {"후보": who, "항목": item, "값": v, "인용문": q}
+    m = b(t, {"name": "가2", "description": base + " 당사는 물건을 만들지 않고 사서 판다."},
+          facts={"사실": [f("가2", "거래단계", "도매", "국내 대리점에 공급한다"), f("가2", "직접 제조", "안 함", "당사는 물건을 만들지 않고 사서 판다")]})
+    assert "거래단계" not in m and "분석대상" in m["분석대상 거래단계"]["받으면_풀리는_것"]               # 이미 넣은 후보 쪽을 다시 묻지 않음
+    for d in ("가상무역 주식회사는 기계기구 도매업을 영위한다.", "가상무역 주식회사는 기계기구 소매업을 영위한다."):
+        assert b(t, {"name": "라", "description": d})["거래단계"]["상태"].startswith("공개 자료에 없음")
+    assert b(t, {"name": "라2", "description": "가상무역 주식회사는 기계기구를 도매업체와 소매점에 판매한다."})["거래단계"]["상태"].startswith("공개 자료에 있으나 불명")
+    m = b({"role": "판매", "limited_risk": True, "channel": "국내 제조업체에 도매로 판매"}, {"name": "마", "description": ""})
+    assert m["다른 사업 비중"]["상태"].startswith("공개 자료에 없음") and m["품목"]["상태"].startswith("공개 자료에 없음")
+    m = b({"role": "판매", "limited_risk": True, "products": "기타", "channel": "x"}, {"name": "마2", "description": "가상상사 주식회사는 산업용 기계를 판매한다."})
+    assert m["품목"]["상태"].startswith("분석대상 입력에 없음") and "product_words" in m["품목"]["받으면_풀리는_것"]
+    ad = "가상상사 주식회사는 산업용 기계를 판매한다. 광고는 자체 기획하여 집행한다."
+    m = b({**t, "channel": t["channel"] + ". 광고는 자체 기획하여 집행한다"}, {"name": "바", "description": ad})
+    assert "분석대상 입력이 엇갈림" in m["광고·마케팅 수행"]["상태"] and "분석대상 입력 정리" in m["광고·마케팅 수행"]["받으면_풀리는_것"]
+    m = b(t, {"name": "사", "description": ad}, facts={"사실": [f("사", "광고·마케팅 수행", "안 함", "광고는 자체 기획하여 집행한다")]})
+    assert m["광고·마케팅 수행"]["상태"].startswith("자료는 있음") and "엇갈림" in m["광고·마케팅 수행"]["까닭"]
+    m = b({**t, "advert": 0.01}, {"name": "아", "description": "가상상사 주식회사는 산업용 기계를 판매한다.", "advert": 0.08})
+    assert "공시 숫자 차이" in m and "광고·마케팅 수행 다름" not in m                                 # 같은 숫자 차이를 두 줄로 적지 않음

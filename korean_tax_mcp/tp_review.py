@@ -552,6 +552,8 @@ def _code_rel(code, pack_codes):
 
 
 CODE_CONFLICT = "업종코드 오등록 의심"
+R1_NOT_FOUND = "품목 서술(매출 구성 품목 이름·사업 목적 문장)을 찾지 못함"
+R1_NO_WORDS = "product_words(같은·다른 제품군 낱말)도 넣지 않음"
 
 
 def _cand_product(c, tested):
@@ -823,7 +825,7 @@ def _r1_general(tested, c, extra=()):
     phrases = [("모델이 읽은 품목(인용문 대조 통과)", str(x)[:80]) for x in extra] + _cand_product_phrases(c)
     words = {"분석대상 제품군 낱말": spec + [("·".join(m) + "용 " if m else "") + w for m, w in broad]}
     if not phrases:
-        return "불명", "후보 공시에서 품목 서술(매출 구성 품목 이름·사업 목적 문장)을 찾지 못함 — 주요 제품·상품을 확인", "", words, True, "낮음"
+        return "불명", f"후보 공시에서 {R1_NOT_FOUND} — 주요 제품·상품을 확인", "", words, True, "낮음"
     hit_spec, hit_use, hit_broad, hit_conf, hit_fam = [], [], [], [], []
     fam_of = lambda x: next((i for i, f in enumerate(_P_FAMILY) if x in f), None)
     t_fams = {fam_of(x) for _, x in broad}
@@ -1190,7 +1192,7 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
                 fact("품목 서술", ph.split(": ", 1)[-1], ph.split(": ", 1)[0], "원문")
         else:
             rows["R1"] = _rule_row("불명", ("업종 팩의 같은 제품군 낱말과 다른 제품군 낱말이 함께 있거나 어느 쪽도 없어 정하지 못함 — 제품군별 매출 비중을 확인. " if _pack_for(tested) else
-                                          "품목이 같은 제품군인지는 낱말 기준이 있어야 도구가 정함 — 이 품목에 맞는 업종 팩이 없고 product_words(같은·다른 제품군 낱말)도 넣지 않음. ")
+                                          f"품목이 같은 제품군인지는 낱말 기준이 있어야 도구가 정함 — 이 품목에 맞는 업종 팩이 없고 {R1_NO_WORDS}. ")
                                    + f"후보 품목 문장: {first[:120]}", first, "업종 팩·product_words가 없으면 정하지 않음(업종코드만으로 가까움을 주지 않음)", open_=True)
 
     if "R2" in sigs:
@@ -1246,13 +1248,13 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
     if "R3" in sigs:
         cm_ = _R3_OWN.search(t)
         t_own, t_none = _R3_OWN.search(tt), limited or bool(_R3_HQ.search(tt))
-        c_own, c_none, c_q = bool(cm_), False, _snip(t, cm_) if cm_ else ""
+        c_own, c_none, c_q, c_clash = bool(cm_), False, _snip(t, cm_) if cm_ else "", False
         av, ap = got(mf, "광고·마케팅 수행")
         if av == ["함"] and not cm_:
             c_own, c_q = True, FACT_WHO + ": " + ap[0][1]
         elif av == ["안 함"] and cm_:
             differ("광고·마케팅 수행", "함", c_q, "안 함", ap)
-            c_own = False
+            c_own, c_clash = False, True
         elif av == ["안 함"]:
             c_none, c_q = True, FACT_WHO + ": " + ap[0][1]
         tv, _tp = got(tmf, "광고·마케팅 수행")
@@ -1272,22 +1274,23 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         elif c_none and t_own and not t_none:
             rows["R3"] = _rule_row("다름", "분석대상은 광고·마케팅을 직접 집행, 후보는 하지 않음", c_q, rule)
         else:
-            rows["R3"] = _rule_row("불명", ("후보 원문에 광고·마케팅을 누가 하는지 서술이 없음" if not (c_own or c_none) else "분석대상 입력에 마케팅을 누가 하는지 서술이 없음" if not (t_own or t_none)
+            rows["R3"] = _rule_row("불명", ("후보 원문 낱말(직접 집행)과 모델이 읽은 사실(안 함)이 엇갈림 — 원문을 확인" if c_clash else "후보 원문에 광고·마케팅을 누가 하는지 서술이 없음" if not (c_own or c_none) else "분석대상 입력에 마케팅을 누가 하는지 서술이 없음" if not (t_own or t_none)
                                            else "분석대상 입력이 엇갈림(제한적 역할 표시와 직접 집행 서술이 함께 있음) — 분석대상 입력을 정리") + " — 광고선전비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
-                                   facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음"})
+                                   facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음",
+                                          **({"엇갈림": "후보"} if c_clash else {"엇갈림": "분석대상"} if (t_own and t_none) else {})})
 
     if "R4" in sigs:
         ct = _R4_OTHERS.sub(" ", t)
         cm_ = _R4_OWN.search(ct)
         t_none = limited or bool(_R4_NONE.search(tt))
         t_own = bool(_R4_OWN.search(_R4_NONE.sub(" ", tt)))
-        c_own, c_none, c_q = bool(cm_), False, _snip(ct, cm_) if cm_ else ""
+        c_own, c_none, c_q, c_clash = bool(cm_), False, _snip(ct, cm_) if cm_ else "", False
         rv, rp = got(mf, "연구개발·자체 브랜드")
         if rv == ["있음"] and not cm_:
             c_own, c_q = True, FACT_WHO + ": " + rp[0][1]
         elif rv == ["없음"] and cm_:
             differ("연구개발·자체 브랜드", "있음", c_q, "없음", rp)
-            c_own = False
+            c_own, c_clash = False, True
         elif rv == ["없음"]:
             c_none, c_q = True, FACT_WHO + ": " + rp[0][1]
         tv, _tp = got(tmf, "연구개발·자체 브랜드")
@@ -1307,9 +1310,10 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         elif c_none and t_own and not t_none:
             rows["R4"] = _rule_row("다름", "분석대상은 연구개발·자체 브랜드 보유, 후보는 없음", c_q, rule)
         else:
-            rows["R4"] = _rule_row("불명", ("후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위만으로 추정하지 않음)" if not (c_own or c_none) else "분석대상 입력에 연구개발·브랜드 보유 여부 서술이 없음" if not (t_own or t_none)
+            rows["R4"] = _rule_row("불명", ("후보 원문 낱말(보유)과 모델이 읽은 사실(없음)이 엇갈림 — 원문을 확인" if c_clash else "후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위만으로 추정하지 않음)" if not (c_own or c_none) else "분석대상 입력에 연구개발·브랜드 보유 여부 서술이 없음" if not (t_own or t_none)
                                            else "분석대상 입력이 엇갈림(없음 표시와 보유 서술이 함께 있음) — 분석대상 입력을 정리") + " — 연구개발비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
-                                   facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음"})
+                                   facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음",
+                                          **({"엇갈림": "후보"} if c_clash else {"엇갈림": "분석대상"} if (t_own and t_none) else {})})
 
     if "R12" in sigs:
         sm = SEGMENT_WORDS.search(t)
@@ -1377,44 +1381,72 @@ def _more_info(rows, pre, rec):
 
 
 # 선별(계산 MCP tp_comparable_screen)에 넘길 막는 사유 — 사람 확인으로 남은 까닭을 전부, 사유마다 무엇을 받으면 풀리는지와 받은 공시 자료에 서술이 있는지를 적는다.
-# 판매 상대 낱말은 '서술이 있는지'를 표시하는 데만 쓰고 판정에는 쓰지 않는다.
-_BUYER_CUE = re.compile(r"도매|소매|대리점|총판|딜러|고객|소비자|거래처|매출처|납품|직영|가맹|채널|경로|업체에|에게")
-BLOCK_NONE, BLOCK_UNREAD, BLOCK_JUDGE = "공개 자료에 없음", "공개 자료에 있으나 불명", "자료는 있음 — 사람 판단 필요"
+# 판매 상대 낱말은 '서술이 있는지'를 표시하는 데만 쓰고 판정에는 쓰지 않는다. '도매업·소매업'은 업종 표현이라 세지 않고 '도매업체·소매업자·소매점'은 판매 상대로 센다.
+_BUYER_CUE = re.compile(r"도매(?!\s*업(?![체자]))|소매(?!\s*업(?![체자]))|대리점|총판|딜러|고객|소비자|거래처|매출처|납품|직영|가맹|채널|경로|업체에|에게")
+BLOCK_KEY = "선별에 넘길 막는 사유"
+BLOCK_NONE, BLOCK_UNREAD, BLOCK_JUDGE, BLOCK_TESTED = "공개 자료에 없음", "공개 자료에 있으나 불명", "자료는 있음 — 사람 판단 필요", "분석대상 입력에 없음"
 BLOCK_NEED = {"R1": ("품목", "제품별 매출 구성(주요 제품·상품 이름과 매출 비중)"), "R2": ("거래단계", "주요 매출처 유형(누구에게 파는지 — 제조업체·대리점·소매업체·소비자)과 판매 방식"),
               "R3": ("광고·마케팅 수행", "광고선전비 금액 또는 광고·마케팅을 누가 기획·집행하는지"), "R4": ("연구개발·자체 브랜드", "연구개발비 금액 또는 연구소·자체 브랜드·특허 보유 여부"),
               "R12": ("다른 사업 비중", "부문별 매출 비중")}
 
 
 def _blockers(rows, pre, c):
-    """사람 확인으로 남긴 까닭 전부 — [{사유, 상태, 까닭, 받으면_풀리는_것}]. 불명인 핵심 신호·R12, 하나만 다른 핵심 신호, 앞 층(공시 숫자)의 사람 확인 사유."""
+    """사람 확인으로 남긴 까닭 전부 — [{사유, 상태, 까닭, 받으면_풀리는_것}]. 불명인 핵심 신호·R12, 하나만 다른 핵심 신호, 앞 층(기능 대분류·공시 숫자)의 사람 확인 사유."""
     out = []
-    if pre.get("결과") == "사람 확인" and pre.get("사유"):
-        out.append({"사유": "공시 숫자 차이", "상태": BLOCK_JUDGE, "까닭": str(pre["사유"])[:300], "받으면_풀리는_것": "그 차이가 이익률에 주는 영향과 조정할 수 있는지에 대한 판단(영 제14조②·제15조④)"})
+
+    def add(name, state, why, need):
+        out.append({"사유": name, "상태": state, "까닭": str(why)[:300], "받으면_풀리는_것": need})
+
+    psay = str(pre.get("사유") or "") if pre.get("결과") == "사람 확인" else ""
+    num2 = psay and pre.get("대분류") not in ("혼합", "판단불가")       # 앞 층 사유가 숫자 차이인 경우
+    if psay and pre.get("대분류") == "판단불가":
+        add("기능 대분류", f"{BLOCK_NONE}(받은 숫자 자료로 제조·유통을 가르지 못함)", psay, "매출 구성(제품·상품·용역 매출 비중) 또는 매출원가·재고 구성")
+    elif psay and pre.get("대분류") == "혼합":
+        add("기능 대분류 혼합", BLOCK_JUDGE, psay, "부문·기능별 매출 구분(제조와 유통 가운데 어느 쪽이 주된 기능인지)")
+    elif psay:
+        add("공시 숫자 차이", BLOCK_JUDGE, psay, "그 차이가 이익률에 주는 영향과 조정할 수 있는지에 대한 판단(영 제14조②·제15조④)")
+    empty = not _cand_text(c)
     for k in (*CORE, "R12"):
         r = rows.get(k) or {}
         if k not in BLOCK_NEED or r.get("판정") not in ("불명", "다름"):
             continue
         name, need = BLOCK_NEED[k]
-        why = str(r.get("이유", ""))[:300]
-        if r["판정"] == "다름":
-            out.append({"사유": name + " 다름", "상태": BLOCK_JUDGE, "까닭": why, "받으면_풀리는_것": "이 차이를 조정할 수 있는지와 이익률에 주는 영향에 대한 판단"})
-            continue
+        why = str(r.get("이유", ""))
         f = r.get("사실") or {}
-        if k == "R1":
-            none = "찾지 못함" in why or f.get("일치 수준") == "품목 서술 없음"
-            state = f"{BLOCK_NONE}(받은 공시 자료에 품목 서술 0)" if none else f"{BLOCK_UNREAD}(품목 서술은 있으나 같은 제품군인지 정하지 못함)"
+        if r["판정"] == "다름":
+            if not (num2 and f"{SIGNALS[k]['이름']}:" in psay):          # 같은 숫자 차이를 앞 층 사유로 이미 적었으면 두 번 적지 않음
+                add(name + " 다름", BLOCK_JUDGE, why, "이 차이를 조정할 수 있는지와 이익률에 주는 영향에 대한 판단")
+        elif k == "R1":
+            if empty or R1_NOT_FOUND in why:
+                add(name, f"{BLOCK_NONE}(받은 공시 자료에 품목 서술 0)", why, need)
+            elif CODE_CONFLICT in why:
+                add(name, f"{BLOCK_JUDGE}(원문 품목과 등록 업종코드가 엇갈림)", why, "등록 업종코드가 실제 주된 사업과 맞는지 확인 — " + need)
+            elif R1_NO_WORDS in why:
+                add(name, f"{BLOCK_TESTED}(제품군을 가를 낱말 기준이 없음)", why, "분석대상 product_words(같은 제품군 낱말·다른 제품군 낱말) 또는 products에 제품군 이름")
+            else:
+                add(name, f"{BLOCK_UNREAD}(품목 서술은 있으나 같은 제품군인지 정하지 못함)", why, need)
         elif k == "R2":
             if f.get("후보 제조") == "불명":
-                name, need = "제조 여부", "생산설비·외주 생산 여부(직접 만드는지 사서 파는지)"
-                state = f"{BLOCK_UNREAD}(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음)"
-            else:
-                rel = [x for x in f.get("거래단계 관련 문장") or [] if _BUYER_CUE.search(_TRADE_LABEL.sub(" ", x))]     # '도소매업' 같은 업종 표현은 판매 상대 서술이 아님
-                state = f"{BLOCK_UNREAD}(판매 상대가 나오는 문장 {len(rel)}개 — 읽어서 facts로 넣으면 도구가 비교)" if rel else f"{BLOCK_NONE}(받은 공시 자료에 판매 상대가 적힌 문장 0)"
+                add("제조 여부", f"{BLOCK_NONE}(후보 원문이 없음)" if empty else f"{BLOCK_UNREAD}(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음)", why, "생산설비·외주 생산 여부(직접 만드는지 사서 파는지)")
+                continue
+            if not f.get("후보 거래단계"):
+                rel = [x for x in f.get("거래단계 관련 문장") or [] if _BUYER_CUE.search(_TRADE_LABEL.sub(" ", x))]     # '도소매업·도매업' 같은 업종 표현은 판매 상대 서술이 아님
+                add(name, f"{BLOCK_UNREAD}(판매 상대가 나오는 문장 {len(rel)}개 — 읽어서 facts로 넣으면 도구가 비교)" if rel else f"{BLOCK_NONE}(받은 공시 자료에 판매 상대가 적힌 문장 0)", why, need)
+            if not f.get("분석대상 거래단계"):
+                add("분석대상 거래단계", f"{BLOCK_TESTED}(분석대상 쪽 거래단계 사실이 없음 — 후보 쪽만으로는 비교하지 못함)", why, "분석대상이 누구에게 파는지 적힌 문장을 인용문과 함께 facts로(대상: 분석대상)")
         elif k == "R12":
-            state = f"{BLOCK_UNREAD}(다른 사업·부문 서술은 있으나 비중을 알 수 없음)"
+            add(name, f"{BLOCK_NONE}(후보 원문이 없음)" if empty else f"{BLOCK_UNREAD}(다른 사업·부문 서술은 있으나 비중을 알 수 없음)", why, "사업의 개요 원문 또는 " + need if empty else need)
+        elif f.get("엇갈림") == "후보":
+            add(name, f"{BLOCK_JUDGE}(후보 원문 낱말과 모델이 읽은 사실이 엇갈림)", why, "후보 원문의 해당 문장을 사람이 확인 — 또는 " + need.split(" 또는 ")[0])
+        elif f.get("엇갈림") == "분석대상":
+            add(name, f"{BLOCK_JUDGE}(분석대상 입력이 엇갈림)", why, "분석대상 입력 정리(제한적 역할 표시와 직접 수행 서술 가운데 맞는 쪽)")
+        elif not f:
+            add(name, f"{BLOCK_UNREAD}(도구가 정하지 못함)", why, need)
         else:
-            state = f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)" if f.get("후보 쪽 서술") == "없음" else f"{BLOCK_UNREAD}(분석대상 입력에 서술이 없음 — 분석대상 쪽을 채우면 풀림)"
-        out.append({"사유": name, "상태": state, "까닭": why, "받으면_풀리는_것": need})
+            if f.get("후보 쪽 서술") == "없음":
+                add(name, f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)", why, need)
+            if f.get("분석대상 쪽 서술") == "없음":
+                add("분석대상 " + name, f"{BLOCK_TESTED}(분석대상 입력에 서술이 없음)", why, "분석대상이 이 기능을 직접 하는지(tested 입력의 서술 또는 금액)")
     return out
 
 
@@ -1557,6 +1589,11 @@ def review_repeat(tested, candidates, rules=None, decisions=None, repeat=3):
             y["이유"] = (f"{', '.join(map(str, lost[n]))}번째 회차는 모델 판정을 받지 못해 비교에서 뺌("
                         + (f"남은 {len(ok)}회로 판정" if ok else "받은 회차가 없어 문장 신호는 불명") + ") — " + str(y.get("이유", "")))
             y.setdefault("물을 것", []).append("판정을 받지 못한 회차가 있음 — 같은 후보를 다시 판정하거나 사업 설명 원문을 사람이 확인")
+        if y["권고"] == "사람 확인":                      # 회차를 합쳐 사람 확인이 된 곳도 막는 사유가 비지 않게
+            bl = list(y.get(BLOCK_KEY) or next((by[i][n][BLOCK_KEY] for i in use if by[i][n].get(BLOCK_KEY)), []))
+            if len(set(recs)) > 1 or n in lost:
+                bl.append({"사유": "회차별 판정이 다르거나 받지 못함", "상태": BLOCK_JUDGE, "까닭": str(y.get("이유", ""))[:300], "받으면_풀리는_것": "같은 후보를 다시 판정하거나 사업 설명 원문을 사람이 확인"})
+            y[BLOCK_KEY] = bl
         rows.append(y)
     order = {"제외 후보": 0, REC_SPLIT: 1, "사람 확인": 2, "포함": 3}
     rows.sort(key=lambda r: order[r["권고"]])
@@ -1712,7 +1749,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                         **({"사실 갈림": [{k_: v_ for k_, v_ in x.items() if k_ != "종류"} for x in clash if x.get("종류") == "사실 갈림"]} if any(x.get("종류") == "사실 갈림" for x in clash) else {}),
                         "특수관계 거래 비중": rel,
                         **({"추가 정보 확인 필요": more} if more else {}),
-                        **({"선별에 넘길 막는 사유": _blockers(rows, pre[n], c)} if rec == "사람 확인" else {}),
+                        **({BLOCK_KEY: _blockers(rows, pre[n], c)} if rec == "사람 확인" else {}),
                         "사람이 볼 것": [f"{s['신호']} {s['이름']}: {s['볼 포인트']}" for s in sig_rows if s["판정"] != "가까움"][:5]})
     order = {"제외 후보": 0, "사람 확인": 1, "포함": 2}
     results.sort(key=lambda r: order[r["권고"]])
