@@ -17,7 +17,7 @@ build_tax_memo(payment_review=...)가 부른다. 판정은 새로 하지 않는�
 """
 import re
 
-from . import sponsorship
+from . import seeding, sponsorship
 
 GRADES = ("높음", "중간", "낮음")
 GRADE_DEF = {
@@ -50,6 +50,14 @@ EXPOSURE = {
         "맞춰 보는 자료": "공급자의 매출처별 세금계산서합계표·전자세금계산서 발급명세 ↔ 지급자의 매입처별 세금계산서합계표",
         "근거": "부가가치세법 제54조제1항(매출·매입처별 세금계산서합계표 제출), 제32조제3항(전자세금계산서 발급명세 전송)",
         "주의": "양쪽 모두 세금계산서 없이 처리한 거래는 이 대조로 보이지 않습니다."},
+    "제품 세금계산서": {
+        "등급": "높음", "어긋나는 경우": "제품을 준 쪽과 광고를 해 준 쪽 가운데 한쪽만 세금계산서를 발급·신고한 경우",
+        "맞춰 보는 자료": "두 사업자가 제출하는 매출처별 ↔ 매입처별 세금계산서합계표·전자세금계산서 발급명세",
+        "근거": "부가가치세법 제54조제1항(매출·매입처별 세금계산서합계표 제출), 제32조제3항(전자세금계산서 발급명세 전송)",
+        "주의": "양쪽 모두 세금계산서 없이 처리한 거래는 이 대조로 보이지 않습니다."},
+    "제품 사실": {
+        "등급": "낮음", "어긋나는 경우": "제품을 무상으로 준 사실을 신고에 넣지 않았거나, 게시 약정·견본품인지·받는 사람이 실제와 다른 경우",
+        "맞춰 보는 자료": "제품 출고 기록·계약서·게시물(제출되는 자료가 아님)", "근거": _ASK},
     "국내 사실": {
         "등급": "낮음", "어긋나는 경우": "계속·반복 여부, 사업장·직원을 갖추었는지가 실제와 다른 경우",
         "맞춰 보는 자료": "계약서·게시물·사업장 현황(제출되는 자료가 아님)", "근거": _ASK},
@@ -81,6 +89,10 @@ PLAIN_CHANGES = {
     sponsorship.Q_EXEMPT_REGISTRATION[0]: "광고 일이 부가가치세가 붙는 일이면 세금계산서를 받아야 합니다. 다른 증빙을 받았다면 다시 받아야 합니다.",
     sponsorship.Q_PLACE[0]: "한국에서 했으면 지급액의 20%를 세금으로 떼는 대상이고(그 나라와 맺은 조약에 따라 달라짐), 외국에서 했으면 한국 세법으로는 떼는 대상이 아닙니다.",
     sponsorship.Q_LICENSE[0]: "들어 있으면 그 부분은 따로 따져야 해서, 대가를 일한 몫과 이용허락 몫으로 나눠야 합니다.",
+    seeding.Q_AGREED[0]: "약속했으면 광고 일의 대가라 세금계산서를 발행하고, 약속이 없으면 세금계산서는 발행하지 않아도 됩니다. 어느 쪽이든 견본품이 아니면 제품 값만큼 부가가치세를 신고합니다.",
+    seeding.Q_SAMPLE[0]: "사업자에게 대가 없이 준 견본품이면 부가가치세를 내지 않습니다. 정품과 같은 물건이면 제품 값만큼 부가가치세를 신고합니다.",
+    seeding.Q_RECIPIENT[0]: "사업자이고 준 것이 견본품이면 부가가치세를 내지 않습니다. 사업자가 아니면 제품 값만큼 부가가치세를 신고합니다.",
+    seeding.Q_PRICE[0]: "부가가치세를 계산하는 금액이 됩니다. 원가가 아니라 파는 가격으로 봅니다.",
     sponsorship.Q_OBLIGATION[0]: "약속했으면 일의 대가로 보고 처리합니다. 약속이 없었으면 이번 검토에서는 판단하지 않습니다.",
 }
 # 대표용에 쓰지 않는 말 — 조문 번호와 세무 용어
@@ -95,6 +107,8 @@ def _exposure_keys(row, entry):
     if entry["상태"] == "판정하지 않음":
         return []
     who = entry["받는 사람"]
+    if entry["형태"] == "제품":
+        return (["제품 세금계산서"] if who == "국내과세사업자" and row.get("게시_의무") is not False else []) + ["제품 사실"]          # 약정을 모르면 두 결과에 걸리는 것을 모두
     if who == "국내과세사업자":
         return ["세금계산서"]
     if who in ("해외개인", "해외법인"):
@@ -132,13 +146,16 @@ def _amounts(entry):
     """행의 금액 — 지급액, 판정 확인용 세액, 받지 않았을 때 가산세. 도구가 낸 값만 옮긴다."""
     out = []
     if entry.get("금액"):
-        out.append({"항목": "지급액", "금액": entry["금액"]})
+        out.append({"항목": "제품 시가" if entry.get("형태") == "제품" else "지급액", "금액": entry["금액"]})
 
     def tax(e, label):
         t = e.get("원천징수세액(소득세)")
         if isinstance(t, dict) and t.get("금액"):
             out.append({"항목": label, "금액": t["금액"], "산식": t.get("산식", "")})
         for p in e.get("판정") or []:
+            v = p.get("부가가치세(판정 확인용)")
+            if v and e is entry:
+                out.append({"항목": "낼 부가가치세(판정 확인용)", "금액": v["금액"], "산식": v.get("산식", "")})
             g = p.get("가산세(받지 않았을 때)")
             if g:
                 out.append({"항목": "세금계산서를 받지 않았을 때 가산세", "금액": g["금액"], "산식": g.get("산식", "")})
@@ -146,12 +163,31 @@ def _amounts(entry):
     for alt in entry.get("가능한 결과") or []:
         if isinstance(alt, dict):
             tax(alt, f"떼어 둘 소득세 — {alt.get('전제', '')}일 때(판정 확인용)")
+    vats = [(alt.get("전제", ""), next((p["부가가치세(판정 확인용)"] for p in alt.get("판정") or [] if p.get("부가가치세(판정 확인용)")), None))
+            for alt in entry.get("가능한 결과") or [] if isinstance(alt, dict)]
+    given = [(when, v) for when, v in vats if v]
+    if given and len(given) == len(vats) and len({v["금액"] for _, v in given}) == 1:          # 어느 결과든 같은 금액이면 한 번만
+        out.append({"항목": "낼 부가가치세(판정 확인용)", "금액": given[0][1]["금액"], "산식": given[0][1].get("산식", "")})
+    else:          # 결과에 따라 다르면(견본품이면 없음) 어느 경우의 금액인지 적는다
+        out += [{"항목": f"낼 부가가치세 — {when}일 때(판정 확인용)", "금액": v["금액"], "산식": v.get("산식", "")} for when, v in given]
     return out
 
 
 def _plain_action(row, entry, rate):
     """대표용 할 일 한 줄 — 행의 판정 종류로 고른 정해진 문장. 조문·세무 용어 없이."""
     who, state, conclusion = entry["받는 사람"], entry["상태"], entry.get("결론", "")
+    if entry["형태"] == "제품":
+        rest = " 받는 사람에게서 세금을 떼는지는 이번에 판단하지 않았습니다." if "판정하지 않은 부분" in entry else ""
+        if "재화의 공급이 아님" in conclusion:
+            return "사업자에게 대가 없이 준 견본품이라 부가가치세를 내지 않습니다. 견본품으로 보냈다는 기록을 남깁니다." + rest
+        if "가능한 결과" in entry and any("재화의 공급이 아님" in x["결론"] for x in entry["가능한 결과"]):
+            return "게시를 약속했으면 제품 값만큼 세금계산서를 발행하고 부가가치세를 신고합니다. 약속 없이 준 견본품이면 부가가치세를 내지 않습니다." + rest
+        if "가능한 결과" in entry:
+            return "제품 값만큼 부가가치세를 신고하는 것이 기본이고, 세금계산서를 발행하는지는 아래 질문의 답에 따라 정해집니다." + rest
+        if row.get("게시_의무"):
+            both = " 상대방에게서도 광고 일에 대한 세금계산서를 받습니다." if who == "국내과세사업자" else ""
+            return "광고 일의 대가로 준 제품이라, 제품 값만큼 세금계산서를 발행하고 부가가치세를 신고합니다." + both + rest
+        return "무상으로 준 제품도 제품 값만큼 부가가치세를 신고합니다. 세금계산서는 발행하지 않아도 됩니다." + rest
     if who == "국내과세사업자":
         return "세금은 떼지 않습니다. 상대방에게서 세금계산서를 받아 보관합니다."
     if who in ("해외개인", "해외법인"):
@@ -183,8 +219,7 @@ def _undecided_reason(entry):
         return "입력이 모자라 판단하지 못했습니다(세무사용 메모에 무엇이 빠졌는지 적음)."
     kind = (u or {}).get("구분", "")
     return {
-        "제품": "제품으로 준 대가는 세금을 어떻게 떼는지 직접 답한 공식 해석을 찾지 못했습니다.",
-        "게시 의무 없음": "게시 약속 없이 준 제품은 어떤 성격인지 직접 답한 공식 해석을 찾지 못했습니다.",
+        "제품": "외국에 있는 사람에게 광고 일의 대가로 보낸 제품은 직접 답한 공식 해석을 찾지 못했습니다.",
         "판매연동수수료": "판매 실적에 따라 주는 수수료는 어떤 소득인지 직접 답한 공식 해석을 찾지 못했습니다.",
         "해외 무상 발송": "해외로 무상으로 보낸 제품은 사실관계에 따라 처리가 갈리고, 같은 경우를 직접 다룬 공식 해석을 찾지 못했습니다.",
         "약정 없이 준 현금": "게시 약속 없이 준 현금은 이번 검토 범위 밖입니다.",
@@ -208,7 +243,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
         given = {k: row[k] for k in sponsorship.ROW_KEYS if k in row and k not in ("이름", "금액")}
         facts.append({"번호": n, "행": label, "입력한 사실": given, "전제": list(e.get("전제") or [])})
         d = {"번호": n, "행": label, "상태": e["상태"], "결론": e.get("결론", "")}
-        for k in ("판정", "가능한 결과", "구성요소", "쓴 도구", "관련 해석", "오류", "연혁 재확인", "기존 도구의 연혁 재확인"):
+        for k in ("판정", "가능한 결과", "구성요소", "쓴 도구", "관련 해석", "해석 주의", "판정하지 않은 부분", "오류", "연혁 재확인", "기존 도구의 연혁 재확인"):
             if e.get(k):
                 d[k] = e[k]
         decisions.append(d)
@@ -223,6 +258,8 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
                               "확인할 사실": e.get("확인할 사실") or []})
             not_judged.append({"세무사용 행": n, "대상": label, "까닭": _undecided_reason(e)})
         else:
+            if e.get("판정하지 않은 부분"):
+                undecided.append({"번호": n, "행": label, "내용": e["판정하지 않은 부분"], "확인할 사실": []})
             todo.append({"세무사용 행": n, "대상": label, "할 일": _plain_action(row, e, rate),
                          "금액": [{"항목": a["항목"], "금액": a["금액"]} for a in amounts],
                          "드러날 가능성": grade_label(x)})
@@ -233,7 +270,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
            for (q, plain), on in asked.items()]
     c = r["요약"]
     total = sum(c.values())
-    line = (f"협찬비 {total}건 가운데 처리 방법이 정해진 것은 {c['판정함']}건, 답을 주셔야 정해지는 것은 {c['확인 필요']}건, "
+    line = (f"협찬 지급·제공 {total}건 가운데 처리 방법이 정해진 것은 {c['판정함']}건, 답을 주셔야 정해지거나 일부만 판단한 것은 {c['확인 필요']}건, "
             f"이번에 판단하지 않은 것은 {c['판정하지 않음']}건입니다.")
     adviser = {
         "틀": "세무사용(근거 상세)", "머리": head, "지급일": r["지급일"], "요약": c,
@@ -253,7 +290,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
         "답해 주실 질문": ask,
         "판단하지 않은 것": not_judged,
         "안내": ("'드러날 가능성'은 세금 크기가 아니라, 세무서에 내는 자료끼리 맞춰 보면 어긋남이 보이는지를 뜻합니다(높음·중간·낮음). "
-               "'일부는 등급 없음'은 근거를 확인하지 못해 등급을 매기지 않은 부분이 있다는 뜻입니다. 뗄 소득세는 판정 확인용 금액이고, 근거 조문과 계산은 세무사용 메모의 같은 번호 행에 있습니다."),
+               "'일부는 등급 없음'은 근거를 확인하지 못해 등급을 매기지 않은 부분이 있다는 뜻입니다. 뗄 소득세와 낼 부가가치세는 판정 확인용 금액이고, 근거 조문과 계산은 세무사용 메모의 같은 번호 행에 있습니다."),
     }
     return {"세무사용": adviser, "대표용": owner, "대조": cross_check(adviser, owner)}
 
@@ -384,11 +421,11 @@ def owner_sections(o, level=0):
             groups.setdefault((t["할 일"], t["드러날 가능성"]), []).append(t)
         rows = []
         for (action, grade), ts in groups.items():
-            paid = [_won_int(a["금액"]) for t in ts for a in t["금액"] if a["항목"] == "지급액"]
+            paid, goods = ([_won_int(a["금액"]) for t in ts for a in t["금액"] if a["항목"] == k] for k in ("지급액", "제품 시가"))
             if len(ts) == 1 and not short:
                 money = _owner_money(ts[0]["금액"])
-            elif paid:
-                money = f"지급액 합계 {sum(paid):,}원({len(paid)}건)" + ("" if short else " — 행별 금액은 세무사용 3절")
+            elif paid or goods:
+                money = " / ".join(f"{k} 합계 {sum(x):,}원({len(x)}건)" for k, x in (("지급액", paid), ("제품 시가", goods)) if x) + ("" if short else " — 행별 금액은 세무사용 3절")
             else:
                 money = "—"
             rows.append(_cells(_row_names(ts, short), action, money, grade))

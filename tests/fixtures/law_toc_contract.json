@@ -5274,7 +5274,7 @@
       },
       {
         "name": "sponsorship_payment_guide",
-        "description": "Sponsorship fees paid in cash to influencers, row by row: withholding (basis and rate), evidence, VAT, values to pass to the calculation server, and fact questions. It assembles existing guides and does not decide in-kind payments.\n\n협찬비(현금) 지급 행 판정 — 받는 쪽(국내 개인·과세사업자·면세사업자·해외 개인·법인)별로 원천징수 여부·세율의 근거 조문, 증빙, 부가가치세 처리, 계산 MCP에 넘길 값을 한 번에 돌려준다.\n언제: 인플루언서·크리에이터에게 준 광고·게시 대가를 여러 건 점검할 때.\n반환: {지급일, 요약, 행: [{행, 상태(판정함·확인 필요·판정하지 않음), 결론, 판정, 확인할 사실, 넘길 값, 쓴 도구}], 질문 목록: [{질문, 답에 따라 바뀌는 것, 행}], 한계, 확인 시행본}.\n새 판정 규칙이 아니라 other_income_guide·royalty_withholding_guide와 원문 대조 조문을 조립한다. 모르는 사실은 되묻지 않고 질문 목록으로 낸다.\n제품으로 준 대가, 게시 의무 없는 제공, 판매 연동 수수료, 해외 무상 발송은 해석을 찾지 못해 판정하지 않고 사유와 질문만 낸다. 세액은 계산 MCP. 읽기 전용.",
+        "description": "Sponsorship to influencers, row by row — cash (withholding basis and rate, evidence, VAT) and products given in Korea (VAT only): values for the calculation server and fact questions. It assembles existing guides.\n\n협찬비(현금)·제품 제공(시딩) 행 판정 — 받는 쪽(국내 개인·과세사업자·면세사업자·해외 개인·법인)별로 원천징수 여부·세율의 근거 조문, 증빙, 부가가치세 처리, 계산 MCP에 넘길 값을 한 번에 돌려준다.\n언제: 인플루언서·크리에이터에게 준 광고·게시 대가나 제품을 여러 건 점검할 때.\n반환: {지급일, 요약, 행: [{행, 상태(판정함·확인 필요·판정하지 않음), 결론, 판정, 확인할 사실, 넘길 값, 쓴 도구}], 질문 목록: [{질문, 답에 따라 바뀌는 것, 행}], 한계, 확인 시행본}.\n새 판정 규칙이 아니라 other_income_guide·royalty_withholding_guide와 원문 대조 조문을 조립한다. 모르는 사실은 되묻지 않고 질문 목록으로 낸다.\n국내에서 준 제품은 부가가치세까지만 판정한다(받는 사람의 소득·현물 원천징수는 미판정). 판매 연동 수수료, 해외로 보낸 제품은 해석을 찾지 못해 사유와 질문만 낸다. 세액은 계산 MCP. 읽기 전용.",
         "inputSchema": {
           "properties": {
             "payment_date": {
@@ -5304,7 +5304,7 @@
                 }
               ],
               "default": null,
-              "description": "지급 행 목록(50행까지). 행 키: 받는_사람(국내개인 | 국내과세사업자 | 국내면세사업자 | 해외개인 | 해외법인), 형태(현금 | 제품 | 판매연동수수료, 기본 현금), 금액(원), 이름, 게시_의무, 계속_반복, 물적시설_고용, 국가, 용역_제공_장소(국내 | 국외), 콘텐츠_이용허락, 미화_금액(해외 한 건, 달러) — true/false 값은 모르면 생략",
+              "description": "지급 행 목록(50행까지). 행 키: 받는_사람(국내개인 | 국내과세사업자 | 국내면세사업자 | 해외개인 | 해외법인), 형태(현금 | 제품 | 판매연동수수료, 기본 현금), 금액(원, 제품은 시가), 이름, 게시_의무, 견본품, 계속_반복, 물적시설_고용, 국가, 용역_제공_장소(국내 | 국외), 콘텐츠_이용허락, 미화_금액(해외 한 건, 달러) — true/false 값은 모르면 생략",
               "title": "Rows"
             },
             "payer_vat_exempt_business": {
@@ -7845,7 +7845,7 @@
   ],
   "sha256": {
     "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "68fad2dba35a03ba92fe76cb334e12a2c151fa4097b4c43c0a3a37d79451fb46",
+    "tools_list": "b5fea664519ab4d0715762b6617f6d2c455b8c5964a73040223746106212f0aa",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",
