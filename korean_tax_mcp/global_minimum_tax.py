@@ -53,7 +53,8 @@ def _due(end, months):
     how = f"종료일 {end.isoformat()}부터 {months}개월이 되는 날 {raw.isoformat()}" + (
         " — 2026.6.30.보다 빨라 2026.6.30." if raw < RETURN_FLOOR else " — 2026.6.30.과 같은 날" if raw == RETURN_FLOOR else " — 2026.6.30.보다 늦어 이 날")
     if skipped:
-        how += f" — {base.isoformat()}이 {skipped[0][1]}{"" if len(skipped) == 1 else f"부터 {len(skipped)}일이 쉬는 날"}이라 {due.isoformat()}로 넘김(국세기본법 제5조제1항)"
+        days = "" if len(skipped) == 1 else f"부터 {len(skipped)}일이 쉬는 날"
+        how += f" — {base.isoformat()}이 {skipped[0][1]}{days}이라 {due.isoformat()}로 넘김(국세기본법 제5조제1항)"
     return due, how, outside
 
 
