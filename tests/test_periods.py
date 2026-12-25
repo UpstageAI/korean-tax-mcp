@@ -3,7 +3,9 @@ from datetime import date
 
 import pytest
 
-from korean_tax_mcp import one_house_exemption, periods, tax_appeal
+import inspect
+
+from korean_tax_mcp import correction_claim, nominee_trust, one_house_exemption, periods, tax_appeal
 
 
 @pytest.mark.parametrize("start, n, same_day, counted", [
@@ -22,7 +24,14 @@ def test_last_day_with_and_without_first_day(start, n, same_day, counted):
 
 
 def test_one_holiday_table_is_shared():
-    assert tax_appeal._HOLIDAYS is periods.HOLIDAYS is one_house_exemption._HOLIDAYS
+    assert tax_appeal._HOLIDAYS is periods.HOLIDAYS
+    # 불복 달력(2026~2027)과 기한 달력(2016~2027)은 겹치는 해에 같은 날을 쉬는 날로 본다
+    for year, days in periods.HOLIDAYS.items():
+        assert days == {d for d in periods.KR_HOLIDAYS if d.year == year}, year
+    # 판정 도구는 따로 달력을 갖지 않고 periods에서 읽는다
+    for module in (one_house_exemption, nominee_trust, correction_claim):
+        src = inspect.getsource(module)
+        assert "roll_deadline" in src and "_FIXED" not in src and "weekday()" not in src, module.__name__
     assert all(isinstance(d, date) for days in periods.HOLIDAYS.values() for d in days)
 
 

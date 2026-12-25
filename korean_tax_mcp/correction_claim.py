@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from . import law as _law
-from .periods import next_open_day
+from .periods import roll_deadline
 
 Reason = Literal[
     "과다 신고", "결손금·환급 과소", "세액공제 과소", "부칙 제6조제3항 이월세액공제 과소",
@@ -82,16 +82,9 @@ def _calendar_end(anchor: date, months: int) -> date:
     return date(year, month, start.day) - timedelta(days=1)
 
 
-_FIXED_HOLIDAYS = {(1, 1), (3, 1), (5, 1), (5, 5), (6, 6), (8, 15), (10, 3), (12, 25)}
-
-
 def _roll_deadline(day: date, holidays: set[date]) -> date:
-    # 국세기본법 제5조제1항. 변동 공휴일은 확인한 달력에서 입력받는다.
-    return next_open_day(day, lambda d: (
-        d.weekday() >= 5 or d in holidays or (d.month, d.day) in _FIXED_HOLIDAYS
-        or ((d.month, d.day) == (10, 9) and d.year >= 2013)
-        or ((d.month, d.day) == (7, 17) and d.year >= 2026)
-    ))
+    # 국세기본법 제5조제1항. 달력은 periods 한 곳에서 읽고, 표 밖의 해의 변동 공휴일은 입력받는다.
+    return roll_deadline(day, True, holidays)[0]
 
 
 def assess(

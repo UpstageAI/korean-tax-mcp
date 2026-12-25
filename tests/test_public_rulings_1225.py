@@ -56,10 +56,17 @@ def test_disposal_deadline_moves_past_a_holiday(new, sold, ok):
     if ok and sold != "2024-06-18": assert "제161조" in r["사유"]
 
 
-@pytest.mark.parametrize(("sold", "verdict"), [("2021-08-16", "충족"), ("2021-08-17", "확인 필요"), ("2021-08-30", "미충족")])
-def test_a_year_without_a_holiday_table_is_not_decided_near_a_holiday(sold, verdict):
-    # 말일 2021.8.15.은 일요일·광복절, 8.16.은 대체공휴일 — 표가 없는 해라 8.17.은 정하지 않는다
+@pytest.mark.parametrize(("sold", "verdict"), [("2021-08-16", "충족"), ("2021-08-17", "충족"), ("2021-08-18", "미충족"), ("2021-08-30", "미충족")])
+def test_a_table_year_follows_the_substitute_holiday(sold, verdict):
+    # 말일 2021.8.15.은 일요일·광복절, 8.16.은 대체공휴일 — 공휴일표(2016~2027)로 8.17.까지
     r = J(OH.guide(sold, acquisition_date="2010-01-01", new_house_acquisition_date="2018-08-15", both_adjusted_at_new_acquisition=False))
+    assert r["일시적 2주택 — 처분기한"]["판정"] == verdict
+
+
+@pytest.mark.parametrize(("sold", "verdict"), [("2029-02-12", "충족"), ("2029-02-13", "확인 필요"), ("2029-02-19", "확인 필요"), ("2029-02-28", "미충족")])
+def test_a_year_without_a_holiday_table_is_not_decided_near_a_holiday(sold, verdict):
+    # 말일 2029.2.12.(월)은 표 밖의 해 — 설 연휴였는지 알 수 없어 그 뒤 7일은 정하지 않는다
+    r = J(OH.guide(sold, acquisition_date="2010-01-01", new_house_acquisition_date="2026-02-12", both_adjusted_at_new_acquisition=False))
     assert r["일시적 2주택 — 처분기한"]["판정"] == verdict
 
 
