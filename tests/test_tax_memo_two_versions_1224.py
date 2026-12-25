@@ -95,7 +95,7 @@ def test_new_arguments_default_to_the_ordinary_memo():
 
 
 def test_audience_alone_checks_the_ordinary_memo():
-    """지급 검토 입력 없이 audience만 주면 일반 메모의 두 벌(test_owner_memo_1225) — 구조가 모자라면 파일을 만들지 않는다."""
+    """지급 검토 입력 없이 audience만 주면 일반 메모의 두 벌(test_tax_memo_owner_1225) — 구조가 모자라면 파일을 만들지 않는다."""
     r = tax_memo.build(HEAD, audience="owner")
     assert r["errors"] and "paths" not in r
 
