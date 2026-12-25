@@ -1606,12 +1606,12 @@ def other_income_guide(
 @bilingual
 def sponsorship_payment_guide(
     payment_date: Annotated[str | None, Field(description="지급일 YYYY-MM-DD(2026-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 생략하면 입력값 목록")] = None,
-    rows: Annotated[list[dict] | None, Field(description="지급 행 목록(50행까지). 행 키: 받는_사람(국내개인 | 국내과세사업자 | 해외개인 | 해외법인), 형태(현금 | 제품 | 판매연동수수료, 기본 현금), 금액(원), 이름, 게시_의무, 계속_반복, 물적시설_고용, 국가, 용역_제공_장소(국내 | 국외), 콘텐츠_이용허락 — true/false 값은 모르면 생략")] = None,
+    rows: Annotated[list[dict] | None, Field(description="지급 행 목록(50행까지). 행 키: 받는_사람(국내개인 | 국내과세사업자 | 국내면세사업자 | 해외개인 | 해외법인), 형태(현금 | 제품 | 판매연동수수료, 기본 현금), 금액(원), 이름, 게시_의무, 계속_반복, 물적시설_고용, 국가, 용역_제공_장소(국내 | 국외), 콘텐츠_이용허락, 미화_금액(해외 한 건, 달러) — true/false 값은 모르면 생략")] = None,
     payer_vat_exempt_business: Annotated[bool | None, Field(description="지급자가 면세사업을 하는지 — 해외 행의 부가가치세 대리납부 판정(선택)")] = None,
 ) -> dict:
     """Sponsorship fees paid in cash to influencers, row by row: withholding (basis and rate), evidence, VAT, values to pass to the calculation server, and fact questions. It assembles existing guides and does not decide in-kind payments.
 
-    협찬비(현금) 지급 행 판정 — 받는 쪽(국내 개인·국내 과세사업자·해외 개인·해외 법인)별로 원천징수 여부·세율의 근거 조문, 증빙, 부가가치세 처리, 계산 MCP에 넘길 값을 한 번에 돌려준다.
+    협찬비(현금) 지급 행 판정 — 받는 쪽(국내 개인·과세사업자·면세사업자·해외 개인·법인)별로 원천징수 여부·세율의 근거 조문, 증빙, 부가가치세 처리, 계산 MCP에 넘길 값을 한 번에 돌려준다.
     언제: 인플루언서·크리에이터에게 준 광고·게시 대가를 여러 건 점검할 때.
     반환: {지급일, 요약, 행: [{행, 상태(판정함·확인 필요·판정하지 않음), 결론, 판정, 확인할 사실, 넘길 값, 쓴 도구}], 질문 목록: [{질문, 답에 따라 바뀌는 것, 행}], 한계, 확인 시행본}.
     새 판정 규칙이 아니라 other_income_guide·royalty_withholding_guide와 원문 대조 조문을 조립한다. 모르는 사실은 되묻지 않고 질문 목록으로 낸다.
