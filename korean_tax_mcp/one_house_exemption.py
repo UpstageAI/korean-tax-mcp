@@ -22,6 +22,7 @@ from .tax_appeal import _HOLIDAYS   # 2026년부터의 공휴일표(관공서의
 
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
+_ROLL_BASIS = "민법 제161조, 사전-2021-법령해석재산-1190"
 _FIXED = {(1, 1), (3, 1), (5, 5), (6, 6), (8, 15), (10, 3), (10, 9), (12, 25)}   # 표가 없는 해에 쓰는 양력 공휴일
 DATE_MIN = D(2016, 1, 1)
 SPECIALS = ("상속주택", "동거봉양", "혼인", "농어촌주택")
@@ -104,12 +105,28 @@ def _years_ok(start, end, n):
 
 
 def _roll(until):
-    """기간의 말일이 토요일·공휴일이면 그 다음 날로 만료(민법 제161조). 음력·대체·임시공휴일은 자료가 있는 해만 반영. (만료일, 미룬 날수 있음)"""
-    known = _HOLIDAYS.get(until.year)
+    """기간의 말일이 토요일·공휴일이면 그 다음 날로 만료(민법 제161조). 공휴일표가 없는 해는 주말과 양력 공휴일만 반영한다."""
     d = until
     while d.weekday() >= 5 or (d in _HOLIDAYS[d.year] if d.year in _HOLIDAYS else (d.month, d.day) in _FIXED):
         d += _dt.timedelta(days=1)
-    return d, known is not None
+    return d
+
+
+def _by_deadline(day, until):
+    """day가 기한(until) 안인지 — (판정, 덧붙일 사유). 말일이 휴일이면 다음 날까지로 본다."""
+    if day <= until:
+        return "충족", ""
+    rolled = _roll(until)
+    why = f" — 기한의 말일이 토요일·공휴일이라 {rolled}까지({_ROLL_BASIS})" if rolled != until else ""
+    if day <= rolled:
+        return "충족", why
+    if until.year in _HOLIDAYS or (day - rolled).days > 7:
+        return "미충족", why
+    # 공휴일표가 없는 해 — 설·추석 연휴, 대체·임시공휴일이 이어졌는지는 정하지 못한다
+    more = " 이 해의 설·추석 연휴, 대체공휴일, 임시공휴일은 반영하지 않았으니 이어지는 휴일이 있었는지 확인"
+    if rolled != until:
+        return "확인 필요", why + "." + more
+    return "미충족", f" — 말일이 설·추석 연휴, 대체공휴일, 임시공휴일이었으면 그 다음 날까지로 늘어남({_ROLL_BASIS})." + more
 
 
 def deadline_years(transfer, new_acq, both_adjusted, new_contract=None):
@@ -332,7 +349,7 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
     if 판정:
         out["판정"] = 판정
     out["한계"] = [
-        "보유·거주기간은 취득일·전입일을 넣어 셈(초일 산입 — 사전-2020-법령해석재산-0604, 서면인터넷방문상담4팀-82). 여러 번 나눠 거주하면 기간마다 전입일·전출일을 모두 넣어 합산(730일 미만 미충족, 731일 이상 충족, 그 사이는 확인 필요). 일시적 2주택의 1년·처분기한과 합가 특례 기한은 초일을 빼고 셈(서면-2021-부동산-2222)",
+        "보유·거주기간은 취득일·전입일을 넣어 셈(초일 산입 — 사전-2020-법령해석재산-0604, 서면인터넷방문상담4팀-82). 여러 번 나눠 거주하면 날수를 합산해 전입일을 넣어도 730일 미만이면 미충족, 전입일을 빼도 731일 이상이면 충족, 그 사이는 확인 필요. 일시적 2주택의 1년·처분기한과 합가 특례 기한은 초일을 빼고 셈(서면-2021-부동산-2222)",
         "소득세법 제88조제6호·제89조와 시행령 제152조의3(그 전 제154조제1항·제2항)은 2016~2026년 연말 시행본을 법제처 원문으로 대조함 — 1세대 정의는 2017.1.1. 법률로 옮겨졌고(그 전은 시행령), "
         "고가주택 12억원은 2021.12.8. 법 제89조제1항제3호에 직접 규정. 시행령 제154조·제155조는 2016~2024 시행본을 법제처 연혁본으로 대조함",
         "2019.12.17.~ 취득분의 1년 양도·전입 기한은 신규 주택 취득일 현재 기존 임차인이 살고 있고 그 임대차 종료일이 취득일부터 1년 뒤이면 임대차 종료일까지(취득일부터 2년 한도, 취득 후 갱신한 계약 제외)로 늘어남 — "
@@ -377,7 +394,7 @@ def _residence(spans, acq, t, basis):
     low = sum((min(b, t) - a).days for a, b in spans)            # 전입일을 넣지 않은 날수
     days = sum((min(b, t) - a).days + 1 for a, b in spans)        # 전입일을 넣은 날수
     res = "충족" if low >= 731 else "미충족" if days < 730 else "확인 필요"
-    return {"항목": "거주기간 2년", "판정": res, "사유": f"거주 {len(spans)}회 합산 {days}일(기간마다 전입일을 넣음) — 2년(730~731일) 기준" + (" — 경계라 날짜 계산 확인" if res == "확인 필요" else ""), "근거": basis}
+    return {"항목": "거주기간 2년", "판정": res, "사유": f"거주 {len(spans)}회 합산 {days}일(기간마다 전입일을 넣음, 빼면 {low}일) — 2년(730~731일) 기준" + (" — 경계라 날짜 계산 확인" if res == "확인 필요" else ""), "근거": basis}
 
 
 def _temporary(t, acq, na, nc, both, mi, tle=None):
@@ -405,15 +422,10 @@ def _temporary(t, acq, na, nc, both, mi, tle=None):
                    "임대차계약서 등 증명서류로 확인되는 경우 — 제155조제1항제2호 단서)")
         else:
             ext = f" — 기존 임차인의 임대차 종료일 {tle}이 취득일부터 1년 이내라 기한 연장 없음(제155조제1항제2호 단서는 종료일이 취득일부터 1년 후인 경우만)"
-    rolled, known = _roll(until)
-    ok = t <= rolled
-    if rolled != until and t > until:
-        ext += f" — 기한의 말일이 토요일·공휴일이라 {rolled}까지(민법 제161조, 사전-2021-법령해석재산-1190)"
-    elif not ok and not known and (t - rolled).days <= 7:
-        ext += " — 말일이 설·추석 연휴, 대체공휴일, 임시공휴일이었으면 그 다음 날까지로 늘어남(민법 제161조, 사전-2021-법령해석재산-1190). 그 해 공휴일 확인"
-    out.append({"항목": "일시적 2주택 — 처분기한", "판정": "충족" if ok else "미충족",
+    verdict, late = _by_deadline(t, until)
+    out.append({"항목": "일시적 2주택 — 처분기한", "판정": verdict,
                 "사유": (f"신규 주택 취득 {na}부터 {yrs}년 이내({until}까지) 종전 주택 양도 — 양도일 {t}" if not ext or until == _add_years(na, yrs)
-                         else f"신규 주택 취득 {na} — {until}까지 종전 주택 양도 — 양도일 {t}") + ext, "처분기한(년)": yrs, "근거": why})
+                         else f"신규 주택 취득 {na} — {until}까지 종전 주택 양도 — 양도일 {t}") + ext + late, "처분기한(년)": yrs, "근거": why})
     if move_in:
         b = f"{_D} 제155조제1항제2호(2020.2.11. 개정, 2020.12.10. 시행본 대조), 대구지방법원-2024-구합-23544"
         lim = until if ext and until != _add_years(na, yrs) else _add_years(na, 1)
@@ -422,9 +434,8 @@ def _temporary(t, acq, na, nc, both, mi, tle=None):
                         "사유": f"신규 주택 취득일부터 1년 이내({lim}까지) 세대전원 이사·전입신고(moved_in_date) 확인." + (ext if ext else
                                 " 취득일 현재 기존 임차인이 살고 있고 그 임대차 종료일이 취득일부터 1년 뒤이면 임대차 종료일까지(2년 한도) — existing_tenant_lease_end 입력"), "근거": b})
         else:
-            lim_r = _roll(lim)[0]
-            moved = f" — 기한의 말일이 토요일·공휴일이라 {lim_r}까지(민법 제161조, 사전-2021-법령해석재산-1190)" if lim_r != lim and mi > lim else ""
-            out.append({"항목": "일시적 2주택 — 신규 주택 전입", "판정": "충족" if mi <= lim_r else "미충족", "사유": f"전입 {mi} — 기한 {lim}" + (moved or ext), "근거": b})
+            verdict, late = _by_deadline(mi, lim)
+            out.append({"항목": "일시적 2주택 — 신규 주택 전입", "판정": verdict, "사유": f"전입 {mi} — 기한 {lim}" + ext + late, "근거": b})
     return out
 
 

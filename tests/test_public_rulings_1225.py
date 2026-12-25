@@ -56,6 +56,26 @@ def test_disposal_deadline_moves_past_a_holiday(new, sold, ok):
     if ok and sold != "2024-06-18": assert "제161조" in r["사유"]
 
 
+@pytest.mark.parametrize(("sold", "verdict"), [("2021-08-16", "충족"), ("2021-08-17", "확인 필요"), ("2021-08-30", "미충족")])
+def test_a_year_without_a_holiday_table_is_not_decided_near_a_holiday(sold, verdict):
+    # 말일 2021.8.15.은 일요일·광복절, 8.16.은 대체공휴일 — 표가 없는 해라 8.17.은 정하지 않는다
+    r = J(OH.guide(sold, acquisition_date="2010-01-01", new_house_acquisition_date="2018-08-15", both_adjusted_at_new_acquisition=False))
+    assert r["일시적 2주택 — 처분기한"]["판정"] == verdict
+
+
+def test_move_in_row_does_not_carry_the_disposal_deadline_note():
+    # 처분기한 말일 2021.6.27.은 일요일, 양도 6.28.
+    base = dict(acquisition_date="2015-01-01", new_house_acquisition_date="2020-06-27", both_adjusted_at_new_acquisition=True)
+    r = J(OH.guide("2021-06-28", **base))
+    assert "제161조" in r["일시적 2주택 — 처분기한"]["사유"]
+    move = r["일시적 2주택 — 신규 주택 전입"]["사유"]
+    assert "제161조" not in move and "existing_tenant_lease_end" in move
+    assert "제161조" not in J(OH.guide("2021-06-28", moved_in_date="2021-06-01", **base))["일시적 2주택 — 신규 주택 전입"]["사유"]
+    # 임대차 종료일로 늘어난 기한이 휴일이면 두 사유를 모두 적는다(사전-2021-법령해석재산-1190의 구조). 2021.10.9.는 토요일·한글날
+    r = J(OH.guide("2021-10-11", moved_in_date="2021-10-11", existing_tenant_lease_end="2021-10-09", **base))["일시적 2주택 — 신규 주택 전입"]
+    assert r["판정"] == "충족" and "임대차 종료일" in r["사유"] and "제161조" in r["사유"]
+
+
 # ── 배당: 자본준비금 감액 ──
 def premium(day, **facts):
     return DV.guide(day, "이익배당", {"reserve_reduction": "주식발행초과금", **facts})

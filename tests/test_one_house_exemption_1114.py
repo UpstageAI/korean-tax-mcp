@@ -102,7 +102,7 @@ def test_temporary_two_house_judgment():
     assert J(G.guide("2026-03-04", **base))["일시적 2주택 — 처분기한"]["판정"] == "미충족"
     r = J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01", both_adjusted_at_new_acquisition=True))
     assert r["일시적 2주택 — 신규 주택 전입"]["판정"] == "확인 필요"
-    r = J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01", both_adjusted_at_new_acquisition=True, moved_in_date="2021-03-03"))
+    r = J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01", both_adjusted_at_new_acquisition=True, moved_in_date="2021-03-15"))
     assert r["일시적 2주택 — 신규 주택 전입"]["판정"] == "미충족"
     # 종전 주택 취득 후 1년이 지나지 않고 신규 취득
     r = J(G.guide("2024-06-01", acquisition_date="2022-01-01", new_house_acquisition_date="2022-12-31", both_adjusted_at_new_acquisition=False))

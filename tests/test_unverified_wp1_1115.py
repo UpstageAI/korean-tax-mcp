@@ -153,10 +153,10 @@ def test_one_house_tenant_exception_and_household_basis():
     over = J(H.guide(transfer_date="2021-07-01", moved_in_date="2021-06-30", existing_tenant_lease_end="2021-06-30", **base))
     assert over["일시적 2주택 — 처분기한"]["판정"] == "미충족"
     # 임대차 종료일이 2년을 넘어도 취득일부터 2년 한도
-    cap = J(H.guide(transfer_date="2022-03-03", moved_in_date="2022-03-01", existing_tenant_lease_end="2022-12-31", **base))
+    cap = J(H.guide(transfer_date="2022-03-15", moved_in_date="2022-03-01", existing_tenant_lease_end="2022-12-31", **base))
     assert cap["일시적 2주택 — 처분기한"]["판정"] == "미충족" and cap["일시적 2주택 — 신규 주택 전입"]["판정"] == "충족"
     # 종료일이 취득일부터 1년 이내면 연장 없음
-    no = J(H.guide(transfer_date="2021-03-03", moved_in_date="2021-03-01", existing_tenant_lease_end="2021-03-01", **base))
+    no = J(H.guide(transfer_date="2021-03-15", moved_in_date="2021-03-01", existing_tenant_lease_end="2021-03-01", **base))
     assert no["일시적 2주택 — 처분기한"]["판정"] == "미충족"
     # 1세대 정의 조문: 2016년은 시행령 제154조, 2017.1.1.부터 법 제88조제6호
     hh = lambda d: [x for x in H.guide(transfer_date=d)["요건"] if x["요건"] == "1세대"][0]["근거"]
