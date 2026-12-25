@@ -812,3 +812,34 @@ def test_fact_clash_between_text_and_numbers_is_shown_1225():
     assert "20250101000001" in f["광고선전비/매출"]["출처"] and "광고선전비" in f["광고선전비/매출"]["출처"] and f["기능 대분류(매출 구성)"]["값"] == "유통"
     hand = T.review(t, [{"name": "손입력", "description": "기계 도매업을 한다.", "advert": 0.01}], judgments={"판정": []})["후보별 권고"][0]
     assert next(z for z in hand["사실"] if z["항목"] == "광고선전비/매출")["출처"].startswith("입력값")
+
+
+def test_review_fixes_stage_words_and_unknown_judgment_1225():
+    """검토 반영: 사용자 쪽 판정이 불명이면 규칙의 '못 정함'을 그대로 두고, 거래단계 낱말은 부정·'도소매' 문구·사들이는 말('공급받아')을 세지 않는다."""
+    j0 = {"판정": []}
+    rec = lambda t, c, j=j0: T.review(t, [c], judgments=j)["후보별 권고"][0]
+    sig = lambda x, k: next(s for s in x["신호"] if s["신호"] == k)
+    t = {"role": "판매", "products": "산업용 기계", "channel": "국내 제조업체에 도매", "advert": 0.01, "rnd": 0.0}
+    c = {"name": "가", "description": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "advert": 0.012, "rnd": 0.0}
+    assert rec(t, c)["권고"] == "사람 확인"
+    unk = {"판정": [{"후보": "가", "신호": "R1", "판정": "불명", "이유": "모름", "근거 문장": "", "확신도": "낮음"}]}
+    fake = {"판정": [{"후보": "가", "신호": "R1", "판정": "가까움", "이유": "같음", "근거 문장": "공작기계를 전문으로 판매한다", "확신도": "높음"}]}
+    for j in (unk, fake):                                                              # 불명, 또는 지어낸 근거로 낮춰진 판정 — 포함으로 가지 않음
+        x = rec(t, c, j)
+        assert x["권고"] == "사람 확인" and sig(x, "R1")["판정"] == "불명" and sig(x, "R1")["판정 주체"] == "도구(사실 규칙)"
+    ok = {"판정": [{"후보": "가", "신호": "R1", "판정": "가까움", "이유": "같음", "근거 문장": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "확신도": "높음"}]}
+    assert sig(rec(t, c, ok), "R1")["판정"] == "가까움"                                  # 원문으로 확인되는 판정은 받음
+    t2 = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매. 소비자 대상 소매는 하지 않음"}
+    a = rec(t2, {"name": "나", "description": "화장품을 국내 대리점에 공급한다. 자체 브랜드를 보유하고 있다."})
+    assert sig(a, "R2")["판정"] == "가까움" and a["권고"] != "제외 후보"                    # 부정문의 '소매'는 세지 않음
+    b = rec(t2, {"name": "다", "description": "화장품 도소매업을 영위하고 있다. 자체 브랜드를 보유하고 있다."})
+    assert sig(b, "R2")["판정"] == "불명" and b["권고"] != "제외 후보"                      # '도소매업' 문구로는 단계를 가르지 않음
+    t3 = {"role": "판매", "limited_risk": True, "products": "화장품", "advert": 0.01, "rnd": 0.0}
+    d = rec(t3, {"name": "라", "description": "화장품을 해외 제조사로부터 공급받아 판매한다. 당사는 중소기업에 해당한다.", "advert": 0.01, "rnd": 0.0})
+    assert sig(d, "R2")["판정"] == "불명" and d["권고"] != "포함"                           # 누구에게 파는지 서술이 없음
+    r = T.review({"role": "판매", "products": "산업용 기계"}, [c], judgments=j0)
+    assert "모델 판정만" not in str(r["업종 팩"]) and "product_words" in str(r["업종 팩"])
+    mix = rec({"role": "판매", "products": "화장품"}, {"name": "마", "description": "화장품과 건강기능식품을 대리점에 공급한다."})
+    assert "업종 팩이 없고" not in sig(mix, "R1")["이유"]
+    pw = {"role": "판매", "products": "산업용 기계", "product_words": {"same": ["산업용 기계"]}}
+    assert sig(rec(pw, {"name": "바", "description": "산업용기계 및 부품을 대리점에 공급한다."}), "R1")["판정"] == "가까움"   # 띄어쓰기 차이는 같은 낱말

@@ -676,15 +676,22 @@ def _verify(j, tested, cand_by, targets):
 FACT_SIGNALS = ("R1", "R2", "R3", "R4", "R12")
 WORDS_BASIS = "낱말 목록: 근거 못 찾음(법령·지침에 낱말 기준 없음 — 도구가 정한 목록이라 걸린 문장을 함께 보여 줌)"
 _STAGE = (("다단계", re.compile(r"다단계|방문\s*판매")),
-          ("소매", re.compile(r"소매|직영점|직영\s*매장|매장에서|소비자에게|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
+          ("소매", re.compile(r"소매|직영점|직영\s*매장|소비자에게\s*(?:직접\s*)?(?:판매|판다|팔)|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
           ("2차 도매", re.compile(r"2차\s*도매|국내\s*(?:1차\s*)?도매\s*업체(?:에서|로부터)")),
-          ("도매", re.compile(r"도매|대리점|총판|딜러|유통\s*업체|제조\s*업체에|수요처|병원에|기업에|면세점|백화점(?:과|에\s|,)|공급|납품|B2B", re.I)))
+          ("도매", re.compile(r"도매|대리점|총판|딜러|유통\s*업체|제조\s*업체에|수요처|병원에|면세점|백화점(?:과|에\s|,)|공급(?!\s*받)|납품(?!\s*받)|B2B", re.I)))
+_STAGE_BOTH = re.compile(r"도\W{0,2}소매")          # '도소매업' 같은 사업 목적 문구는 도매인지 소매인지 가르지 못함 — 어느 쪽으로도 세지 않음
+_STAGE_NEG = re.compile(r"^[^.。\n]{0,15}(?:없|않|아니|안\s*(?:함|한다|합니다))")   # '소매는 하지 않음'처럼 부정이 뒤따르면 세지 않음
 _STAGE_KEY = ("다단계", "소매", "2차 도매")          # 이 가운데 하나라도 한쪽에만 있으면 거래단계가 다름(도매끼리는 같음)
 _NEG = r"(?![^.]{0,15}(?:없|않|아니))"
 _R3_OWN = re.compile(r"(?:광고|마케팅|판촉|프로모션|홍보)[^.]{0,30}(?:직접|자체|집행|기획)" + _NEG + r"|(?:직접|자체)[^.]{0,20}(?:광고|마케팅|판촉|프로모션)" + _NEG)
 _R3_HQ = re.compile(r"(?:마케팅|광고)[^.]{0,25}본사|본사[^.]{0,15}(?:마케팅|광고)")
 _R4_OWN = re.compile(r"(?:기업\s*부설\s*연구소|연구소|연구\s*개발|자체\s*개발|자체\s*브랜드|자사\s*브랜드|특허|R&D)" + _NEG, re.I)
 _R4_NONE = re.compile(r"(?:연구\s*개발|브랜드|무형자산)[^.,]{0,10}없")
+
+
+def _find_word(w, text):
+    """띄어쓰기를 무시하고 낱말이 걸린 자리."""
+    return re.search(r"\s*".join(map(re.escape, re.sub(r"\s+", "", w))), text)
 
 
 def _truthy(x):
@@ -694,10 +701,12 @@ def _truthy(x):
 def _stage(text):
     """거래단계 낱말 — 반환 {단계: 걸린 문장 조각}."""
     out = {}
+    text = _STAGE_BOTH.sub(lambda m: "○" * len(m.group(0)), text)      # 길이를 지켜 걸린 문장 위치가 어긋나지 않게
     for name, pat in _STAGE:
-        m = pat.search(text)
-        if m:
-            out[name] = _snip(text, m)
+        for m in pat.finditer(text):
+            if not _STAGE_NEG.search(text[m.end():m.end() + 20]):
+                out[name] = _snip(text, m)
+                break
     return out
 
 
@@ -754,18 +763,20 @@ def _fact_rules(tested, c, role, numeric):
         elif hm:
             rows["R1"] = _rule_row("다름", "순수 지주회사 — 직접 파는 물건이 없음: " + _snip(t, hm), _snip(t, hm), "지주회사 서술 · " + WORDS_BASIS)
         elif pw:
-            same = [w for w in map(str, pw.get("same") or []) if w.strip() and w in t]
-            other = [w for w in map(str, pw.get("other") or []) if w.strip() and w in t]
+            tn = re.sub(r"\s+", "", t)                    # 띄어쓰기 차이('산업용 기계'와 '산업용기계')는 같은 낱말로 봄
+            same = [w for w in map(str, pw.get("same") or []) if w.strip() and re.sub(r"\s+", "", w) in tn]
+            other = [w for w in map(str, pw.get("other") or []) if w.strip() and re.sub(r"\s+", "", w) in tn]
             rule = "분석대상이 넣은 제품군 낱말(product_words) — 같은 제품군 낱말만 있으면 가까움, 다른 제품군 낱말만 있으면 다름, 섞이거나 없으면 정하지 않음"
             if same and not other:
-                rows["R1"] = _rule_row("가까움", f"후보 원문에 같은 제품군 낱말 {same}만 있음", _snip(t, re.search(re.escape(same[0]), t)), rule)
+                rows["R1"] = _rule_row("가까움", f"후보 원문에 같은 제품군 낱말 {same}만 있음", _snip(t, _find_word(same[0], t)), rule)
             elif other and not same:
-                rows["R1"] = _rule_row("다름", f"후보 원문에 같은 제품군 낱말이 없고 다른 제품군 낱말 {other}", _snip(t, re.search(re.escape(other[0]), t)), rule)
+                rows["R1"] = _rule_row("다름", f"후보 원문에 같은 제품군 낱말이 없고 다른 제품군 낱말 {other}", _snip(t, _find_word(other[0], t)), rule)
             else:
                 rows["R1"] = _rule_row("불명", ("같은 제품군 낱말과 다른 제품군 낱말이 함께 있음 — 비중을 확인" if same else "넣은 제품군 낱말이 후보 원문에 없음 — 표현이 다른지 품목이 다른지 확인") + f": {first[:120]}", first, rule, open_=True)
         else:
-            rows["R1"] = _rule_row("불명", "품목이 같은 제품군인지는 낱말 기준이 있어야 도구가 정함 — 이 품목에 맞는 업종 팩이 없고 product_words(같은·다른 제품군 낱말)도 넣지 않음. "
-                                   f"후보 품목 문장: {first[:120]}", first, "업종 팩·product_words가 없으면 정하지 않음(업종코드만으로 가까움을 주지 않음)", open_=True)
+            rows["R1"] = _rule_row("불명", ("업종 팩의 같은 제품군 낱말과 다른 제품군 낱말이 함께 있거나 어느 쪽도 없어 정하지 못함 — 제품군별 매출 비중을 확인. " if _pack_for(tested) else
+                                          "품목이 같은 제품군인지는 낱말 기준이 있어야 도구가 정함 — 이 품목에 맞는 업종 팩이 없고 product_words(같은·다른 제품군 낱말)도 넣지 않음. ")
+                                   + f"후보 품목 문장: {first[:120]}", first, "업종 팩·product_words가 없으면 정하지 않음(업종코드만으로 가까움을 주지 않음)", open_=True)
 
     if "R2" in sigs:
         cm, ev = _cand_mfg(c)
@@ -805,7 +816,7 @@ def _fact_rules(tested, c, role, numeric):
             if tk != ck:
                 rows["R2"] = _rule_row("다름", f"거래단계 다름 — 후보 {sorted(cs)}, 분석대상 {sorted(ts)}{assumed}: 한쪽에만 있는 것 {sorted(tk ^ ck)}", quote, rule, facts={**f2, "후보 거래단계": sorted(cs), "분석대상 거래단계": sorted(ts)})
             else:
-                rows["R2"] = _rule_row("가까움", f"제조 여부와 거래단계가 같음 — 후보 {sorted(cs)}, 분석대상 {sorted(ts)}{assumed}", quote, rule, facts={**f2, "후보 거래단계": sorted(cs), "분석대상 거래단계": sorted(ts)})
+                rows["R2"] = _rule_row("가까움", ("거래단계가 같음(분석대상 제조 여부는 role이 없어 비교하지 않음)" if tm == "불명" else "제조 여부와 거래단계가 같음") + f" — 후보 {sorted(cs)}, 분석대상 {sorted(ts)}{assumed}", quote, rule, facts={**f2, "후보 거래단계": sorted(cs), "분석대상 거래단계": sorted(ts)})
 
     if "R3" in sigs:
         cm_ = _R3_OWN.search(t)
@@ -868,6 +879,8 @@ def _recommend(rows, pre=None):
         why.append("품목(R1)과 거래단계(R2)가 모두 불명 — 자료를 더 확보해 판정")
     if not why and rows.get("R1", {}).get("판정") == "불명" and rows["R1"].get("판정 주체") == "도구(사실 규칙)":   # 품목을 못 정한 채 포함하지 않음(2026-12-25) — 모델이 품목을 판정하지 않으므로 낱말 기준이 없으면 사람이 봄
         why.append("품목(R1)을 도구 규칙으로 정하지 못함 — 후보 품목 문장을 보고 같은 제품군인지 사람이 확인(product_words를 넣으면 도구가 같은 잣대로 판정)")
+    if not why and rows.get("R2", {}).get("판정") == "불명" and rows["R2"].get("판정 주체") == "도구(사실 규칙)":   # 거래단계도 같음 — 누구에게 파는지 모른 채 포함하지 않음
+        why.append("거래단계(R2)를 도구 규칙으로 정하지 못함 — 판매 상대(사업자·소비자)와 판매 방식을 사람이 확인")
     if not why and CODE_CONFLICT in str(rows.get("R1", {}).get("이유", "")):   # 품목 원문과 업종코드가 엇갈리면 포함하지 않음(2026-11-19)
         why.append("품목(R1) 원문과 DART 등록 업종코드가 엇갈림 — 업종코드 오등록 여부를 사람이 확인")
     d5 = [k for k in LAYER5 if rows.get(k, {}).get("판정") == "다름"]
@@ -1145,10 +1158,11 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
         frows, facts, clash = fact[n]
         for k, cr in frows.items():                      # 사실 규칙이 정한 신호는 규칙이 앞섬 — 못 정한 신호만 사용자 쪽 판정을 받음
             j_ = judged.get(n, {}).get(k)
-            if cr.get("미결") and j_:
+            if cr.get("미결") and j_ and j_["판정"] != "불명":   # 사용자 쪽 판정이 불명(근거를 못 대 낮춰진 것 포함)이면 규칙의 '못 정함'을 그대로 둠 — 품목을 모른 채 포함으로 가지 않게
                 rows[k] = {**j_, **({"사실": cr["사실"]} if "사실" in cr else {}), "도구 규칙": cr["이유"][:200]}
             else:
-                rows[k] = {**{x: v for x, v in cr.items() if x != "미결"}, **({"AI 판정": j_["판정"]} if j_ else {})}
+                keep = {x: j_[x] for x in ("원문 확인", "AI 원래 판정") if cr.get("미결") and j_ and x in j_}   # 낮춰진 사용자 판정의 사유는 남김
+                rows[k] = {**{x: v for x, v in cr.items() if x != "미결"}, **keep, **({"AI 판정": j_["판정"]} if j_ else {})}
         r2 = rows.get("R2", {})
         f2 = r2.get("사실") or {}
         if (r2.get("판정") == "다름" and "AI" in str(r2.get("판정 주체", "")) and f2.get("후보 제조") == f2.get("분석대상 제조")
@@ -1183,7 +1197,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
            "집계": {k: sum(r["권고"] == k for r in results) for k in order},
            "후보별 권고": results, "묶음 검사": _group_checks(tested, candidates, results, decisions),
            "업종 팩": ({"id": pk["id"], "제품군": pk["제품군"], "업종코드": pk["업종코드"], "출처": pk["출처"]} if (pk := _pack_for(tested))
-                     else "없음 — 분석대상 품목에 맞는 업종 팩이 없어 품목(R1)은 모델 판정만 씀(지금 팩: " + ", ".join(p["제품군"] for p in PACKS) + ")"),
+                     else "없음 — 분석대상 품목에 맞는 업종 팩이 없음. tested.product_words(같은·다른 제품군 낱말)를 넣으면 도구가 품목(R1)을 정하고, 없으면 불명(사람 확인)(지금 팩: " + ", ".join(p["제품군"] for p in PACKS) + ")"),
            "승인 안내": "권고·판정마다 근거 문장과 판례가 붙어 있다 — 사람은 승인하거나 판정·권고를 고쳐 사유를 남긴다. 제외로 확정한 후보와 사유는 decisions로 넘기면 남긴 후보와 같은 잣대인지 대조한다.",
            "계산 다음 단계": "확정한 후보로 계산 MCP tp_comparable_screen → arm_length_range(정상가격 범위)",
            "주의": "AI 판정과 도구 권고는 검토 보조 — 정상가격이나 비교가능성을 확정하지 않는다. 판례는 tp_cases.json 본문 대조분, 인용 전에 get_tax_ruling으로 본문 확인"}
