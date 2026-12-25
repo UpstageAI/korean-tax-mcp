@@ -771,6 +771,7 @@ def review_repeat(tested, candidates, rules=None, decisions=None, repeat=3):
     """같은 후보를 repeat번 따로 판정해(회차마다 저장) 권고가 '제외 후보'와 그 밖으로 갈리는 후보를 '판정 갈림'으로 따로 둔다 — 자동으로 넣지도 빼지도 않음.
     다수결은 쓰지 않는다. 모델 판정이 필요 없는 후보(숫자·낱말 규칙으로 끝난 후보)는 회차가 달라도 같으므로 갈리지 않는다."""
     runs = []
+    repeat = max(1, int(repeat))
     try:
         for i in range(repeat):
             _RUN["n"] = i
@@ -781,18 +782,23 @@ def review_repeat(tested, candidates, rules=None, decisions=None, repeat=3):
     finally:
         _RUN["n"] = 0
     by = [{x["후보"]: x for x in r["후보별 권고"]} for r in runs]
+    bad = [set((r.get("판정 실패 후보") or {}).get("후보", [])) for r in runs]     # 모델 호출이 실패한 회차 — 판정이 흔들린 것이 아니므로 갈림으로 세지 않음
     out = dict(runs[0])
-    split, rows = [], []
+    split, rows, lost = [], [], {}
     for x in runs[0]["후보별 권고"]:
         n = x["후보"]
-        recs = [b[n]["권고"] for b in by]
-        sig = [{s["신호"]: s for s in b[n]["신호"]} for b in by]
+        ok = [i for i in range(len(runs)) if n not in bad[i]]
+        if len(ok) < len(runs):
+            lost[n] = [i + 1 for i in range(len(runs)) if i not in ok]
+        use = ok or [0]
+        recs = [by[i][n]["권고"] for i in use]
+        sig = [{s["신호"]: s for s in by[i][n]["신호"]} for i in use]
         diff = [{"신호": k, "이름": SIGNALS[k]["이름"], "판정들": [s.get(k, {}).get("판정") for s in sig],
                  "이유들": [str(s.get(k, {}).get("이유", ""))[:160] for s in sig], "근거 문장들": [str(s.get(k, {}).get("근거 문장", ""))[:160] for s in sig]}
                 for k in sorted({k for s in sig for k in s}, key=lambda z: int(z[1:])) if len({s.get(k, {}).get("판정") for s in sig}) > 1]
         outs = [r for r in recs if r == "제외 후보"]
-        y = dict(x)
-        y["회차별 권고"] = recs
+        y = dict(by[use[0]][n])
+        y["회차별 권고"] = [by[i][n]["권고"] if i in ok else "판정 실패" for i in range(len(runs))]
         y["선별에 넘길 값"] = "|".join(recs)              # 계산 MCP tp_comparable_screen의 qualitative_review 칸에 그대로
         if outs and len(outs) < len(recs):
             y["권고"] = REC_SPLIT
@@ -803,12 +809,22 @@ def review_repeat(tested, candidates, rules=None, decisions=None, repeat=3):
             split.append(n)
         elif len(set(recs)) > 1:
             y["권고"] = "사람 확인"                         # 포함과 사람 확인이 섞임 — 빼는 쪽이 없으므로 사람 확인
+            y["이유"] = (f"{len(recs)}번 판정 가운데 포함 {recs.count('포함')}번, 사람 확인 {recs.count('사람 확인')}번 — 빼는 쪽은 없어 사람 확인으로 둠. 갈린 신호: "
+                        + (", ".join(f"{d['신호']} {d['이름']}({'/'.join(map(str, d['판정들']))})" for d in diff) or "신호 판정은 같고 근거 대조 결과가 달라짐"))
             y["갈린 신호"] = diff
+        if n in lost:
+            if y["권고"] == "포함":
+                y["권고"] = "사람 확인"                     # 받지 못한 회차가 있으면 포함으로 굳히지 않음
+            y["이유"] = f"{lost[n]}번째 회차는 모델 판정을 받지 못해 비교에서 뺌(남은 {len(ok)}회로 판정) — " + str(y.get("이유", ""))
         rows.append(y)
     order = {"제외 후보": 0, REC_SPLIT: 1, "사람 확인": 2, "포함": 3}
     rows.sort(key=lambda r: order[r["권고"]])
     out["후보별 권고"] = rows
     out["집계"] = {k: sum(r["권고"] == k for r in rows) for k in order if k != REC_SPLIT or split}
+    out["묶음 검사"] = _group_checks(tested, [from_profile(c) for c in candidates], rows, decisions)   # 회차를 합친 권고로 다시 셈
+    out.pop("판정 실패 후보", None)
+    if lost:
+        out["판정 실패 후보"] = {"후보": list(lost), "회차": lost, "안내": "이 회차들은 모델 호출이 실패해 저장되지 않았고 판정 갈림으로 세지 않음 — 다시 돌리면 그 회차만 새로 판정해 결과가 달라질 수 있음"}
     out["판정 반복"] = {"횟수": len(runs), "판정 갈림 후보": split, "권고가 한 번이라도 달랐던 후보 수": sum(len(set(r["회차별 권고"])) > 1 for r in rows),
                      "안내": "같은 입력을 회차마다 따로 판정해 저장함(다시 돌리면 회차별 저장분을 그대로 씀). 다수결로 정하지 않음 — 제외와 그 밖이 갈린 후보는 '판정 갈림'으로 두고 "
                            "갈린 신호의 근거 문장을 사람이 원문에서 확인. 선별(계산 MCP tp_comparable_screen)에는 후보별 '선별에 넘길 값'을 qualitative_review 칸에 넣으면 판정 갈림 칸으로 따로 나옴"}

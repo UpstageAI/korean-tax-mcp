@@ -685,6 +685,31 @@ def test_repeat_marks_split_recommendation_1225(monkeypatch):
     assert calls["n"] == n1 and "판정 반복" not in one and "회차별 권고" not in one["후보별 권고"][0]
     from korean_tax_mcp import server as S
     assert S.tp_comparability_review(t, cands, repeat=2)["판정 반복"]["횟수"] == 2
+
+
+def test_repeat_failed_run_is_not_a_split_1225(monkeypatch):
+    """한 회차의 모델 호출이 실패한 것은 판정이 흔들린 것이 아니다 — 갈림으로 세지 않고, 묶음 검사는 합친 권고로 다시 센다."""
+    monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
+    monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
+    t = {"role": "판매", "products": "화장품", "channel": "도매"}
+    monkeypatch.setattr(T, "SOLAR_CHUNK", 1)
+    cands = [{"name": "한결", "description": "화장품 도매업을 한다."}, {"name": "다른곳", "description": "화장품 도매업을 한다."}]
+
+    def fake(prompt, max_tokens=0, timeout=0):
+        if T._RUN["n"] == 1 and "[한결]" in prompt:
+            raise RuntimeError("연결 실패")
+        return {"판정": [{"후보": "한결" if "[한결]" in prompt else "다른곳", "신호": k, "판정": "가까움", "확신도": "높음", "근거 문장": "화장품 도매업을 한다."} for k in ("R1", "R2", "R3", "R4")]}
+
+    monkeypatch.setattr(solar, "chat_json", fake)
+    r = T.review_repeat(t, cands, repeat=3)
+    x = {y["후보"]: y for y in r["후보별 권고"]}["한결"]
+    assert x["회차별 권고"][1] == "판정 실패" and x["권고"] != "판정 갈림" and x["권고"] != "포함" and "받지 못해" in x["이유"]
+    assert x["선별에 넘길 값"].count("|") == 1 and "판정 실패" not in x["선별에 넘길 값"]
+    assert r["판정 실패 후보"]["회차"] == {"한결": [2]} and r["판정 반복"]["판정 갈림 후보"] == []
+    n_inc = sum(y["권고"] == "포함" for y in r["후보별 권고"])
+    assert any(f"포함 권고 {n_inc}개" in c["결과"] for c in r["묶음 검사"] if c["검사"] == "표본 수")
+
+
 def test_missed_check_wording_differs_when_data_was_given_1225(monkeypatch):
     """자료를 넘겼는데 가르지 못한 후보에게 '자료를 넘기라'고 안내하지 않는다."""
     monkeypatch.setattr(solar, "mode", lambda: "host_ai")
