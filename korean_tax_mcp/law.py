@@ -197,6 +197,18 @@ def version(law, as_of=""):
     return v["법령일련번호"], v["시행일자"]
 
 
+def upcoming(law, as_of=""):
+    """기준일(없으면 오늘) 뒤에 시행될 개정본 — 공포는 됐지만 기준일에는 아직 시행 전인 시행본의 [(시행일자, 가장 늦은 공포일자)], 시행일 순.
+    연혁 표시(현행·연혁·시행예정)가 아니라 시행일로 판단한다 — 오래전에 공포돼 시행일만 먼 줄이 '연혁'으로 표시된 경우가 있다. 조회에 쓰는 판은 바꾸지 않는다 — 알림용."""
+    day = as_of_or_today(as_of)
+    out = {}
+    for v in _versions(law):
+        ef = str(v.get("시행일자") or "")
+        if ef > day and re.fullmatch(r"\d{8}", ef):
+            out[ef] = max(out.get(ef, ""), str(v.get("공포일자") or ""))
+    return sorted(out.items())
+
+
 def name_notes(law, as_of=""):
     """입력한 법령명과 실제로 고른 시행본의 정식 명칭이 다르거나, 그 이름의 현행본이 없으면(개명·폐지) 알림."""
     out = {}
