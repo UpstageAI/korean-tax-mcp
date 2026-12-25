@@ -123,7 +123,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         elif temporary_two_home is not None and house_count == 2 and adjusted_area:
             args["surcharge_exception"] = bool(temporary_two_home)
         calc.append({"도구": "계산 MCP calc_acquisition_house", "용도": "개인 주택 매매의 취득세·지방교육세·농어촌특별세 세액",
-                     "인자": args, "채울 인자": [k for k in ("acquisition_price", "house_count", "adjusted_area", "over_85sqm") if k not in args]})
+                     "인자": args, "채울 인자": [k for k in ("acquisition_price", "house_count", "adjusted_area", "over_85sqm", "surcharge_exception") if k not in args],
+                     "안내": None if "surcharge_exception" in args else "surcharge_exception(일시적 2주택·저가주택 등 중과 제외 여부)은 확인되면 넣음 — 넣지 않으면 계산 도구가 조건별로 계산"})
 
     def luxury():
         """사치성재산(제13조제5항) 해당 여부 — '해당'·'확인'(종류 미입력)·'삭제'(2023.3.14. 뒤 별장)·'삭제전'(그 전 별장, 부칙 미대조)."""
@@ -199,12 +200,12 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             if d >= date(2024, 1, 10) and house_count and house_count >= 2:
                 check.append("취득하는 주택이 소형 신축·기축 주택 또는 수도권 밖 준공 후 미분양 아파트 특례(시행령 제28조의4제2항, 2024.1.10. 이후 취득)에 해당하면 주택 수를 그 주택을 빼고 셈")
         pending = any(x["판정"] == "확인 필요" for x in J if x["항목"] == "주택 수")
-        if low == "예외":
-            concl, formula = f"중과 제외 주택(입력 사실 기준) — {normal}", normal
-            check, recapture = ["주택이 정비구역·사업시행구역 안에 있지 않은지(안에 있으면 저가주택 예외에서 빠짐)"], []
-        elif case == "다주택" and heavy is None and not pending:
+        if case == "다주택" and heavy is None and not pending:      # 주택 수로 이미 대상이 아니면 저가주택 예외를 따질 필요가 없다
             concl, formula = f"중과 대상 아님(입력 사실 기준) — {normal}", normal
             check = [c for c in check if "일시적 2주택" in c]     # 결론을 바꾸지 못하는 질문은 뺀다(일시적 2주택은 추징과 이어져 남김)
+        elif low == "예외":
+            concl, formula = f"중과 제외 주택(입력 사실 기준) — {normal}", normal
+            check, recapture = ["주택이 정비구역·사업시행구역 안에 있지 않은지(안에 있으면 저가주택 예외에서 빠짐)"], []
         elif pending:
             concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
         elif low == "확인 필요":
@@ -212,7 +213,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         else:
             concl, formula, rate = f"중과 대상(입력 사실 기준) — {heavy}" + ("" if low else ". 저가주택 등 중과 제외 주택(시행령 제28조의2)이 아닌 것을 전제"), heavy, hv
         if case == "다주택":
-            housing_calc(low == "예외")
+            housing_calc(low == "예외" and not (heavy is None and not pending))
         if case == "다주택" and rate is not None:
             check.append("생애최초 주택 구입 감면(지방세특례제한법 제36조의3) 대상이면 제13조의2 세율을 적용하지 않음 — local_tax_relief_guide")
     elif case == "주택 무상취득":
@@ -295,7 +296,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             J.append(_j("동시 적용", "해당", "제13조제1항과 제2항이 함께 적용 — 높은 세율(제16조제5항)이 아니라 표준세율의 300%", "지방세법 제13조제6항"))
             concl = f"중과 대상(입력 사실 기준) — {formula}"
         else:
-            J.append(_j("동시 적용", "해당", "제13조제2항과 제5항이 함께 적용 — 표준세율의 300% + 중과기준세율의 200%. 주택(제11조제1항제8호)이면 그 세율에 중과기준세율의 600%를 더한 세율", "지방세법 제13조제7항"))
+            if lux == "해당":
+                J.append(_j("동시 적용", "해당", "제13조제2항과 제5항이 함께 적용 — 표준세율의 300% + 중과기준세율의 200%. 주택(제11조제1항제8호)이면 그 세율에 중과기준세율의 600%를 더한 세율", "지방세법 제13조제7항"))
             if is_housing:
                 formula = "주택: 제11조제1항제8호의 해당 세율 + 2%×6(제13조제7항 단서) — 문언대로의 식이고 숫자는 취득당시가액별 세율에 12%p를 더한 값"
                 concl = f"중과 대상(입력 사실 기준) — {formula}"
@@ -307,7 +309,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                     check.append("취득 부동산이 유상거래로 취득하는 주택(제11조제1항제8호)인지")
         if lux in ("확인", "삭제전"):     # 사치성재산 해당 여부가 정해지지 않으면 세율을 확정하지 않는다
             rate = None
-            concl = ("확인 필요 — 사치성재산에 해당하는지가 정해져야 판정" + (f". 해당하면 {formula}" if formula and applies is not None else ""))
+            concl = ("확인 필요 — 사치성재산에 해당하는지가 정해져야 판정" + (f". 해당하면 {concl.split(' — ', 1)[1]}" if applies is not None and " — " in concl else ""))
         elif lux == "삭제":
             concl += " (별장 중과는 2023.3.14. 삭제 — 사치성재산 가산 없음)"
         recapture.append("취득한 부동산이 대통령령으로 정하는 기간에 제13조제2항의 과세대상이 되면 그 세율로 추징(제16조제4항)")

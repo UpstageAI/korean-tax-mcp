@@ -92,10 +92,10 @@ def guide(acquisition_date=None, acquisition_price=None, no_prior_home=None, pai
     small_on = d >= V2025
     # 소형주택(제1항제1호 가~다목)은 취득당시가액 3억원(수도권 6억원) 이하 — 6억원을 넘으면 어느 지역이든 아님. 2026.6.2. 시행본의 인구감소지역 주택(라목)은 가액 기준이 없다
     over_small_cap = acquisition_price is not None and acquisition_price > 600_000_000
-    if small_on and over_small_cap and d < V2026 and small_home is not False:
+    if not fail and small_on and over_small_cap and d < V2026 and small_home is not False:
         J.append(_j("소형주택", "미충족", f"취득당시가액 {_won(acquisition_price)} — 수도권 기준 6억원도 넘어 소형주택(제1항제1호)이 아님. 한도는 200만원", f"{A}제1항제1호"))
         small_home = False
-    elif small_on and over_small_cap and small_home is True:
+    elif not fail and small_on and over_small_cap and small_home is True:
         check.append("취득당시가액이 6억원을 넘어 가~다목의 소형주택은 아님 — 인구감소지역에 있는 주택(제1항제1호라목)인지 확인. 아니면 한도는 200만원")
     if fail:
         cap = cap_note = None
