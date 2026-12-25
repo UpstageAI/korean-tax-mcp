@@ -16,13 +16,20 @@
   · 배당소득 범위: 파생결합증권·파생결합사채 이익 2018.1.1. 이후 지급분(법률 제15225호 부칙 제3조), 법인과세 신탁재산 배당 2021.1.1. 이후 신탁계약분(법률 제17757호 부칙 제3조), 비금전신탁 수익증권·투자계약증권 이익 2025.7.1. 이후 지급분(법률 제20615호 부칙 제2조)
   · 실지명의 미확인 배당 원천징수세율: 100분의 38 → 2018.1.1. 이후 지급분 100분의 40 → 2019.1.1. 이후 100분의 42 → 2023.1.1. 이후 100분의 45(각 개정 부칙)
   · 자본준비금 감액 배당: 2026.1.1. 이후 지급분은 상장법인 대주주와 비상장법인 주주에게 보유 주식의 장부가액까지만 배당소득에서 빠짐(대통령령 제36000호 부칙 제1조·제2조)
-  · 고배당기업 배당 특례(조세특례제한법 제104조의27): 2015~2017 사업연도 결산기 배당(원천징수 9%·분리과세 신청 25%), 2026.1.1. 이후 받는 배당(신설 특례 — 합산배제)"""
+  · 고배당기업 배당 특례(조세특례제한법 제104조의27): 2015~2017 사업연도 결산기 배당(원천징수 9%·분리과세 신청 25%), 2026.1.1. 이후 받는 배당(신설 특례 — 합산배제)
+  · 회사가 자기주식을 취득하며 주는 대가: 2027.1.1. 이후 회사가 취득하는 자기주식부터 취득가액을 넘는 금액이 의제배당(소득세법 제17조제2항제1호의2 신설, 증권시장 등에서 취득하는 경우 제외). 그렇게 취득한 자기주식을 소각할 때는 다시 의제배당으로 보지 않음(제1호 단서, 법률 제22151호 부칙 제4조·제5조)
+  · 준비금 감액 배당의 장부가액 한도: 2027.1.1.부터 법률에 규정(소득세법 제17조제4항, 그 전은 시행령 제26조의3제6항)"""
 
 import datetime as _dt
 
+from . import verified_window
+
 _L, _D, _J = "소득세법", "소득세법 시행령", "조세특례제한법"
 D = _dt.date
-DATE_MIN, DATE_MAX = D(2016, 1, 1), D(2026, 12, 31)
+DATE_MIN, DATE_MAX = D(2016, 1, 1), D(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+LAWS = (_L, _D, _J, "법인세법", "국제조세조정에 관한 법률", "금융실명거래 및 비밀보장에 관한 법률", "자산재평가법")
+CHECKED, SCOPE = D(2026, 11, 15), "배당소득"
+TREASURY_FROM = D(2027, 1, 1)   # 법률 제22151호(2026.12.22.) 부칙 제4조제1항·제5조 — 시행 이후 회사가 취득하는 자기주식등부터
 THRESHOLD = 20_000_000
 
 GU10_FROM = D(2024, 1, 1)      # 법률 제19933호(2023.12.31.) 시행일, 부칙 제14조 — 시행 전 지급분은 종전(100분의 11)
@@ -32,6 +39,7 @@ DERIV_FROM = D(2018, 1, 1)     # 법률 제15225호 부칙 제3조 — 제17조�
 TRUST_FROM = D(2021, 1, 1)     # 법률 제17757호 부칙 제3조 — 제17조제1항제2호의2(신탁계약 체결분)
 SEC_FROM = D(2025, 7, 1)       # 법률 제20615호 부칙 제1조제1호·제2조 — 제17조제1항제5호의3·제5호의4
 HIGH_DIV_NEW = D(2026, 1, 1)   # 조세특례제한법 법률 제21223호 부칙 제23조
+HIGH_DIV_2027 = D(2027, 1, 1)  # 법률 제22152호(2026.12.22.) 부칙 제22조
 # 조세특례제한법 제104조의27제2항 세율표 — 2026.1.1.(법률 제21223호)·2026.9.18.(제21467호) 시행본 표의 글자 그대로(법제처 응답에 표가 글자로 실림, 두 시행본 같음)
 HIGH_DIV_RATES = [{"특례배당소득": "2천만원 이하", "세율": "총 금액의 100분의 14"},
                   {"특례배당소득": "2천만원 초과 3억원 이하", "세율": "280만원 + (2천만원을 초과하는 금액의 100분의 20)"},
@@ -48,6 +56,7 @@ TYPES = {
     "법인으로보는단체": ("제17조제1항제2호", "법인으로 보는 단체로부터 받는 배당금 또는 분배금"),
     "법인과세신탁재산": ("제17조제1항제2호의2", "법인세법 제5조제2항에 따라 내국법인으로 보는 신탁재산으로부터 받는 배당금 또는 분배금"),
     "의제배당_감자": ("제17조제2항제1호", "주식의 소각·자본의 감소(퇴사·탈퇴·출자의 감소)로 받는 금전 등의 가액이 주식·출자지분 취득에 사용한 금액을 넘는 금액"),
+    "의제배당_자기주식취득": ("제17조제2항제1호의2", "법인이 자기주식(자기출자지분)을 취득하면서 주주가 그 법인에서 받는 금전 등의 합계액이 그 주식 취득에 사용한 금액을 넘는 금액 — 2027.1.1. 이후 법인이 취득하는 분부터"),
     "의제배당_자본전입": ("제17조제2항제2호", "잉여금의 자본(출자) 전입으로 취득하는 주식·출자지분의 가액 — 자본준비금으로서 대통령령으로 정하는 것, 재평가적립금(토지 재평가차액 상당액 제외)의 전입은 제외"),
     "의제배당_해산": ("제17조제2항제3호", "해산한 법인의 잔여재산 분배로 받는 금전 등의 가액이 주식·출자지분·자본 취득에 사용된 금액을 넘는 금액(상법 등에 따른 조직변경은 제외)"),
     "의제배당_합병": ("제17조제2항제4호", "합병으로 소멸한 법인의 주주가 합병으로 받는 주식·금전 등의 합계액이 소멸법인 주식 취득에 사용한 금액을 넘는 금액"),
@@ -62,7 +71,7 @@ TYPES = {
     "출자공동사업자": ("제17조제1항제8호", "공동사업 소득금액 중 출자공동사업자의 손익분배비율에 해당하는 금액(제43조)"),
     "유사배당": ("제17조제1항제9호·제10호", "제1호~제7호(현행은 제2호의2·제5호의2~제5호의4 포함) 소득과 유사한 소득으로서 수익분배의 성격이 있는 것, 그 소득을 발생시키는 거래와 파생상품이 결합된 경우 파생상품 이익"),
 }
-GU_TYPES = {"이익배당", "법인으로보는단체", "의제배당_감자", "의제배당_자본전입", "의제배당_해산", "의제배당_합병", "의제배당_자기주식지분증가", "의제배당_분할", "인정배당"}
+GU_TYPES = {"이익배당", "법인으로보는단체", "의제배당_감자", "의제배당_자기주식취득", "의제배당_자본전입", "의제배당_해산", "의제배당_합병", "의제배당_자기주식지분증가", "의제배당_분할", "인정배당"}
 SOURCES = ("이익잉여금", "자본준비금", "자기주식소각이익", "재평가적립금_토지", "재평가적립금_토지외")
 REDUCED = ("전액감면", "일부감면")
 # 재평가적립금_토지외·재평가적립금_토지 — 제17조제3항제6호는 "이 조 제2항제2호나목에 따른 재평가적립금"(토지의 재평가차액에 상당하는 금액 제외)만 가리킴
@@ -92,7 +101,7 @@ TIMING = {
                   "국제조세조정에 관한 법률 제31조(2021.1.1. 전은 제19조)"),
 }
 
-VERIFIED = ("소득세법 2016.1.1.~2026.4.21. 연초 시행본 12개 제12조·제14조·제17조·제56조·제62조·제129조·제131조와 2026.4.21. 시행본의 개정 부칙, 2027.1.1. 시행본 제17조제3항; "
+VERIFIED = ("소득세법 2016.1.1.~2026.4.21. 연초 시행본 12개 제12조·제14조·제17조·제56조·제62조·제129조·제131조와 2026.4.21. 시행본의 개정 부칙, 2027.1.1. 시행본 제17조; "
             "소득세법 시행령 2016.2.17.~2026.10.1. 시행본 14개 제26조의2·제27조·제27조의3·제46조·제116조의2; 조세특례제한법 2016.9.30.·2026.9.18. 시행본 제88조의4·제88조의5·제104조의27과 부칙; "
             "법인세법 제67조 — 국세법령정보시스템 조회(2026-11-14). "
             "법제처 시행본(2026-11-15): 소득세법 2024.7.1.·2025.10.1. 시행본 제17조와 법률 제20615호 부칙 전문, 소득세법 시행령 2016.12.5.~2026.10.1. 연말 시행본 11개 제26조의3제6항·제46조와 대통령령 제35349호 부칙 제21조, "
@@ -167,17 +176,19 @@ def _requirements(paid):
             f"최저한세가 적용되지 않는 법인세 비과세·면제·감면·소득공제를 받은 법인 중 시행령 제27조의3제1항 법인의 배당 × 대통령령으로 정하는 율(제{_excl_no(paid, '감면법인')}호)"]
     if paid >= EXCL2025:
         excl = ["자본의 감소로 인한 의제배당 중 법인의 소득에 법인세가 과세되지 않은 배당(제1호)"] + excl + [
+            *(["법인이 자기주식을 취득해 생기는 의제배당 가운데 법인세가 과세되지 않은 소득에서 나오고 이익잉여금으로 소각하려고 취득한 것이 아닌 배당(제1호의2)"] if paid >= TREASURY_FROM else []),
             "자산재평가법 제28조제2항을 위반해 제17조제2항제2호나목의 재평가적립금(토지 재평가차액 상당액 제외)을 감액하여 받은 배당(제6호)", "법인세법 제18조제8호나목·다목의 자본준비금을 감액하여 받은 배당(제7호)"]
     scope = [f"{k}({v[0]})" for k, v in TYPES.items()
-             if not (k == "파생결합증권" and paid < DERIV_FROM) and not (k == "법인과세신탁재산" and paid < TRUST_FROM) and not (k == "수익증권·투자계약증권" and paid < SEC_FROM)]
+             if not (k == "파생결합증권" and paid < DERIV_FROM) and not (k == "법인과세신탁재산" and paid < TRUST_FROM) and not (k == "수익증권·투자계약증권" and paid < SEC_FROM) and not (k == "의제배당_자기주식취득" and paid < TREASURY_FROM)]
     return [
         {"요건": "배당소득 범위", "내용": "해당 과세기간에 발생한 다음 소득 — " + ", ".join(scope),
          "근거": f"{_L} 제17조제1항·제2항" + (", 제5호의2는 2018.1.1. 이후 지급분(법률 제15225호 부칙 제3조)" if paid >= DERIV_FROM else "")
                  + (", 제2호의2는 2021.1.1. 이후 신탁계약분(법률 제17757호 부칙 제3조)" if paid >= TRUST_FROM else "")
                  + (", 제5호의3·제5호의4는 2025.7.1. 이후 지급분(법률 제20615호 부칙 제2조)" if paid >= SEC_FROM else "")},
         {"요건": "의제배당", "내용": "감자·주식소각·퇴사·탈퇴(제1호), 잉여금 자본전입(제2호 — 상법 제459조제1항 자본준비금으로서 시행령 제27조제4항의 것[법인세법 제17조제1항 각 호 금액, 단 법인세법 시행령 제12조제1항 각 호 금액은 제외]과 "
-                                  "재평가적립금[토지 재평가차액 상당액 제외]의 전입은 의제배당 아님), 해산(제3호), 합병(제4호), 자기주식 보유 중 자본전입으로 인한 지분 증가(제5호), 분할(제6호). 취득에 사용한 금액이 불분명하면 액면가액(제4항)",
-         "근거": f"{_L} 제17조제2항·제4항, {_D} 제27조제4항"},
+                                  "재평가적립금[토지 재평가차액 상당액 제외]의 전입은 의제배당 아님), 해산(제3호), 합병(제4호), 자기주식 보유 중 자본전입으로 인한 지분 증가(제5호), 분할(제6호). 취득에 사용한 금액이 불분명하면 액면가액(" + ("제5항)" if paid >= TREASURY_FROM else "제4항)")
+                                 + (". 2027.1.1. 이후 회사가 취득하는 자기주식의 대가(제1호의2)도 의제배당 — 증권시장·다자간매매체결회사를 통한 취득 등은 제외. 가업상속공제를 받은 주식은 제97조의2제4항에 따라 계산한 금액을 취득에 사용한 금액으로 봄(제5항제2호)" if paid >= TREASURY_FROM else ""),
+         "근거": f"{_L} 제17조제2항·" + ("제5항, 법률 제22151호 부칙 제4조제1항·제6조" if paid >= TREASURY_FROM else "제4항") + f", {_D} 제27조제4항"},
         {"요건": "배당가산(Gross-up) 대상", "내용": "제1항제1호·제2호·제3호·제4호 배당(내국법인 이익배당, 법인으로 보는 단체 배당, 의제배당, 인정배당)과 제5호 중 기관전용(2022.2.15. 전 경영참여형) 사모집합투자기구 배당(시행령 제27조의3제1항제1호 회사 제외)"
                                           + ". 다음은 제외 — " + "; ".join(excl) + ". 외국법인 배당·출자공동사업자 배당·집합투자기구 이익(위 사모집합투자기구 제외)·법인과세 신탁재산 배당은 대상 아님",
          "근거": f"{_L} 제17조제3항, {_D} 제27조의3" + (", 법률 제20615호 부칙 제5조" if paid >= EXCL2025 else "")},
@@ -210,24 +221,25 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
     if date is None:
         return {"지급일별 변화": [x.strip() for x in __doc__.split("지급일에 따라 달라지는 것:")[1].strip().split("\n")],
                 "배당 유형": {k: f"{v[0]} — {v[1]}" for k, v in TYPES.items()},
-                "입력": "date(지급일, 2016-01-01~2026-12-31)와 dividend_type을 주면 그 지급일의 요건과 사실관계 판정", "확인 시행본": VERIFIED}
+                "입력": "date(지급일, 2016-01-01~2026-12-31, 그 뒤는 연혁 재확인이 될 때)와 dividend_type을 주면 그 지급일의 요건과 사실관계 판정", "확인 시행본": VERIFIED}
     facts = facts or {}
     문제 = []
     paid = _date(date, "date", 문제)
     acc = _date(accrual_date, "accrual_date", 문제)
-    if paid and not (DATE_MIN <= paid <= DATE_MAX):
-        문제.append("date — 2016-01-01~2026-12-31 지급분만(2027.1.1. 이후 가산율 100분의 11은 개요에 안내)")
+    if paid and paid < DATE_MIN:
+        문제.append("date — 2016-01-01 이후 지급분만")
     if dividend_type is not None and dividend_type not in TYPES:
         문제.append(f"dividend_type={dividend_type!r} — {' | '.join(TYPES)}")
     if not isinstance(facts, dict):
         문제.append("facts — {키: 값} 형식")
         facts = {}
     known = {"corp_tax_paid", "reduced_corp", "capitalization_source", "reserve_reduction", "institutional_pef", "total_financial_income", "withheld", "real_name_unverified",
-             "shareholder", "reserve_dividend", "stock_book_value"}
+             "shareholder", "reserve_dividend", "stock_book_value", "treasury_acquired_on", "market_purchase", "retire_from_earnings"}
     for k in facts:
         if k not in known:
             문제.append(f"facts.{k} — 알 수 없는 키({', '.join(sorted(known))})")
-    for k in ("corp_tax_paid", "institutional_pef", "withheld", "real_name_unverified"):
+    bought = _date(facts.get("treasury_acquired_on"), "facts.treasury_acquired_on", 문제)
+    for k in ("corp_tax_paid", "institutional_pef", "withheld", "real_name_unverified", "market_purchase", "retire_from_earnings"):
         if k in facts and facts[k] is not None and not isinstance(facts[k], bool):
             문제.append(f"facts.{k}={facts[k]!r} — true | false")
     for k, allowed in (("reduced_corp", REDUCED), ("capitalization_source", SOURCES), ("reserve_reduction", RESERVE_CUTS), ("shareholder", SHAREHOLDERS)):
@@ -241,6 +253,10 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
         문제.append(f"facts.total_financial_income={tfi!r} — 0 이상의 금액(원)")
     if 문제:
         return {"error": "입력 확인 필요", "문제": 문제}
+    rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, paid, SCOPE)
+    if blocked:
+        return {"error": f"지급일 {paid} — {blocked}"}
+    facts = {**facts, "treasury_acquired_on": bought}
 
     out = {"지급일": paid.isoformat()}
     if acc:
@@ -272,7 +288,35 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
     out["다음 단계"] = (f"원문: law_article(law_name='{_L}', article='17', as_of=지급일) · 제14조·제56조·제129조 · {_D} 제27조의3·제46조 · 부칙: article_addenda · "
                     "수입시기: timing_rules(tax='소득', kind='배당소득 수입시기') · 해석: search_tax_rulings('배당가산 대상') · 세액: 계산 MCP financial_income_aggregate → dividend_tax_credit")
     out["확인 시행본"] = VERIFIED
+    if rechecked:
+        out["연혁 재확인"] = rechecked
+        out["한계"].append("2027.1.1. 시행 개정(소득세법 제17조, 조세특례제한법 제104조의27)이 대통령령에 맡긴 것 — 증권시장에서 취득해도 의제배당이 되는 거래, 자기주식 취득 의제배당의 수입시기, "
+                         f"주주환원율 계산 — 은 {rechecked['확인한 날']} 현재 시행령에서 확인되지 않음")
     return out
+
+
+def _reserve_basis(paid):
+    """장부가액 한도의 근거 — 2027.1.1.부터 법률(제17조제4항)에 있다."""
+    return f"{_L} 제17조제4항(2027.1.1. 시행, 법률 제22151호), 사전-2026-법규소득-0804" if paid >= TREASURY_FROM else _BOOK_CAP_BASIS
+
+
+def _treasury(paid, f):
+    """법인의 자기주식 취득에 따른 의제배당 — 제17조제2항제1호의2(2027.1.1. 이후 취득분)."""
+    bought, row = f.get("treasury_acquired_on") or paid, {"항목": "배당소득 해당"}
+    assumed = "" if f.get("treasury_acquired_on") else f" 취득한 날(facts.treasury_acquired_on)을 주지 않아 지급일 {paid}로 봄."
+    if bought < TREASURY_FROM:
+        return {**row, "판정": "확인 필요", "사유": f"법인이 자기주식을 취득한 날 {bought} — 제1호의2는 2027.1.1. 이후 취득분부터. 그 전 취득은 종전대로 단순한 주식매매면 양도소득, "
+                "주식소각·자본감소 절차의 일환이면 의제배당(dividend_type='의제배당_감자')", "근거": "법률 제22151호 부칙 제4조제1항, 서면-2024-소득-2359"}
+    basis = f"{_L} 제17조제2항제1호의2, 법률 제22151호 부칙 제4조제1항"
+    market = f.get("market_purchase")
+    if market is None:
+        return {**row, "판정": "확인 필요", "사유": "법인이 증권시장이나 다자간매매체결회사를 통해 취득했는지(facts.market_purchase) 확인 — 그렇게 취득했으면 원칙적으로 배당으로 보지 않고, 아니면 취득에 사용한 금액을 넘는 금액이 의제배당. "
+                "증권시장에서 거래되지 않는 주식의 포괄적 교환·이전에 대한 주식매수청구권 행사로 취득한 경우(제94조제1항제3호가목2) 주식)도 배당으로 보지 않음(나목)", "근거": basis}
+    if market:
+        return {**row, "판정": "해당 없음", "사유": "증권시장·다자간매매체결회사를 통한 자기주식 취득 — 배당으로 보지 않음(가목). 다만 불특정 다수인 간의 거래로 볼 수 없는 경우로서 대통령령으로 정하는 거래면 의제배당. "
+                "주식을 판 소득은 양도소득으로 봄(제94조제1항제3호 후단)", "근거": f"{basis}, {_L} 제94조제1항제3호"}
+    return {**row, "판정": "해당", "사유": "법인이 자기주식을 취득하면서 준 금전 등이 그 주식 취득에 사용한 금액을 넘는 금액 — 의제배당. 소각하지 않아도 같고, 양도소득으로 보지 않음(제94조제1항제3호 후단). "
+            f"주식의 포괄적 교환·이전에 대한 주식매수청구권 행사로 취득한 제94조제1항제3호가목2) 주식이면 배당으로 보지 않음(나목).{assumed}", "근거": f"{basis}, {_L} 제94조제1항제3호"}
 
 
 _BOOK_CAP = ("2026.1.1. 이후 지급분은 상장법인 대주주와 비상장법인 주주(장외매매하는 소액주주 제외)에게 보유 주식의 장부가액까지만 배당소득에서 빠지고, "
@@ -287,18 +331,19 @@ def _share_premium(paid, f):
     if paid < RESERVE_BOOK_CAP:
         return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당소득에 포함하지 않음. 배당금이 주식의 장부가액을 넘어도 같음(2025.12.31.까지 지급분)",
                 "근거": f"{_D} 제26조의3제6항, 기획재정부 금융세제과-549, 사전-2021-법령해석소득-1205"}
+    basis = _reserve_basis(paid)
     who, amt, book = f.get("shareholder"), f.get("reserve_dividend"), f.get("stock_book_value")
     if who in ("상장법인 소액주주", "비상장법인 소액주주(장외매매)"):
-        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — {who}가 받은 분은 장부가액 한도 없이 배당소득에 포함하지 않음", "근거": _BOOK_CAP_BASIS}
+        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — {who}가 받은 분은 장부가액 한도 없이 배당소득에 포함하지 않음", "근거": basis}
     if who is None:
         if amt is not None and book is not None and amt <= book:
-            return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당금 {amt:,.0f}원이 장부가액 {book:,.0f}원 이하라 주주 구분과 관계없이 배당소득에 포함하지 않음", "근거": _BOOK_CAP_BASIS}
-        return {**row, "판정": "확인 필요", "사유": f"{_PREMIUM} — {_BOOK_CAP}. 주주 구분 확인", "근거": _BOOK_CAP_BASIS}
+            return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당금 {amt:,.0f}원이 장부가액 {book:,.0f}원 이하라 주주 구분과 관계없이 배당소득에 포함하지 않음", "근거": basis}
+        return {**row, "판정": "확인 필요", "사유": f"{_PREMIUM} — {_BOOK_CAP}. 주주 구분 확인", "근거": basis}
     if amt is None or book is None:
-        return {**row, "판정": "확인 필요", "사유": f"{_PREMIUM} — {who}는 장부가액을 한도로 배당소득에서 빠짐. 받은 금액(facts.reserve_dividend)과 보유 주식의 장부가액(facts.stock_book_value) 확인", "근거": _BOOK_CAP_BASIS}
+        return {**row, "판정": "확인 필요", "사유": f"{_PREMIUM} — {who}는 장부가액을 한도로 배당소득에서 빠짐. 받은 금액(facts.reserve_dividend)과 보유 주식의 장부가액(facts.stock_book_value) 확인", "근거": basis}
     if amt <= book:
-        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당금 {amt:,.0f}원 ≤ 장부가액 {book:,.0f}원", "근거": _BOOK_CAP_BASIS}
-    return {**row, "판정": "일부 해당", "사유": f"{_PREMIUM} — {who}: 배당금 {amt:,.0f}원 중 장부가액 {book:,.0f}원을 넘는 {amt - book:,.0f}원이 배당소득", "배당소득(원)": amt - book, "근거": _BOOK_CAP_BASIS}
+        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당금 {amt:,.0f}원 ≤ 장부가액 {book:,.0f}원", "근거": basis}
+    return {**row, "판정": "일부 해당", "사유": f"{_PREMIUM} — {who}: 배당금 {amt:,.0f}원 중 장부가액 {book:,.0f}원을 넘는 {amt - book:,.0f}원이 배당소득", "배당소득(원)": amt - book, "근거": basis}
 
 
 def _judge(paid, acc, t, f):
@@ -312,6 +357,11 @@ def _judge(paid, acc, t, f):
         r.append({"항목": "배당소득 해당", "판정": "해당 없음", "사유": "법인과세 신탁재산 제도는 2021.1.1. 이후 신탁계약분부터", "근거": f"{basis}, 법률 제17757호 부칙 제3조"})
     elif t == "수익증권·투자계약증권" and paid < SEC_FROM:
         r.append({"항목": "배당소득 해당", "판정": "확인 필요", "사유": "제5호의3·제5호의4는 2025.7.1. 이후 지급분부터(그 전 소득 구분 확인)", "근거": f"{basis}, 법률 제20615호 부칙 제2조"})
+    elif t == "의제배당_자기주식취득":
+        r.append(_treasury(paid, f))
+    elif t == "의제배당_감자" and (f.get("treasury_acquired_on") or DATE_MIN) >= TREASURY_FROM:
+        r.append({"항목": "배당소득 해당", "판정": "해당 없음", "사유": "2027.1.1. 이후 취득한 자기주식의 소각으로 받는 금액은 제1호의 의제배당에서 제외 — 법인이 취득할 때 제1호의2로 판단(dividend_type='의제배당_자기주식취득')",
+                  "근거": f"{_L} 제17조제2항제1호 단서, 법률 제22151호 부칙 제4조제1항"})
     elif t == "의제배당_자본전입":
         src = f.get("capitalization_source")
         if src is None:
@@ -338,10 +388,12 @@ def _judge(paid, acc, t, f):
             b = f"{_D} 제26조의3제6항(2014.2.21. 신설, 2016.12.5.~2024.11.12. 시행본), 대통령령 제35349호 부칙 제21조, 원천세과-336, 소득세과-477"
         if paid >= RESERVE_BOOK_CAP and not f["reserve_reduction"].startswith("재평가적립금"):
             why += ". " + _BOOK_CAP
-            b += f", {_BOOK_CAP_BASIS}"
+            b += f", {_reserve_basis(paid)}"
         r.append(_share_premium(paid, f) if f["reserve_reduction"] == "주식발행초과금"
                  else {"항목": "배당소득 해당", "판정": "확인 필요", "사유": why, "근거": b})
     else:
+        if t == "의제배당_감자" and paid >= TREASURY_FROM and not f.get("treasury_acquired_on"):
+            desc += ". 소각한 것이 회사가 2027.1.1. 이후 취득한 자기주식이면 제외(제17조제2항제1호 단서) — 자기주식 소각이면 취득한 날(facts.treasury_acquired_on) 확인"
         r.append({"항목": "배당소득 해당", "판정": "해당", "사유": desc, "근거": basis})
     if r[-1]["판정"] == "해당 없음":
         return r
@@ -350,6 +402,9 @@ def _judge(paid, acc, t, f):
     r.append(_gross_up(paid, t, f))
 
     # 3. 수입시기
+    if t == "의제배당_자기주식취득":
+        r.append({"항목": "수입시기", "판정": "확인 필요", "사유": "시행령 제46조(2027.1.1. 시행본)에 제17조제2항제1호의2 의제배당의 수입시기를 정한 호가 없음 — 시행령 개정을 확인", "근거": f"{_D} 제46조"})
+        return r
     tm = TIMING.get(t)
     if tm:
         r.append({"항목": "수입시기", "판정": "안내", "사유": tm[0] + (f" — 입력한 수입시기 {acc.isoformat()} → {acc.year}년 귀속" if acc else " (accrual_date를 주면 귀속연도 표시)"),
@@ -384,6 +439,15 @@ def _gross_up(paid, t, f):
             return {"항목": item, "판정": "대상 아님", "사유": "토지 재평가차액의 자본전입 의제배당은 가산 제외", "근거": no("토지재평가차액")}
         if src is None:
             return {"항목": item, "판정": "확인 필요", "사유": "자본전입 재원 확인 — 자기주식소각이익·토지 재평가차액이면 가산 제외, 이익잉여금이면 가산 대상", "근거": f"{_L} 제17조제3항"}
+    if t == "의제배당_자기주식취득":
+        b = f"{_L} 제17조제3항제1호의2, 법률 제22151호 부칙 제5조"
+        ctp, earnings = f.get("corp_tax_paid"), f.get("retire_from_earnings")
+        if (f.get("treasury_acquired_on") or paid) < TREASURY_FROM:
+            return {"항목": item, "판정": "확인 필요", "사유": "2027.1.1. 전 취득분 — 먼저 양도소득인지 의제배당인지 정한 뒤 그 유형으로 판정", "근거": b}
+        if ctp is False and earnings is False:
+            return {"항목": item, "판정": "대상 아님", "사유": "법인세가 과세되지 않은 배당이고, 이익잉여금을 재원으로 소각하려고 취득한 것도 아니어서 가산 제외", "근거": b}
+        if ctp is None and earnings is not True or ctp is False and earnings is None:
+            return {"항목": item, "판정": "확인 필요", "사유": "가산에서 빠지는 것은 법인세가 과세되지 않은 배당(facts.corp_tax_paid=false)이면서 이익잉여금으로 소각하려고 취득한 것이 아닌 경우(facts.retire_from_earnings=false)를 모두 갖춘 배당 — 두 사실 확인", "근거": b}
     if t == "의제배당_감자" and paid >= EXCL2025:
         ctp = f.get("corp_tax_paid")
         if ctp is False:
@@ -396,7 +460,7 @@ def _gross_up(paid, t, f):
     if cut == "주식발행초과금" and t == "이익배당":
         return {"항목": item, "판정": "확인 필요",
                 "사유": "장부가액을 넘어 배당소득이 되는 부분 — 제17조제3항 각 호의 가산 제외에 이 경우를 직접 적은 호가 없고(제7호는 법인세법 제18조제8호나목·다목만), 직접 답한 해석을 찾지 못함. 신고 전 해석 확인",
-                "가산율(%)": rate, "근거": f"{_L} 제17조제3항, {_BOOK_CAP_BASIS}"}
+                "가산율(%)": rate, "근거": f"{_L} 제17조제3항, {_reserve_basis(paid)}"}
     if cut and t == "이익배당":
         if paid >= EXCL2025 and cut.startswith("재평가적립금"):
             # 제6호 문언: "「자산재평가법」 제28조제2항을 위반하여 이 조 제2항제2호나목에 따른 재평가적립금을 감액하여 받은 배당"(소득세법 2025.1.1.·2026.7.1. 시행본)
@@ -443,6 +507,17 @@ def _gross_up(paid, t, f):
             "가산율(%)": rate, "근거": rate_why}
 
 
+def _high_dividend_2027():
+    return {"항목": "고배당기업 배당 특례", "판정": "확인 필요",
+            "사유": ("사업연도 종료일 현재 주권상장법인(코넥스 제외, 투자회사 등 제외)이고, 직전 사업연도에 발생한 배당이 2024.12.31.이 속하는 사업연도(2025.1.1. 이후 사업을 개시했으면 최초 사업연도, 그 기간이 1년 미만이면 다음 사업연도)보다 감소하지 않았으며, "
+                   "다음 중 하나인 고배당기업의 특례배당소득은 신청 시 종합소득과세표준에 합산하지 않고 별도 세율 적용(2028.12.31.이 속하는 사업연도까지 발생분). "
+                   "가. 직전 사업연도 배당성향 100분의 40 이상 / 나. 배당성향 100분의 25 이상이고 이익배당금액이 전전 사업연도 대비 100분의 10 이상 증가 / "
+                   "다. 주주환원율(이익배당금액 + 소각한 자기주식 취득가액이 당기순이익에서 차지하는 비율) 100분의 40 이상이고 이익배당금액이 전전 사업연도보다 감소하지 않음 / "
+                   "라. 주주환원율 100분의 25 이상이고 주주환원금액이 100분의 10 이상 증가했으며 이익배당금액이 감소하지 않음. "
+                   "다·라목은 2027.12.31.이 속하는 사업연도에 발생하는 배당소득부터. 세율은 세율표(제2항), 세액은 계산 MCP financial_income_aggregate"),
+            "세율표": HIGH_DIV_RATES, "근거": f"{_J} 제104조의27(2027.1.1. 시행본), 법률 제22152호 부칙 제22조"}
+
+
 def _judge_tax(paid, t, f):
     r = []
     unnamed, unnamed_why = unnamed_rate(paid)
@@ -474,7 +549,9 @@ def _judge_tax(paid, t, f):
         r.append({"항목": "종합과세 여부", "판정": "확인 필요", "사유": "그 해 이자·배당 합계액(facts.total_financial_income, 배당가산액 제외·분리과세분 제외)이 2천만원을 넘는지 확인", "근거": basis})
     # 조특 고배당 특례
     if t in ("이익배당",):
-        if paid >= HIGH_DIV_NEW:
+        if paid >= HIGH_DIV_2027:
+            r.append(_high_dividend_2027())
+        elif paid >= HIGH_DIV_NEW:
             r.append({"항목": "고배당기업 배당 특례", "판정": "확인 필요",
                       "사유": "2026.1.1. 이후 받는 배당 — 사업연도 종료일 현재 주권상장법인(코넥스 제외, 투자회사 등 제외)이고 직전 사업연도에 발생한 배당소득이 2024.12.31.이 속하는 사업연도보다 감소하지 않았으며 직전 사업연도 배당성향이 100분의 40 이상(또는 100분의 25 이상이면서 이익배당금액이 전전 사업연도 대비 100분의 10 이상 증가)인 고배당기업의 특례배당소득은 "
                               "신청 시 종합소득과세표준에 합산하지 않고 별도 세율 적용(2028.12.31.이 속하는 사업연도까지 발생분). 2025.12.31.이 속하는 과세연도에 발생한 배당소득은 직전 사업연도가 아닌 해당 사업연도의 배당성향·이익배당금액으로 제1항제3호 요건을 판단(부칙 제48조). "

@@ -916,6 +916,12 @@ def addenda(law, article_no=None, promulgated=None, since=None, n=8, as_of=None,
         out.append(reading.attach_reading_notes(row, "\n".join(lines), addenda=True,
                                                 selected_lines=selected, compact=True))
         if len(out) >= n: break
+    if promulgated and not out and as_of is None:
+        # 공포됐지만 아직 시행 전인 개정의 부칙은 오늘 시행본에 없다 — 그 개정이 처음 시행되는 시행본에서 찾는다.
+        later = [str(row["시행일자"]) for row in _versions(law) if str(row.get("공포일자")) == promulgated and str(row.get("시행일자")) > ef]
+        if later:
+            return {**addenda(law, article_no, promulgated, since, n, min(later), line_offset),
+                    "시행 전 개정": f"{min(later)} 시행 예정 — 그 시행본의 부칙"}
     return {"법령": law, **({"조": norm} if norm else {}), "부칙": out,
             "읽는 법": "개정 조문이 언제부터 적용되는지는 ① 이 조를 직접 언급한 적용례·경과조치 ② 없으면 일반 적용례(예: '시행일이 속하는 과세기간에 발생하는 소득분부터') 순으로 본다. "
                      "소득세 납세의무는 과세기간이 끝나는 때 성립(국세기본법 제21조)하므로, 연중 개정이라도 일반 적용례가 '과세기간' 기준이면 그해 전체에 적용된다.",
