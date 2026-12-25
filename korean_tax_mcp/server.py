@@ -2360,7 +2360,7 @@ def offshore_case_guide(
     언제: 해외 계좌·법인·부동산·신탁이 얽힌 사안을 처음 받아 무엇부터 볼지 순서를 잡을 때, 미신고 해외 자산의 제재와 기간을 한 번에 볼 때.
     입력: year(2016~2027), actor(개인·법인), status(첫 고리 답), structures(명의·거래 구조), holdings(보유 해외 자산), unreported(미신고·미제출), unreported_account_amount, no_return, fraud, treaty_country.
     반환: {기준 연도, 적용 기준, 대상, 고리: [{고리, 상태, 효과, 부를 도구: [{도구, 인자, 추가로 넣을 인자, 용도}], 확인할 사실}], 신고·자료 제출 판정: [{항목, 판정(의무 확인·미이행·확인 필요·해당 없음), 사유, 근거}], 신고·자료 제출(유형별 의무·근거·면제·미이행·도구·자료 경로·적용 시기), 계산 다음 단계: [{도구, 용도, 인자, 채울 인자, 안내}], 드러날 가능성: [{대상, 등급, 이유}], 드러날 가능성 안내, 다음 단계, 한계, 확인 시행본}.
-    연도에 따라 다름: 2020년분까지는 전부개정 전 조문(해외금융계좌 국제조세조정에 관한 법률 제34조, 해외현지법인·해외부동산 소득세법 제165조의2·법인세법 제121조의2 — 2020년분의 제출기한은 부칙 제17651호 제17조에 따라 종료일이 속하는 달의 말일부터 6개월, 2016~2019년분 해외현지법인·해외부동산과 그때의 제재 조문은 확인 필요), 2021년분부터 제53조·제58조. 해외부동산 보유현황은 2022.1.1. 시행 개정으로 더해져 2021년분(제출기한이 시행 뒤)부터 제출하고 그 과태료는 2023.1.1. 이후 위반부터, 해외신탁명세는 2025.1.1. 이후 개시 과세기간부터, 역외거래 제척기간 7년·10년은 2019년 성립분부터. 신고·제출하지 않았다고 넣어도 그 연도분의 기한(다음 연도 6월 30일)이 오늘까지 지나지 않았으면 미이행으로 단정하지 않음.
+    연도에 따라 다름: 2020년분까지는 전부개정 전 조문(해외금융계좌 국제조세조정에 관한 법률 제34조, 해외현지법인·해외부동산 소득세법 제165조의2·법인세법 제121조의2 — 2020년분의 제출기한은 부칙 제17651호 제17조에 따라 종료일이 속하는 달의 말일부터 6개월, 2016~2019년분 해외현지법인·해외부동산과 그때의 제재 조문은 확인 필요), 2021년분부터 제53조·제58조. 해외부동산 보유현황은 2022.1.1. 시행 개정으로 더해져 2021년분(제출기한이 시행 뒤)부터 제출하고 그 과태료는 2023.1.1. 이후 위반부터, 해외신탁명세는 2025.1.1. 이후 개시 과세기간부터, 역외거래 제척기간 7년·10년은 2019년 성립분부터, 부정행위 15년은 2018년 성립분까지·가산세 60%는 2019년 거래분까지 '국제거래'에서 발생한 부정행위만(아니면 10년·40% — 두 경우를 함께 적음). 신고·제출하지 않았다고 넣어도 그 연도분의 기한(다음 연도 6월 30일)이 오늘까지 지나지 않았으면 미이행으로 단정하지 않음.
     판정은 하지 않음 — 고리별 판정은 residency_check·corporate_residence_guide·domestic_source_income_guide·substance_attribution_guide와 계산 MCP가 맡음. '드러날 가능성'은 법정 기준이 아니라 과세당국이 자료를 받는 법정 경로(정기 금융정보 교환, 외국환 신고, 명세 제출)가 있는지로 나눈 분류. 읽기 전용, 외부 호출 없음.
     """
     return _offshore.guide(year, actor, status, structures, holdings, unreported, unreported_account_amount, no_return, fraud, treaty_country)
@@ -2381,18 +2381,19 @@ def treaty_benefit_guide(
     application_received: Annotated[bool | None, Field(description="지급 전에 제한세율 적용신청서(또는 비과세·면제신청서)를 받았는지(선택)")] = None,
     treaty_shopping_suspected: Annotated[bool | None, Field(description="받는 자와 최종 수익자 사이에 중간 법인·거래 단계를 둔 구조인지(선택)")] = None,
     treaty_country: Annotated[str | None, Field(description="상대국(한글, 선택) — 조약 조회 안내에 씀")] = None,
+    accrual_date: Annotated[str | None, Field(description="소득이 발생한 날(YYYY-MM-DD, 선택) — 인적용역소득의 비과세·면제 신청 대상 여부를 가를 때 씀(2026.1.1. 이후 발생분부터 대상). 생략하면 2026년 지급분은 '확인 필요'")] = None,
 ) -> dict:
     """Check whether a tax-treaty benefit (reduced rate, exemption) applies to a payment to a foreign corporation or non-resident — treaty in force, treaty residence, beneficial ownership including overseas investment vehicles, treaty abuse, and the application procedure — with the refund-claim window when it was not applied.
 
     조세조약 혜택 적용 판정 — 외국법인·비거주자에게 지급하는 소득에 조약의 제한세율·비과세·면제를 적용할 수 있는지를 조약 발효, 상대국 거주자, 실질귀속자(국외투자기구 특례 포함), 조약 남용(우회거래), 신청 절차 순서로 대어 본다.
     언제: 원천징수의무자가 지급 전에 제한세율을 써도 되는지 확인할 때, 펀드를 거쳐 지급하는 배당·이자의 실질귀속자를 따질 때, 신청서를 못 받아 국내세율로 뗀 뒤 돌려받을 길을 볼 때.
-    입력: payment_date, recipient, benefit, income_kind, treaty_in_force, resident_of_treaty_country, beneficial_owner, through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country.
+    입력: payment_date, recipient, benefit, income_kind, treaty_in_force, resident_of_treaty_country, beneficial_owner, through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country, accrual_date.
     반환: {기준일, 적용 기준, 수취인, 혜택, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당 없음), 사유, 근거}], 확인 필요, 절차(세무서 제출·경정청구 기간과 조항), 계산 다음 단계, 다음 단계, 한계, 확인 시행본}.
-    지급일에 따라 다름: 국외투자기구 실질귀속자 특례는 2020.1.1. 시행, 실질귀속자 증명서류는 2023.1.1. 이후 신청분, 원천징수의무자의 신청서 세무서 제출은 2026.1.1. 이후 신청분, 경정청구는 2018.12. 이후 원천징수분이 '다음 달 11일부터 5년'(부칙으로 2018.12.분 포함), 인적용역소득의 비과세·면제 신청은 2026.1.1. 이후 발생분부터.
+    지급일에 따라 다름: 국외투자기구 실질귀속자 특례는 2020.1.1. 시행, 실질귀속자 증명서류는 2023.1.1. 이후 신청분, 원천징수의무자의 신청서 세무서 제출은 2026.1.1. 이후 신청분, 경정청구는 2018.12. 이후 원천징수분이 '다음 달 11일부터 5년'(부칙으로 2018.12.분 포함), 인적용역소득의 비과세·면제 신청은 2026.1.1. 이후 발생분부터(지급일이 아니라 발생일 — 2026년 지급분은 accrual_date가 없으면 '확인 필요').
     판정은 입력한 사실을 요건에 대어 본 것 — 거주자·실질귀속자·조약 남용의 사실 판단과 조약별 혜택 배제 조항은 tax_treaty·substance_attribution_guide로 따로 확인. 읽기 전용, 외부 호출 없음.
     """
     return _treaty_benefit.guide(payment_date, recipient, benefit, income_kind, treaty_in_force, resident_of_treaty_country, beneficial_owner,
-                                 through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country)
+                                 through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country, accrual_date=accrual_date)
 
 
 @mcp.tool(annotations=RO)
@@ -2414,7 +2415,7 @@ def global_minimum_tax_scope(
     언제: 그룹이 글로벌최저한세 대상인지 처음 가를 때, 어느 과세 규칙이 그 사업연도에 시행 중인지 볼 때, 정보신고서 제출기한을 잡을 때.
     입력: fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year.
     반환: {기준일, 적용 기준, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당·해당 없음), 사유, 근거}], 확인 필요, 적용 규칙: [{규칙, 적용, 내용, 근거, 적용 시기}], 역할별 과세?, 신고?: {기한, 근거, 계산?, 안내}(2024.1.1. 전 개시분에는 두 칸이 없고, 대상이 아니면 신고는 null), 최저한세율, 다음 단계, 한계, 확인 시행본}.
-    사업연도 개시일에 따라 다름: 소득산입규칙은 2024.1.1. 이후, 소득산입보완규칙은 2025.1.1. 이후, 내국추가세액은 2026.1.1. 이후 개시하는 사업연도분부터. 연결매출액의 조정사항 반영은 2025.1.1. 시행본부터(적용례 부칙은 대조하지 않음).
+    사업연도 개시일에 따라 다름: 소득산입규칙은 2024.1.1. 이후, 소득산입보완규칙은 2025.1.1. 이후, 내국추가세액은 2026.1.1. 이후 개시하는 사업연도분부터. 연결매출액의 조정사항 반영은 2025.1.1. 이후 신고분부터(부칙 제20612호 제6조제1호)라 2024년 개시 사업연도분도 포함.
     적용 대상인지만 판정 — 실효세율·추가세액·배분액은 계산하지 않음. 신고기한은 종료일부터 15개월(최초적용연도 18개월)이 되는 날과 2026.6.30. 중 늦은 날이며, 그날이 토·일요일·공휴일·노동절이면 그 다음 날. 읽기 전용, 외부 호출 없음.
     """
     return _gmt.guide(fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year)
