@@ -99,6 +99,8 @@ _ALL_ISSUES = date(2026, 7, 1)
 _DELAY_CHANGE = date(2026, 8, 11)
 _OCTOBER = date(2026, 10, 2)
 _JANUARY_2027 = date(2027, 1, 1)
+_APRIL_2027 = date(2027, 4, 1)          # 제11조(공시송달) 개정 시행 — 부칙 제2조: 시행 이후 공시송달하는 경우부터
+_JUNE_2027 = date(2027, 6, 23)          # 제83조의2 신설 시행 — 이 도구가 쓰지 않는 조문
 _LAST_VERIFIED = date(2026, 12, 21)
 
 
@@ -314,8 +316,8 @@ def _citation(text, day, decree=False, in_force=True):
     elif day < _JANUARY_2027:
         sequence, effective = 289999, "20261002"
     else:
-        # 법률 제22143호 시행본. 이 도구가 싣는 조문 원문은 2026-10-02 시행본과 같다(2026-12-24 조 단위 대조).
-        sequence, effective = 292967, "20270101"
+        # 법률 제22143호 시행본. 이 도구가 싣는 조문 원문은 2026-10-02 시행본과 같다(2026-12-24 조 단위 대조). 2027-04-01부터 제11조만 바뀐다(2026-12-25 대조).
+        sequence, effective = 292967, "20270101" if day < _APRIL_2027 else "20270401" if day < _JUNE_2027 else "20270623"
     title = text.split("(", 1)[0]
     number, _, branch = title.removeprefix("제").partition("조")
     anchor = f"J{number}:{branch.removeprefix('의') or '0'}"
@@ -338,6 +340,7 @@ def _notice_paragraphs(text):
 
 
 def _citations(issue, facts, day):
+    public_service = source.LAW_PUBLIC_SERVICE if day < _APRIL_2027 else source.LAW_PUBLIC_SERVICE_APRIL
     notice_text = source.LAW_NOTICE if day >= _DELAY_CHANGE else source.LAW_NOTICE_JUNE
     if issue == "사전통지":
         applicable_text = source.LAW_NOTICE_OLD if day < _NOTICE_CHANGE else notice_text
@@ -360,10 +363,18 @@ def _citations(issue, facts, day):
         "연기": ([notice_text], [source.DECREE_DELAY]),
         "기간연장": ([source.LAW_DURATION], [source.DECREE_STOP]),
         "범위확대": ([source.LAW_SCOPE], [source.DECREE_SCOPE]),
-        "결과통지": ([source.LAW_RESULTS, source.LAW_PERIOD, source.LAW_DEADLINE, source.LAW_PUBLIC_SERVICE],
+        "결과통지": ([source.LAW_RESULTS, source.LAW_PERIOD, source.LAW_DEADLINE, public_service],
                  [source.DECREE_RESULTS, source.DECREE_PUBLIC_SERVICE]),
     }[issue]
-    return [_citation(text, day) for text in laws] + [_citation(text, day, decree=True) for text in decrees]
+    citations = [_citation(text, day) for text in laws] + [_citation(text, day, decree=True) for text in decrees]
+    if issue == "결과통지" and day >= _APRIL_2027:
+        citations.append({
+            "법령": "국세기본법", "조문": "법률 제22143호 부칙 제2조",
+            "원문": "제11조의 개정규정은 같은 개정규정 시행 이후 공시송달하는 경우부터 적용한다.",
+            "기준일 시행 중": True,
+            "링크": "https://www.law.go.kr/LSW/lsRvsDocListP.do?chrClsCd=010202&lsId=001586&lsRvsGubun=all",
+        })
+    return citations
 
 
 def check(issues: list[Issue], facts: AuditFacts, as_of: date, rechecked: tuple[date, date] | None = None) -> dict:
