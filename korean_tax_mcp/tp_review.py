@@ -229,11 +229,6 @@ def _cand_evidence(quote, tested, pat, others=None):
     return bool(pat.search(others.sub(" ", txt) if others else txt)), txt
 
 
-def _r4_cand_evidence(quote, tested):
-    """R4: 후보 쪽 근거에 연구개발·자체 브랜드 서술이 있는지(남의 브랜드 상품 판매 서술은 뺌)."""
-    return _cand_evidence(quote, tested, _R4_EVID, _R4_OTHERS)
-
-
 # 깔때기(2026-11-19 결정): 0층 숫자 거르기 → 1층 기능 대분류 → 2층 세부 유형 → 3층 제품군(R1) → 4층 거래단계(R2) → 5층 그 밖.
 # 끊는 선: 1층 다름 제외 / 2층(숫자 차이) 사람 확인 / 품목·거래단계·마케팅·연구개발(R1~R4) 가운데 둘 이상 다름 제외, 하나 사람 확인 / 5층은 제외 사유 아님(보고서에 차이만).
 # 판례 정답 세트로 고친 두 곳(2026-11-19): 특수관계 거래 비중(R5)은 의존도만으로 특수관계가 아니어서(2009두24122) 0층 제외가 아니라 사람 확인,
@@ -332,10 +327,6 @@ def _parts(quote):
         if _norm(part):
             out.append(part)
     return out
-
-
-def _pieces(quote):
-    return [_norm(p) for p in _parts(quote)]
 
 
 TESTED_TEXT_KEYS = ("products", "channel", "description")
