@@ -1,7 +1,8 @@
 """국내원천소득 구분 안내 — 외국법인(법인세법 제93조)·비거주자(소득세법 제119조)가 받는 소득이 어느 호의 국내원천소득인지와 과세방식.
 
 대조한 조문(법제처 연혁본, 2026-12-25): 법인세법 제93조·소득세법 제119조의 2016·2018·2019·2020·2022·2024 연말 시행본과 2026.7.1. 시행본
-(호 번호는 일곱 시행본에서 같음), 법인세법 제91조·제98조제1항, 소득세법 제121조·제156조제1항(2026.7.1. 시행본).
+(호 번호는 일곱 시행본에서 같음), 법인세법 제91조·소득세법 제121조(2026.7.1. 시행본),
+법인세법 제98조제1항·소득세법 제156조제1항(2016·2018·2019 연말 시행본과 2026.7.1. 시행본 — 2018년까지 제1호~제5호, 2019년부터 제1호~제8호).
 2017·2021·2023·2025 연말 시행본은 대조하지 않았다 — 개정이 처음 보인 시행본을 그대로 적는다.
 """
 from .rows import row as _j
@@ -38,8 +39,8 @@ CALC_ASSET = {"부동산등양도": "부동산등", "유가증권양도": "주�
 VERIFIED = [
     "법인세법 제93조 — 2016.1.25.·2018.11.1.·2019.1.1.·2020.1.1.·2022.2.18.·2024.1.1.·2026.7.1. 시행본",
     "소득세법 제119조 — 2016.9.1.·2018.9.21.·2019.1.1.·2020.8.28.·2022.7.1.·2024.7.1.·2026.7.1. 시행본",
-    "법인세법 제91조, 제98조제1항 — 2026.7.1. 시행본",
-    "소득세법 제121조, 제156조제1항 — 2026.7.1. 시행본",
+    "법인세법 제91조 — 2026.7.1. 시행본, 제98조제1항 — 2016.1.25.·2018.11.1.·2019.1.1.·2026.7.1. 시행본",
+    "소득세법 제121조 — 2026.7.1. 시행본, 제156조제1항 — 2016.9.1.·2018.9.21.·2019.1.1.·2026.7.1. 시행본",
 ]
 CHANGES = [
     "2016 시행본: 인적용역은 국내에서 제공한 것만. 2018 연말 시행본부터 국외에서 제공한 인적용역이 조세조약에 따라 국내에서 발생한 것으로 간주되는 소득 포함(2017 시행본은 대조하지 않음)",
@@ -52,7 +53,7 @@ CHANGES = [
 ]
 LIMITS = [
     "호 번호는 대조한 일곱 시행본에서 같지만, 목과 세율은 2026.7.1. 시행본 기준 — 지난 지급분은 law_article(as_of=지급일)로 그날 조문을 본다",
-    "원천징수 호(법인세법 제98조제1항·소득세법 제156조제1항)는 2026.7.1. 시행본 기준 — 2018년까지는 호 번호가 달랐다(계산 MCP nonresident_withholding의 year로 확인)",
+    "원천징수 호·세율(법인세법 제98조제1항·소득세법 제156조제1항)은 2016·2018·2019 연말 시행본과 2026.7.1. 시행본으로 대조했다 — 2018년까지는 제1호~제5호 체계, 2019년부터 소득별 제1호~제8호(2017·2020~2025 시행본은 대조하지 않음)",
     "'대통령령으로 정하는' 사업소득·인적용역·근로·유가증권양도소득의 범위(시행령)는 이 도구가 대조하지 않았다",
     "조세조약이 과세권을 달리 정하면 조약이 우선할 수 있다 — 소득 구분과 제한세율은 tax_treaty·treaty_withholding_rates로 확인",
     "소득의 실질 귀속자가 따로 있는지는 substance_attribution_guide로 본다",
@@ -128,9 +129,27 @@ def _source(kind, year, f):
     return "확인 필요", "기타소득은 각 목에 열거된 것만 국내원천 — 어느 목인지 원문으로 확인", ["소득이 앞의 호(이자~유가증권양도)에 해당하지 않는지", "열거된 목 가운데 무엇인지(law_article)"]
 
 
-def _method(kind, recipient, has_pe, attributable, seller_payer_individual):
+# 2018년까지의 원천징수 호(법인세법 제98조제1항·소득세법 제156조제1항 — 2016·2018 연말 시행본에서 같음): 제1호 선박등임대·사업, 제2호 인적용역,
+# 제3호 이자·배당·사용료·기타, 제4호 부동산등양도, 제5호 유가증권양도. 2019.1.1. 시행본부터 소득별 제1호~제8호.
+OLD_WITHHOLDING = {"이자": "제3호", "배당": "제3호", "선박등임대": "제1호", "사업": "제1호", "인적용역": "제2호", "부동산등양도": "제4호", "사용료": "제3호", "유가증권양도": "제5호", "기타": "제3호"}
+
+
+def _withholding(kind, year):
+    """그 연도의 원천징수 호와 세율 — (호, 세율 문구). 원천징수 대상 호가 아니면 (None, None)."""
+    if KINDS[kind][3] is None:
+        return None, None
+    ho = OLD_WITHHOLDING[kind] if year <= 2018 else KINDS[kind][3]
+    rate = KINDS[kind][5]
+    if kind == "인적용역" and year < 2018:
+        rate = "지급금액의 20%"                      # 국외 제공분 3%는 2018 연말 시행본부터
+    if kind == "기타" and year < 2020:
+        rate = "지급금액의 20%"                      # 특허권등 침해 손해배상금 15%는 2020 시행본부터
+    return ho, rate
+
+
+def _method(kind, recipient, year, has_pe, attributable, payer_individual):
     """과세방식 한 줄 — (판정, 사유, 근거)."""
-    c93, c119, _, w98, w156, rate = KINDS[kind]
+    ho, rate = _withholding(kind, year)
     if recipient == "외국법인":
         if kind == "부동산소득":
             return "신고납부", "국내원천 부동산소득이 있는 외국법인은 국내원천소득 총합계액으로 과세표준을 계산", "법인세법 제91조제1항"
@@ -138,27 +157,38 @@ def _method(kind, recipient, has_pe, attributable, seller_payer_individual):
             return "신고납부", "국내사업장과 실질적으로 관련되거나 그 국내사업장에 귀속되는 소득 — 국내사업장을 가진 외국법인의 과세표준에 합산", "법인세법 제91조제1항"
         if has_pe is None or (has_pe and attributable is None):
             return "확인 필요", "국내사업장이 있는지, 소득이 그 사업장에 귀속되는지에 따라 신고납부와 원천징수가 갈림", "법인세법 제91조, 제98조제1항"
-        if kind == "부동산등양도" and seller_payer_individual:
-            return "원천징수 제외", "부동산등양도소득을 지급하는 자가 거주자·비거주자(개인)이면 원천징수의무가 없음 — 외국법인이 신고·납부하는 절차는 법인세법 제97조 이하를 원문으로 확인", "법인세법 제98조제1항 괄호, 제91조제2항"
-        return "원천징수", f"국내사업장이 없거나 국내사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"법인세법 제98조제1항{w98}, 제91조제2항"
+        if kind == "부동산등양도":
+            if payer_individual:
+                return "원천징수 제외", "부동산등양도소득을 지급하는 자가 거주자·비거주자(개인)이면 원천징수의무가 없음 — 외국법인이 신고·납부하는 절차는 법인세법 제97조 이하를 원문으로 확인", "법인세법 제98조제1항 괄호, 제91조제2항"
+            if payer_individual is None:
+                return "확인 필요", "양수자(지급자)가 개인이면 원천징수의무가 없고 법인이면 지급할 때 원천징수", f"법인세법 제98조제1항{ho}·괄호"
+        return "원천징수", f"국내사업장이 없거나 국내사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제2항"
     if kind in ("퇴직", "부동산등양도"):
-        tail = ""
-        basis = "소득세법 제121조제2항"
-        if kind == "부동산등양도" and not (has_pe and attributable) and not seller_payer_individual:
-            tail = f" — 양수자가 법인이면 지급할 때 {rate}를 원천징수"
-            basis += f", 제156조제1항{w156}"
-        return "거주자와 같은 방법으로 분류과세", "국내원천 퇴직소득·부동산등양도소득이 있는 비거주자" + tail, basis
+        why, basis = "국내원천 퇴직소득·부동산등양도소득이 있는 비거주자", "소득세법 제121조제2항"
+        if kind == "부동산등양도":
+            in_pe = has_pe and attributable
+            if payer_individual or in_pe:
+                why += " — 양수자가 개인이거나 소득이 국내사업장에 귀속되면 원천징수 대상이 아님"
+            elif payer_individual is False and (has_pe is False or attributable is False):
+                why += f" — 양수자가 법인이라 지급할 때 {rate}를 원천징수"
+                basis += f", 제156조제1항{ho}"
+            else:
+                why += " — 양수자가 법인이고 국내사업장에 귀속되지 않으면 지급할 때 원천징수(양수자·국내사업장 귀속 확인 필요)"
+                basis += f", 제156조제1항{ho}"
+        return "거주자와 같은 방법으로 분류과세", why, basis
     if kind == "부동산소득":
         return "종합과세", "국내원천 부동산소득이 있는 비거주자는 국내원천소득을 종합하여 과세", "소득세법 제121조제2항"
     if has_pe is None:
         return "확인 필요", "국내사업장이 있으면 종합과세, 없으면 소득별 분리과세", "소득세법 제121조제2항·제3항"
+    if ho is None:      # 근로·연금 — 제156조제1항의 원천징수 대상 호가 아니라 국내사업장 귀속 여부로 갈리지 않음
+        if has_pe:
+            return "종합과세", "국내사업장이 있는 비거주자의 국내원천 근로·연금소득은 종합하여 과세(제156조제1항으로 원천징수되는 소득이 아님)", "소득세법 제121조제2항"
+        return "분리과세", "국내사업장이 없는 비거주자는 소득별로 분리과세 — 근로·연금소득은 제156조제1항의 원천징수 대상 호에 없어 징수 방법을 따로 확인", "소득세법 제121조제3항"
     if has_pe and attributable:
         return "종합과세", "국내사업장이 있는 비거주자의 국내원천소득(원천징수되는 소득 제외)", "소득세법 제121조제2항"
     if has_pe and attributable is None:
         return "확인 필요", "소득이 국내사업장에 실질적으로 관련·귀속되는지에 따라 종합과세와 분리과세(원천징수)가 갈림", "소득세법 제121조제2항·제4항"
-    if w156:
-        return "분리과세(원천징수)", f"국내사업장이 없거나 국내사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"소득세법 제121조제3항·제4항, 제156조제1항{w156}"
-    return "분리과세", "국내사업장이 없는 비거주자는 소득별로 분리과세 — 근로·연금소득은 제156조제1항의 원천징수 대상 호에 없어 징수 방법을 따로 확인", "소득세법 제121조제3항"
+    return "분리과세(원천징수)", f"국내사업장이 없거나 국내사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"소득세법 제121조제3항·제4항, 제156조제1항{ho}"
 
 
 def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=None, performed_in_korea=None, asset_in_korea=None,
@@ -188,10 +218,12 @@ def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=
     J = [_j("국내원천 해당", verdict, reason, f"{law} {art}{ho}")]
     check = list(check)
     if verdict != "해당 없음":
-        m, why, basis = _method(income_kind, recipient, has_pe, attributable_to_pe, payer_is_individual)
+        m, why, basis = _method(income_kind, recipient, year, has_pe, attributable_to_pe, payer_is_individual)
         J.append(_j("과세방식", m, why, basis))
-        if m == "확인 필요":
+        if m == "확인 필요" and (has_pe is None or (has_pe and attributable_to_pe is None)):
             check.append("국내사업장 유무(has_pe)와 그 사업장 귀속 여부(attributable_to_pe) — permanent_establishment_guide")
+        if income_kind == "부동산등양도" and recipient == "비거주자" and (has_pe is None or (has_pe and attributable_to_pe is None)):
+            check.append("국내사업장 유무(has_pe)와 그 사업장 귀속 여부(attributable_to_pe) — 귀속되면 원천징수 대상이 아님")
         if income_kind == "부동산등양도" and payer_is_individual is None:
             check.append("양수자(지급자)가 개인인지 법인인지(payer_is_individual) — 개인이면 원천징수의무 없음")
     country = treaty_country or "상대국"
@@ -213,17 +245,22 @@ def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=
     steps.append("substance_attribution_guide로 받는 자가 실질 귀속자인지(도관·명의) 확인")
     calc = []
     rtype = "법인" if recipient == "외국법인" else "개인"
-    if verdict != "해당 없음":
+    method = J[1]["판정"] if len(J) > 1 else None
+    if recipient == "비거주자" and income_kind == "부동산등양도":
+        withheld = None if method is None else not (payer_is_individual or (has_pe and attributable_to_pe))   # 분류과세이되 법인 양수자면 원천징수
+    else:
+        withheld = None if method is None else method in ("원천징수", "분리과세(원천징수)", "확인 필요")
+    if withheld:
         if income_kind in CALC_KIND:
-            calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "원천징수세액(국내 세율과 조약 제한세율 중 낮은 쪽, 지방소득세)",
+            calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "원천징수세액(국내 세율과 조약 제한세율 중 낮은 쪽, 지방소득세)" + (" — 원천징수 대상으로 정해지면" if method == "확인 필요" else ""),
                          "인자": {"income_kind": CALC_KIND[income_kind], "recipient_type": rtype, "year": year},
                          "채울 인자": ["amount", "residence_country", "treaty_rate"]})
         elif income_kind in CALC_ASSET:
-            calc.append({"도구": "계산 MCP nonresident_capital_gains_withholding", "용도": "양도대가 원천징수세액(지급금액 10%와 양도차익 20% 중 적은 금액)",
+            calc.append({"도구": "계산 MCP nonresident_capital_gains_withholding", "용도": "양도대가 원천징수세액(지급금액 10%와 양도차익 20% 중 적은 금액)" + (" — 원천징수 대상으로 정해지면" if method == "확인 필요" or payer_is_individual is None else ""),
                          "인자": {"seller_type": rtype, "asset_kind": CALC_ASSET[income_kind], "year": year},
                          "채울 인자": ["gross_price", "acquisition_cost", "transfer_expenses"]})
-        if len(J) > 1 and J[1]["판정"] in ("신고납부", "종합과세"):
-            calc.append({"도구": "계산 MCP corporate_tax" if recipient == "외국법인" else "계산 MCP income_tax", "용도": "신고납부하는 국내원천소득의 세액"})
+    if method in ("신고납부", "종합과세"):
+        calc.append({"도구": "계산 MCP corporate_tax" if recipient == "외국법인" else "계산 MCP income_tax", "용도": "신고납부하는 국내원천소득의 세액"})
     return {"기준 연도": year, "적용 기준": APPLICATION, "수취인": recipient, "소득": income_kind, "결론": concl, "판정": J, "확인 필요": check,
             "기준": KINDS[income_kind][2], "연도별로 달라지는 것": CHANGES, "다음 단계": steps, "계산 다음 단계": calc,
             "한계": LIMITS, "확인 시행본": VERIFIED}

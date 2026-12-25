@@ -134,6 +134,33 @@ def test_source_pe_attribution_switches_method():
     assert J(D.guide(2024, "비거주자", has_pe=False, **kw))["과세방식"]["근거"] == "소득세법 제121조제3항·제4항, 제156조제1항제1호"
 
 
+def test_source_withholding_items_by_year():
+    # 2018년까지 제1호~제5호(이자·배당·사용료·기타 제3호, 인적용역 제2호, 선박등임대·사업 제1호, 부동산등양도 제4호, 유가증권양도 제5호), 2019년부터 소득별 제1호~제8호
+    def basis(year, recipient, kind, **kw):
+        return J(D.guide(year, recipient, kind, has_pe=False, **kw))["과세방식"]["근거"]
+    assert basis(2018, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제3호, 제91조제2항"
+    assert basis(2019, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제6호, 제91조제2항"
+    assert basis(2016, "외국법인", "이자", payer_in_korea=True).startswith("법인세법 제98조제1항제3호")
+    assert basis(2018, "외국법인", "선박등임대", payer_in_korea=True).startswith("법인세법 제98조제1항제1호")
+    assert basis(2018, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항, 제156조제1항제2호"
+    assert basis(2019, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항, 제156조제1항제4호"
+    assert "제156조제1항제4호" in basis(2018, "비거주자", "부동산등양도", asset_in_korea=True, payer_is_individual=False)
+    assert "제98조제1항제5호" in basis(2018, "외국법인", "유가증권양도", asset_in_korea=True)
+    assert "제98조제1항제7호" in basis(2024, "외국법인", "유가증권양도", asset_in_korea=True)
+    why = lambda y, k, **kw: J(D.guide(y, "외국법인", k, has_pe=False, **kw))["과세방식"]["사유"]
+    assert "3%" not in why(2016, "인적용역", performed_in_korea=True) and "3%" in why(2018, "인적용역", performed_in_korea=True)
+    assert "15%" not in why(2019, "기타") and "15%" in why(2020, "기타")
+
+
+def test_source_calc_follows_method():
+    kw = dict(income_kind="사용료", used_in_korea=True)
+    assert _calc_names(D.guide(2024, "외국법인", has_pe=True, attributable_to_pe=True, **kw)) == ["corporate_tax"]
+    assert _calc_names(D.guide(2024, "외국법인", has_pe=False, **kw)) == ["nonresident_withholding"]
+    r = D.guide(2024, "외국법인", **kw)                         # 국내사업장 미입력 — 정해지면 쓰라고 안내
+    assert _calc_names(r) == ["nonresident_withholding"] and "정해지면" in r["계산 다음 단계"][0]["용도"]
+    assert _calc_names(D.guide(2024, "비거주자", has_pe=True, attributable_to_pe=True, **kw)) == ["income_tax"]
+
+
 def test_source_interest_from_foreign_payer():
     assert J(D.guide(2024, "외국법인", "이자", payer_in_korea=False))["국내원천 해당"]["판정"] == "확인 필요"
     assert J(D.guide(2024, "외국법인", "배당", payer_in_korea=False))["국내원천 해당"]["판정"] == "해당 없음"
@@ -152,17 +179,33 @@ def test_source_real_estate():
     assert J(D.guide(2024, "비거주자", "부동산소득", asset_in_korea=True))["과세방식"]["판정"] == "종합과세"
     r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False)
     assert J(r)["과세방식"]["판정"] == "거주자와 같은 방법으로 분류과세" and "제156조제1항제5호" in J(r)["과세방식"]["근거"]
-    assert r["계산 다음 단계"][0]["인자"]["asset_kind"] == "부동산등" and any("payer_is_individual" in c for c in r["확인 필요"])
+    assert "확인 필요" in J(r)["과세방식"]["사유"]                                   # 양수자를 모르면 원천징수를 단정하지 않는다
+    assert r["계산 다음 단계"][0]["인자"]["asset_kind"] == "부동산등" and "정해지면" in r["계산 다음 단계"][0]["용도"]
+    assert any("payer_is_individual" in c for c in r["확인 필요"])
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=False)
+    assert "법인이라 지급할 때" in J(r)["과세방식"]["사유"] and _calc_names(r) == ["nonresident_capital_gains_withholding"]
     r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=True)
-    assert J(r)["과세방식"]["근거"] == "소득세법 제121조제2항"
+    assert J(r)["과세방식"]["근거"] == "소득세법 제121조제2항" and r["계산 다음 단계"] == []
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, payer_is_individual=False)     # 국내사업장 미입력
+    assert any("has_pe" in c for c in r["확인 필요"])
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=True, attributable_to_pe=True, payer_is_individual=False)
+    assert "제156조" not in J(r)["과세방식"]["근거"] and r["계산 다음 단계"] == []
     r = D.guide(2025, "외국법인", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=True)
-    assert J(r)["과세방식"]["판정"] == "원천징수 제외"
+    assert J(r)["과세방식"]["판정"] == "원천징수 제외" and r["계산 다음 단계"] == []
+    r = D.guide(2025, "외국법인", "부동산등양도", asset_in_korea=True, has_pe=False)                  # 양수자 미입력
+    assert J(r)["과세방식"]["판정"] == "확인 필요" and r["결론"].endswith("과세방식: 확인 필요")
+    assert J(D.guide(2025, "외국법인", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=False))["과세방식"]["판정"] == "원천징수"
     assert D.guide(2024, "외국법인", "부동산등양도", asset_in_korea=False)["계산 다음 단계"] == []
 
 
 def test_source_employment_only_for_individuals():
     r = D.guide(2024, "비거주자", "근로", performed_in_korea=True, has_pe=False)
-    assert J(r)["국내원천 해당"]["근거"] == "소득세법 제119조제7호" and J(r)["과세방식"]["판정"] == "분리과세"
+    assert J(r)["국내원천 해당"]["근거"] == "소득세법 제119조제7호" and J(r)["과세방식"]["판정"] == "분리과세" and r["계산 다음 단계"] == []
+    # 근로·연금은 제156조제1항 원천징수 대상 호가 아니라 국내사업장이 있으면 귀속 여부와 관계없이 종합과세
+    for att in (True, False, None):
+        for kind, kw in (("근로", {"performed_in_korea": True}), ("연금", {"paid_in_korea": True})):
+            m = J(D.guide(2024, "비거주자", kind, has_pe=True, attributable_to_pe=att, **kw))["과세방식"]
+            assert m["판정"] == "종합과세" and m["근거"] == "소득세법 제121조제2항", (kind, att)
     assert J(D.guide(2024, "비거주자", "퇴직", performed_in_korea=False))["국내원천 해당"]["판정"] == "해당 없음"
     assert J(D.guide(2024, "비거주자", "근로", performed_in_korea=False))["국내원천 해당"]["판정"] == "확인 필요"
     assert J(D.guide(2024, "비거주자", "연금", paid_in_korea=True))["국내원천 해당"]["판정"] == "국내원천소득"
