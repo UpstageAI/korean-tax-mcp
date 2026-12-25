@@ -91,3 +91,14 @@ def test_offshore_old_exemption_trust_and_crypto():
     assert "가상자산 거래 계좌" not in str(oc.guide(2021, "개인", status="거주자·내국법인", holdings=["해외금융계좌"], today=TODAY))
     r = oc.guide(2021, "법인", status="거주자·내국법인", holdings=["해외현지법인"], unreported=["해외현지법인"], today=TODAY)
     assert "어느 날로 보느냐에 따라 갈림" in str(r)
+
+
+def test_review_fixes_period_boundaries():
+    # 통상 청구 안내도 3년 시절에는 3년(법률 제12848호 부칙 제7조와 같은 조건)
+    r = cc.assess("종합소득세", date(2012, 5, 31), "기한 내", "판결 등 확정", date(2014, 1, 2), as_of=date(2014, 7, 1), event_on=date(2013, 12, 30), additional_holidays=[])
+    assert "3년(2015-06-01까지)" in r["제1항 통상 청구"]
+    # 역외 7·10년은 2019.1.1. 이후 성립분부터
+    assert "이 연도는 5년" in _limit(sa.guide(2017, "기지회사", cross_border=True))
+    assert "역외거래는 7년" in _limit(sa.guide(2019, "기지회사", cross_border=True))
+    e = _link(oc.guide(2024, "법인", status="거주자·내국법인", holdings=["해외현지법인"], today=TODAY), 4)["효과"]
+    assert "1만분의 14" not in e

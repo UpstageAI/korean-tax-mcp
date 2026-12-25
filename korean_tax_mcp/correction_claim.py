@@ -264,19 +264,21 @@ def assess(
             result["기간 규칙"] = "사유를 안 날부터 3개월"
         result["적용례"].append("법률 제13552호 부칙 제2조")
         if filing == "기한 내" or (filing == "기한후" and today >= date(2020, 1, 1)):
-            ordinary_end = _roll_deadline(_calendar_end(filing_deadline, 60), holidays)
-            if ordinary_end >= date(2015, 1, 1):
-                result["제1항 통상 청구"] = (
-                    f"제2항의 기간은 '제1항에서 규정하는 기간에도 불구하고' 더해지는 기간 — 위 마감일이 지났어도 법정신고기한이 지난 후 5년({ordinary_end.isoformat()}"
-                    + ("까지, 이미 지남)" if today > ordinary_end else "까지)")
-                    + " 안이고 제1항 각 호(과세표준·세액 과다 신고 등)에 해당하면 제1항의 통상 청구를 할 수 있음. 결정·경정을 받았으면 제1항 단서의 기간을 따로 확인")
+            end3 = _roll_deadline(_calendar_end(filing_deadline, 36), holidays)
+            three = today < date(2015, 1, 1) or end3 < date(2015, 1, 1)          # 제1항 경로와 같은 조건(법률 제12848호 부칙 제7조)
+            ordinary_end = end3 if three else _roll_deadline(_calendar_end(filing_deadline, 60), holidays)
+            result["제1항 통상 청구"] = (
+                f"제2항의 기간은 '제1항에서 규정하는 기간에도 불구하고' 더해지는 기간 — 위 마감일이 지났어도 법정신고기한이 지난 후 {3 if three else 5}년({ordinary_end.isoformat()}"
+                + ("까지, 이미 지남)" if today > ordinary_end else "까지)")
+                + " 안이고 제1항 각 호(과세표준·세액 과다 신고 등)에 해당하면 제1항의 통상 청구를 할 수 있음. 결정·경정을 받았으면 제1항 단서의 기간을, "
+                  "원천징수·연말정산분(제5항)과 종합부동산세 부과·고지분(제6항)은 납부기한이 지난 후부터 세는 기간을 따로 확인")
 
     deadline = _roll_deadline(limit, holidays)
     if additional_holidays is None:
         checks.append("음력·대체·선거·임시 공휴일을 확인해 추가 공휴일을 입력하면 제5조 보정이 반영됨.")
-    checks.append("개별 기한 연장(제6조)이 있는지, 신고기한 만료일에 국세정보통신망 장애가 있었는지(장애가 복구되어 신고할 수 있게 된 날의 다음 날이 기한, 제5조제3항) 확인.")
+    checks.append("개별 기한 연장(제6조)이 있는지, 신고기한·납부기한 만료일에 국세정보통신망이 대통령령으로 정하는 장애로 가동이 정지되어 전자신고·전자납부를 할 수 없었는지(장애가 복구되어 신고·납부할 수 있게 된 날의 다음 날이 기한, 제5조제3항) 확인.")
     result["기간 계산 근거"] = ("국세기본법 제4조(기간의 계산은 민법에 따름), 민법 제157조(초일 불산입)·제160조(역에 의한 계산), "
-                          "국세기본법 제5조제1항(기한이 토·일요일·공휴일·대체공휴일·노동절이면 그 다음 날)")
+                          "국세기본법 제5조제1항(기한이 토·일요일·공휴일·대체공휴일·노동절이면 그 다음 날 — 2026.10.2. 시행본 문언)")
     result.update({
         "달력상 말일": limit.isoformat(),
         "청구 마감일": deadline.isoformat(),
