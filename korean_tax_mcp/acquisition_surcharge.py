@@ -106,7 +106,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
     if standard_rate is not None and not 0 < standard_rate <= 10:
         return {"error": "standard_rate는 표준세율(%) — 예: 유상 일반 4, 원시취득 2.8, 증여 3.5"}
     if standard_rate is not None and standard_rate < 2 and case not in ("법인 주택", "다주택", "주택 무상취득", "주택 중과+사치성재산") and not is_housing and not (
-            case in ("사치성재산", "대도시 법인+사치성재산") and luxury_kind in ("고급주택", "별장") and is_housing is not False):
+            case == "사치성재산" and luxury_kind in ("고급주택", "별장") and is_housing is not False):
         return {"error": "standard_rate 2% 미만은 주택 유상거래 세율(제11조제1항제8호, 1~3%)뿐 — 주택이면 is_housing=True로 넣거나 주택 유형(case)으로 판정"}
     if house_count is not None and house_count < 1:
         return {"error": "house_count는 1 이상(취득하는 주택을 포함한 세대의 주택 수)"}
@@ -360,8 +360,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 concl = f"대도시 법인 중과(제13조제2항)는 아니지만 법인의 주택 유상취득 중과와 사치성재산 중과가 함께 — {formula}"
                 recapture.append("제16조제1항제3호와 제13조의2제1항이 함께 적용되면 제13조의2제3항의 세율로 추징(제16조제6항제2호)")
             elif is_housing:        # 사치성재산 해당 여부가 정해지지 않음 — 아래에서 '확인 필요'로 바뀐다
-                formula = "12%(제13조의2제1항제1호) + 2%×4 = 20%"
-                concl = f"대도시 법인 중과(제13조제2항)는 아님 — {formula}(사치성재산이 아니면 법인의 주택 유상취득 12%)"
+                formula = "12%(제13조의2제1항제1호) + 2%×4 = 20%(사치성재산이 아니면 법인의 주택 유상취득 12%)"
+                concl = f"대도시 법인 중과(제13조제2항)는 아님 — {formula}"
             else:
                 formula = f"{std} + 2%×4" + (f" = {_pct(sr + 8)}" if sr is not None else "")
                 rate = sr + 8 if sr is not None and is_housing is False else None

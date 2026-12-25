@@ -102,6 +102,9 @@ def test_low_price_by_acquisition_date():
     assert "error" in A.guide("2025-05-01", "대도시 법인", standard_rate=1, luxury_kind="고급주택")
     assert "error" in A.guide("2025-05-01", "사치성재산", standard_rate=1, luxury_kind="고급주택", is_housing=False)
     assert "error" in A.guide("2025-05-01", "본점·공장 신증설", standard_rate=1, luxury_kind="고급주택")
+    for lk in ("고급주택", "별장"):       # 겹친 유형은 주택이라고 넣어야 2% 미만 세율을 받는다
+        assert "error" in A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=1, luxury_kind=lk, corp_event="설립", years_since_event=1)
+    assert "error" not in A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=1, luxury_kind="고급주택", is_housing=True, corp_event="설립", years_since_event=1)
     # 2주택·일시적 2주택에 조정대상지역을 모르면: 저가주택이면 추징 없이 제외, 아니면 조정대상지역 질문을 남긴다
     r = A.guide("2025-05-01", "다주택", house_count=2, temporary_two_home=True, official_price=90_000_000)
     assert r["결론"].startswith("중과 제외 주택") and r["추징"] == []
