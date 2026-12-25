@@ -55,7 +55,7 @@ def _basis(row, item):
 def test_overview_without_arguments():
     r = sponsorship.guide()
     assert set(r["입력"]["rows"]) == set(sponsorship.ROW_KEYS)
-    assert set(r["판정하지 않는 것"]) == {"제품", "게시 의무 없음", "판매연동수수료", "해외 무상 발송", "약정 없이 준 현금"}
+    assert set(r["판정하지 않는 것"]) == {"제품", "판매연동수수료", "해외 무상 발송", "약정 없이 준 현금"}
 
 
 def test_one_off_individual_is_the_other_income_tool_result():
@@ -115,11 +115,6 @@ def test_cash_without_a_posting_promise_is_out_of_scope_not_a_goods_question():
     assert row["상태"] == "판정하지 않음" and row["결론"] == "판정하지 않음 — 대조하지 않음" and "해석 미확보" not in row
     text = json.dumps(row, ensure_ascii=False)
     assert "견본품" not in text and "물품" not in text and "%" not in text and not row.get("판정") and row["넘길 값"] is None
-    r, row = _one(받는_사람="국내과세사업자", 형태="제품", 게시_의무=False)                      # 사업자라고 준 행에 사업자인지 되묻지 않는다
-    assert sponsorship.Q_IS_BUSINESS[0] not in [q["질문"] for q in row["확인할 사실"]] and row["확인할 사실"]
-    r, row = _one(받는_사람="국내개인", 형태="제품", 게시_의무=False)
-    assert sponsorship.Q_IS_BUSINESS[0] in [q["질문"] for q in row["확인할 사실"]]
-    assert "2026.12.24. 시행본" in row["해석 미확보"]["문언 확인"]
 
 
 def test_domestic_vat_business_gets_tax_invoice_not_withholding():
@@ -161,10 +156,6 @@ def test_overseas_individual_stays_unconfirmed_and_license_goes_to_royalty():
 
 
 @pytest.mark.parametrize(("row", "kind"), [
-    ({"받는_사람": "국내개인", "형태": "제품", "게시_의무": True, "금액": 80_000}, "제품"),
-    ({"받는_사람": "국내개인", "형태": "제품", "금액": 80_000}, "제품"),
-    ({"받는_사람": "국내개인", "형태": "제품", "게시_의무": False}, "게시 의무 없음"),
-    ({"받는_사람": "국내과세사업자", "형태": "제품", "게시_의무": False, "금액": 100_000}, "게시 의무 없음"),
     ({"받는_사람": "국내개인", "형태": "판매연동수수료", "계속_반복": True, "금액": 100_000}, "판매연동수수료"),
     ({"받는_사람": "해외개인", "형태": "제품", "국가": "미국"}, "해외 무상 발송"),
     ({"받는_사람": "해외법인", "형태": "제품", "국가": "미국", "게시_의무": True}, "제품"),
