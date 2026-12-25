@@ -29,5 +29,6 @@ def test_local_penalty_article_around_2017_03_28():
     feb = R._proc(dt.date(2017, 2, 15), False)["지방 가산세"]
     assert feb.startswith("지방세기본법 제53조의5") and "2017.4.10." not in feb
     assert "반기별 납부 승인" in feb and "2017.7.10." in feb and "반기별 납부 승인" in mar
+    assert "법률 제14474호 부칙 제9조" in feb and "같은 부칙" not in feb
     y16 = R._proc(dt.date(2016, 12, 31), False)["지방 가산세"]
     assert y16 == "지방세기본법 제53조의5(2017.3.27.까지 — 2017.3.28.부터 제56조)"
