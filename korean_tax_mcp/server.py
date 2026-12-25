@@ -475,12 +475,16 @@ def _truncate_text(text, limit=RESP_MAX_CHARS):
     return text[:limit] + "\n[이하 생략됨 — 전체 본문은 링크 참조]"
 
 
+# as_of를 주지 않았을 때 다시 조회할 날짜를 고르는 법 — 말일을 기본으로 권하지 않는다(사건일이 기준인 일이 많다)
+_AS_OF_PICK = "양도일·증여일·상속개시일·지급일·공급시기처럼 사건일이 기준이면 그 날짜, 소득세·법인세·부가가치세처럼 과세기간 단위면 과세기간 종료일"
+
+
 @mcp.tool(annotations=RO)
 @bilingual
 def law_article(
     law_name: Annotated[str, Field(description=LAW)],
     article: Annotated[str, Field(description=ART + ". '제52조 제1항'처럼 항을 함께 줄 수 있음. 별표는 '별표 1', 목록은 '별표'")],
-    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 과세기간 말일 또는 거래일, 생략하면 오늘")] = "",
+    as_of: Annotated[str | int, Field(description="기준일 YYYYMMDD. 사건일(양도일·증여일·상속개시일·지급일·공급시기)이 기준인 일은 그 날짜, 과세기간 단위 세목은 과세기간 종료일. 생략하면 오늘")] = "",
     with_delegation: Annotated[bool, Field(description="True면 법률 조문에 연결된 시행령·시행규칙 위임 조문 전부(3단)")] = False,
     with_rules: Annotated[bool, Field(description="True면 그 조의 기본통칙 전문과 집행기준 항목도 함께")] = False,
     keyword: Annotated[str, Field(description="키워드가 들어간 항만 반환. 긴 조문(4,000자 초과)에서 항 번호 모를 때 사용")] = "",
@@ -490,7 +494,7 @@ def law_article(
 ) -> dict:
     """Get statute text as in force on a date, with optional Act → Decree → Rule chain. 조문 원문(기준일 시행본)과 3단 위임.
 
-    사실관계에 사업연도·귀속연도·과세기간이 있으면 as_of에 그 기간 말일을 넣는다(생략하면 오늘 시행본).
+    as_of에는 그 일이 있은 날을 넣는다 — 양도일·증여일·상속개시일·지급일·공급시기처럼 사건일이 기준이면 그 날짜, 소득세·법인세·부가가치세처럼 과세기간 단위면 과세기간(사업연도) 종료일(생략하면 오늘 시행본).
     언제: 세액·요건 판단처럼 사실 발생 시점의 법령이 필요할 때. 해석·판례는 회신 당시 법 기준이므로 이 도구로 적용 연도 조문과 대조.
     별표: article='별표 1'(가지번호는 '별표 3의2')이면 그 시행본의 별표 원문(표는 글자 그림 그대로), article='별표'면 별표 목록. 긴 별표는 keyword로 그 낱말이 든 줄과 앞뒤 줄만.
     조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.
@@ -559,7 +563,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     try:
         ap = law.appendix(law_name, article, ef, keyword)     # '별표 1' — 시행본에 딸린 별표 원문
         if ap is not None:
-            if not given and "error" not in ap: ap["기준일 안내"] = "as_of를 주지 않아 오늘 시행본입니다 — 사안의 연도가 있으면 그 기간 말일을 넣어 다시 조회"
+            if not given and "error" not in ap: ap["기준일 안내"] = "as_of를 주지 않아 오늘 시행본입니다 — 지난 사안이면 사건일(과세기간 단위 세목은 과세기간 종료일)을 넣어 다시 조회"
             if with_addenda:
                 ap["부칙 적용례"] = {
                     "확인 상태": "미지원", "안내": "별표에는 조문별 부칙을 연결하지 않습니다.",
@@ -674,9 +678,10 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
 
     if not given:
         today = time.strptime(ef, "%Y%m%d")
-        out["기준일 안내"] = "오늘 기준 조문입니다. 지난 사업연도처럼 지난 기간의 사안이면 그 연도에 시행 중이던 조문으로 다시 확인해야 합니다."
+        out["기준일 안내"] = "오늘 기준 조문입니다. 지난 사안이면 그 일이 있은 날에 시행 중이던 조문으로 다시 확인해야 합니다."
         prev_year = today.tm_year - 1
-        out["다시 조회"] = {"as_of": f"{prev_year}1231", "설명": "사업연도·귀속연도 말일을 넣어 다시 호출"}
+        out["다시 조회"] = {"as_of": "YYYYMMDD", "고르는 법": _AS_OF_PICK,
+                          "예": f"{prev_year}1231 — {prev_year}.1.1.~12.31. 과세기간(사업연도)의 소득세·법인세인 경우"}
 
         # 본문에서 <개정 …>·<신설 …> 날짜 중 오늘부터 2년 이내가 있으면 최근 개정 안내
         body = out.get("본문", "")
@@ -2190,7 +2195,7 @@ def dividend_income_guide(
 @bilingual
 def correction_claim_deadline(
     tax: Annotated[str, Field(description="세목 이름. 예를 들어 부가가치세, 종합소득세, 법인세")],
-    filing_deadline: Annotated[date, Field(description="해당 세목의 법정신고기한 YYYY-MM-DD. 신고기한 특례가 반영된 실제 기한")],
+    filing_deadline: Annotated[date, Field(description="해당 세목의 법정신고기한 YYYY-MM-DD. 토·일요일·공휴일인 달력 날짜를 넣으면 다음 날로 미뤄 세고 `신고기한 보정`에 알림(국세기본법 제5조제1항). 개별 기한 연장은 반영된 날짜를 넣음")],
     filing: Annotated[_correction_claim.Filing, Field(description="과세표준신고서 제출 여부와 시기")],
     reason: Annotated[_correction_claim.Reason, Field(description="제45조의2 또는 시행령 제25조의2에 대응하는 사유 유형")],
     known_on: Annotated[date | None, Field(description="후발적 사유가 발생한 것을 안 날. 증액분은 처분 통지 수령일 또는 통지 없이 처분을 안 날")] = None,
