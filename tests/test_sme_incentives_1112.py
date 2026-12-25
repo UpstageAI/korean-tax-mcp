@@ -7,7 +7,7 @@ OEM = {"domestic_maker": True, "own_planning": True, "own_name": True, "own_sale
 
 def test_overview_without_inputs():
     r = G.guide()
-    assert len(r["창업중소기업 세액감면"]["창업 시기별 감면율"]) == 5 and len(r["창업중소기업 세액감면"]["위탁제조 요건"]) == 4
+    assert len(r["창업중소기업 세액감면"]["창업 시기별 감면율"]) == 6 and len(r["창업중소기업 세액감면"]["위탁제조 요건"]) == 4
     assert len(r["중소기업 특별세액감면"]["감면율"]) == 6 and "법인세법 제72조" in r["결손금 소급공제"]["근거"]
 
 

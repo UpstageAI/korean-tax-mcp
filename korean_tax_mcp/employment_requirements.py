@@ -39,6 +39,8 @@ _RULINGS = [
     {"문서번호": "서면-2025-법규소득-1241", "제도": "통합고용", "내용": "근로소득 원천징수 납부세액이 없고 국민연금·건강보험 중 하나의 납부 사실도 확인되지 않으면 상시근로자가 아님(요지)"},
     {"문서번호": "서면-2024-법인-3478", "제도": "통합고용", "내용": "근로 제공이 주로 비수익사업과 관련된 직원은 상시근로자 수 계산에서 제외(요지)"},
 ]
+AMEND_2027 = ("2027.1.1. 이후 개시하는 과세연도를 최초 공제연도로 통합고용세액공제를 신청하면 중소기업·중견기업을 경영하는 내국인만 대상(제29조의8제1항, 법률 제22152호 2026.12.22. 개정, 부칙 제1조·제11조제1항). "
+              "그 전에 개시하는 과세연도를 최초 공제연도로 신청한 경우는 종전 규정(부칙 제11조제2항). 공제액 계산식도 바뀌었으나 이 도구는 2027 과세연도 요건을 대조하지 않음")
 _NUM_FIELDS = ("age", "military_years", "age_at_contract", "contract_months", "service_months", "monthly_hours")
 
 
@@ -259,8 +261,12 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
           took_employment_increase=None, increase=None):
     if year is None:
         return {"연도별 변화": [x.strip() for x in __doc__.split("연도별로 달라진 것:")[1].strip().split("\n")], "입력": f"year({YEAR_MIN}~{YEAR_MAX})를 주면 그 과세연도 요건과 사실관계 판정",
-                "제도 구분": list(CREDITS), "기업 규모 구분": list(SIZES), "장애인 등 구분": list(DISABLED_KINDS), "확인 시행본": "2018~2025 각 연말과 2026.11.12. 시행본"}
+                "제도 구분": list(CREDITS), "기업 규모 구분": list(SIZES), "장애인 등 구분": list(DISABLED_KINDS), "확인 시행본": "2018~2025 각 연말과 2026.11.12. 시행본",
+                "2027.1.1. 시행 개정": AMEND_2027}
     문제 = []
+    if isinstance(year, int) and not isinstance(year, bool) and year > YEAR_MAX:
+        return {"error": "입력 확인 필요", "문제": [f"year={year!r} — 이 도구는 {YEAR_MIN}~{YEAR_MAX} 과세연도만 대조함"], "2027.1.1. 시행 개정": AMEND_2027,
+                "다음 단계": [f"law_article(law_name='{_L}', article='제29조의8', as_of='{year}1231')", f"article_addenda(law_name='{_L}', article='제29조의8')"]}
     if not isinstance(year, int) or isinstance(year, bool) or not YEAR_MIN <= year <= YEAR_MAX:
         return {"error": "입력 확인 필요", "문제": [f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도(2017년 이전은 다른 제도)"]}
     if credit is not None and credit not in CREDITS:
@@ -343,6 +349,8 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
                  "직원 판정은 입력한 사실에 문언을 댄 것 — 외국인 근로자가 거주자인지(입국일부터인지 183일이 지난 날부터인지), 임원·친족 해당 여부, 경력단절 요건의 실질은 사실 판단이라 판정하지 않음. 해석은 search_tax_rulings",
                  "추가 납부 계산식(시행령 2020.2.11. 개정)과 2020 과세연도 사후관리 유예 특례의 금액은 계산 MCP employment_increase_credit가 계산. 정규직 전환·육아휴직 복귀 공제의 세부 요건은 다루지 않음",
                  "세액은 계산하지 않음 — 요건을 갖춘 인원으로 계산 MCP의 employment_increase_credit, integrated_employment_credit(2026 과세연도의 개정 계산식 포함)"]
+    if chosen == "통합고용" and year == YEAR_MAX:
+        out["2027.1.1. 시행 개정"] = AMEND_2027
     art = law.replace("제", "").replace("조", "")
     out["다음 단계"] = (f"원문: law_article(law_name='{_L}', article='{art}', as_of=과세연도 말) · 시행령 {dec}" + ("" if _new_rule(year, chosen) else " · 제23조제10항")
                     + " · 부칙: article_addenda · 해석: search_tax_rulings('상시근로자 수 계산')")
