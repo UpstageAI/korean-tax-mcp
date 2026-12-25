@@ -1024,16 +1024,6 @@ def _rel_locate(quote, text):
     return (keep[k], keep[k + len(nq) - 1] + 1) if k >= 0 else None
 
 
-def _rel_date_or_marker(text, m, ls, le):
-    """그 숫자가 날짜(연·월·일·기)나 항목 번호인가 — '거래 없음 명시' 인용문에는 이런 숫자만 있을 수 있다. 그 밖의 숫자는 모두 금액으로 보고 인용문을 받지 않는다."""
-    tok, before, after = m.group(0), text[ls:m.start()], text[m.end():le]
-    if re.fullmatch(r"(?:19|20)\d{2}(?:\.\d{1,2})?", tok):               # 연도(또는 연도.월) — 바로 뒤가 날짜 표기일 때만
-        return bool(re.match(r"\s*년|[.\-/]\s*\d", after))
-    if re.fullmatch(r"\d{1,2}", tok):                                     # 월·일·기수, 날짜의 뒷부분, 항목 번호
-        return bool(re.match(r"\s*(?:월|일|기|분기|\))", after) or re.search(r"(?:\d[.\-/]|\(|제)\s*$", before))
-    return False
-
-
 def _rel_lines(text, span):
     """그 자리가 걸친 원문 줄 — (줄 시작, 줄 끝, 줄 번호 집합)."""
     ls = text.rfind("\n", 0, span[0]) + 1
@@ -1113,8 +1103,8 @@ def _related_facts(facts, cand_by):
         elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
             text = str(note["text"])
             ls, le, _ = _rel_lines(text, span)
-            if val == REL_NONE_STATED and ("|" in text[ls:le] or any(not _rel_date_or_marker(text, m, ls, le) for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0])):
-                drop("'거래 없음 명시'는 표의 줄이나 금액이 적힌 문장이 아니라 거래가 없다고 적은 문장을 인용해야 함")
+            if val == REL_NONE_STATED and ("|" in text[ls:le] or re.search(r"\d|[십백천만억조]\s*원", text[span[0]:span[1]] + quote)):
+                drop("'거래 없음 명시'는 숫자(아라비아 숫자, 억·만·천원 같은 금액 단위)가 하나도 없는 문장만 받음 — 표의 줄이나 숫자가 섞인 문장은 사람 판단")
                 continue
             e = {"값": val, "인용문": quote[:300]}
             if e not in got.setdefault(name, {}).setdefault(item, []):
@@ -1210,7 +1200,7 @@ def _related_ask(candidates, relf):
             "형식": {"사실": [{"후보": "후보 name 그대로", "항목": "|".join((*REL_ITEMS, REL_OTHER)), "값": f"인용문에 적힌 금액 숫자 그대로(쉼표 허용) 또는 '{REL_NOITEM}' 또는 '{REL_NONE_STATED}'", "단위": "|".join(REL_UNITS),
                              "인용문": "그 금액이 적힌 표의 줄(주석 원문에서 글자 그대로)", "단위 인용문": "단위가 적힌 곳(예: '(단위: 천원)') — 금액일 때", "이름": f"'{REL_OTHER}'일 때만 — 인용문에 적힌 거래 이름 그대로(예: 외주비)"}]},
             "안내": ("주석 원문의 표는 줄마다 칸을 ' | '로 이은 글. 당기(이번 사업연도)의 특수관계자에 대한 매출 합계·매입 합계를 읽어 facts로 넣어 다시 부른다. 합계 줄이 있으면 그 한 줄만, 없으면 거래 상대별로 한 줄씩 넣으면 도구가 더한다(합계와 낱줄을 함께 넣지 않음). "
-                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다 — 도구는 이를 0으로 보지 않고 따로 표시한다. 원문이 문장으로 특수관계자와의 매출·매입 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다 — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
+                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다 — 도구는 이를 0으로 보지 않고 따로 표시한다. 원문이 문장으로 특수관계자와의 매출·매입 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다(숫자가 없는 문장만 인용 — 숫자나 억·만·천원 같은 금액 단위가 섞인 인용문은 받지 않고 사람 판단으로 남김, 문장 앞의 항목 번호·날짜는 빼고 인용) — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
                    f"매출·매입 줄은 없는데 외주비·지급수수료 같은 다른 거래가 있으면 항목 '{REL_OTHER}'로 이름·금액을 넣는다 — 도구는 매입·매출에 합치지 않고 그대로 보여 준다. 전기 금액·채권·채무 잔액·자금 거래는 넣지 않는다. "
                    "도구는 인용문과 금액 숫자·단위 표기가 주석 원문에 글자 그대로 있는지만 대조하고, 그 줄이 매출·매입이 맞는지와 단위 표기가 그 표의 것인지는 근거의 인용문으로 사람이 확인한다. 추정해서 채우지 않는다")}
 
