@@ -23,7 +23,7 @@ class ResidencyInput(BaseModel):
     judgment_year: int = Field(..., description="판정 대상 연도 (소득 지급 연도). 예: 2026")
     # 국내 체류
     domestic_stay_days: int | None = Field(
-        None, description="직전연도(판정 연도-1) 국내 체류일수. 직접 입력한 값.", ge=0)
+        None, description="판정 연도(그 해 1.1.~12.31.) 국내 체류일수. 직접 입력한 값.", ge=0)
     entry_dates: list[str] | None = Field(
         None, description="입국 날짜 목록(YYYY-MM-DD). 제공 시 입국 다음날~출국일로 체류일수 자동 계산.")
     exit_dates: list[str] | None = Field(

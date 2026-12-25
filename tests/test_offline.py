@@ -885,18 +885,10 @@ def test_no_treaty_both_taxation():
     assert r["최종 판정"] == "양국 과세(미체결국)", f"미체결국 최종 판정: {r['최종 판정']}"
 
 
-# ── judgment_year로부터 직전연도 자동 계산 확인 ──────────────────────────────
-def test_judgment_year_prev_year():
-    """입력 digest에 직전연도가 판정연도-1로 올바르게 표시되는지 확인."""
-    r = _residency_check(
-        judgment_year=2026,
-        family_in_korea=False,
-        notes="테스트",
-    )
-    digest = r["입력"]
-    assert "직전연도 2025년" in digest or "2025" in digest, (
-        f"입력 요약의 직전연도 표기 이상: {digest[:200]}"
-    )
+# ── 체류일수는 판정 연도의 것(시행령 제4조③) ─────────────────────────────────
+def test_judgment_year_is_the_year_counted():
+    r = _residency_check(judgment_year=2026, family_in_korea=False, notes="테스트")
+    assert "2026년 1.1.~12.31. 출입국 기준" in r["입력"] and "직전연도" not in r["입력"]
 
 
 # ── treaty("미국", keyword="이사") 모의 테스트 ────────────────────────────────

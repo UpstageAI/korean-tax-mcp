@@ -721,7 +721,8 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
             calc.append({"도구": "계산 MCP arm_length_range", "용도": "특수관계 차입 이자율이 비교 이자율 범위 안인지(정상이자율)", "채울 인자": {"comparables": "비교 대상 이자율 목록(소수, 둘 이상)", "tested_value": "이 차입의 이자율(소수)", "base_amount": "이자율을 곱하는 원금(원, 선택 — 주면 조정액까지)",
                                       **({} if payer == PAYERS[0] else {"tested_is_resident": "이자를 지급하는 쪽이 거주자(내국법인 포함)인지 true | false"})},
                          # 이자를 지급하는 쪽이 분석대상 — 이자율이 높을수록 그 쪽 소득이 줄어든다
-                         "인자": {**({"tested_is_resident": True} if payer == PAYERS[0] else {}), "higher_is_more_income": False, "year": d.year}})
+                         "인자": {**({"tested_is_resident": True} if payer == PAYERS[0] else {}), "higher_is_more_income": False,
+                                  **({"year": d.year} if d.year <= 2026 else {})}})  # 계산 MCP의 사업연도 범위
         nxt.append(f"treaty_withholding_rates(country='{cname}', income='이자')로 세율별 근거 문장과 요건(고정사업장·특수관계·원천 규칙·혜택 배제) 확인")
         nxt.append(f"tax_treaty(country='{cname}', article='{T.get('조문') or '이자 조문'}')로 조문 전체와 개정 의정서 확인")
         if related_party is not False:

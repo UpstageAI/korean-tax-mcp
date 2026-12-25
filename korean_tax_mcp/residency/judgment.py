@@ -196,26 +196,52 @@ def _parse_d(s: str) -> date:
     return date(int(y), int(m), int(d))
 
 
+def _stays(entry_dates: list[str] | None, exit_dates: list[str] | None) -> list[tuple[date, date]]:
+    """한 번의 출입국마다 (입국 다음날, 출국일). 출국일이 없으면 오늘까지."""
+    out = []
+    for i, ed in enumerate(entry_dates or []):
+        ex = exit_dates[i] if exit_dates and i < len(exit_dates) else None
+        first, last = _parse_d(ed) + timedelta(days=1), _parse_d(ex) if ex else date.today()
+        if first <= last:
+            out.append((first, last))
+    return out
+
+
+def day_183(entry_dates: list[str] | None, exit_dates: list[str] | None, year: int) -> tuple[date, str] | None:
+    """판정 연도 안에서 거소를 둔 기간이 183일이 되는 날(앞 해에 이미 됐으면 1월 1일)과 근거 — 시행령 제2조의2①3호의 거주자가 되는 시기.
+
+    ① 그 과세기간 안의 날수를 더해 183일(제4조③1호) ② 2026년 과세기간부터는 2과세기간에 걸쳐 끊기지 않고 183일(같은 항 2호,
+    대통령령 제35349호 부칙 제2조②)."""
+    found = []
+    count = 0
+    for first, last in sorted(_stays(entry_dates, exit_dates)):
+        a, b = max(first, date(year, 1, 1)), min(last, date(year, 12, 31))
+        if a <= b:
+            if count < 183 <= count + (b - a).days + 1:
+                found.append((a + timedelta(days=182 - count), "제1호 — 1과세기간 동안 183일 이상"))
+            count += (b - a).days + 1
+        hit = first + timedelta(days=182)
+        if year >= 2026 and first.year < year <= last.year and hit <= last and hit.year <= year:
+            found.append((max(hit, date(year, 1, 1)), "제2호 — 2과세기간에 걸쳐 계속하여 183일 이상"))
+    return min(found) if found else None
+
+
 def calc_stay_days(entry_dates: list[str] | None, exit_dates: list[str] | None,
-                   temporary_exit_days: int = 0) -> int:
+                   temporary_exit_days: int = 0, year: int | None = None) -> int:
     """입국 다음날~출국일 규칙으로 국내 체류일수를 계산한다.
 
     entry_dates와 exit_dates는 1:1 대응(같은 인덱스끼리 한 번의 출입국).
     일시 출국 기간(temporary_exit_days)은 §4②에 따라 국내 거소로 간주하여 합산.
+    year를 주면 그 과세기간(1.1.~12.31.) 안의 날만 센다.
     """
     if not entry_dates:
         return 0
     total = 0
-    for i, ed in enumerate(entry_dates):
-        ex = exit_dates[i] if exit_dates and i < len(exit_dates) else None
-        e = _parse_d(ed)
-        x = _parse_d(ex) if ex else date.today()
-        # 입국 다음날 ~ 출국일 (출국일 포함)
-        stay = (x - (e + timedelta(days=1))).days + 1
-        if stay > 0:
-            total += stay
-    total += temporary_exit_days
-    return total
+    for first, last in _stays(entry_dates, exit_dates):
+        if year is not None:
+            first, last = max(first, date(year, 1, 1)), min(last, date(year, 12, 31))
+        total += max((last - first).days + 1, 0)
+    return total + temporary_exit_days
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -290,6 +316,14 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
             f"소득세법 시행령 제2조 제3항 제2호에 따라 국내에 주소를 가진 것으로 본다."
         )
         addr_article = "시행령 제2조 ③ 제2호"
+    elif has_assets and not has_family and not biz_activity:
+        # 자산만으로는 주소를 정하지 못한다 — 거주기간·직업·가족·자산을 함께 본다(사전-2018-법령해석소득-0460, 서면인터넷방문상담1팀-240)
+        addr = "판단 보류"
+        addr_reason = (
+            "국내 소재 자산만 있고 국내에 생계를 같이하는 가족·직업·경제활동이 없음 → 자산이 있다는 사실만으로 국내 주소를 단정하지 않는다. "
+            "거주기간, 직업, 가족, 자산의 성격과 규모 등 생활관계의 객관적 사실을 종합해 판단(소득세법 시행령 제2조 제1항)."
+        )
+        addr_article = "소득세법 제1조의2 ① / 시행령 제2조 ①"
     elif has_family or has_assets or biz_activity:
         addr = "주소 있음"
         addr_reason = (
@@ -313,37 +347,57 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
         addr_article = "소득세법 제1조의2 ① / 시행령 제2조 ①"
 
     # ── 2. 거소 판정 (시행령 §4) ──────────────────────────────────────────
-    stay_days = calc_stay_days(inp.entry_dates, inp.exit_dates, inp.temporary_exit_days)
+    year = inp.judgment_year
+    stay_days = calc_stay_days(inp.entry_dates, inp.exit_dates, inp.temporary_exit_days, year)
+    reached = day_183(inp.entry_dates, inp.exit_dates, year)
     if inp.domestic_stay_days is not None and inp.entry_dates is None:
         # 직접 입력한 체류일수 사용 (entry_dates 미제공 시)
         stay_days = inp.domestic_stay_days
 
     if inp.entry_dates is not None:
-        stay_basis = f"출입국 날짜로 계산한 체류일수(입국 다음날~출국일, 일시 출국 {inp.temporary_exit_days}일 포함)"
+        stay_basis = f"출입국 날짜로 계산한 {year}년 체류일수 {stay_days}일(입국 다음날~출국일 가운데 {year}년 안의 날, 일시 출국 {inp.temporary_exit_days}일 포함)"
     else:
-        stay_basis = f"입력된 국내 체류일수 {stay_days}일"
+        stay_basis = f"입력된 {year}년 국내 체류일수 {stay_days}일"
 
     if stay_days >= 183:
         res = "183일 이상 거소"
         res_reason = (
             f"{stay_basis} → 183일 이상이므로 소득세법 시행령 제4조 제3항에 따라 "
-            f"국내에 183일 이상 거소를 둔 것으로 본다."
+            f"국내에 183일 이상 거소를 둔 것으로 본다. "
+            + (f"183일이 되는 날({reached[0]})부터 거주자(시행령 제2조의2 ①3호)" if reached else
+               "거주자가 되는 시기는 거소를 둔 기간이 183일이 되는 날(시행령 제2조의2 ①3호)")
+            + " — 그 전 기간은 국내 주소가 없으면 비거주자."
         )
-        res_article = "시행령 제4조 ③"
+        res_article = "시행령 제4조 ③ · 제2조의2 ①3호"
+    elif reached:
+        res = "183일 이상 거소"
+        res_reason = (
+            f"{stay_basis}. 다만 앞선 과세기간부터 끊기지 않고 183일 이상 머묾 → 시행령 제4조 제3항 제2호"
+            f"(2과세기간에 걸쳐 계속하여 183일 이상, 2026.1.1. 이후 개시하는 과세기간부터)에 따라 {reached[0]}부터 거주자(제2조의2 ①3호)."
+        )
+        res_article = "시행령 제4조 ③ 제2호 · 제2조의2 ①3호"
     elif stay_days == 0 and inp.domestic_stay_days is None and inp.entry_dates is None:
         res = "판단 보류"
         res_reason = "체류일수 정보 없음 — 출입국 기록 확보 후 183일 여부 확인 필요."
         res_article = "시행령 제4조 ①·③ (판단 보류)"
-        pending.append("출입국 기록(직전연도 1.1.~12.31.) 확보 필요")
+        pending.append(f"{year}년 1.1.~12.31. 출입국 기록 확보 필요")
     else:
         res = "183일 미만 거소"
         res_reason = (
             f"{stay_basis} → 183일 미만이므로 시행령 제4조 제3항의 183일 이상 거소 요건 미충족. "
-            f"2과세기간 계속 183일(시행령 §4③2호) 해당 여부도 함께 확인 필요."
         )
-        res_article = "시행령 제4조 ①·③ 제1호 (2과세기간 계속 183일 §4③2호 별도 확인)"
-        if inp.entry_dates is None and inp.domestic_stay_days is None:
-            pending.append("2과세기간(예: 직전전연도+직전연도) 합산 체류일수 확인 필요 (시행령 §4③2호)")
+        res_article = "시행령 제4조 ①·③"
+        if year >= 2026 and inp.entry_dates is None:
+            pending.append(f"{year - 1}년부터 이어서 머물렀거나 {year + 1}년까지 이어서 머물렀으면 2과세기간에 걸쳐 계속하여 183일 이상인지 확인 "
+                           "(시행령 §4③2호, 2026.1.1. 이후 개시하는 과세기간부터) — entry_dates·exit_dates를 넣으면 계산")
+        elif year >= 2026 and any(b >= date(year, 12, 31) for _, b in _stays(inp.entry_dates, inp.exit_dates)):
+            pending.append(f"{year}년 말에도 국내에 머물고 있음 — 이어서 183일이 되는 날이 {year + 1}년이면 그 날부터 거주자(시행령 §4③2호·제2조의2 ①3호)")
+
+    if res == "183일 이상 거소" and addr != "주소 있음" and (reached is None or reached[0] > date(year, 1, 1)):
+        since = f"{reached[0]}" if reached else "거소를 둔 기간이 183일이 되는 날"
+        pending.append(f"{year}년 가운데 {since}부터 거주자(시행령 제2조의2 ①3호) — 그 전에 받은 소득은 비거주자로 과세되는지 나누어 확인")
+    if inp.temporary_exit_days and inp.entry_dates:
+        pending.append("일시 출국 기간(시행령 §4②)은 날수에만 더함 — 언제 나갔는지 모르므로 183일이 되는 날과 2과세기간에 걸친 계속 여부는 그 기간을 넣어 다시 확인")
 
     # ── 3. 파견 특례 (시행령 §3) ──────────────────────────────────────────
     dispatch = False
@@ -815,8 +869,8 @@ def run_check(inp: "ResidencyInput", treaty_info: dict | None = None) -> Residen
 def input_digest(inp: "ResidencyInput") -> str:
     """입력 요약을 한 문단으로 반환."""
     lines = [
-        f"판정 연도: {inp.judgment_year} (직전연도 {inp.judgment_year - 1}년 출입국 기준)",
-        f"국내 체류일수: {inp.domestic_stay_days or calc_stay_days(inp.entry_dates, inp.exit_dates, inp.temporary_exit_days)}일"
+        f"판정 연도: {inp.judgment_year} ({inp.judgment_year}년 1.1.~12.31. 출입국 기준)",
+        f"국내 체류일수: {calc_stay_days(inp.entry_dates, inp.exit_dates, inp.temporary_exit_days, inp.judgment_year) if inp.entry_dates else inp.domestic_stay_days or 0}일"
         + (f" (입국 다음날~출국일 계산, 일시 출국 {inp.temporary_exit_days}일 포함)"
            if inp.entry_dates else ""),
         f"국내 생계 가족: {'있음' if inp.family_in_korea else '없음'}" + (f" — {inp.family_desc}" if inp.family_desc else ""),

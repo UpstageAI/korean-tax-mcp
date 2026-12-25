@@ -6175,7 +6175,7 @@
                 }
               ],
               "default": null,
-              "description": "직전연도(판정 연도-1) 국내 체류일수. 직접 입력값. entry_dates를 제공하면 자동 계산이 우선.",
+              "description": "판정 연도(그 해 1.1.~12.31.) 국내 체류일수. 직접 입력값. entry_dates를 제공하면 자동 계산이 우선.",
               "title": "Domestic Stay Days"
             },
             "entry_dates": {
@@ -6191,7 +6191,7 @@
                 }
               ],
               "default": null,
-              "description": "입국 날짜 목록(YYYY-MM-DD). 제공 시 입국 다음날~출국일로 체류일수 자동 계산.",
+              "description": "입국 날짜 목록(YYYY-MM-DD). 제공 시 입국 다음날~출국일 가운데 판정 연도의 날을 자동 계산. 앞 해부터 이어진 체류도 넣는다.",
               "title": "Entry Dates"
             },
             "exit_dates": {
@@ -6433,7 +6433,7 @@
                 }
               ],
               "default": null,
-              "description": "직전연도 국내 체류일수.",
+              "description": "판정 연도(그 해 1.1.~12.31.) 국내 체류일수.",
               "title": "Domestic Stay Days"
             },
             "entry_dates": {
@@ -7845,7 +7845,7 @@
   ],
   "sha256": {
     "initialize": "40a7188c91e7c31b1dc6754916d4ba8ef90deffa243da48e380f812d6a7e24b7",
-    "tools_list": "60135436243d32b5b313446c21ccfa465389d63d5a5ca490b6fd4c70df0c9775",
+    "tools_list": "f06ba14547558542c964d2c3a605911f90fe4624cbffc844fec10d148f52b1df",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",
