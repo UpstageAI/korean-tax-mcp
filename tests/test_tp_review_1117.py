@@ -704,7 +704,10 @@ def test_repeat_failed_run_is_not_a_split_1225(monkeypatch):
     r = T.review_repeat(t, cands, repeat=3)
     x = {y["후보"]: y for y in r["후보별 권고"]}["한결"]
     assert x["회차별 권고"][1] == "판정 실패" and x["권고"] != "판정 갈림" and x["권고"] != "포함" and "받지 못해" in x["이유"]
-    assert x["선별에 넘길 값"].count("|") == 1 and "판정 실패" not in x["선별에 넘길 값"]
+    o = {y["후보"]: y for y in r["후보별 권고"]}["다른곳"]
+    assert "판정 실패" not in x["선별에 넘길 값"] and r["판정 반복"]["권고가 한 번이라도 달랐던 후보 수"] == 0
+    assert o["권고"] == "포함" and o["선별에 넘길 값"] == "포함|포함|포함"
+    assert x["권고"] == "사람 확인" and x["선별에 넘길 값"] == "사람 확인" and x["물을 것"]   # 받은 회차가 모두 포함이어도 넘길 값은 통과로 굳지 않음
     assert r["판정 실패 후보"]["회차"] == {"한결": [2]} and r["판정 반복"]["판정 갈림 후보"] == []
     n_inc = sum(y["권고"] == "포함" for y in r["후보별 권고"])
     assert any(f"포함 권고 {n_inc}개" in c["결과"] for c in r["묶음 검사"] if c["검사"] == "표본 수")
