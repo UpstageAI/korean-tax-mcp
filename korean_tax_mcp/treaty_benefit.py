@@ -12,7 +12,7 @@ import datetime as _dt
 
 from . import law as _law
 from . import royalty_withholding as _rw
-from .periods import roll_deadline
+from .periods import HOLIDAY_TABLE_NOTE, roll_deadline
 from .rows import row as _j
 
 DATE_MIN, DATE_MAX = _dt.date(2016, 1, 1), _dt.date(2026, 12, 31)
@@ -62,7 +62,7 @@ def _claim(d, benefit, A):
     if d >= _rw.CLAIM_11TH_FROM:
         period = "세액이 원천징수된 날이 속하는 달의 다음 달 11일부터 5년 이내"
     else:
-        period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내(2018.12. 이전 원천징수분 — 늦어도 2024.1.2.에 끝남)"
+        period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내(2018.12. 이전 원천징수분 — 늦어도 2024.1.2.에 끝남. 2018.12.분은 2024.1.1. 당시 기간이 끝나지 않았다고 보면 '다음 달 11일부터 5년'이 적용돼 2024.1.10.까지일 수 있음 — 법률 제19930호 부칙 제7조·제19933호 부칙 제9조)"
     return f"{A['법']} {art}{para}", period
 
 
@@ -84,7 +84,7 @@ def _claim_deadline(d):
         last = _dt.date(y + 5, m, 10)
     else:
         last = _dt.date(y + 5, m, 1) - _dt.timedelta(days=1)
-    return roll_deadline(last)[0]
+    return roll_deadline(last)
 
 
 def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind=None, treaty_in_force=None, resident_of_treaty_country=None,
@@ -205,13 +205,16 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
     docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
     claim_basis, claim_period = _claim(d, benefit, A)
-    today = today or _law.today_date()        # 기한은 한국 날짜 기준(비어 있으면 오늘)
-    if isinstance(today, str):
-        today = _dt.date.fromisoformat(today)
-    expired = today > _claim_deadline(d)
+    today = _parse(today or _law.today_date())        # 기한은 한국 날짜 기준(비어 있으면 오늘)
+    if today is None or isinstance(today, _dt.datetime):
+        return {"error": "today는 YYYY-MM-DD"}
+    claim_last, _skipped, claim_outside = _claim_deadline(d)
+    expired = today > claim_last
     if expired:
-        claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남" + ("(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서, 2020.1.1. 이후 지급분부터)" if d >= _rw.ITEM_C_FROM
+        claim_period += f" — 지급일에 원천징수했다면 {claim_last.isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남" + ("(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서, 2020.1.1. 이후 지급분부터)" if d >= _rw.CLAIM_LATE_CAUSE_FROM
                                else "(후발적 사유에 따른 3개월 청구는 2020.1.1. 이후 지급분부터라 이 지급분에는 없음)")
+        if claim_outside:
+            claim_period += " " + HOLIDAY_TABLE_NOTE
     full_block = any("입증하지 못한 부분" not in b for b in blocked)
     if out_of_procedure:
         pass

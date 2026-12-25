@@ -63,9 +63,9 @@ def test_treaty_application_missing_and_claim_by_date():
     assert "경정청구 가능" in T.guide("2019-06-20", "외국법인", today=date(2024, 7, 10), **dict(OK, application_received=False))["결론"]
     assert "경정청구 가능" not in T.guide("2019-06-20", "외국법인", today=date(2024, 7, 11), **dict(OK, application_received=False))["결론"]
     # 말일이 쉬는 날이면 다음 날 — 2020.7. 원천징수분은 2025.8.10.(일) → 8.11.
-    assert T._claim_deadline(date(2020, 7, 15)) == date(2025, 8, 11)
+    assert T._claim_deadline(date(2020, 7, 15))[0] == date(2025, 8, 11)
     # 2018.12. 이전 원천징수분은 그 달 말일부터 5년 — 2018.12.분은 2023.12.31.(일) → 2024.1.2.(1.1.은 공휴일)
-    assert T._claim_deadline(date(2018, 12, 5)) == date(2024, 1, 2) and T._claim_deadline(date(2018, 6, 5)) == date(2023, 6, 30)
+    assert T._claim_deadline(date(2018, 12, 5))[0] == date(2024, 1, 2) and T._claim_deadline(date(2018, 6, 5))[0] == date(2023, 6, 30)
     assert "경정청구 가능" in T.guide("2019-06-20", "외국법인", today="2024-07-01", **dict(OK, application_received=False))["결론"]     # 문자열 기준일
     assert "경정청구 가능" in T.guide("2025-03-10", "외국법인", today=date(2026, 12, 25), **dict(OK, application_received=False))["결론"]
     # 혜택이 막힌 결론이면 경정청구로 돌려받는다는 안내를 붙이지 않는다
@@ -81,8 +81,22 @@ def test_treaty_application_missing_and_claim_by_date():
     old = lambda t: T.guide("2018-12-05", "외국법인", today=t, **dict(OK, application_received=False))["결론"]
     assert "경정청구 가능" in old(date(2024, 1, 2)) and "경정청구 가능" not in old(date(2024, 1, 3))
     # 12월 원천징수분은 해를 넘긴다 — 2019.12.분은 2025.1.10.까지
-    assert T._claim_deadline(date(2019, 12, 20)) == date(2025, 1, 10)
+    assert T._claim_deadline(date(2019, 12, 20))[0] == date(2025, 1, 10)
     assert "경정청구 가능" in T.guide("2025-03-10", "외국법인", today="", **dict(OK, application_received=False))["결론"]     # 빈 기준일은 오늘
+    # 쉬는 날이 이어지면 끝까지 넘긴다 — 2019.1.분: 2024.2.10.(토) → 설 대체공휴일 2.12. → 2.13.
+    assert T._claim_deadline(date(2019, 1, 15))[0] == date(2024, 2, 13)
+    # 후발적 사유 단서의 경계: 2019-12-31 지급분에는 없고 2020-01-01 지급분부터
+    g = lambda d, **k: T.guide(d, k.pop("recipient", "외국법인"), today=date(2026, 12, 25), **dict(OK, application_received=False, **k))["결론"]
+    assert "이 지급분에는 없음" in g("2019-12-31") and "안 날부터 3개월 이내에는 청구 가능" in g("2020-01-01")
+    # 비과세·면제와 비거주자 경로도 같은 기한
+    assert "2024-07-10에 끝나" in g("2019-06-20", benefit="비과세·면제") and "2024-07-10에 끝나" in g("2019-06-20", recipient="비거주자")
+    # 2018.12.분은 부칙 해석에 따라 갈릴 수 있다는 것을 알린다
+    assert "2024.1.10.까지일 수 있음" in g("2018-12-05")
+    # 형식이 틀린 기준일은 오류 안내
+    assert "error" in T.guide("2025-03-10", "외국법인", today="2024/07/01", **dict(OK, application_received=False))
+    # 공휴일표(2016~2027) 밖의 해에 끝나면 그렇다고 알린다
+    late = T.guide("2024-01-15", "외국법인", today=date(2029, 3, 1), **dict(OK, application_received=False))["결론"]
+    assert "공휴일표" in late
     assert "다음 달 11일부터" in T.guide("2019-01-01", "외국법인", **dict(OK, application_received=False))["결론"]
     r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, beneficial_owner=None))
     assert "확인할 것이 남아" in r["결론"]
