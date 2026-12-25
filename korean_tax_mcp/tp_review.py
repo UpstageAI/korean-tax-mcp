@@ -1103,7 +1103,7 @@ def _related_facts(facts, cand_by):
         elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
             text = str(note["text"])
             ls, le, _ = _rel_lines(text, span)
-            if val == REL_NONE_STATED and ("|" in text[ls:le] or any(re.match(r"\s*" + _REL_UNIT_WORD, text[m.end():le]) or (len(m.group(0).replace(",", "")) >= 4 and not re.match(r"\s*[년월일.\-/]", text[m.end():le]))
+            if val == REL_NONE_STATED and ("|" in text[ls:le] or any(re.match(r"\s*" + _REL_UNIT_WORD, text[m.end():le]) or (len(m.group(0).replace(",", "").replace(".", "")) >= 4 and not re.fullmatch(r"(?:19|20)\d{2}(?:\.\d{1,2})?", m.group(0)))
                                                                   for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0])):
                 drop("'거래 없음 명시'는 표의 줄이나 금액이 적힌 문장이 아니라 거래가 없다고 적은 문장을 인용해야 함")
                 continue
