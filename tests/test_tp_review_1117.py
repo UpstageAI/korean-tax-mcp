@@ -60,9 +60,9 @@ def test_fabricated_quote_downgraded_to_unknown():
 
 def test_quote_from_tested_text_accepted_and_whitespace_ignored():
     g = next(x for x in GOLD if x["id"] == "G02")
-    j = {"판정": [{"후보": g["candidate"]["name"], "신호": "R2", "판정": "다름", "이유": "x", "근거 문장": "다단계판매원에게  판매하는", "확신도": "보통"}]}
+    j = {"판정": [{"후보": g["candidate"]["name"], "신호": "R16", "판정": "다름", "이유": "x", "근거 문장": "다단계판매원에게  판매하는", "확신도": "보통"}]}
     s = {x["신호"]: x for x in T.review(g["tested"], [g["candidate"]], judgments=j)["후보별 권고"][0]["신호"]}
-    assert s["R2"]["판정"] == "다름" and s["R2"]["원문 확인"] == "원문 일치"
+    assert s["R16"]["판정"] == "다름" and s["R16"]["원문 확인"] == "원문 일치"      # 인용 대조는 모델이 판정하는 참고 신호로 봄 — 핵심 신호는 사실 규칙이 정함(2026-12-25)
 
 
 def test_unrequested_signal_or_candidate_ignored():
@@ -78,7 +78,10 @@ def test_host_ai_step1_returns_package():
     g = next(x for x in GOLD if x["id"] == "G05")
     r = T.review(g["tested"], [g["candidate"]])
     assert r["mode"] == "host_ai" and r["단계"].startswith("1/2")
-    assert set(r["판정할 신호"][g["candidate"]["name"]]) >= {"R1", "R2", "R3", "R4"}
+    n_ = g["candidate"]["name"]
+    assert "R1" in r["판정할 신호"][n_] and not {"R2", "R3", "R4"} & set(r["판정할 신호"][n_])        # 사실 규칙이 정한 신호는 묻지 않음(2026-12-25)
+    assert {k: v["판정"] for k, v in r["사실 규칙 판정(도구)"][n_].items()} == {"R2": "가까움", "R3": "다름", "R4": "다름", "R12": "가까움"}
+    assert r["도구가 못 정한 핵심 신호"]["후보별"][n_] == ["R1"] and "모델은 이 신호를 판정하지 않으므로" in r["판정 방식"]
     assert "글자 그대로" in r["판단 안내"] and "AI 생성" in r["판단 안내"]
     assert r["후보 원문"][0]["description"] == g["candidate"]["description"]
 
@@ -124,12 +127,13 @@ def test_server_tool_registered():
 def test_labeled_multi_quote_checked_piece_by_piece():
     g = next(x for x in GOLD if x["id"] == "G05")
     n = g["candidate"]["name"]
-    ok = {"후보": n, "신호": "R3", "판정": "다름", "근거 문장": "후보: TV 광고 등 마케팅을 직접 기획·집행한다.", "분석대상 근거": "마케팅 전략은 본사가 정함", "확신도": "높음"}
-    note = {"후보": n, "신호": "R4", "판정": "다름", "근거 문장": "분석대상: (자체 브랜드 언급 없음) / 후보: 자체 브랜드를 보유하고", "확신도": "보통"}
+    ok = {"후보": n, "신호": "R16", "판정": "다름", "근거 문장": "후보: TV 광고 등 마케팅을 직접 기획·집행한다.", "분석대상 근거": "마케팅 전략은 본사가 정함", "확신도": "높음"}
+    note = {"후보": n, "신호": "R17", "판정": "다름", "근거 문장": "분석대상: (자체 브랜드 언급 없음) / 후보: 자체 브랜드를 보유하고", "확신도": "보통"}
     bad = {"후보": n, "신호": "R1", "판정": "다름", "근거 문장": "후보: 소형가전을 수입해 / 분석대상: 대형가전", "확신도": "높음"}
     s = {x["신호"]: x for x in T.review(g["tested"], [g["candidate"]], judgments={"판정": [ok, note, bad]})["후보별 권고"][0]["신호"]}
-    assert s["R3"]["원문 확인"] == "원문 일치" and s["R4"]["원문 확인"] == "원문 일치"
+    assert s["R16"]["원문 확인"] == "원문 일치" and s["R17"]["원문 확인"] == "원문 일치"
     assert s["R1"]["판정"] == "불명"
+    assert s["R3"]["판정 주체"] == s["R4"]["판정 주체"] == "도구(사실 규칙)" and s["R3"]["판정"] == s["R4"]["판정"] == "다름"   # 핵심 신호는 사실 규칙이 정함
 
 
 def test_solar_called_in_small_chunks_and_failed_chunk_isolated(monkeypatch):
@@ -138,23 +142,26 @@ def test_solar_called_in_small_chunks_and_failed_chunk_isolated(monkeypatch):
     monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
     t = {"role": "판매", "products": "화장품", "channel": "도매"}
     cands = [{"name": f"c{i}", "description": f"화장품 도매 {i}"} for i in range(7)]
-    calls = []
+    calls, prompts = [], []
 
     def fake(prompt, max_tokens=0, timeout=0):
         names = [c["name"] for c in cands if f"[{c['name']}]" in prompt]
         calls.append(names)
+        prompts.append(prompt)
         if "c3" in names:
             raise ValueError("Expecting ',' delimiter")
-        return {"판정": [{"후보": n, "신호": "R3", "판정": "가까움", "근거 문장": "화장품 도매", "확신도": "높음"} for n in names]}
+        return {"판정": [{"후보": n, "신호": "R16", "판정": "가까움", "근거 문장": "화장품 도매", "확신도": "높음"} for n in names]}
 
     monkeypatch.setattr(solar, "chat_json", fake)
     r = T.review(t, cands)
-    assert [len(c) for c in calls] == ([T.SOLAR_CHUNK] * 3 + [1]) * len(T.SIGNAL_GROUPS) and "error" not in r   # 신호 묶음마다, 실패한 후보 묶음은 한 번 다시
+    assert [len(c) for c in calls] == [T.SOLAR_CHUNK] * 3 + [1] and "error" not in r   # 모델에는 참고 신호 묶음만 물음(핵심 신호는 사실 규칙) — 실패한 후보 묶음은 한 번 다시
+    assert all("R1 취급 품목" not in p_ for p_ in prompts)
     assert sorted(k for g in T.SIGNAL_GROUPS for k in g) == sorted(T.TEXT_SIGNALS)
     assert set(r["판정 실패 후보"]["후보"]) == {"c3", "c4", "c5"}
     by = {x["후보"]: {s["신호"]: s for s in x["신호"]} for x in r["후보별 권고"]}
-    # 실패 묶음 격리는 모델만 판정하는 R3로 본다 — R1은 원문 낱말 규칙(2026-11-19)이 '화장품 도매'로 먼저 정하므로 실패 묶음이어도 도구 판정
-    assert by["c0"]["R3"]["판정"] == "가까움" and by["c3"]["R3"]["판정"] == "불명" and "Solar 판정 실패" in by["c3"]["R3"]["이유"]
+    # 실패 묶음 격리는 모델만 판정하는 R16으로 본다 — 핵심 신호는 사실 규칙이 정하므로 실패 묶음이어도 도구 판정
+    assert by["c0"]["R16"]["판정"] == "가까움" and by["c3"]["R16"]["판정"] == "불명" and "Solar 판정 실패" in by["c3"]["R16"]["이유"]
+    assert by["c3"]["R2"]["판정"] == "가까움" and by["c3"]["R2"]["판정 주체"] == "도구(사실 규칙)"
     assert by["c3"]["R1"]["판정"] == "가까움" and by["c3"]["R1"]["판정 주체"] == "도구(원문 낱말)"
 
 
@@ -171,10 +178,10 @@ def test_stitched_quote_partial_match_keeps_verdict_but_fabrication_still_unknow
     stitched = {"후보": n, "신호": "R1", "판정": "다름", "확신도": "높음",
                 "근거 문장": "생활용품·가전 등 약 50만 개 품목을 취급하는 종합 도매업체이다. 직영점을 운영하며 소매 판매도 한다.",
                 "분석대상 근거": "침구청소기 단일 품목만 판매"}
-    fake = {"후보": n, "신호": "R2", "판정": "다름", "확신도": "높음", "근거 문장": "백화점 명품관에서 고가 의류를 판다"}
+    fake = {"후보": n, "신호": "R16", "판정": "다름", "확신도": "높음", "근거 문장": "백화점 명품관에서 고가 의류를 판다"}
     s = {x["신호"]: x for x in T.review(g["tested"], [g["candidate"]], judgments={"판정": [stitched, fake]})["후보별 권고"][0]["신호"]}
     assert s["R1"]["판정"] == "다름" and s["R1"]["원문 확인"].startswith("일부 일치") and s["R1"]["확신도"] == "보통"
-    assert s["R2"]["판정"] == "불명"
+    assert s["R16"]["판정"] == "불명"
 
 
 def test_source_layers_cover_all_statutory_factors_and_resolve():
@@ -277,7 +284,7 @@ def test_r12_single_business_unknown_becomes_close():
     empty = {"name": "다", "description": ""}
     j = {"판정": [{"후보": n, "신호": "R12", "판정": "불명", "확신도": "낮음", "근거 문장": ""} for n in ("가", "나", "다")]}
     rec = {x["후보"]: {s["신호"]: s for s in x["신호"]} for x in T.review({"role": "판매", "products": "화장품"}, [one, seg, empty], judgments=j)["후보별 권고"]}
-    assert rec["가"]["R12"]["판정"] == "가까움" and rec["가"]["R12"]["AI 원래 판정"] == "불명" and "한 사업" in rec["가"]["R12"]["원문 확인"]
+    assert rec["가"]["R12"]["판정"] == "가까움" and "한 사업" in rec["가"]["R12"]["이유"] and rec["가"]["R12"]["판정 주체"] == "도구(사실 규칙)"
     assert rec["나"]["R12"]["판정"] == "불명"
     assert rec["다"]["R12"]["판정"] == "불명"
 
@@ -296,7 +303,7 @@ def test_r2_manufacturing_decided_by_source_words():
     rec = {x["후보"]: {s["신호"]: s for s in x["신호"]} for x in T.review(tested, cands, judgments=j)["후보별 권고"]}
     assert rec["공장"]["R2"]["판정"] == "다름" and rec["공장"]["R2"]["판정 주체"] == "도구(원문 낱말)" and rec["공장"]["R2"]["AI 판정"] == "가까움"
     assert rec["목적"]["R2"]["판정"] == "불명" and rec["목적"]["R2"]["사실"]["후보 제조"] == "불명" and "2차" in rec["목적"]["R2"]["이유"]
-    assert rec["외주"]["R2"]["판정"] == "가까움" and rec["외주"]["R2"]["사실"]["후보 제조"] == "안 함" and rec["외주"]["R2"]["판정 주체"] == "AI(문장)"
+    assert rec["외주"]["R2"]["판정"] == "가까움" and rec["외주"]["R2"]["사실"]["후보 제조"] == "안 함" and rec["외주"]["R2"]["판정 주체"] == "도구(사실 규칙)"
     assert rec["유통"]["R2"]["판정"] == "가까움" and rec["유통"]["R2"]["사실"]["후보 제조"] == "언급 없음"
 
 
@@ -484,7 +491,7 @@ def test_sales_channel_input_and_more_info():
     j = {"판정": [{"후보": "가", "신호": "R2", "판정": "다름", "확신도": "높음", "근거 문장": "국내 면세점과 대형 유통업체에 도매로 공급하고 있습니다."}]}
     r = T.review(tested, [c], judgments=j)["후보별 권고"][0]
     s2 = next(x for x in r["신호"] if x["신호"] == "R2")
-    assert s2["판정"] == "다름" and s2["원문 확인"] == "원문 일치"          # 판매경로 문장이 원문으로 인정됨
+    assert s2["판정"] == "가까움" and s2["판정 주체"] == "도구(사실 규칙)" and s2["AI 판정"] == "다름" and "면세점" in s2["근거 문장"]   # 판매경로 문장에서 거래단계(도매)를 읽음 — 모델 판정은 쓰지 않고 남기기만
     c2 = {"name": "나", "description": "당사는 화장품 판매를 주요 사업으로 합니다.", "production": nofac}
     r = T.review(tested, [c2], judgments={"판정": [{"후보": "나", "신호": "R2", "판정": "다름", "확신도": "높음", "근거 문장": "당사는 화장품 판매를 주요 사업으로 합니다."}]})["후보별 권고"][0]
     assert next(x for x in r["신호"] if x["신호"] == "R2")["판정"] == "불명"
@@ -594,12 +601,12 @@ def test_model_extraction_is_stored_once_and_reused_1225(monkeypatch):
     def fake(prompt, max_tokens=0, timeout=0):
         names = [c["name"] for c in cands if f"[{c['name']}]" in prompt]
         calls.append(names)
-        return {"판정": [{"후보": n, "신호": "R3", "판정": flip["v"], "근거 문장": "화장품 도매", "확신도": "높음"} for n in names]}
+        return {"판정": [{"후보": n, "신호": "R16", "판정": flip["v"], "근거 문장": "화장품 도매", "확신도": "높음"} for n in names]}
 
     monkeypatch.setattr(solar, "chat_json", fake)
     a = T.review(t, cands)
     n1 = len(calls)
-    assert n1 == 2 * len(T.SIGNAL_GROUPS) and "판정 재사용" not in a
+    assert n1 == 2 and "판정 재사용" not in a                                  # 후보 4곳을 3곳씩 나눠 두 번 — 모델에는 참고 신호 묶음만 물음
     flip["v"] = "다름"                                                         # 모델이 이번에는 다르게 답하더라도
     b = T.review(t, cands)
     assert len(calls) == n1 and b["판정 재사용"]["후보 수"] == 4                 # 다시 부르지 않음
@@ -608,11 +615,11 @@ def test_model_extraction_is_stored_once_and_reused_1225(monkeypatch):
     assert sig(a) == sig(b)
     cands[1] = {"name": "c1", "description": "화장품 도매 1 (설명이 바뀜)"}       # 원문이 바뀐 후보만 새로
     c = T.review(t, cands)
-    assert calls[n1:] == [["c1"]] * len(T.SIGNAL_GROUPS) and c["판정 재사용"]["후보 수"] == 3
+    assert calls[n1:] == [["c1"]] and c["판정 재사용"]["후보 수"] == 3
     monkeypatch.setenv("KOREAN_TAX_MCP_TP_FACTS", "0")                          # 끄면 늘 새로
     k = len(calls)
     T.review(t, cands)
-    assert len(calls) == k + 2 * len(T.SIGNAL_GROUPS)
+    assert len(calls) == k + 2
     assert T._facts_path().exists() and "tp-facts" in str(T._facts_path())      # 시험은 임시 폴더에만 씀
 
 
@@ -649,11 +656,11 @@ def test_review_accepts_profiles_and_numbers_cut_model_targets_1225(monkeypatch)
     assert {"R3", "R4"} <= set(T.review(tested, [hand])["판정할 신호"]["가상기계상사"])
 
 
-def test_repeat_marks_split_recommendation_1225(monkeypatch):
-    """세 번 따로 판정해 제외와 그 밖이 갈리면 '판정 갈림' — 다수결로 정하지 않는다. 회차별 저장분은 다시 돌려도 그대로."""
+def test_repeat_does_not_move_recommendation_1225(monkeypatch):
+    """권고를 정하는 신호는 사실 규칙이 정한다 — 모델이 회차마다 핵심 신호를 다르게 답해도 권고는 같고, 참고 신호가 갈린 것만 따로 적는다. 회차별 저장분은 다시 돌려도 그대로."""
     monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
     monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
-    t = {"role": "판매", "products": "화장품", "channel": "도매"}
+    t = {"role": "판매", "products": "화장품", "channel": "도매", "limited_risk": True}
     cands = [{"name": "갈림", "description": "화장품 도매와 온라인 소매를 함께 한다. 자체 브랜드 연구개발을 한다."}, {"name": "한결", "description": "화장품 도매업을 한다."}]
     calls = {"n": 0}
 
@@ -664,8 +671,8 @@ def test_repeat_marks_split_recommendation_1225(monkeypatch):
         for c in cands:
             if f"[{c['name']}]" not in prompt:
                 continue
-            for k in ("R1", "R2", "R3", "R4"):
-                bad = c["name"] == "갈림" and run >= 1 and k in ("R2", "R4")          # 2·3번째 판정에서만 핵심 신호 둘이 다름
+            for k in ("R1", "R2", "R3", "R4", "R16"):                                   # 핵심 신호를 물은 적이 없는데 답해도 쓰지 않음
+                bad = c["name"] == "갈림" and run >= 1
                 out.append({"후보": c["name"], "신호": k, "판정": "다름" if bad else "가까움", "확신도": "높음",
                             "근거 문장": "화장품 도매와 온라인 소매를 함께 한다. 자체 브랜드 연구개발을 한다." if c["name"] == "갈림" else "화장품 도매업을 한다."})
         return {"판정": out}
@@ -673,10 +680,12 @@ def test_repeat_marks_split_recommendation_1225(monkeypatch):
     monkeypatch.setattr(solar, "chat_json", fake)
     r = T.review_repeat(t, cands, repeat=3)
     by = {x["후보"]: x for x in r["후보별 권고"]}
-    assert by["갈림"]["권고"] == "판정 갈림" and by["갈림"]["회차별 권고"].count("제외 후보") == 2 and by["갈림"]["선별에 넘길 값"].count("|") == 2
-    assert {d["신호"] for d in by["갈림"]["갈린 신호"]} == {"R2", "R4"} and by["갈림"]["물을 것"] and "자동으로 넣지도 빼지도 않음" in by["갈림"]["이유"]
-    assert by["한결"]["권고"] != "판정 갈림" and len(set(by["한결"]["회차별 권고"])) == 1
-    assert r["판정 반복"]["횟수"] == 3 and r["판정 반복"]["판정 갈림 후보"] == ["갈림"] and r["집계"]["판정 갈림"] == 1 and "다수결로 정하지 않음" in r["판정 반복"]["안내"]
+    assert len(set(by["갈림"]["회차별 권고"])) == 1 and by["갈림"]["권고"] == "제외 후보"                 # 소매 겸업(R2)·자체 브랜드 연구개발(R4)을 규칙이 읽음
+    sig = {s["신호"]: s for s in by["갈림"]["신호"]}
+    assert sig["R2"]["판정"] == sig["R4"]["판정"] == "다름" and sig["R2"]["판정 주체"] == sig["R4"]["판정 주체"] == "도구(사실 규칙)"
+    assert [d["신호"] for d in by["갈림"]["갈린 신호"]] == ["R16"] and by["갈림"]["선별에 넘길 값"] == "제외 후보|제외 후보|제외 후보"
+    assert len(set(by["한결"]["회차별 권고"])) == 1 and "갈린 신호" not in by["한결"]
+    assert r["판정 반복"]["횟수"] == 3 and r["판정 반복"]["판정 갈림 후보"] == [] and "판정 갈림" not in r["집계"] and "회차가 달라도 권고는 같음" in r["판정 반복"]["안내"]
     n1 = calls["n"]
     again = T.review_repeat(t, cands, repeat=3)
     assert calls["n"] == n1 and {x["후보"]: x["회차별 권고"] for x in again["후보별 권고"]} == {x["후보"]: x["회차별 권고"] for x in r["후보별 권고"]}   # 회차별 저장분 재사용
@@ -685,7 +694,28 @@ def test_repeat_marks_split_recommendation_1225(monkeypatch):
     assert calls["n"] == n1 and "판정 반복" not in one and "회차별 권고" not in one["후보별 권고"][0]
     from korean_tax_mcp import server as S
     assert S.tp_comparability_review(t, cands, repeat=2)["판정 반복"]["횟수"] == 2
+    monkeypatch.setattr(solar, "mode", lambda: "host_ai")                            # 사용자 AI 판정 방식에서는 반복하지 않는다고 알림
+    assert "반복하지 않고" in S.tp_comparability_review(t, cands, repeat=3)["판정 반복"]["안내"]
+    assert "한 번만 판정" in S.tp_comparability_review(t, cands, judgments={"판정": []}, repeat=3)["판정 반복"]["안내"]
 
+
+def test_run_number_is_per_call_not_shared_across_threads_1225():
+    """회차 값은 호출마다 따로 — 다른 스레드가 회차를 바꾸는 중에도 이 호출은 자기 회차(0)를 읽는다."""
+    import threading
+    seen, go, done = {}, threading.Event(), threading.Event()
+
+    def other():
+        T._RUN["n"] = 2
+        go.set()
+        done.wait(2)
+
+    th = threading.Thread(target=other)
+    th.start()
+    go.wait(2)
+    seen["mine"] = T._RUN["n"]
+    done.set()
+    th.join()
+    assert seen["mine"] == 0
 
 def test_repeat_failed_run_is_not_a_split_1225(monkeypatch):
     """한 회차의 모델 호출이 실패한 것은 판정이 흔들린 것이 아니다 — 갈림으로 세지 않고, 묶음 검사는 합친 권고로 다시 센다."""
@@ -731,3 +761,54 @@ def test_fact_store_cap_applies_after_merge_1225(monkeypatch):
     T._facts_save({f"k{i}": [i] for i in range(3)})
     T._facts_save({"k3": [3], "k4": [4]})
     assert list(T._facts_load()) == ["k2", "k3", "k4"]
+
+
+def test_core_signals_are_decided_by_fact_rules_not_by_model_1225(monkeypatch):
+    """권고를 정하는 신호는 모델에 묻지 않는다 — 원문 낱말·공시 숫자에서 뽑은 사실에 규칙을 적용하고, 값마다 출처를 붙인다."""
+    monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
+    monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
+    asked = []
+
+    def fake(prompt, max_tokens=0, timeout=0):
+        asked.append(prompt)
+        return {"판정": []}
+
+    monkeypatch.setattr(solar, "chat_json", fake)
+    t = {"role": "판매", "limited_risk": True, "products": "산업용 기계", "channel": "수입해 국내 제조업체에 도매로 판매", "description": "연구개발 없음", "advert": 0.005, "rnd": 0.0}
+    cands = [{"name": "도매", "description": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "industry_code": "46539", "advert": 0.004, "rnd": 0.0},
+             {"name": "소매겸업", "description": "공구를 대리점에 공급하고 직영점에서 소비자에게 직접 판다. 기업부설연구소에서 자체 개발한다."},
+             {"name": "말없음", "description": "기계 판매업을 영위하고 있습니다."},
+             {"name": "코드만", "description": "기계 판매업을 영위하고 있습니다.", "industry_code": "47"}]
+    r = T.review(t, cands)
+    assert all("R1 취급 품목" not in p_ and "R2 거래단계" not in p_ for p_ in asked) and "모델은 이 신호를 판정하지 않으므로" in r["판정 방식"]
+    by = {x["후보"]: x for x in r["후보별 권고"]}
+    sig = lambda n: {s["신호"]: s for s in by[n]["신호"]}
+    assert sig("도매")["R2"]["판정"] == "가까움" and sig("도매")["R2"]["판정 주체"] == "도구(사실 규칙)" and "근거 못 찾음" in sig("도매")["R2"]["규칙"]
+    assert sig("소매겸업")["R2"]["판정"] == "다름" and "소매" in sig("소매겸업")["R2"]["이유"] and sig("소매겸업")["R4"]["판정"] == "다름" and by["소매겸업"]["권고"] == "제외 후보"
+    assert sig("말없음")["R2"]["판정"] == "불명" and "서술이 없고" in sig("말없음")["R2"]["이유"]
+    assert sig("코드만")["R2"]["판정"] == "다름" and any(f["항목"] == "거래단계" and f["뽑은 주체"] == "공시 값" for f in by["코드만"]["사실"])
+    assert sig("도매")["R1"]["판정"] == "불명" and by["도매"]["권고"] == "사람 확인" and "품목(R1)을 도구 규칙으로 정하지 못함" in by["도매"]["이유"]   # 품목을 못 정한 채 포함하지 않음
+    assert {f["항목"] for f in by["소매겸업"]["사실"]} >= {"사업 설명 첫 문장", "거래단계", "연구개발·자체 브랜드 서술"}
+    t2 = {**t, "product_words": {"same": ["산업용 기계", "공작기계"], "other": ["공구", "농업용"]}}       # 사용자가 제품군 낱말을 주면 같은 잣대로 판정
+    by2 = {x["후보"]: {s["신호"]: s for s in x["신호"]} for x in T.review(t2, cands)["후보별 권고"]}
+    assert by2["도매"]["R1"]["판정"] == "가까움" and by2["소매겸업"]["R1"]["판정"] == "다름" and by2["말없음"]["R1"]["판정"] == "불명"
+    assert "product_words" in T.review({**t, "product_words": {"same": "기계"}}, cands)["error"]
+    a, b = T.review(t, cands), T.review(t, list(reversed(cands)))                                       # 같은 입력이면 순서를 바꿔도 후보별 결과가 같음
+    pick = lambda r: {x["후보"]: (x["권고"], [(s["신호"], s["판정"]) for s in x["신호"]]) for x in r["후보별 권고"]}
+    assert pick(a) == pick(b)
+
+
+def test_fact_clash_between_text_and_numbers_is_shown_1225():
+    """원문 낱말과 공시 숫자가 엇갈리면 '사실 엇갈림'에 두 값과 출처를 함께 보여 준다. 숫자 값의 출처(공시 접수번호·계정)는 '사실'에 그대로 적는다."""
+    t = {"role": "판매", "products": "기계", "channel": "국내 제조업체에 도매"}
+    prof = {"company_name": "가상기계판매", "industry_code": "46539", "business_desc": {"value": "당사는 농업용 기계 제조 및 판매업을 영위하고 있습니다.", "status": "확보"},
+            "mix_product": {"value": 0.1}, "mix_merchandise": {"value": 0.9}, "mix_service": {"value": 0.0}, "mix_coverage": {"value": 1.0, "evidence": {"rcept_no": "20250101000001"}},
+            "advert_ratio": {"value": 0.002, "status": "확보", "evidence": {"rcept_no": "20250101000001", "account": "광고선전비"}}}
+    x = T.review(t, [prof], judgments={"판정": []})["후보별 권고"][0]
+    s2 = next(s for s in x["신호"] if s["신호"] == "R2")
+    assert x["사실 엇갈림"][0]["항목"] == "직접 제조 여부" and len(x["사실 엇갈림"][0]["값들"]) == 2 and "매출 구성 숫자를 따름" in x["사실 엇갈림"][0]["처리"]
+    assert s2["판정"] == "가까움" and s2["사실"]["후보 제조"] == "안 함"
+    f = {z["항목"]: z for z in x["사실"]}
+    assert "20250101000001" in f["광고선전비/매출"]["출처"] and "광고선전비" in f["광고선전비/매출"]["출처"] and f["기능 대분류(매출 구성)"]["값"] == "유통"
+    hand = T.review(t, [{"name": "손입력", "description": "기계 도매업을 한다.", "advert": 0.01}], judgments={"판정": []})["후보별 권고"][0]
+    assert next(z for z in hand["사실"] if z["항목"] == "광고선전비/매출")["출처"].startswith("입력값")
