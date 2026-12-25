@@ -38,7 +38,9 @@ def test_preparatory_exclusion_by_year():
     assert J(G.guide(2019, **kw))["고정된 장소"]["판정"] == "확인 필요"
     assert J(G.guide(2019, preparatory_or_auxiliary=False, **kw))["고정된 장소"]["판정"] == "국내사업장 있음"
     r = J(G.guide(2019, preparatory_or_auxiliary=True, **kw))["고정된 장소"]
-    assert r["판정"] == "해당 없음" and "예비적이며 보조적" in r["사유"]
+    assert r["판정"] == "확인 필요" and "예비적이며 보조적" in r["사유"]       # 세분화 방지(제5항) 두 호를 모르면 제외를 단정하지 않는다
+    r = J(G.guide(2019, preparatory_or_auxiliary=True, related_pe_complementary=False, combined_not_preparatory=False, **kw))["고정된 장소"]
+    assert r["판정"] == "해당 없음"
     assert "예비적 또는 보조적" in J(G.guide(2020, preparatory_or_auxiliary=True, **kw))["고정된 장소"]["사유"]
 
 

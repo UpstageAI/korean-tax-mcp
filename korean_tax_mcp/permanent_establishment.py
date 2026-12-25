@@ -163,7 +163,9 @@ def _elements(year, taxpayer):
     if taxpayer == "외국법인":
         if year >= 2022:
             out["연락사무소"] = ("국내사업장에 해당하지 않고 업무연락·시장조사 등 비영업적 기능만 하는 외국법인연락사무소는 현황 자료를 다음 연도 2월 10일까지 제출"
-                             "(법인세법 제94조의2 — 2022 시행본부터, 2023 시행본부터 계산서 매입처별합계표 제출 추가)")
+                             "(법인세법 제94조의2 — 2022 시행본부터, 2023 시행본부터 계산서 매입처별합계표 제출 추가)"
+                             + ("; 자료를 제출하지 않거나 거짓 자료를 제출하면 관할 세무서장이 30일의 이행기간을 정해 시정을 명할 수 있음"
+                                "(제4항 — 2025.12.23. 신설, 2026.1.1. 이후 제출하지 않거나 거짓으로 제출하는 경우부터: 부칙 제1조·제12조)" if year >= 2026 else ""))
     return out
 
 
@@ -233,14 +235,18 @@ def guide(year=None, taxpayer="외국법인", fixed_place=None, place_types=None
                     excluded = False
                     which = "제1호(특수관계인 등의 국내사업장과 상호 보완적 활동)" if related_pe_complementary else "제2호(결합한 전체 활동이 예비적·보조적이 아님)"
                     reason += f" — 그러나 제5항{which}에 해당해 국내사업장에 포함"
-                elif related_pe_complementary is None and combined_not_preparatory is None:
-                    check.append(f"세분화 방지({law} {art}제5항): 본인·특수관계인의 국내 다른 사업장과 상호 보완적인지, 결합한 전체 활동이 {prep}인지")
+                elif related_pe_complementary is None or combined_not_preparatory is None:      # 제5항 두 호 중 하나라도 모르면 제외를 단정하지 않는다
+                    excluded = None
+                    ask = [w for w, v in ((f"본인·특수관계인의 국내사업장과 상호 보완적인지(제1호, related_pe_complementary)", related_pe_complementary),
+                                          (f"상호 보완적 활동을 결합한 전체 활동이 {prep}인 성격이 아닌지(제2호, combined_not_preparatory)", combined_not_preparatory)) if v is None]
+                    reason += " — 다만 제5항(세분화 방지)에 해당하면 국내사업장에 포함: " + ", ".join(ask) + " 확인"
+                    check.append(f"세분화 방지({law} {art}제5항): " + ", ".join(ask))
             if excluded is True:
                 J.append(_j("고정된 장소", "해당 없음", reason, f"{law} {art}제1항·제4항" + ("·제5항" if p != "2018 이전" else "")))
             elif excluded is False:
                 J.append(_j("고정된 장소", "국내사업장 있음", reason, f"{law} {art}제1항·제4항" + ("·제5항" if related_pe_complementary or combined_not_preparatory else "")))
             else:
-                J.append(_j("고정된 장소", "확인 필요", reason, f"{law} {art}제4항"))
+                J.append(_j("고정된 장소", "확인 필요", reason, f"{law} {art}제4항" + ("·제5항" if preparatory_or_auxiliary else "")))
         else:
             what = ", ".join(general_places) if general_places else "사업을 수행하는 고정된 장소"
             J.append(_j("고정된 장소", "국내사업장 있음", f"{what}이(가) 있다고 입력 — 특정 활동(구입·보관·광고·가공)만을 위한 장소라면 specific_activities를 넣어 제외 여부를 다시 판정",
