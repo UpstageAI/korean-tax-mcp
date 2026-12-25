@@ -170,7 +170,7 @@ def test_gmt_roles():
     assert "제72조제3항" in r["역할별 과세"][0] and any("holds_low_taxed_entity" in c for c in r["확인 필요"])
     r = G.guide("2025-01-01", BIG, role="부분소유모기업", holds_low_taxed_entity=False, **IN)
     assert "배분받을 추가세액이 없음" in r["역할별 과세"][0] and "제72조제5항" in r["역할별 과세"][0]
-    assert "제73조" in G.guide("2025-01-01", BIG, role="그 밖의 구성기업", **IN)["역할별 과세"][0]
+    assert "제73조" in G.guide("2025-01-01", BIG, role="그 밖의 구성기업", **IN)["역할별 과세"][-1]
     assert any("role" in c for c in G.guide("2025-01-01", BIG, **IN)["확인 필요"])
 
 
@@ -208,7 +208,13 @@ def test_gmt_review_fixes():
         r = G.guide("2025-01-01", **kw)
         assert ("아님" in r["결론"]) and r["확인 필요"] == [], kw
     # 그 밖의 구성기업: 2024 개시분은 배분받을 규칙이 아직 없음, 2025는 소득산입보완규칙만, 2026은 둘 다
-    n = lambda y: G.guide(f"{y}-01-01", BIG, role="그 밖의 구성기업", **IN)["역할별 과세"][0]
+    n = lambda y: " ".join(G.guide(f"{y}-01-01", BIG, role="그 밖의 구성기업", **IN)["역할별 과세"])
+    # 두 규칙의 배분은 역할과 관계없이 국내구성기업 공통(제63조) — 최종모기업에도 붙는다
+    p26 = G.guide("2026-01-01", BIG, role="최종모기업", holds_low_taxed_entity=False, **IN)["역할별 과세"]
+    assert "배분받을 추가세액이 없음" in p26[0] and "내국추가세액(제73조의7" in p26[-1] and "소득산입보완규칙(제73조" in p26[-1]
+    p25 = G.guide("2025-01-01", BIG, role="최종모기업", **IN)["역할별 과세"]
+    assert "소득산입보완규칙(제73조" in p25[-1] and "아직 적용되지 않음" in p25[-1]
+    assert "국내구성기업 공통" in G.guide("2026-01-01", BIG, **IN)["역할별 과세"][-1]
     assert "아직 적용되지 않아" in n(2024) and "제83조" in n(2024)
     assert "소득산입보완규칙(제73조" in n(2025) and "내국추가세액은 2026.1.1. 이후 개시분부터라 아직" in n(2025)
     assert "내국추가세액(제73조의7" in n(2026) and "아직" not in n(2026)

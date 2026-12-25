@@ -168,7 +168,7 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
         state = False
     elif in_scope_group and excluded is False and located_in_korea is True:
         on = [r["규칙"] for r in rules if r["적용"]]
-        concl = (f"적용 대상(입력 사실 기준) — 이 사업연도에 시행 중인 규칙은 {'·'.join(on)}. 역할에 따라 추가세액배분액 납부 여부가 갈리고(아래 '역할별 과세'), "
+        concl = (f"적용 대상(입력 사실 기준) — 이 사업연도에 시행 중인 규칙은 {'·'.join(on)}. 추가세액배분액을 내는지는 아래 '역할별 과세'(모기업 역할별 규칙과 국내구성기업 공통 규칙)로 갈리고, "
                  "글로벌최저한세정보신고서 제출 의무(제83조)가 있음")
         state = True
     else:
@@ -192,14 +192,17 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
                     check.append("소유지분을 보유한 구성기업 가운데 국가별 실효세율이 15%에 못 미치는 곳이 있는지(holds_low_taxed_entity)")
             role_note.append("국내 저율과세구성기업에는 소득산입규칙(제72조제3항~제6항)을 적용하지 않음(제72조제7항)")
         elif role == "그 밖의 구성기업":
-            later = [x for x, on in (("소득산입보완규칙(제73조, 2025.1.1. 이후 개시분부터)", start >= UTPR_FROM), ("내국추가세액(제73조의7, 2026.1.1. 이후 개시분부터)", start >= DMTT_FROM)) if on]
-            role_note.append("모기업이 아닌 국내구성기업 — 소득산입규칙의 납부 주체는 아님. "
-                             + (f"이 사업연도에는 {'·'.join(later)}의 배분 대상이 될 수 있음" if later
-                                else "이 사업연도에는 소득산입보완규칙(2025.1.1. 이후 개시분부터)·내국추가세액(2026.1.1. 이후 개시분부터)이 아직 적용되지 않아 배분받을 추가세액이 없고, 글로벌최저한세정보신고서 제출 의무(제83조)가 남음")
-                             + (" — 내국추가세액은 2026.1.1. 이후 개시분부터라 아직 적용되지 않음" if later and start < DMTT_FROM else ""))
+            role_note.append("모기업이 아닌 국내구성기업 — 소득산입규칙의 납부 주체는 아님")
         else:
             check.append("이 기업이 그룹 안에서 최종모기업·중간모기업·부분소유모기업 가운데 무엇인지(role)")
 
+    if state is not False:
+        # 소득산입보완규칙·내국추가세액의 배분은 역할과 관계없이 국내구성기업 공통(제63조제2호·제3호)
+        later = [x for x, on in (("소득산입보완규칙(제73조, 2025.1.1. 이후 개시분부터)", start >= UTPR_FROM), ("내국추가세액(제73조의7, 2026.1.1. 이후 개시분부터)", start >= DMTT_FROM)) if on]
+        role_note.append("국내구성기업 공통(역할과 관계없음, 국제조세조정에 관한 법률 제63조) — "
+                         + (f"이 사업연도에는 {'·'.join(later)}의 배분 대상이 될 수 있음" if later
+                            else "이 사업연도에는 소득산입보완규칙(2025.1.1. 이후 개시분부터)·내국추가세액(2026.1.1. 이후 개시분부터)이 아직 적용되지 않아 이 두 규칙으로 배분받을 추가세액이 없고, 글로벌최저한세정보신고서 제출 의무(제83조)가 남음")
+                         + (" — 내국추가세액은 2026.1.1. 이후 개시분부터라 아직 적용되지 않음" if later and start < DMTT_FROM else ""))
     filing = None
     if state is not False:
         if end is None:
