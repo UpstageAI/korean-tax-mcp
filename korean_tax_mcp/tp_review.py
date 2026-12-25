@@ -678,18 +678,16 @@ WORDS_BASIS = "낱말 목록: 근거 못 찾음(법령·지침에 낱말 기준 
 # 무엇을 보는지는 원문에 있음(2026-12-25 원문 확인) — 낱말 목록만 도구의 것
 BASIS_STAGE = "보는 것의 근거: 시행규칙 제6조①6호(도매ㆍ소매 등 거래단계)·제6조①2호(제조 등 핵심 기능)·OECD 지침 1.130(the level of the market, e.g. retail or wholesale)"
 BASIS_FUNC = "보는 것의 근거: 시행규칙 제6조①2호(연구ㆍ개발, 마케팅, 광고 등 수행하고 있는 핵심 기능)"
+# 거래단계 낱말은 분명한 문장만 사실로 읽는다 — 한 문장에 한 가지 단계 낱말만 있고 부정·사들이는 말이 없을 때. 그 밖(부정, '…로부터'·'공급받아', 여러 단계가 한 문장,
+# '소매점·소매업체'처럼 파는 상대인지 자기 매장인지 낱말로 알 수 없는 말, 소매 낱말과 공급·납품이 한 문장)은 낱말로 가르지 않고 그 문장을 보여 주며 불명으로 둔다.
 _STAGE = (("다단계", re.compile(r"다단계|방문\s*판매")),
-          ("소매", re.compile(r"직영점|직영\s*매장|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
           ("2차 도매", re.compile(r"2차\s*도매|국내\s*(?:1차\s*)?도매\s*업체(?:에서|로부터)")),
+          ("소매", re.compile(r"소매|직영점|직영\s*매장|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
           ("도매", re.compile(r"도매|대리점|총판|딜러|유통\s*업체|제조\s*업체에|수요처|병원에|면세점|백화점(?:과|에\s|,)|B2B", re.I)))
-# '소매'는 뒤에 붙는 말로 가름 — '소매업체에·소매상으로 (공급)'은 파는 상대라 도매, '소매업체로부터'는 사들이는 곳이라 세지 않음, 그 밖('소매점에서 판매', '소매상으로서', '소매 판매')은 소매
-_RETAILER = re.compile(r"소매\s*(점|업체|업자|상)?(에게서|으로부터|로부터|으로서|로서|으로써|로써|에서|에게|에|으로|로)?")   # 조사는 바로 붙은 것만('소매점 로드샵'의 '로'는 조사가 아님)
-# 공급·납품은 판매 상대가 붙은 꼴('…에 공급')만 셈 — '공급받아'·'공급업체로부터'처럼 사들이는 말은 세지 않음. 상대가 소비자면 소매
-_SUPPLY_TO = re.compile(r"(\S+?)(?:에게|에)\s*(?:직접\s*)?(공급|납품|판매|판다|팔)(?!\s*(?:받|업|망))")
-_SELF = re.compile(r"당사|회사|자사|우리")              # '당사에 공급되는'은 사들이는 말
 _STAGE_BOTH = re.compile(r"도\s*[·ㆍ・/,]?\s*소매|도매\s*(?:및|와|과|[·ㆍ・/,])\s*소매")     # '도소매업'·'도매 및 소매업' 같은 사업 목적 문구는 도매인지 소매인지 가르지 못함 — 어느 쪽으로도 세지 않음
-_STAGE_NEG = re.compile(r"^[^.。\n]{0,15}(?:없|않|아니|안\s*(?:함|한다|합니다))")   # '소매는 하지 않음'처럼 부정이 뒤따르면 세지 않음
-_STAGE_NOTNEG = re.compile(r"뿐\s*(?:만\s*)?아니(?:라|고)|(?:크|많|높)지\s*않")           # 부정이 아닌 말 — '직영점뿐 아니라', '비중은 크지 않다'
+_STAGE_UNSURE = re.compile(r"없|않|아니|못|안\s*(?:함|한다|합니다)|받|부터|에게서")              # 부정이거나 사들이는 말이 있는 문장
+_STAGE_SHOP = re.compile(r"소매\s*(?:점|업체|업자|상)")                                        # 파는 상대일 수도 자기 매장일 수도 있음
+_STAGE_GIVE = re.compile(r"공급|납품")
 _STAGE_KEY = ("다단계", "소매", "2차 도매")          # 이 가운데 하나라도 한쪽에만 있으면 거래단계가 다름(도매끼리는 같음)
 _NEG = r"(?![^.]{0,15}(?:없|않|아니))"
 _R3_OWN = re.compile(r"(?:광고|마케팅|판촉|프로모션|홍보)[^.]{0,30}(?:직접|자체|집행|기획)" + _NEG + r"|(?:직접|자체)[^.]{0,20}(?:광고|마케팅|판촉|프로모션)" + _NEG)
@@ -863,30 +861,28 @@ def _truthy(x):
     return x is True or str(x).strip().lower() in ("true", "1", "yes", "y")
 
 
-def _stage(text):
-    """거래단계 낱말 — 반환 {단계: 걸린 문장 조각}."""
-    out = {}
-    masked = _STAGE_BOTH.sub(lambda m: "○" * len(m.group(0)), text)    # 찾는 데만 씀(길이를 지켜 자리가 같음) — 걸린 문장은 원문에서 자름
-
-    def put(name, m):
-        tail = _STAGE_NOTNEG.sub(lambda x: " " * len(x.group(0)), masked[m.end():m.end() + 30])[:20]
-        if name not in out and not _STAGE_NEG.search(tail):
-            out[name] = _snip(text, m)
-
-    for m in _RETAILER.finditer(masked):
-        kind, suf = m.group(1), m.group(2) or ""
-        if suf.endswith("부터") or suf == "에게서":             # 사들이는 곳
+def _stage_read(text):
+    """거래단계 낱말 — 반환 ({단계: 걸린 문장}, [낱말로 가르지 못한 문장]). 분명한 문장만 사실로 읽고, 소매·다단계·2차 도매 낱말이 있는데 가르지 못한 문장은 따로 돌려준다."""
+    clear, unsure = {}, []
+    for sent in re.split(r"[.。\n;]", str(text or "")):
+        rest = _STAGE_BOTH.sub(" ", sent)
+        kinds = []
+        for name, pat in _STAGE:                          # 앞 단계 낱말에 걸린 자리는 지우고 다음 단계를 봄('2차 도매'의 '도매'를 다시 세지 않음)
+            if pat.search(rest):
+                kinds.append(name)
+                rest = pat.sub(" ", rest)
+        if not kinds:
             continue
-        put("도매" if kind and suf in ("에게", "에", "으로", "로") else "소매", m)
-    for m in _SUPPLY_TO.finditer(masked):
-        if "소비자" in m.group(1):
-            put("소매", m)
-        elif m.group(2) in ("공급", "납품") and not _SELF.search(m.group(1)):   # '…에 판매'는 상대가 소비자일 때만 봄(그 밖은 아래 낱말 목록)
-            put("도매", m)
-    for name, pat in _STAGE:
-        for m in pat.finditer(masked):
-            put(name, m)
-    return out
+        if len(kinds) > 1 or _STAGE_UNSURE.search(rest) or (kinds == ["소매"] and (_STAGE_SHOP.search(sent) or _STAGE_GIVE.search(sent))):
+            if set(kinds) & set(_STAGE_KEY):
+                unsure.append(sent.strip()[:160])
+            continue
+        clear.setdefault(kinds[0], sent.strip()[:160])
+    return clear, unsure
+
+
+def _stage(text):
+    return _stage_read(text)[0]
 
 
 def _src_note(e):
@@ -976,7 +972,7 @@ def _fact_rules(tested, c, role, numeric):
         if ev:
             fact("직접 제조 여부", cm, ev, "원문 낱말·공시 숫자")
         f2 = {"후보 제조": cm_eff, "분석대상 제조": tm}
-        ts, cs = _stage(tt), _stage(t)
+        (ts, tu), (cs, cu) = _stage_read(tt), _stage_read(t)
         code2 = str(c.get("industry_code") or "")[:2]
         if not cs and code2 in ("46", "47"):
             cs = {"도매" if code2 == "46" else "소매": f"등록 업종코드 {c.get('industry_code')}({'도매업' if code2 == '46' else '소매업'} 분류 — 회사가 신고한 값)"}
@@ -985,12 +981,15 @@ def _fact_rules(tested, c, role, numeric):
         assumed = ""
         if not ts and role == "판매":
             ts, assumed = {"도매": ""}, " (분석대상 입력에 소매·다단계 서술이 없어 사업자 대상 판매(도매)로 봄)"
-        rule = "제조 여부(원문 낱말·생산설비·매출 구성)가 다르면 다름. 같으면 거래단계 낱말을 비교 — 소매·다단계·2차 도매 가운데 한쪽에만 있는 것이 있으면 다름, 없으면 가까움 · " + BASIS_STAGE + " · " + WORDS_BASIS
+        rule = "제조 여부(원문 낱말·생산설비·매출 구성)가 다르면 다름. 같으면 거래단계 낱말을 비교 — 소매·다단계·2차 도매 가운데 한쪽에만 있는 것이 있으면 다름, 없으면 가까움. 낱말은 분명한 문장(한 문장에 한 가지 단계, 부정·사들이는 말 없음)만 읽고 그 밖의 문장은 가르지 않고 불명 · " + BASIS_STAGE + " · " + WORDS_BASIS
         if tm != "불명" and cm_eff in ("직접 제조", "안 함") and cm_eff != tm:
             rows["R2"] = {**_rule_row("다름", f"제조 {cm_eff} vs 분석대상 {tm}", ev, rule, facts=f2), "원문 확인": "원문 낱말로 도구가 판정", "판정 주체": "도구(원문 낱말)"}
         elif cm_eff == "불명" and tm != "불명":
             rows["R2"] = {**_rule_row("불명", "후보가 실제로 제조하는지 원문으로 알 수 없음(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음) — 생산설비·판매경로 자료로 2차 확인", ev, rule, facts=f2),
                           "원문 확인": "원문 낱말로 도구가 판정", "판정 주체": "도구(원문 낱말)"}
+        elif cu or tu:
+            rows["R2"] = _rule_row("불명", ("후보 원문" if cu else "분석대상 입력") + "의 거래단계 문장을 낱말로 가르지 못함(부정·사들이는 말이 있거나, 여러 단계가 한 문장에 있거나, 소매업체가 파는 상대인지 자기 매장인지 알 수 없음) — 문장을 읽어 판매 상대를 확인: "
+                                   + " / ".join((cu or tu)[:3]), " / ".join(cu[:2]), rule, open_=True, facts=f2)
         elif not cs or not ts:
             rows["R2"] = _rule_row("불명", ("후보 원문에 거래단계·판매채널 서술이 없고 등록 업종코드도 도매·소매 분류가 아님" if not cs else "분석대상 입력에 거래단계·판매채널 서술이 없음")
                                    + " — 판매 상대(사업자·소비자)와 판매 방식을 확인", "", rule, open_=True, facts=f2)
