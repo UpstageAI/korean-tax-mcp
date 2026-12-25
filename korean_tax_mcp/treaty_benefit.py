@@ -248,7 +248,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
                       + (f" — 이 지급일의 시행본은 대조하지 않음(law_article as_of={d:%Y%m%d}로 확인)" if fund_unchecked else ""))
     if not out_of_procedure and not full_block:
         duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})"
-                      + (" — 적용받은 제한세율에 오류가 있는 경우에도 같은 경정청구" if benefit == "제한세율" else ""))
+                      + (" — 적용받은 제한세율에 오류가 있는 경우에도 같은 경정청구(2020.1.1. 시행본부터 있는 문언)" if benefit == "제한세율" and d >= _dt.date(2020, 1, 1) else ""))
 
     calc = []
     if income_kind in CALC_KIND and not out_of_procedure:

@@ -144,3 +144,21 @@ def test_timing_table_rows_follow_the_decree_text():
     assert "제47조의5제1항제2호" in late["시기"] and "가산세(무신고·과소신고·초과환급신고)" in rows
     assert any("증여할 목적으로" in k for k in rows) and any("지하수" in r["시기"] for r in rows.values())
     assert all("환급·공제·감면" in r["여기서 기산"] for r in rows.values() if r["세목"] == "지방" and r["구분"] == "부과제척기간 기산일" and "10년" in r.get("여기서 기산", ""))
+
+
+def test_review_fixes_follow_the_year_and_the_text():
+    from korean_tax_mcp import corporate_residence as cr, domestic_source_income as ds, treaty_benefit as tb
+    s = str(ds.guide(2026, "외국법인", "기타", has_pe=False))
+    assert "제93조제10호다목의 소득(국내에 있는 자산을 증여받아 생기는 소득)" in s and "제98조제1항제8호 괄호" in s
+    assert "제98조제1항제3호 괄호" in str(ds.guide(2018, "외국법인", "기타", has_pe=False))
+    s = str(ds.guide(2018, "비거주자", "유가증권양도", asset_in_korea=True, has_pe=False))
+    assert "제156조제1항제5호 괄호, 제126조제3항" in s and "제7호 괄호" not in s
+    assert "증명하는 서류" not in str(ds.guide(2018, "외국법인", "이자", payer_in_korea=True, has_pe=False))
+    assert "증명하는 서류" in str(ds.guide(2023, "외국법인", "이자", payer_in_korea=True, has_pe=False))
+    s = str(ds.guide(2026, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=True))
+    assert "제156조제15항" not in s and "제121조제2항 단서" in s
+    assert "2021 시행본은 이 도구가 대조하지 않음" in str(ds.guide(2021, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False))
+    r = tb.guide("2019-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=False, application_received=True)
+    assert "오류가 있는 경우" not in str(r)
+    r = tb.guide("2024-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=False, application_received=True)
+    assert "오류가 있는 경우" in str(r)

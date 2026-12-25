@@ -187,8 +187,13 @@ def guide(year=None, head_office_in_korea=None, main_office_in_korea=None, board
         usable = [c for c in criteria or [] if year <= 2018 or c != "독립한 권리·의무 주체"]
         if criteria is not None and not usable:
             entity = False
-            J.append(_j("법인 여부", "확인 필요", "실질적 관리장소는 국내이나, 외국법인 기준(설립지 법상 법인격 등)의 어느 것에도 해당하지 않는다고 입력 — "
-                        "내국법인은 '법인'이어야 하므로 그 단체가 법인인지(법인으로 보는 단체인지 포함)를 먼저 확인", f"{dom}, {dec}"))
+            only3 = bool(criteria)          # 남은 것이 없는데 입력은 있었다 = 2019.2.12. 삭제된 제3호만 입력
+            J.append(_j("법인 여부", "확인 필요", "실질적 관리장소는 국내이나, "
+                        + ("입력한 '독립한 권리·의무 주체'(구 제3호)는 2019.2.12. 삭제되어 그것만으로는 외국법인 기준에 해당하지 않음 — "
+                           if only3 else "외국법인 기준(설립지 법상 법인격 등)의 어느 것에도 해당하지 않는다고 입력 — ")
+                        + "내국법인은 '법인'이어야 하므로 그 단체가 법인인지(법인으로 보는 단체인지 포함)를 먼저 확인", f"{dom}, {dec}"))
+            if only3 and year == 2019:
+                check.append("사업연도가 2019.2.12. 전에 개시했으면 삭제 전 제3호가 적용되는지 — 법인세법 시행령 개정 부칙(이 도구가 대조하지 못함)으로 확인")
             check.append("그 단체가 법인인지 — 설립지 법상 법인격, 구성원의 책임 범위, 같은 종류의 국내 단체가 법인인지, 국세기본법상 법인으로 보는 단체인지")
         else:
             entity = True
