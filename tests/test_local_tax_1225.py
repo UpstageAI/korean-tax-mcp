@@ -183,7 +183,7 @@ def test_metro_corporation_and_overlaps():
     r = A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="별장", **kw)
     assert r["세율"]["값"] == "8%" and "삭제" in r["결론"]
     r = A.guide("2022-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="별장", **kw)
-    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None
+    assert r["세율"]["값"] == "16%"          # 2023.3.14. 전 취득분은 삭제 전 별장 중과(부칙 제19230호 제2조) — 골프장과 같은 식
     r = A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="고급오락장", **kw)
     assert any("60일" in c for c in r["확인 필요"]) and any("제16조제1항제3호" in x for x in r["추징"])
     # 대도시 법인 중과가 아니면 표준세율을 값으로, 2% 미만 표준세율은 주택 세율이라 받지 않는다
@@ -199,7 +199,8 @@ def test_luxury_and_villa_repeal():
     r = A.guide("2023-03-14", "사치성재산", luxury_kind="별장")
     assert r["결론"].startswith("중과 대상 아님") and "2023.3.14." in r["결론"]
     r = A.guide("2023-03-13", "사치성재산", standard_rate=4, luxury_kind="별장")
-    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and any("부칙" in c for c in r["확인 필요"])
+    assert r["결론"].startswith("중과 대상") and r["세율"]["값"] == "12%"     # 삭제 전 규정(시행 이후 납세의무 성립분부터 신법)
+    assert "부칙 제19230호 제2조" in J(r)["사치성재산"]["근거"] and "지방세기본법 제34조제1항제1호" in J(r)["사치성재산"]["근거"]
     assert A.guide("2025-05-01", "사치성재산")["결론"].startswith("확인 필요")
     r = A.guide("2025-05-01", "주택 중과+사치성재산", luxury_kind="고급주택")
     assert "20% 또는 16%" in r["세율"]["식"] and J(r)["동시 적용"]["근거"] == "지방세법 제13조의2제3항"
@@ -207,7 +208,7 @@ def test_luxury_and_villa_repeal():
     r2 = A.guide("2025-05-01", "주택 중과+사치성재산", luxury_kind="별장")
     assert r2["결론"].startswith("사치성재산 가산은 없음") and "12% 또는 8%" in r2["세율"]["식"] and "2%×4" not in r2["세율"]["식"]
     r2 = A.guide("2022-05-01", "주택 중과+사치성재산", luxury_kind="별장")
-    assert r2["결론"].startswith("확인 필요") and "20% 또는 16%" in r2["세율"]["식"]
+    assert r2["결론"].startswith("중과 대상") and "20% 또는 16%" in r2["세율"]["식"]
     # 세율 안내는 standard_rate를 쓰는 유형에서 넣지 않았을 때만
     assert A.guide("2025-05-01", "다주택", house_count=1)["세율"]["안내"] is None and A.guide("2025-05-01", "사치성재산", luxury_kind="골프장")["세율"]["안내"]
     assert A.guide("2025-05-01", "사치성재산", standard_rate=4, luxury_kind="별장")["세율"] ["값"] == "4%"
