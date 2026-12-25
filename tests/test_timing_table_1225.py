@@ -43,14 +43,14 @@ def test_fixed_on_arising_matches_article_22_4():
 
 
 def test_assessment_period_start_excludes_interim_and_preliminary_deadlines():
-    rows = T.lookup(kind="부과제척기간 기산일")["규칙"]
+    rows = [r for r in T.lookup(kind="부과제척기간 기산일")["규칙"] if r["세목"] == "공통"]      # 지방세 줄은 test_local_tax_1225.py
     assert [r["근거"][-12:] for r in rows] == ["제12조의3제1항제1호", "제12조의3제1항제2호", "제12조의3제2항제1호", "제12조의3제2항제2호", "제12조의3제2항제3호"]
     assert "중간예납·예정신고기한과 수정신고기한" in rows[0]["예외"]
     assert rows[1]["항목"] == "종합부동산세·인지세" and "성립한 날" in rows[1]["시기"]
 
 
 def test_collection_prescription_starts_the_day_after_the_due_date():
-    rows = T.lookup(kind="징수권 소멸시효 기산일")["규칙"]
+    rows = [r for r in T.lookup(kind="징수권 소멸시효 기산일")["규칙"] if r["세목"] == "공통"]
     assert len(rows) == 3 and all("다음 날" in r["시기"] for r in rows)
     assert "5억원 이상의 국세 10년" in rows[0]["정의"] and "가산세를 뺀" in rows[0]["정의"]
 
@@ -71,6 +71,8 @@ def test_stamp_tax_and_property_holding_tax_count_from_the_day_liability_arises(
 
 def test_local_tax_establishment_table():
     r = T.lookup(tax="지방")
+    assert len(r["규칙"]) == 25
+    r = T.lookup(tax="지방", kind="납세의무 성립")
     assert len(r["규칙"]) == 15 and all(x["근거"].startswith("지방세기본법 제34조") for x in r["규칙"])
     by = {x["항목"]: x for x in r["규칙"]}
     assert by["취득세"]["시기"] == "과세물건을 취득하는 때"
@@ -78,7 +80,7 @@ def test_local_tax_establishment_table():
     assert "납기가 있는 달의 1일" in by["자동차세"]["시기"]
     assert "원천징수하는 때" in by["지방소득세"]["예외"]
     assert "소득금액변동통지서를 받은 날" in by["주민세"]["예외"]
-    assert T.lookup()["세목별 건수"]["지방"] == 15
+    assert T.lookup()["세목별 건수"]["지방"] == 25
     assert T.lookup(tax="local") .get("error")   # 영어 이름은 서버에서 바꿔 준다
 
 
@@ -116,6 +118,6 @@ def test_tool_accepts_local_in_korean_and_english():
     def call(**a):
         r = asyncio.run(mcp.call_tool("timing_rules", a)); r = r[0] if isinstance(r, tuple) else r
         return json.loads(getattr(r, "content", r)[0].text)
-    assert len(call(tax="지방")["규칙"]) == 15
+    assert len(call(tax="지방")["규칙"]) == 25
     en = call(tax="local", lang="en")
-    assert len(en["rules"]) == 15 and en["tax"] == "local tax"
+    assert len(en["rules"]) == 25 and en["tax"] == "local tax"

@@ -26,6 +26,8 @@ from .errors import err as _err
 from .option_check import OptionReference, _split_options   # 도구 서명과 시험이 쓰는 이름
 from . import correction_claim as _correction_claim
 from . import timing_rules as _timing_rules_data
+from . import acquisition_surcharge as _acq_surcharge
+from . import local_tax_relief as _local_relief
 from . import transfer_pricing as _transfer_pricing
 from . import oecd_tpg as _oecd_tpg
 from . import tp_report as _tp_report
@@ -1082,7 +1084,7 @@ _INCOME_EN = {"dividends": "배당", "interest": "이자", "royalties": "사용�
 @bilingual
 def timing_rules(
     tax: Annotated[TimingTax | None, Field(description="세목 필터. '법인'·'소득'·'부가'·'양도'·'상증'·'국기'·'종부'·'지방' 중 하나(영어 'corporate'·'income'·'VAT'·'capital_gains'·'inheritance_gift'·'basic'·'real_estate'·'local'도 받음). 생략하면 공통 규칙과 세목별 건수(kind·keyword를 주면 표 전체에서 찾음)")] = None,
-    kind: Annotated[str, Field(description="구분 필터(띄어쓰기 무시). 예: '납세의무 성립', '납세의무 확정', '부과제척기간 기산일', '징수권 소멸시효 기산일', '손익 귀속', '과세기간', '신고기한', '재화 공급시기', '용역 공급시기', '공급시기 특례', '근로소득 수입시기'")] = "",
+    kind: Annotated[str, Field(description="구분 필터(띄어쓰기 무시). 예: '납세의무 성립', '납세의무 확정', '부과제척기간 기산일', '징수권 소멸시효 기산일', '양도·취득시기', '증여재산 취득시기', '손익 귀속', '과세기간', '신고기한', '재화 공급시기', '용역 공급시기', '공급시기 특례', '근로소득 수입시기'")] = "",
     keyword: Annotated[str, Field(description="항목·시기·예외 중 어디에든 포함된 글자 필터 (선택)")] = "",
     as_of: Annotated[str, Field(description="사안 기준일 YYYYMMDD(선택). 표는 현행 조문만 정리 — 기준일이 표의 확인 시행본보다 앞이면 '기준일 주의'로 알림")] = "",
 ) -> dict:
@@ -2399,6 +2401,64 @@ def global_minimum_tax_scope(
     적용 대상인지만 판정 — 실효세율·추가세액·배분액은 계산하지 않음. 신고기한은 종료일부터 15개월(최초적용연도 18개월)이 되는 날과 2026.6.30. 중 늦은 날이며 공휴일 순연은 반영하지 않음. 읽기 전용, 외부 호출 없음.
     """
     return _gmt.guide(fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def acquisition_surcharge_guide(
+    acquisition_date: Annotated[str | None, Field(description="취득일 YYYY-MM-DD(2020-08-12~2026-12-31). 생략하면 중과 유형과 세율 식 요지")] = None,
+    case: Annotated[Literal["법인 주택", "다주택", "주택 무상취득", "대도시 법인", "본점·공장 신증설", "사치성재산", "본점·공장 신증설+대도시 법인",
+                            "대도시 법인+사치성재산", "주택 중과+사치성재산"] | None, Field(description="중과 유형. 생략하면 요지")] = None,
+    standard_rate: Annotated[float | None, Field(description="표준세율(%, 선택) — 예: 유상 일반 4, 원시취득 2.8, 증여 3.5. 넣으면 세율을 숫자로 계산", gt=0, le=10)] = None,
+    house_count: Annotated[int | None, Field(description="다주택: 취득하는 주택을 포함한 1세대의 주택 수(조합원입주권·분양권·주택분 오피스텔 포함)", ge=1)] = None,
+    adjusted_area: Annotated[bool | None, Field(description="다주택·주택 무상취득: 취득하는 주택이 조정대상지역에 있는지")] = None,
+    temporary_two_home: Annotated[bool | None, Field(description="다주택: 일시적 2주택(종전 주택등을 기간 안에 처분)인지")] = None,
+    official_price: Annotated[int | None, Field(description="주택 전체의 시가표준액(원) — 저가주택 예외, 무상취득 3억원 기준", ge=0)] = None,
+    in_capital_area: Annotated[bool | None, Field(description="주택이 수도권에 있는지 — 저가주택 예외 금액 기준")] = None,
+    donor_one_home_family: Annotated[bool | None, Field(description="주택 무상취득: 1세대 1주택자가 가진 주택을 그 배우자·직계존비속이 받는 것인지")] = None,
+    corp_event: Annotated[Literal["설립", "지점 설치", "전입"] | None, Field(description="대도시 법인: 대도시에서의 설립(휴면법인 인수 포함)·지점 설치·대도시로의 전입")] = None,
+    years_since_event: Annotated[float | None, Field(description="대도시 법인: 설립·설치·전입일부터 취득일까지의 햇수", ge=0)] = None,
+    excluded_industry: Annotated[bool | None, Field(description="대도시 법인: 대도시 중과 제외 업종에 직접 사용할 목적인지")] = None,
+    is_housing: Annotated[bool | None, Field(description="대도시 법인: 유상거래로 취득하는 주택인지")] = None,
+    luxury_kind: Annotated[Literal["골프장", "고급주택", "고급오락장", "고급선박", "별장"] | None, Field(description="사치성재산의 종류(별장은 2023.3.14. 삭제)")] = None,
+    city_factory: Annotated[bool | None, Field(description="대도시 법인: 대도시(산업단지·유치지역·공업지역 제외)에서 공장을 신설·증설함에 따른 취득인지 — 5년과 관계없이 대상")] = None,
+) -> dict:
+    """Check whether an acquisition falls under the heavier acquisition tax rates of the Local Tax Act (corporate and multi-home housing, gifted housing, corporations in the Seoul overconcentration zone, head office or factory construction, luxury property) and return the rate formula.
+
+    취득세 중과 판정 — 법인·다주택의 주택 유상취득, 조정대상지역 주택 무상취득, 대도시 법인의 부동산 취득, 과밀억제권역 본점·공장 신증설, 사치성재산과 그 동시 적용에 사실을 대어 중과 대상인지와 세율 식을 돌려준다(지방세법 제13조·제13조의2·제13조의3·제16조).
+    언제: 취득세가 표준세율인지 중과세율인지 가를 때, 주택 수·일시적 2주택·저가주택 예외를 따질 때, 대도시 법인 중과와 사치성재산이 겹칠 때의 세율 식이 필요할 때.
+    입력: acquisition_date(취득일), case(중과 유형), standard_rate(표준세율 %), house_count, adjusted_area, temporary_two_home, official_price, in_capital_area, donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind, city_factory.
+    반환: {기준일, 적용 기준, 유형, 결론, 판정: [{항목, 판정(해당·해당 없음·확인 필요), 사유, 근거}], 확인 필요, 세율: {식, 값, 중과기준세율, 안내}, 추징, 주택 수 판단?, 계산 다음 단계, 다음 단계, 한계, 확인 시행본}. 날짜·유형을 생략하면 {유형, 요소, 중과기준세율, 주택 수 판단, 적용 기준, 안내, 한계, 확인 시행본}.
+    취득일에 따라 다름: 주택 중과(제13조의2)는 2020.8.12. 시행본부터, 별장 중과는 2023.3.14. 삭제, 저가주택 예외는 시행본에 따라 1억원 이하 또는 수도권 1억원·수도권 밖 2억원 이하, 일시적 2주택 기간은 시행본에 따라 3년 또는 3년(둘 다 조정대상지역이면 2년), 주택 수에서 빼는 소형주택 특례는 2024.1.10. 이후 취득 — 갈리는 곳은 '확인 필요'로 돌려준다.
+    판정하지 않는 것: 과밀억제권역·대도시·조정대상지역 해당 여부, 대도시 중과 제외 업종, 고급주택·고급오락장의 면적·가액 기준은 넣은 사실을 그대로 쓴다. 세액은 계산하지 않음(2025년 이후 개인 주택 매매는 계산 MCP calc_acquisition_house). 감면은 local_tax_relief_guide. 읽기 전용, 외부 호출 없음.
+    """
+    return _acq_surcharge.guide(acquisition_date, case, standard_rate, house_count, adjusted_area, temporary_two_home, official_price, in_capital_area,
+                                donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind, city_factory)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def local_tax_relief_guide(
+    acquisition_date: Annotated[str | None, Field(description="주택 취득일 YYYY-MM-DD(2024-05-17~2026-12-31). 생략하면 요건·감면 한도·공통 규칙 요지")] = None,
+    acquisition_price: Annotated[int | None, Field(description="주택의 취득당시가액(원) — 12억원 이하인지", gt=0)] = None,
+    no_prior_home: Annotated[bool | None, Field(description="취득일 현재 본인과 배우자가 주택을 소유한 사실이 없는지(법이 정한 예외 포함)")] = None,
+    paid_transfer: Annotated[bool | None, Field(description="유상거래로 취득하는지(부담부증여는 False)")] = None,
+    minor: Annotated[bool | None, Field(description="취득자가 미성년자인지")] = None,
+    small_home: Annotated[bool | None, Field(description="소형주택(전용 60㎡ 이하·3억원[수도권 6억원] 이하 공동주택[아파트 제외]·도시형 생활주택·다가구주택 등)인지 — 감면 한도 300만원")] = None,
+    computed_tax: Annotated[int | None, Field(description="지방세법 제11조제1항제8호 세율로 산출한 취득세액(원, 선택) — 넣으면 감면액과 납부할 세액", ge=0)] = None,
+    citizen: Annotated[bool | None, Field(description="본인이 대한민국 국민인지(2026년 취득분)")] = None,
+    live_in: Annotated[bool | None, Field(description="본인이 거주할 목적인지(2026년 취득분)")] = None,
+) -> dict:
+    """Check the first-home acquisition tax relief under the Restriction of Special Local Taxation Act (article 36-3) — requirements, the relief cap, clawback events — together with the general rules on minimum payment, clawback and overlapping reliefs.
+
+    지방세 감면 판정 — 생애최초 주택 구입 취득세 감면(지방세특례제한법 제36조의3)의 요건별 판정, 감면 한도(200만원·소형주택 300만원), 추징 사유와, 감면 전반의 공통 규칙(최소납부 제177조의2, 추징 제178조, 중복 특례 배제 제180조)을 돌려준다.
+    언제: 처음 집을 사는 사람의 취득세 감면 대상 여부와 한도를 볼 때, 감면받은 뒤 추징되는 경우를 확인할 때, 면제인데 85%만 감면되는지(최소납부) 볼 때.
+    입력: acquisition_date(취득일), acquisition_price, no_prior_home, paid_transfer, minor, small_home, computed_tax, citizen, live_in.
+    반환: {기준일, 적용 기준, 감면, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요), 사유, 근거}], 확인 필요, 감면 한도, 감면 계산: {산출세액, 감면액, 납부할 취득세, 안내}?, 최소납부, 추징, 공통 규칙: [{규칙, 내용, 근거}], 계산 다음 단계, 다음 단계, 한계, 확인 시행본}. 취득일을 생략하면 {다루는 감면, 요건, 감면, 공통 규칙, 안내, 한계, 확인 시행본}.
+    취득일에 따라 다름: 2024.5.17. 시행본은 한도 200만원, 2025.1.1. 시행본부터 소형주택 300만원, 2026.6.2. 시행본은 국민 한정·거주 목적·인구감소지역 추가와 기한 2028.12.31., 추징 사유가 '3년 이내 매각·증여·다른 용도'로 바뀜(2025년까지는 3개월 내 미거주·추가 취득, 3년 미만 거주 후 매각 등). 2025.12.31. 개정의 적용례는 대조하지 않아 2026년 취득분은 조문 확인을 함께 안내.
+    다루지 않는 것: 생애최초 밖의 감면(농업·산업단지·임대주택 등)과 감면조례. 산출세액은 계산하지 않음(2025년 이후는 계산 MCP calc_acquisition_house). 읽기 전용, 외부 호출 없음.
+    """
+    return _local_relief.guide(acquisition_date, acquisition_price, no_prior_home, paid_transfer, minor, small_home, computed_tax, citizen, live_in)
 
 
 def main():
