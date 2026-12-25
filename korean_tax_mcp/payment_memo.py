@@ -524,6 +524,13 @@ OWNER_PAGES = 1.07          # 어림 높이의 문턱 — 실제 높이는 어�
 REVIEW_KEYS = ("payment_date", "rows", "payer_vat_exempt_business")
 
 
+def page_estimate(doc):
+    """대표용(OnePage) 문서의 어림 쪽수 — OWNER_PAGES와 견준다."""
+    from . import memo_docx
+    drawn = memo_docx.OnePage(doc).build()
+    return round(sum(drawn.height.values()) / (memo_docx.PAGE_H - 2 * memo_docx.MARGIN_TB), 2)
+
+
 def _write(doc, dst, kind):
     from . import memo_docx
     for n in range(1, 1001):
@@ -548,9 +555,6 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
     import json
     from . import tax_memo as M
     structure = M._as_structure(structure)          # 객체가 아니면 ValueError — 서버가 오류 응답으로 바꾼다
-    if payment_review is None:
-        return {"error": "audience는 payment_review와 함께 씁니다 — payment_review={payment_date, rows, payer_vat_exempt_business?}(sponsorship_payment_guide와 같은 입력). "
-                         "일반 세무 메모는 audience 없이 지금처럼 만듭니다."}
     if isinstance(payment_review, str):
         try: payment_review = json.loads(payment_review)
         except json.JSONDecodeError as e: return {"error": f"payment_review는 JSON 객체(또는 그 문자열)여야 함: {e}"}
@@ -589,8 +593,7 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
                 "title": TITLES[key][1], "sections": sections}
     for level in range(len(MOVES) if r["대표용"]["답해 주실 질문"] else 2):          # 한 장에 들어갈 때까지 덜 중요한 것부터 세무사용으로 넘긴다
         owner = doc("owner", owner_sections(r["대표용"], level))
-        drawn = memo_docx.OnePage(owner).build()
-        pages = round(sum(drawn.height.values()) / (memo_docx.PAGE_H - 2 * memo_docx.MARGIN_TB), 2)
+        pages = page_estimate(owner)
         if pages <= OWNER_PAGES: break
     docs = {"adviser": doc("adviser", adviser_sections(r["세무사용"])), "owner": owner}
     out["대표용 글"] = as_text(TITLES["owner"][1], owner["sections"])
