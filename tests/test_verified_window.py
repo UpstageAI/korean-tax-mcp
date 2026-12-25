@@ -89,7 +89,7 @@ def test_future_day_in_a_later_year_needs_a_reviewed_amendment_of_that_year(hist
     history["국세기본법"] += [{"시행일자": day, "공포일자": "20261222", "공포번호": "22143"}
                           for day in ("20270101", "20270401", "20270623")]
     for scope, last, first_blocked in (("불복", date(2027, 12, 31), date(2028, 1, 1)),
-                                       ("세무조사", date(2027, 3, 31), date(2027, 4, 1))):
+                                       ("세무조사", date(2027, 12, 31), date(2028, 1, 1))):
         answered = verified_window.recheck(("국세기본법",), VERIFIED, last, scope)
         assert answered["앞날 기준일"] == FUTURE_NOTE and answered["반영한 개정"][0]["시행일"] == "2027-01-01"
         assert verified_window.recheck(("국세기본법",), VERIFIED, first_blocked, scope) is None
@@ -288,8 +288,8 @@ def test_reviewed_amendment_needs_a_tool_scope_once_in_force(history, monkeypatc
     ("불복", "2027-04-01", True), ("불복", "2027-06-23", True), ("불복", "2027-12-31", True),
     ("불복", "2028-01-01", False),      # 2028-01-01 시행분은 대조하지 않았다
     ("세무조사", "2026-12-31", True), ("세무조사", "2027-01-01", True), ("세무조사", "2027-03-31", True),
-    ("세무조사", "2027-04-01", False),  # 근거로 싣는 제11조 원문이 바뀐다
-    ("세무조사", "2027-06-23", False),
+    ("세무조사", "2027-04-01", True),   # 근거로 싣는 제11조 새 원문을 넣었다
+    ("세무조사", "2027-06-23", True), ("세무조사", "2028-01-01", False),
 ])
 def test_reviewed_amendment_boundaries_by_tool(history, monkeypatch, scope, as_of, answers):
     history["국세기본법"] += AMENDMENT_22143
@@ -347,10 +347,21 @@ def test_tools_answer_on_new_year_day_with_reviewed_amendment(history, monkeypat
     assert audit["연혁 재확인"]["반영한 개정"][0]["공포번호"] == "22143"
 
     monkeypatch.setattr(law, "today", lambda: "20270401")
-    blocked = _tool("tax_audit_procedure_check", {
-        "issues": ["중복조사"], "facts": {"prior_audits": []}, "as_of": "2027-04-01",
-    })
-    assert blocked["판정"][0]["판정"] == "판단 불가" and "연혁 재확인" not in blocked
+    # 제11조(공시송달)는 2027-04-01부터 새 원문을 싣는다 — 20일·40일을 가르는 각 호와 판정은 그대로
+    facts = {"audit_end": "2027-03-10", "result_notice": "2027-04-12", "result_stage": "전체", "result_exception": False, "public_service_case": True, "result_deadline_nonbusiness_days": []}
+    texts = {}
+    for day in ("2027-03-31", "2027-04-20", "2027-06-23"):
+        monkeypatch.setattr(law, "today", lambda: "20270701")
+        row, = _tool("tax_audit_procedure_check", {"issues": ["결과통지"], "facts": facts, "as_of": day})["판정"]
+        basis = {b["조문"]: b for b in row["근거"]}
+        texts[day] = basis["제11조"]
+        assert ("법률 제22143호 부칙 제2조" in basis) == (day >= "2027-04-01")
+        if day != "2027-03-31": assert row["판정"] == "요건 충족" and row["기간(일)"] == 40
+    assert "모두 완료된 날" not in texts["2027-03-31"]["원문"] and texts["2027-03-31"]["시행일"] == "2027-01-01"
+    assert all("모두 완료된 날" in texts[d]["원문"] for d in ("2027-04-20", "2027-06-23"))
+    assert [texts[d]["시행일"] for d in ("2027-04-20", "2027-06-23")] == ["2027-04-01", "2027-06-23"]
+    assert [line for line in texts["2027-03-31"]["원문"].splitlines()[1:]] == texts["2027-04-20"]["원문"].splitlines()[1:]
+    monkeypatch.setattr(law, "today", lambda: "20270401")
     still = _tool("tax_appeal_path", {**args, "as_of": "2027-04-01"})
     assert still.get("상태") != "판단 불가" and len(still["연혁 재확인"]["반영한 개정"]) == 2
 
