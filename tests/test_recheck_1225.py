@@ -62,7 +62,9 @@ def test_nonresident_personal_service_can_elect_aggregate_taxation():
 def test_equipment_lease_may_be_royalty_under_treaty_from_2022():
     r = ds.guide(2026, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False)
     assert any("사용료소득으로 구분" in c for c in r["확인 필요"])
-    assert not any("사용료소득으로 구분" in c for c in ds.guide(2020, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False)["확인 필요"])
+    # 사용료 호 후단은 2021.1.1. 시행이지만 부칙(법률 제17652호 제12조·제17757호 제21조)이 2013.1.1. 이후 지급분부터 적용
+    for y in (2016, 2020, 2021):
+        assert any("사용료소득으로 구분" in c and "2013.1.1. 이후 지급분부터" in c for c in ds.guide(y, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False)["확인 필요"]), y
     assert not any("사용료소득으로 구분" in c for c in ds.guide(2026, "외국법인", "배당", payer_in_korea=True, has_pe=False)["확인 필요"])
 
 
@@ -160,7 +162,7 @@ def test_review_fixes_follow_the_year_and_the_text():
     assert "제156조제15항" not in str(ds.guide(2026, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=True, attributable_to_pe=True, payer_is_individual=False))
     assert "제156조제15항" in str(ds.guide(2026, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=False))
     s = str(ds.guide(2021, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False))
-    assert "2021 시행본은 이 도구가 대조하지 않음" in s and "2022.12.31." not in s
+    assert "2021 시행본은 이 도구가 대조하지 않음" not in s and "부칙 제12조" in s and "2022.12.31." not in s
     r = tb.guide("2019-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=False, application_received=True)
     assert "오류가 있는 경우" not in str(r)
     r = tb.guide("2024-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=False, application_received=True)
