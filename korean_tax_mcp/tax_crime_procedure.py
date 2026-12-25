@@ -19,7 +19,7 @@
 """
 import datetime
 
-from .periods import iso_text_or_problem as _d
+from .periods import HOLIDAY_TABLE_NOTE, iso_text_or_problem as _d, roll_deadline
 
 _P = "조세범 처벌절차법"
 VERIFIED = ("조세범 처벌절차법 2012.7.1.·2016.3.29.·2019.1.1.·2023.1.17. 시행본과 부칙, 시행령 2014.6.30.·2016.12.5.·2019.2.12.·2023.2.28.·2026.2.27. 시행본, "
@@ -93,6 +93,17 @@ def _flow(d):
         {"단계": "무혐의", "내용": "확증을 갖지 못하면 혐의자에게 통지하고 압수 해제", "주체": "지방국세청장·세무서장", "근거": f"{_P} 제19조"},
         {"단계": "공소", "내용": "국세청장·지방국세청장·세무서장의 고발이 없으면 공소 제기 불가(조세범 처벌법 제21조). 특정범죄 가중처벌 등에 관한 법률 적용 사건은 고발 없이 공소 가능(같은 법 제16조)", "주체": "검사", "근거": "조세범 처벌법 제21조"},
     ]
+
+
+def _rolled(raw):
+    """기간 말일이 쉬는 날이면 다음 날로 — (기한, 사유에 붙일 말). 조세범 처벌절차법은 국세기본법 제2조제2호의 세법이라 제5조①이 적용된다."""
+    dl, skipped, outside = roll_deadline(raw)
+    note = ""
+    if skipped:
+        note = f" — 말일 {raw}이 {skipped[0][1]}이라 그 다음 날로 넘김(국세기본법 제5조①, 민법 제161조)"
+    if outside:
+        note += " — " + HOLIDAY_TABLE_NOTE
+    return dl, note
 
 
 def _threshold(rev, evasion, expected, filed, registered):
@@ -200,14 +211,14 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
         판정.append({"항목": "즉시 고발", "판정": "통고처분을 거치지 않고 즉시 고발하여야 함", "사유": "; ".join(즉시) + " — 각 사유의 해당 여부는 사실 판단(입력값)", "근거": f"{_P} 제17조①"})
     base = dates["committee_resolution_date"] or dates["investigation_end_date"]
     if base:
-        dl = base + datetime.timedelta(days=10)
+        dl, roll_note = _rolled(base + datetime.timedelta(days=10))
         판정.append({"항목": "통고 기한", "판정": f"{dl}까지",
-                   "사유": ("위원회 의결일" if dates["committee_resolution_date"] else "조세범칙조사를 마친 날") + f" {base}부터 10일 이내에 행위자·양벌 대상 법인·개인별로 통고서",
+                   "사유": ("위원회 의결일" if dates["committee_resolution_date"] else "조세범칙조사를 마친 날") + f" {base}부터 10일 이내에 행위자·양벌 대상 법인·개인별로 통고서" + roll_note,
                    "근거": "시행령 제12조①"})
         if dates["notice_date"] and dates["notice_date"] > dl:
             판정.append({"항목": "통고 기한 경과", "판정": "확인 필요", "사유": f"통고일 {dates['notice_date']}이 기한 {dl}을 지남 — 기한 경과의 효과는 판정하지 않음", "근거": "시행령 제12조①"})
     if dates["notice_served_date"]:
-        dl = dates["notice_served_date"] + datetime.timedelta(days=15)
+        dl, roll_note = _rolled(dates["notice_served_date"] + datetime.timedelta(days=15))
         pd, ac = dates["paid_date"], dates["accused_date"]
         served = dates["notice_served_date"]
         early = (f"고발일 {ac}은 15일({dl})이 지나기 전 — 제17조②의 고발 요건(15일 이내 미이행)은 {dl}이 지나야 갖춰집니다. "
@@ -229,7 +240,7 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
                                  "고발 뒤 이행이면 고발 의무. 어느 쪽이 먼저인지 확인하세요")
         else:
             j, why = "고발 의무", f"15일({dl}) 이내 미이행, 고발일 {ac}" + (f"(이행일 {pd}은 고발 뒤)" if pd else "")
-        판정.append({"항목": "통고 불이행 고발", "판정": j, "사유": why, "근거": f"{_P} 제17조②"})
+        판정.append({"항목": "통고 불이행 고발", "판정": j, "사유": why + roll_note, "근거": f"{_P} 제17조②" + (", 국세기본법 제5조①" if roll_note else "")})
     if dates["notice_date"]:
         nd = dates["notice_date"]
         판정.append({"항목": "공소시효", "판정": "정지" if nd >= D2023 else "중단",
