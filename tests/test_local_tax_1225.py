@@ -98,6 +98,18 @@ def test_low_price_by_acquisition_date():
     assert "미분양 아파트" not in " ".join(A.guide("2026-05-01", "다주택", house_count=3, adjusted_area=True)["확인 필요"]) and "미분양 아파트" in " ".join(A.guide("2025-05-01", "다주택", house_count=3, adjusted_area=True)["확인 필요"])
     assert any("상속" in x for x in A.guide("2025-05-01", "주택 무상취득", adjusted_area=True, official_price=400_000_000, donor_one_home_family=False)["확인 필요"])
     assert "error" not in A.guide("2025-05-01", "사치성재산", standard_rate=1, luxury_kind="고급주택")
+    # 2% 미만 표준세율은 고급주택이 걸리는 유형에서만 받는다
+    assert "error" in A.guide("2025-05-01", "대도시 법인", standard_rate=1, luxury_kind="고급주택")
+    assert "error" in A.guide("2025-05-01", "사치성재산", standard_rate=1, luxury_kind="고급주택", is_housing=False)
+    assert "error" in A.guide("2025-05-01", "본점·공장 신증설", standard_rate=1, luxury_kind="고급주택")
+    # 2주택·일시적 2주택에 조정대상지역을 모르면: 저가주택이면 추징 없이 제외, 아니면 조정대상지역 질문을 남긴다
+    r = A.guide("2025-05-01", "다주택", house_count=2, temporary_two_home=True, official_price=90_000_000)
+    assert r["결론"].startswith("중과 제외 주택") and r["추징"] == []
+    r = A.guide("2025-05-01", "다주택", house_count=2, temporary_two_home=True)
+    assert any("조정대상지역에 있는지" in x for x in r["확인 필요"]) and any("제28조의5" in x for x in r["확인 필요"])
+    # 사치성재산이 정해지지 않으면 동시 적용 줄을 붙이지 않는다
+    r = A.guide("2025-05-01", "대도시 법인+사치성재산", is_housing=True, corp_event="설립", years_since_event=6, city_factory=False)
+    assert r["결론"].startswith("확인 필요") and "12%" in r["결론"] and all(x["항목"] != "동시 적용" for x in r["판정"]) and r["세율"]["값"] is None
 
 
 def test_corporate_house_and_gift():
