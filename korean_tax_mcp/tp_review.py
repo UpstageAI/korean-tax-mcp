@@ -1448,7 +1448,7 @@ def _blockers(rows, pre, c, tested=None):
             elif f.get("후보 쪽 서술") == "없음" and ca:
                 add(name, f"{BLOCK_UNREAD}(후보 {word} 금액은 있으나 후보 원문에 서술이 없고 분석대상 금액이 없어 숫자로 비교하지 못함)", why, f"분석대상의 {word}/매출 — 또는 후보가 직접 하는지 서술")
             elif f.get("후보 쪽 서술") == "없음":
-                add(name, f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)", why, (f"후보의 {word}/매출(분석대상 금액은 이미 있음) — 또는 " + need.split(" 또는 ")[-1]) if ta else need)
+                add(name, f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)", why, num + ("(분석대상 금액은 이미 있음)" if ta else "") + " — 또는 " + need.split(" 또는 ")[-1])
             if f.get("분석대상 엇갈림"):
                 add("분석대상 " + name, f"{BLOCK_JUDGE}(분석대상 입력이 엇갈림)", "분석대상 입력에 제한적 역할(또는 없음) 표시와 직접 수행·보유 서술이 함께 있음", "분석대상 입력 정리(제한적 역할 표시와 직접 수행 서술 가운데 맞는 쪽)")
             elif f.get("분석대상 쪽 서술") == "없음" and ta:
