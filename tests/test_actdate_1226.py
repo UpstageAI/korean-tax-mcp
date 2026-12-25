@@ -128,3 +128,16 @@ def test_domestic_121_proviso_item4_by_year():
     w = lambda y: json.dumps(D.guide(year=y, recipient="비거주자", income_kind="부동산등양도"), ensure_ascii=False)
     assert "제89조제1항제3호·제4호" in w(2020) and "제89조제1항제3호·제4호" in w(2026)
     assert "제89조제1항제3호·제4호" not in w(2019) and "2020.1.1. 이후 양도분부터" in w(2019)
+
+
+# ── 사업연도가 역년과 다른 법인: 경계를 넘는 사업연도의 반대쪽 안내 ──
+def test_offshore_noncalendar_corporate_notes():
+    corp = dict(actor="법인", holdings=(), structures=("특수관계 거래",))
+    e19 = _link4(2019, fraud=True, **corp)["효과"]
+    assert "2020.1.1. 이후에 한 거래가 이 사업연도에 들어 있으면" in e19 and "'역외거래' 기준" in e19
+    e18 = _link4(2018, fraud=True, **corp)["효과"]
+    assert "2019.1.1. 이후에 끝나면 납세의무가 2019년에 성립" in e18
+    assert "2019.1.1. 이후에 끝나면" in _link4(2018, no_return=True, **corp)["효과"]
+    # 개인(역년 과세기간)과 경계가 아닌 연도에는 붙지 않음
+    assert "이후에 끝나면" not in _link4(2018, fraud=True)["효과"] and "2020.1.1. 이후에 한 거래" not in _link4(2019, fraud=True)["효과"]
+    assert "이후에 끝나면" not in _link4(2019, fraud=True, **corp)["효과"] and "2020.1.1. 이후에 한 거래" not in _link4(2018, fraud=True, **corp)["효과"]
