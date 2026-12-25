@@ -88,7 +88,7 @@ def selection_criteria(transaction="재화", comparable=None):
     out = {**c, "확인 질문": qs, "입력": {"거래 유형": transaction, "역할": role or "판매·제조(지정 안 함)", **{k: v for k, v in cmp_.items() if k != "role"}},
            "넘길 값": {"kr_comparable_profile_compare": {"rules": prof},
                      "tp_comparable_screen": {"screens": scr, "quartile_method": qm, **({"tested_party": {"function": fn}} if fn else {})},
-                     **({"kr_comparable_candidates": {"industry_codes 안내": _FUNCTION_CODES[fn]}} if fn else {})},
+                     },
            "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 선별(tp_comparable_screen)에 related_max·related_purchase_max로 넘김 — 뺀 회사는 manual_decisions accept(사유)로 되살림",
                             "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence · tp_comparable_screen screens.related_max·related_purchase_max"},
                             "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "뜻", "성격", "출처", "대기업 보조선")} | {"넘기는 키": "없음 — tp_comparability_review가 후보마다 표시(company_size)"},

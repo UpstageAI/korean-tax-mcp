@@ -135,7 +135,7 @@ def test_related_share_50_handed_off_as_borrowed_basis():
     h = c["넘길 값"]
     assert h["tp_comparable_screen"]["screens"]["related_max"] == 0.5 and h["tp_comparable_screen"]["screens"]["related_purchase_max"] == 0.5
     assert h["tp_comparable_screen"]["tested_party"] == {"function": "유통"}                 # 선별의 제조·유통 가르기에 넘길 분석대상 기능
-    assert "45~47" in h["kr_comparable_candidates"]["industry_codes 안내"]["맞는 코드"] and "10~34" in h["kr_comparable_candidates"]["industry_codes 안내"]["다른 코드"]
+    assert "kr_comparable_candidates" not in h                                               # 넘길 값에는 실제 인자만 — 업종 코드 안내는 주의에
     assert any("업종 코드는 분석대상 기능(유통)에 맞춘다" in n for n in c["주의"])
     for k in ("related_max", "related_purchase_max"):
         row = next(r for r in c["tp_comparable_screen"] if r["키"] == k)
