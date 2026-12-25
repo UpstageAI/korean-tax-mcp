@@ -681,14 +681,14 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     # 공포됐지만 기준일에는 아직 시행 전인 개정본이 있으면 한 줄로 알린다(본문은 기준일에 시행 중인 판 그대로)
     try:
         ahead = law.upcoming(law_name, ef)
+        if ahead and "error" not in out:
+            fmt = lambda s: f"{s[:4]}.{int(s[4:6])}.{int(s[6:8])}."
+            first, pub = ahead[0]
+            out["시행 예정 개정 안내"] = (f"{fmt(first)} 시행 예정 개정 있음(공포 {fmt(pub)})"
+                                  + (f", 그 뒤 {', '.join(fmt(e) for e, _ in ahead[1:4])}{' 등' if len(ahead) > 4 else ''} 시행분도 있음" if len(ahead) > 1 else "")
+                                  + f" — 이 조회는 {fmt(ef)} 기준 시행본. 이 조가 바뀌는지는 article_history, 시행 뒤 조문은 law_article(as_of='{first}')")
     except Exception:
-        ahead = []
-    if ahead and "error" not in out:
-        fmt = lambda s: f"{s[:4]}.{int(s[4:6])}.{int(s[6:8])}."
-        first, pub = ahead[0]
-        out["시행 예정 개정 안내"] = (f"{fmt(first)} 시행 예정 개정 있음" + (f"(공포 {fmt(pub)})" if pub else "")
-                             + (f", 그 뒤 {', '.join(fmt(e) for e, _ in ahead[1:4])}{' 등' if len(ahead) > 4 else ''} 시행분도 있음" if len(ahead) > 1 else "")
-                             + f" — 위 본문은 {fmt(ef)} 기준 시행본. 이 조가 바뀌는지는 article_history, 시행 뒤 조문은 law_article(as_of='{first}')")
+        pass        # 알림을 만들지 못해도 받은 조문 응답은 그대로 돌려준다
 
     kst_today = law.today()
     if given and ef > kst_today:

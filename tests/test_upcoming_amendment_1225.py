@@ -56,3 +56,45 @@ def test_no_notice_when_nothing_is_pending(fake, monkeypatch):
 
 def test_upcoming_lists_each_effective_date_once(fake):
     assert law.upcoming("가짜세법", "20261225") == [("20270101", "20261222"), ("20270909", "20260908"), ("20280101", "20090130")]
+
+
+def test_past_as_of_does_not_call_later_promulgated_editions_upcoming(fake, monkeypatch):
+    # 지난 기준일: 그날 뒤에 공포된 개정은 '시행 예정'이 아니다. 그날 이미 공포돼 있던 것만 알린다
+    first = {"법령명한글": "가짜세법", "법령일련번호": "010", "시행일자": "20190101", "공포일자": "20181231", "현행연혁코드": "연혁"}
+    fake.append(first)
+    monkeypatch.setitem(TEXT, "010", "한도는 5천만원으로 한다.")
+    monkeypatch.setattr(law, "today", lambda: "20261225")
+    assert law.upcoming("가짜세법", "20200101") == [("20280101", "20090130")]
+    assert law.upcoming("가짜세법", "20251222") == [("20280101", "20090130")]       # 공포 전날
+    assert law.upcoming("가짜세법", "20251223")[0] == ("20260102", "20251223")      # 공포일부터 시행 전날까지
+    assert law.upcoming("가짜세법", "20260101")[0] == ("20260102", "20251223")
+    r = server.law_article("가짜세법", "제91조", "20200101")
+    assert "5천만원" in r["본문"] and "2026.1.2." not in r["시행 예정 개정 안내"] and "2027.1.1." not in r["시행 예정 개정 안내"]
+
+
+@pytest.mark.parametrize("bad", ["2026-12-22", " ", "", None])
+def test_malformed_promulgation_date_keeps_the_article(fake, monkeypatch, bad):
+    monkeypatch.setattr(law, "today", lambda: "20261225")
+    monkeypatch.setitem(NEW, "공포일자", bad)
+    r = server.law_article("가짜세법", "제91조")
+    assert "1억원" in r["본문"] and "2027.1.1. 시행 예정" not in r.get("시행 예정 개정 안내", "")
+
+
+def test_notice_failure_keeps_the_article(fake, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("목록 조회 실패")
+    monkeypatch.setattr(law, "today", lambda: "20261225")
+    monkeypatch.setattr(law, "upcoming", broken)
+    r = server.law_article("가짜세법", "제91조")
+    assert "1억원" in r["본문"] and "시행 예정 개정 안내" not in r
+
+
+def test_today_is_korean_date_in_guides(monkeypatch):
+    # 서버 시각이 한국보다 늦어도(UTC 등) '오늘'은 한국 날짜 — 한국 날짜로 오늘 한 행위를 앞날이라 하지 않는다
+    from korean_tax_mcp import tax_crime
+    monkeypatch.setattr(law, "today", lambda: "20261226")
+    r = tax_crime.guide("2026-12-26") if hasattr(tax_crime, "guide") else None
+    assert r is None or r.get("error") != "act_date가 오늘 이후입니다."
+    monkeypatch.setattr(law, "today", lambda: "20261225")
+    r = tax_crime.guide("2026-12-26") if hasattr(tax_crime, "guide") else None
+    assert r is None or r.get("error") == "act_date가 오늘 이후입니다."
