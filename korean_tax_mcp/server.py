@@ -2412,24 +2412,25 @@ def acquisition_surcharge_guide(
     temporary_two_home: Annotated[bool | None, Field(description="다주택: 일시적 2주택(종전 주택등을 기간 안에 처분)인지")] = None,
     official_price: Annotated[int | None, Field(description="주택 전체의 시가표준액(원) — 저가주택 예외, 무상취득 3억원 기준", ge=0)] = None,
     in_capital_area: Annotated[bool | None, Field(description="주택이 수도권에 있는지 — 저가주택 예외 금액 기준")] = None,
-    donor_one_home_family: Annotated[bool | None, Field(description="주택 무상취득: 1세대 1주택자의 주택을 배우자·직계존비속이 받는 등 제외 사유에 해당하는지")] = None,
+    donor_one_home_family: Annotated[bool | None, Field(description="주택 무상취득: 1세대 1주택자가 가진 주택을 그 배우자·직계존비속이 받는 것인지")] = None,
     corp_event: Annotated[Literal["설립", "지점 설치", "전입"] | None, Field(description="대도시 법인: 대도시에서의 설립(휴면법인 인수 포함)·지점 설치·대도시로의 전입")] = None,
     years_since_event: Annotated[float | None, Field(description="대도시 법인: 설립·설치·전입일부터 취득일까지의 햇수", ge=0)] = None,
     excluded_industry: Annotated[bool | None, Field(description="대도시 법인: 대도시 중과 제외 업종에 직접 사용할 목적인지")] = None,
     is_housing: Annotated[bool | None, Field(description="대도시 법인: 유상거래로 취득하는 주택인지")] = None,
     luxury_kind: Annotated[Literal["골프장", "고급주택", "고급오락장", "고급선박", "별장"] | None, Field(description="사치성재산의 종류(별장은 2023.3.14. 삭제)")] = None,
+    city_factory: Annotated[bool | None, Field(description="대도시 법인: 대도시(산업단지·유치지역·공업지역 제외)에서 공장을 신설·증설함에 따른 취득인지 — 5년과 관계없이 대상")] = None,
 ) -> dict:
     """Check whether an acquisition falls under the heavier acquisition tax rates of the Local Tax Act (corporate and multi-home housing, gifted housing, corporations in the Seoul overconcentration zone, head office or factory construction, luxury property) and return the rate formula.
 
     취득세 중과 판정 — 법인·다주택의 주택 유상취득, 조정대상지역 주택 무상취득, 대도시 법인의 부동산 취득, 과밀억제권역 본점·공장 신증설, 사치성재산과 그 동시 적용에 사실을 대어 중과 대상인지와 세율 식을 돌려준다(지방세법 제13조·제13조의2·제13조의3·제16조).
     언제: 취득세가 표준세율인지 중과세율인지 가를 때, 주택 수·일시적 2주택·저가주택 예외를 따질 때, 대도시 법인 중과와 사치성재산이 겹칠 때의 세율 식이 필요할 때.
-    입력: acquisition_date(취득일), case(중과 유형), standard_rate(표준세율 %), house_count, adjusted_area, temporary_two_home, official_price, in_capital_area, donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind.
+    입력: acquisition_date(취득일), case(중과 유형), standard_rate(표준세율 %), house_count, adjusted_area, temporary_two_home, official_price, in_capital_area, donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind, city_factory.
     반환: {기준일, 적용 기준, 유형, 결론, 판정: [{항목, 판정(해당·해당 없음·확인 필요), 사유, 근거}], 확인 필요, 세율: {식, 값, 중과기준세율, 안내}, 추징, 주택 수 판단?, 계산 다음 단계, 다음 단계, 한계, 확인 시행본}. 날짜·유형을 생략하면 {유형, 요소, 중과기준세율, 주택 수 판단, 적용 기준, 안내, 한계, 확인 시행본}.
     취득일에 따라 다름: 주택 중과(제13조의2)는 2020.8.12. 시행본부터, 별장 중과는 2023.3.14. 삭제, 저가주택 예외는 시행본에 따라 1억원 이하 또는 수도권 1억원·수도권 밖 2억원 이하, 일시적 2주택 기간은 시행본에 따라 3년 또는 3년(둘 다 조정대상지역이면 2년), 주택 수에서 빼는 소형주택 특례는 2024.1.10. 이후 취득 — 갈리는 곳은 '확인 필요'로 돌려준다.
     판정하지 않는 것: 과밀억제권역·대도시·조정대상지역 해당 여부, 대도시 중과 제외 업종, 고급주택·고급오락장의 면적·가액 기준은 넣은 사실을 그대로 쓴다. 세액은 계산하지 않음(2025년 이후 개인 주택 매매는 계산 MCP calc_acquisition_house). 감면은 local_tax_relief_guide. 읽기 전용, 외부 호출 없음.
     """
     return _acq_surcharge.guide(acquisition_date, case, standard_rate, house_count, adjusted_area, temporary_two_home, official_price, in_capital_area,
-                                donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind)
+                                donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind, city_factory)
 
 
 @mcp.tool(annotations=RO)
