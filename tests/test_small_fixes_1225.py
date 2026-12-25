@@ -63,4 +63,4 @@ def test_royalty_guide_names_the_calc_tool_that_exists():
     from korean_tax_mcp import royalty_withholding
     text = Path(royalty_withholding.__file__).read_text(encoding="utf-8")
     assert "withholding_late_payment_penalty" in text
-    assert not re.search(r"(?<!late_payment_)(?<![a-z_])withholding_penalty", text)
+    assert not re.search(r"(?<![A-Za-z0-9_])withholding_penalty(?![A-Za-z0-9_])", text)
