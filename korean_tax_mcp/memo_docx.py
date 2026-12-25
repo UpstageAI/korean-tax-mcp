@@ -512,6 +512,24 @@ class Sheet(Doc):
             self.add(self.p(self.inline(tb["note"], notes=False, italic=True, color=MUTED, size=self.z["body"] - 2), before=60))
 
 
+class OnePage(Sheet):
+    """한 장에 맞추는 구획 문서(지급 검토 메모 대표용) — 줄 높이를 글자 크기의 LEADING배로 고정한다.
+    고정하지 않으면 글꼴마다 줄 높이가 달라(대체 글꼴에서 1.9배까지) 같은 내용이 두 쪽이 되고 분량 어림도 맞지 않는다."""
+    LEADING = 1.36          # 맑은 고딕의 줄 높이(글자 크기의 약 1.33배)보다 조금 크게 — 글자가 잘리지 않는다
+
+    def p(self, runs, after=70, line=LINE, before=0, **kw):
+        sizes = [int(x) for x in _SZ.findall(runs)] or [self.z["body"]]
+        exact = round(max(sizes) * 10 * self.LEADING)
+        xml = super().p(runs, after=round(after * 0.7), line=0, before=round(before * 0.7), **kw)
+        return re.sub(r'(<w:spacing w:before="\d+" w:after="\d+")/>', rf'\1 w:line="{exact}" w:lineRule="exact"/>', xml, count=1)
+
+    def _tall(self, xml, width, line=LINE):
+        m = re.search(r'<w:spacing w:before="(\d+)" w:after="(\d+)" w:line="(\d+)" w:lineRule="exact"/>', xml)
+        if not m: return super()._tall(xml, width, line)
+        if "<w:numPr>" in xml: width -= 420
+        return int(m.group(1)) + int(m.group(2)) + _lines(xml, width, self.z["body"])[0] * int(m.group(3))
+
+
 CONTENT_TYPES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
                  + "".join(f'<Override PartName="/word/{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{t}+xml"/>'
