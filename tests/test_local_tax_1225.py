@@ -282,7 +282,7 @@ def test_relief_2026_version():
     assert r["결론"].startswith("감면 대상") and len(r["추징"]) == 1 and "3년 이내" in r["추징"][0] and any("as_of" in c for c in r["확인 필요"])
     assert R.guide("2026-03-01", citizen=False, live_in=True, **ok)["결론"].startswith("감면 대상 아님")
     r = R.guide("2025-12-31", **ok)
-    assert "대한민국 국민" not in J(r) and len(r["추징"]) == 3 and "3개월 이내" in r["추징"][0]
+    assert "대한민국 국민" not in J(r) and len(r["추징"]) == 4 and "3개월 이내" in r["추징"][0]   # 넷째 줄: 2026.1.1. 이후 추징사유(부칙 제21309호 제5조②)
     c = R.guide("2026-03-01", citizen=True, live_in=True, **dict(ok, small_home=True))["계산 다음 단계"][0]["인자"]
     assert c["first_home_eligible"] is True and c["first_home_special"] is True and c["acquisition_price"] == 500_000_000
 
