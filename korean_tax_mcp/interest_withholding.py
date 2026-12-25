@@ -147,7 +147,7 @@ def _treaty(country, lookup):
     if not country:
         return {"상태": "미입력"}
     T = {"상태": "조회 안 함", "국가": country}
-    if lookup is None:
+    if not callable(lookup):   # None·False = 조회하지 않음
         return T
     try:
         r = lookup(country)

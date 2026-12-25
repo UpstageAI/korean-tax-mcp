@@ -1649,7 +1649,7 @@
       },
       {
         "name": "timing_rules",
-        "description": "Timing rules table — tax liability establishment, profit/loss attribution business year, income receipt timing, VAT supply timing, with statutory basis.\n\n시기 규칙표 — 납세의무 성립·손익 귀속사업연도·소득별 수입시기·부가 공급시기를 조문 근거와 함께.\n언제: 사실관계의 날짜가 어느 사업연도·과세기간·공급시기에 속하는지 정할 때(예: 12월 인도·1월 대금, 선발급 세금계산서, 인정상여 귀속).\n반환: {규칙: [{세목, 구분, 항목, 시기, 예외?(있으면), 근거}], 확인 시행본, 주의, 안내?, 구분 목록?, 기준일 주의?}. tax를 주면 세목 키 포함, tax 없이 부르면 공통 규칙과 세목별 건수.\n현행 조문 기준 표(지난 해 규칙 없음). 맞는 규칙이 없거나(0건) 세목 고유 규칙이 없으면(양도·상증·국기·종부) '안내'에 볼 조문을 알려 줌 — law_article로 확인.\n읽기 전용. data/timing_rules.json 기반, 외부 호출 없음.",
+        "description": "Timing rules table — tax liability establishment, profit/loss attribution business year, income receipt timing, VAT supply timing, with statutory basis.\n\n시기 규칙표 — 납세의무 성립·손익 귀속사업연도·소득별 수입시기·부가 공급시기를 조문 근거와 함께.\n언제: 사실관계의 날짜가 어느 사업연도·과세기간·공급시기에 속하는지 정할 때(예: 12월 인도·1월 대금, 선발급 세금계산서, 인정상여 귀속).\n반환: {규칙: [{세목, 구분, 항목, 시기, 예외?(있으면), 근거}], 확인 시행본, 주의, 안내?, 구분 목록?, 기준일 주의?}. tax를 주면 세목 키 포함, tax 없이 부르면 공통 규칙과 세목별 건수(kind·keyword를 함께 주면 모든 세목에서 찾음).\n현행 조문 기준 표(지난 해 규칙 없음). 맞는 규칙이 없거나(0건) 세목 고유 규칙이 없으면(양도·상증·국기·종부) '안내'에 볼 조문을 알려 줌 — law_article로 확인.\n읽기 전용. data/timing_rules.json 기반, 외부 호출 없음.",
         "inputSchema": {
           "properties": {
             "tax": {
@@ -1681,7 +1681,7 @@
                 }
               ],
               "default": null,
-              "description": "세목 필터. '법인'·'소득'·'부가'·'양도'·'상증'·'국기'·'종부' 중 하나(영어 'corporate'·'income'·'VAT'·'capital_gains'·'inheritance_gift'·'basic'·'real_estate'도 받음). 생략하면 공통 규칙과 세목별 건수",
+              "description": "세목 필터. '법인'·'소득'·'부가'·'양도'·'상증'·'국기'·'종부' 중 하나(영어 'corporate'·'income'·'VAT'·'capital_gains'·'inheritance_gift'·'basic'·'real_estate'도 받음). 생략하면 공통 규칙과 세목별 건수(kind·keyword를 주면 표 전체에서 찾음)",
               "title": "Tax"
             },
             "kind": {
@@ -7846,7 +7846,7 @@
   ],
   "sha256": {
     "initialize": "40a7188c91e7c31b1dc6754916d4ba8ef90deffa243da48e380f812d6a7e24b7",
-    "tools_list": "f0f1246f7583600bff47902d52390040a007246a328d77271cad06d58e1e7261",
+    "tools_list": "8efc63092097775a09defc06730818bd46dca9956901690d82ff844e9e65de70",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

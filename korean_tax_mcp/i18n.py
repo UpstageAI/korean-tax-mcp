@@ -19,7 +19,7 @@ KEYS = {
     # tp_comparability_review(2026-11-17)
     "후보별 권고": "recommendations", "권고": "recommendation", "신호": "signals", "판정": "verdict", "근거 문장": "quoted_evidence", "원문 확인": "quote_check", "AI 원래 판정": "model_verdict", "확신도": "confidence", "판례": "cases", "볼 포인트": "what_to_check", "사람이 볼 것": "for_human_review", "묶음 검사": "group_checks", "승인 안내": "approval", "판정 주체": "judged_by", "조정 가능": "adjustable", "신호 설명": "signal_guide", "기준값": "thresholds", "집계": "counts", "판정할 신호": "signals_to_judge", "숫자 판정(도구)": "numeric_verdicts_tool", "후보 원문": "candidate_texts", "판정 형식": "judgment_format", "무시한 판정": "ignored_judgments", "묻는 것": "question", "검사": "check",
     "결과": "results", "주의": "note", "구분": "type", "문서번호": "doc_no", "제목": "title", "요지": "summary", "세목": "tax",
-    "일자": "date", "링크": "url", "전체건수": "total", "등록일": "registered", "관련조문": "cited_statutes", "본문": "text",
+    "일자": "date", "링크": "url", "등록일": "registered", "관련조문": "cited_statutes", "본문": "text",
     "법령": "law", "조": "article", "기준": "edition", "통칙": "rule", "항목": "item", "쪽": "page", "적용 시행일": "effective_date",
     "위임체계": "delegation_chain", "단계": "level", "기본통칙": "basic_rules", "집행기준": "execution_standards", "해석": "rulings",
     "관계": "relation", "이유": "reason", "사실관계 차이": "fact_differences", "요약": "summary", "기준일": "base_date",
@@ -28,7 +28,7 @@ KEYS = {
     "해석·판례": "rulings_and_decisions", "기준일 조문과": "vs_base_date_text", "인용": "citation", "비슷한 번호": "similar_numbers",
     "조문": "articles", "국가": "country", "발효일": "in_force_since", "영문 제목": "title_en", "책자": "publication",
     "발간일": "published", "분야": "area", "담당": "department", "발췌": "excerpt", "파일": "file", "점수": "score", "색인": "index",
-    "회신일": "reply_date", "쟁점": "issue", "답변요지": "answer", "관련법령": "related_law", "체결국": "treaty_countries",
+    "회신일": "reply_date", "쟁점": "issue", "답변요지": "answer", "체결국": "treaty_countries",
     "법령명": "law", "제한세율": "withholding_caps", "이름": "name", "시행일": "effective", "공포일": "promulgated", "제개정": "amendment_type",
     "상태": "status", "이 조 변경": "article_change", "연혁": "history", "내용": "content", "세법": "tax_law", "소득": "income", "세율": "rates", "세율(%)": "rate_pct", "근거": "basis",
     "요건·기타": "conditions", "지분요건(%)": "ownership_pct", "기타(%)": "other_pct", "개정 문서 언급": "amending_documents", "검색어": "query", "후보수": "candidates", "id": "id", "error": "error", "번역": "translation", "판단 안내": "host_ai_instructions", "후보": "candidates", "사실관계": "facts", "우리 논리": "our_view",

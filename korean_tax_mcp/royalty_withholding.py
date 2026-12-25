@@ -312,7 +312,7 @@ def _treaty(country, lookup):
         return {"상태": "미입력"}
     T = {"상태": "조회 안 함", "국가": country, "미국": country in ("미국", "미합중국", "USA", "US", "United States")}
     if T["미국"]: T["국가"] = "미국"
-    if lookup is None:
+    if not callable(lookup):   # None·False = 조회하지 않음
         return T
     try:
         r = lookup(T["국가"])

@@ -104,7 +104,8 @@ def lookup(tax=None, kind=None, keyword="", as_of=""):
             result["안내"] = (f"이 표에 '{tax}' 세목 고유 규칙 없음 — 공통(납세의무 성립) 규칙만. "
                             f"{_NO_OWN[tax]} — law_article로 확인")
     else:
-        pool = [r for r in rules if r["세목"] == "공통"]
+        # 세목 없이 keyword·kind만 주면 표 전체에서 찾는다(공통 규칙만 보면 있는 규칙도 '없음'으로 답하게 됨)
+        pool = list(rules) if (kind or (keyword or "").strip()) else [r for r in rules if r["세목"] == "공통"]
         counts = {}
         for r in rules:
             counts[r["세목"]] = counts.get(r["세목"], 0) + 1
@@ -112,7 +113,7 @@ def lookup(tax=None, kind=None, keyword="", as_of=""):
             "규칙": _filter(pool, kind, keyword),
             "확인 시행본": confirmed,
             "세목별 건수": {t: counts.get(t, 0) for t in ("공통", "법인", "소득", "부가")},
-            "안내": "세목(tax)을 주면 그 세목 규칙 전부",
+            "안내": "세목(tax)을 주면 그 세목 규칙 전부" if len(pool) != len(rules) else "세목을 주지 않아 표 전체에서 찾음 — 규칙마다 '세목'을 확인",
             "주의": _WARNING,
         }
 
