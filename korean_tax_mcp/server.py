@@ -1690,6 +1690,7 @@ def tp_comparability_review(
     judgments: Annotated[dict | None, Field(description="사용자 AI가 채운 문장 신호 판정(host_ai 2단계) — 1단계 결과의 '판정 형식' 그대로 {판정: [{후보, 신호, 판정, 이유, 근거 문장, 확신도}]}. 주면 근거 문장을 원문과 대조하고 권고를 붙임")] = None,
     rules: Annotated[dict | None, Field(description="숫자 신호 기준값 바꾸기(선택) — advert_abs_tol, rnd_abs_tol, size_ratio, export_abs_tol, ratio_low, ratio_high(관행 기본값, 법령 숫자 아님), related_review(사용자 검토선, 기본값 없음 — 안 주면 의존 신호 50%: 국조법 시행령 제2조제2항제3호 다목 준용)")] = None,
     decisions: Annotated[list[dict] | None, Field(description="사람이 제외로 확정한 후보와 사유(선택) — [{name, reason}]. 같은 사유가 남긴 후보 설명에도 있는지 대조(정성 선정 일관성)")] = None,
+    facts: Annotated[dict | None, Field(description="사용자 AI가 후보 원문을 읽어 뽑은 사실(선택) — 결과의 '사실 요청' 형식 그대로 {사실: [{후보, 항목(거래단계|직접 제조|광고·마케팅 수행|연구개발·자체 브랜드|주된 품목), 값, 인용문}]}. 인용문이 그 후보 원문에 글자 그대로 있어야 받고(없으면 버림), 같음·다름은 도구 규칙이 정함")] = None,
     repeat: Annotated[int, Field(description="같은 후보를 따로 판정할 횟수(기본 1, 최대 3 — Solar 판정일 때만). 권고를 정하는 신호는 규칙이 정해 회차가 달라도 권고는 같고, 모델이 판정하는 참고 신호가 회차마다 갈린 것을 '갈린 신호'로 적음(다수결 아님). 모델 호출이 그만큼 늘어남", ge=1, le=3)] = 1,
 ) -> dict:
     """Comparability review of transfer pricing comparables — the tool extracts facts from the source text and disclosed figures and decides each core signal (products, trade level, marketing, R&D, related-party share, size, segments, inventory) by rule, so the same input gives the same result; AI judges only reference signals. It recommends include / human review / exclude with the deciding case law. People approve or amend.
@@ -1698,15 +1699,16 @@ def tp_comparability_review(
     언제: 계산 MCP kr_comparable_candidates·kr_comparable_profile_compare로 후보를 모은 뒤, 어느 후보를 남기고 뺄지 판례 근거와 함께 정리할 때. 정상가격 검토 보고서의 정성 선정 단계.
     업종 팩: 품목(R1)은 분석대상 품목에 맞는 업종 팩(지금 화장품·컴퓨터)의 같은/다른 제품군 낱말로 도구가 먼저 판정 — 같은 제품군 낱말만 있으면 가까움, 같은 제품군 낱말 없이 다른 제품군 낱말만 있으면 다름, 섞이면 정하지 않음. 팩이 없는 품목은 tested.product_words {same: [같은 제품군 낱말], other: [다른 제품군 낱말]}를 넣으면 그 낱말로 판정하고, 없으면 일반 규칙 — tested.products의 제품군 낱말을 후보 공시의 품목 서술(매출 구성 품목 이름·사업 목적 문장)과 대조해 구체 낱말이 있으면 가까움, 넓은 낱말(기계·장비 등)만 같으면 가까움(확신도 낮음), 용도가 다르거나 같은 묶음의 다른 낱말뿐이거나 낱말이 없으면 불명(사람 확인 — 낱말이 없다는 것만으로 다르다고 하지 않음), 매출 구성에 다른 품목이 매출의 절반 이상으로 적혀 있고 분석대상 낱말이 원문에 없으면 다름. 걸린 낱말·문장과 '일치 수준'을 함께 냄. 쓴 팩은 결과 '업종 팩'.
     판정: 숫자 신호는 양쪽 숫자가 있으면 도구가 기준값(관행 기본값, rules로 바꿈)으로 판정. 권고를 정하는 문장 신호(품목·거래단계·마케팅·연구개발)와 사업부문 혼재는 도구가 원문 낱말·공시 숫자에서 뽑은 사실에 규칙을 적용해 정하고 모델에 묻지 않음 — 후보별 '사실'(값·출처)과 '사실 엇갈림'을 함께 냄. 규칙이 못 정한 신호는 불명으로 두며, 사용자 쪽 판정을 judgments로 넣으면 그것을 쓰고 판정 주체를 표시. 참고 신호(수출·위험·계약·전략)는 Solar 설정이 있으면 Solar, 없으면 사용자 AI(mode='host_ai' — 1단계에서 판정할 신호·원문·형식을 받고, 판정을 judgments로 넣어 다시 부름).
+    사실 받기: 문장을 읽어야 알 수 있는 사실(거래단계, 직접 제조, 광고·마케팅 수행, 연구개발·자체 브랜드, 주된 품목)은 결과의 '사실 요청'(후보별 뽑을 항목과 관련 문장)을 보고 사용자 AI가 값과 인용문으로 뽑아 facts로 넣는다. 도구는 인용문이 그 후보 원문에 글자 그대로 있는지 대조해 없으면 그 사실을 버리고('버린 사실'), 통과한 사실만 규칙에 넣어 같음·다름을 정한다. 받은 사실은 저장해 같은 원문에 다시 쓰고, 받을 때마다 값이 다르면 '사실 갈림'으로 인용문과 함께 보여 주고 쓰지 않는다. 도구 낱말 규칙은 분명한 문장만 읽으며, 모델이 읽은 사실과 다르면 어느 쪽도 쓰지 않고 '사실 엇갈림'에 둘 다 보여 준다.
     검증: AI가 낸 근거 문장을 입력 원문(후보 설명·매출 구성, 분석대상 입력 칸)과 대조 — 원문 문장에 주어를 붙이거나 줄여 옮긴 인용은 판정을 두고 확신도만 낮추고('일부 일치'), 새로 쓴 문장·질문 문장·다른 후보 문장이면 판정을 '불명'으로 낮추고 'AI 원래 판정'에 모델 판정을 남긴다. 권고는 깔때기 규칙(2026-11-19) — 1층: 후보 기능 대분류(매출 구성, 없으면 원가·재고의 상품 비율; 제조는 직접·위탁 브랜드를 나눠 표시)가 분석대상과 다르면 제외 후보이고 문장 판정을 묻지 않음, 대분류를 못 정하면 사람 확인. 2층: 숫자 차이(광고·특수관계 거래 비중·규모·재고)는 사람 확인 — 특수관계 거래 비중은 매출·매입 중 높은 쪽이 50% 이상(국조법 시행령 제2조제2항제3호 다목 준용)일 때만이고, 비중만으로는 특수관계가 아님(2009두24122). 법령·판례상 비교대상의 특수관계 거래 비중 숫자 기준은 없어 후보마다 비중 숫자와 상증법 정상거래비율 참고선(목적이 다른 증여의제 규정 — 표시만)을 '특수관계 거래 비중'에 붙임. 핵심 신호(품목·거래단계·마케팅·연구개발) 둘 이상이 다르면 제외 후보(대법원 2012두23341, 수원고법 2023누16871, 2024두54065), 하나면 사람 확인, 불명이 3개 이상이면 사람 확인. 수출·사업부문·위험·계약·전략 차이는 제외·사람 확인 사유가 아니라 보고서에 차이와 조정 여부를 적을 것.
     반환: {입력, 신호 설명, 기준값, mode, 판정 주체, 집계, 후보별 권고: [{후보, 권고, 이유, 확신도, 특수관계 거래 비중: {특수관계 매출 비중, 특수관계 매입 비중, 의존 신호, 참고선, 안내}, 깔때기: {층, 결과, 사유, 대분류, 대분류 근거, 세부}, 신호: [{신호, 이름, 판정, 이유, 근거 문장?, 원문 확인?, AI 원래 판정?, 확신도?, 판정 주체, 조정 가능, 판례?, 볼 포인트?}], 사람이 볼 것}], 묶음 검사(표본 수·정성 선정 일관성·연도), 승인 안내, 계산 다음 단계, 주의, AI 생성 표시?}. host_ai 1단계는 {판정할 신호, 숫자 판정(도구), 후보 원문, 판정 형식, 판단 안내}.
     정상가격이나 비교가능성을 확정하지 않는다. 판례는 transfer_pricing_cases와 같은 본문 대조분. Solar 설정 시 후보 설명이 Solar로 전송된다(온프렘 Solar면 망 밖으로 나가지 않음).
     """
-    if repeat > 1 and judgments is None:
+    if repeat > 1 and judgments is None and facts is None:
         return _tp_review.review_repeat(tested, candidates, rules, decisions, repeat)
-    r = _tp_review.review(tested, candidates, judgments, rules, decisions)
-    if repeat > 1 and "error" not in r:                    # judgments를 넣은 호출은 반복하지 않음 — 조용히 무시하지 않고 알림
-        r["판정 반복"] = {"횟수": 1, "안내": "repeat는 Solar가 판정할 때만 씀 — judgments(사용자 쪽 판정)를 넣은 호출은 한 번만 판정함"}
+    r = _tp_review.review(tested, candidates, judgments, rules, decisions, facts)
+    if repeat > 1 and "error" not in r:                    # judgments·facts를 넣은 호출은 반복하지 않음 — 조용히 무시하지 않고 알림
+        r["판정 반복"] = {"횟수": 1, "안내": "repeat는 Solar가 판정할 때만 씀 — judgments·facts(사용자 쪽 판정·사실)를 넣은 호출은 한 번만 판정함"}
     return r
 
 
