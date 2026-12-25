@@ -347,6 +347,9 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             else:
                 J.append(_j("대도시 중과 제외 업종", "해당 없음", "대도시 중과 제외 업종에 쓰는 것이 아니라고 입력", "지방세법 제13조제2항 단서"))
         check.append("부동산이 과밀억제권역(산업단지 제외) 안에 있는지, 분할·합병 예외(시행령 제27조제4항·제5항)에 해당하는지, 채권을 보전하거나 행사할 목적의 취득(시행령 제27조제3항 — 대상에서 제외)이 아닌지")
+        # 제13조제2항제2호(대도시 공장 신설·증설)는 5년과 관계없다 — 그 사실을 모르면 아니라고 단정하지 않는다
+        factory_open = city_factory is None and not excluded_industry
+        factory_ask = "확인 필요 — 설립·설치·전입(제13조제2항제1호)으로는 대상이 아니지만 대도시 공장 신설·증설(제2호)에 따른 취득인지(city_factory) 확인해야 함. 아니면 "
         if applies is False:
             h12 = "법인이 유상거래로 취득하는 주택이면 제13조의2제1항제1호의 12%(4% + 2%×4)가 따로 적용 — 중과 제외 주택 여부는 case='법인 주택'으로 판정"
             if eff == "대도시 법인" and is_housing:
@@ -355,8 +358,12 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             elif eff == "대도시 법인" and is_housing is None:
                 concl, formula = f"대도시 법인 중과 대상 아님(입력 사실 기준) — 제11조의 표준세율. {h12}", std
                 check.append("취득 부동산이 유상거래로 취득하는 주택(제11조제1항제8호)인지(is_housing) — 주택이면 12%")
+                if factory_open:
+                    concl = factory_ask + concl.replace("(입력 사실 기준)", "", 1)
             elif eff == "대도시 법인":
                 concl, formula, rate = "대도시 법인 중과 대상 아님(입력 사실 기준) — 제11조의 표준세율", std, sr
+                if factory_open:
+                    concl, rate = factory_ask + concl.replace("(입력 사실 기준)", "", 1), None
             elif eff == "본점·공장 신증설+대도시 법인":
                 formula = f"{std} + 2%×2" + (f" = {_pct(sr + 4)}" if sr is not None else "")
                 rate = sr + 4 if sr is not None else None
