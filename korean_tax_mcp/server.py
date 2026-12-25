@@ -1070,7 +1070,7 @@ _INCOME_EN = {"dividends": "배당", "interest": "이자", "royalties": "사용�
 @mcp.tool(annotations=RO)
 @bilingual
 def timing_rules(
-    tax: Annotated[TimingTax | None, Field(description="세목 필터. '법인'·'소득'·'부가'·'양도'·'상증'·'국기'·'종부' 중 하나(영어 'corporate'·'income'·'VAT'·'capital_gains'·'inheritance_gift'·'basic'·'real_estate'도 받음). 생략하면 공통 규칙과 세목별 건수")] = None,
+    tax: Annotated[TimingTax | None, Field(description="세목 필터. '법인'·'소득'·'부가'·'양도'·'상증'·'국기'·'종부' 중 하나(영어 'corporate'·'income'·'VAT'·'capital_gains'·'inheritance_gift'·'basic'·'real_estate'도 받음). 생략하면 공통 규칙과 세목별 건수(kind·keyword를 주면 표 전체에서 찾음)")] = None,
     kind: Annotated[str, Field(description="구분 필터(띄어쓰기 무시). 예: '손익 귀속', '재화 공급시기', '용역 공급시기', '공급시기 특례', '근로소득 수입시기', '납세의무 성립'")] = "",
     keyword: Annotated[str, Field(description="항목·시기·예외 중 어디에든 포함된 글자 필터 (선택)")] = "",
     as_of: Annotated[str, Field(description="사안 기준일 YYYYMMDD(선택). 표는 현행 조문만 정리 — 기준일이 표의 확인 시행본보다 앞이면 '기준일 주의'로 알림")] = "",
@@ -1079,7 +1079,7 @@ def timing_rules(
 
     시기 규칙표 — 납세의무 성립·손익 귀속사업연도·소득별 수입시기·부가 공급시기를 조문 근거와 함께.
     언제: 사실관계의 날짜가 어느 사업연도·과세기간·공급시기에 속하는지 정할 때(예: 12월 인도·1월 대금, 선발급 세금계산서, 인정상여 귀속).
-    반환: {규칙: [{세목, 구분, 항목, 시기, 예외?(있으면), 근거}], 확인 시행본, 주의, 안내?, 구분 목록?, 기준일 주의?}. tax를 주면 세목 키 포함, tax 없이 부르면 공통 규칙과 세목별 건수.
+    반환: {규칙: [{세목, 구분, 항목, 시기, 예외?(있으면), 근거}], 확인 시행본, 주의, 안내?, 구분 목록?, 기준일 주의?}. tax를 주면 세목 키 포함, tax 없이 부르면 공통 규칙과 세목별 건수(kind·keyword를 함께 주면 모든 세목에서 찾음).
     현행 조문 기준 표(지난 해 규칙 없음). 맞는 규칙이 없거나(0건) 세목 고유 규칙이 없으면(양도·상증·국기·종부) '안내'에 볼 조문을 알려 줌 — law_article로 확인.
     읽기 전용. data/timing_rules.json 기반, 외부 호출 없음.
     """

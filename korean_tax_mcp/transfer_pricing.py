@@ -131,7 +131,7 @@ def guide(transaction, foreign_related=True, exception=None, facts=None, as_of="
     if first:
         out["먼저 볼 방법"] = {"방법": first, "이유": "입력한 사실이 그 방법의 정의 문언(법 제8조① 각 호)에 맞음 — 가장 합리적인 방법인지는 시행령 제14조 기준으로 판단"}
     elif transaction in ("금전대차", "지급보증"):
-        out["먼저 볼 방법"] = {"방법": [], "이유": f"{transaction}은 아래 '거래 유형 특칙'을 먼저 본다"}
+        out["먼저 볼 방법"] = {"방법": [], "이유": f"{transaction}{'은' if (ord(transaction[-1]) - 0xAC00) % 28 else '는'} 아래 '거래 유형 특칙'을 먼저 본다"}
     out["순서"] = "제1호~제5호 가운데 가장 합리적인 방법을 고르고, 제6호(그 밖의 방법)는 제1호~제5호로 산출할 수 없는 경우에만 적용(법 제8조① 단서)"
     out["비교가능 거래"] = _DATA["비교가능 거래"]
     if transaction in _USES_COMPANIES:

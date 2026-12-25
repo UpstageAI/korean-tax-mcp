@@ -17,9 +17,9 @@ def treaty_lookup(country, treaty):
                     txt = arts[0].get("본문", "")
                     treaty_info = {
                         "country": country,
-                        " 발효일": t.get("발효일", ""),
-                        " article": arts[0].get("조", ""),
-                        " article_title": arts[0].get("제목", ""),
+                        "발효일": t.get("발효일", ""),
+                        "article": arts[0].get("조", ""),
+                        "article_title": arts[0].get("제목", ""),
                         "article_text": txt[:500],
                         "link": t.get("링크", ""),
                         "source": "tax_treaty (실제 NTIS 조회)",
