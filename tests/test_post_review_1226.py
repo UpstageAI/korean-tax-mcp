@@ -89,3 +89,11 @@ def test_acquisition_surcharge_wording_follows_the_text():
     assert r["세율"]["값"] == "12%" and "유상거래(매매·교환 등)를 원인으로" in " ".join(r["확인 필요"])
     r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=2, adjusted_area=False)
     assert "이주한 날에 처분한 것으로 봄" not in " ".join(r["확인 필요"])
+
+
+def test_first_home_relief_wording_follows_the_text():
+    from korean_tax_mcp import local_tax_relief as R
+    text = open(R.__file__, encoding="utf-8").read()
+    for must in ("전용 60㎡ 이하인 호수 부분만", "연부로 취득하면 매회 세액을", "인구감소지역에 있는 주택도 300만원까지"):
+        assert must in text, must
+    assert "어느 쪽이든 85% 감면율로 줄지 않음" not in text
