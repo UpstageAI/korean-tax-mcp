@@ -37,6 +37,11 @@ _USES_COMPANIES = ("재화", "용역", "무형자산")     # 비교대상 '기�
 
 
 ROLES = ("판매", "제조", "용역")
+_ROLE_FUNCTION = {"판매": "유통", "제조": "제조", "용역": "서비스"}     # 계산 MCP tp_comparable_screen의 tested_party.function
+# 한국표준산업분류 대분류 — C 제조업(10~34), G 도매 및 소매업(45~47)
+_FUNCTION_CODES = {"유통": {"맞는 코드": "도매 및 소매업(한국표준산업분류 45~47)", "다른 코드": "제조업(10~34)"},
+                   "제조": {"맞는 코드": "제조업(한국표준산업분류 10~34)", "다른 코드": "도매 및 소매업(45~47)"},
+                   "서비스": {"맞는 코드": "분석대상 용역과 같은 서비스업 코드", "다른 코드": "제조업(10~34)·도매 및 소매업(45~47)"}}
 _CMP_KEYS = ("role", "limited_risk", "tested_loss", "economic_crisis")
 _DEFAULT_ROLE = {"용역": "용역"}
 
@@ -57,7 +62,15 @@ def selection_criteria(transaction="재화", comparable=None):
     for row in c["kr_comparable_profile_compare"]:
         if row["키"] == "control_dependence":           # 숫자는 related_share.json 한 곳(tp_comparability_review R5와 같은 값)
             row.update({"값": dep["값"], "출처": dep["출처"], "기준일": dep["기준일"]})
+    for row in c["tp_comparable_screen"]:
+        if row["키"] in ("related_max", "related_purchase_max"):   # 2026-12-25 결정: 50% 이상은 선별에서 기본으로 뺌 — 같은 값 한 곳에서
+            row.update({"값": dep["값"], "출처": dep["출처"], "기준일": dep["기준일"]})
     note = []
+    fn = _ROLE_FUNCTION.get(role)
+    if fn:
+        codes = _FUNCTION_CODES[fn]
+        note.append(f"후보 탐색 업종 코드는 분석대상 기능({fn})에 맞춘다 — {codes['맞는 코드']}. {codes['다른 코드']}를 넣으면 기능이 다른 회사가 후보로 들어와 "
+                    "선별의 기능 대분류(S0)에서 빠진다. 등록 업종 코드만으로 빼지는 않고(코드 오등록이 있음) 매출 구성으로 가른다(시행령 제14조제2항, 수원고법 2023누16871)")
     if cmp_.get("economic_crisis"):
         row = next(x for x in c["tp_comparable_screen"] if x["키"] == "crisis_exception")
         row["값"] = True
@@ -73,9 +86,11 @@ def selection_criteria(transaction="재화", comparable=None):
     scr = {x["키"]: x["값"] for x in c["tp_comparable_screen"] if x["키"] != "quartile_method"}
     qm = next(x["값"] for x in c["tp_comparable_screen"] if x["키"] == "quartile_method")
     out = {**c, "확인 질문": qs, "입력": {"거래 유형": transaction, "역할": role or "판매·제조(지정 안 함)", **{k: v for k, v in cmp_.items() if k != "role"}},
-           "넘길 값": {"kr_comparable_profile_compare": {"rules": prof}, "tp_comparable_screen": {"screens": scr, "quartile_method": qm}},
-           "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 특수관계 매출·매입 비중으로 자동 제외하지 않음 — 선별(tp_comparable_screen)에 상한을 넘기지 않음",
-                            "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence"},
+           "넘길 값": {"kr_comparable_profile_compare": {"rules": prof},
+                     "tp_comparable_screen": {"screens": scr, "quartile_method": qm, **({"tested_party": {"function": fn}} if fn else {})},
+                     },
+           "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 선별(tp_comparable_screen)에 related_max·related_purchase_max로 넘김 — 뺀 회사는 manual_decisions accept(사유)로 되살림",
+                            "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence · tp_comparable_screen screens.related_max·related_purchase_max"},
                             "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "뜻", "성격", "출처", "대기업 보조선")} | {"넘기는 키": "없음 — tp_comparability_review가 후보마다 표시(company_size)"},
                             "20% 사례": _rel.DATA["20% 사례"]}}
     if note:

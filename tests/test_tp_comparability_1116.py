@@ -126,17 +126,40 @@ def test_english_still_works():
     assert isinstance(f(transaction="재화", lang="en"), dict)
 
 
-def test_related_share_caps_not_handed_off():
-    """특수관계 거래 비중 상한(관행 0.25)은 넘기지 않음(2026-11-23) — 자동 제외 없음, 의존 신호 50%(법정 준용)만 프로필 비교 rules로."""
+def test_related_share_50_handed_off_as_borrowed_basis():
+    """관행 0.25 검토선은 넘기지 않음(2026-11-23). 2026-12-25 결정: 50% 이상은 선별에서 기본으로 뺌 — 의존 신호 50%(시행령 제2조제2항제3호 다목을 빌린 기준)를
+    선별 screens(related_max·related_purchase_max)와 프로필 비교 rules(control_dependence)에 같은 값으로 넘기고, 되살릴 수 있음을 적는다."""
     c = T.selection_criteria("재화", {"role": "판매", "limited_risk": True})
     keys = {r["키"] for r in c["kr_comparable_profile_compare"] + c["tp_comparable_screen"]}
-    assert not keys & {"related_sales_review", "related_purchase_review", "related_max", "related_purchase_max"}
+    assert not keys & {"related_sales_review", "related_purchase_review"}
     h = c["넘길 값"]
-    assert not set(h["tp_comparable_screen"]["screens"]) & {"related_max", "related_purchase_max"}
+    assert h["tp_comparable_screen"]["screens"]["related_max"] == 0.5 and h["tp_comparable_screen"]["screens"]["related_purchase_max"] == 0.5
+    assert h["tp_comparable_screen"]["tested_party"] == {"function": "유통"}                 # 선별의 제조·유통 가르기에 넘길 분석대상 기능
+    assert "kr_comparable_candidates" not in h                                               # 넘길 값에는 실제 인자만 — 업종 코드 안내는 주의에
+    assert any("업종 코드는 분석대상 기능(유통)에 맞춘다" in n for n in c["주의"])
+    for k in ("related_max", "related_purchase_max"):
+        row = next(r for r in c["tp_comparable_screen"] if r["키"] == k)
+        assert row["값"] == 0.5 and "되살릴 수 있음" in row["뜻"] and "제2조제2항제3호 다목" in row["출처"] and row["성격"] == "법정(준용)"
+    ind = next(r for r in c["tp_comparable_screen"] if r["키"] == "independence_pct")
+    assert "자동 탈락이 아님" in ind["뜻"] and "지분만으로 빼지 않" in ind["뜻"]
     assert h["kr_comparable_profile_compare"]["rules"]["control_dependence"] == 0.5
+    assert "tested_party" not in T.selection_criteria("재화")["넘길 값"]["tp_comparable_screen"]   # 역할을 안 주면 기능을 지어내지 않음
     row = next(r for r in c["kr_comparable_profile_compare"] if r["키"] == "control_dependence")
     assert "제2조제2항제3호 다목" in row["출처"] and "2009두24122" in row["출처"] and row["기준일"].startswith("2026")
     info = c["특수관계 거래 비중"]
-    assert "숫자 기준 없음" in info["안내"] and "자동 제외하지 않음" in info["안내"]
+    assert "숫자 기준 없음" in info["안내"] and "기본으로 빼되 사유와 함께 되살릴 수" in info["안내"] and "related_max" in info["안내"]
     assert "목적이 다른 증여의제 규정" in info["참고선"]["출처"] and "비교대상 독립성 기준 아님" in info["참고선"]["출처"]
     assert "2008두14364" in info["20% 사례"] and "청구인 주장" in info["20% 사례"]
+
+
+def test_stage_evidence_marks_source_text_vs_record_1225():
+    """단계별 근거 — 법령·OECD 지침 원문 대조분('원문')과 판례·통칙 기록 인용분('기록')을 나눠 싣는다. 못 찾은 것은 못 찾았다고 적는다."""
+    ev = T.selection_criteria("재화", {"role": "판매"})["단계별 근거"]
+    by = {r["단계"]: r for r in ev["표"]}
+    assert "원문" in ev["읽는 법"] and "기록" in ev["읽는 법"] and "get_tax_ruling" in ev["읽는 법"]
+    assert "제14조제2항" in by["기능 대분류(제조·유통·서비스)"]["원문"] and "2012두23341" in by["기능 대분류(제조·유통·서비스)"]["기록"]
+    rel = by["특수관계 거래 비중(50% 이상 기본 제외)"]
+    assert "제2조제2항제3호 다목" in rel["원문"] and "빌린 기준" in rel["원문"] and "2009두24122" in rel["기록"] and "53%" in rel["기록"] and "되살릴 수 있게" in rel["기록"]
+    assert "2020인2307" in by["지배주주(확인 신호)"]["기록"] and "제7조제1항제4호" in by["내부 비교대상 확인"]["원문"]
+    assert "찾지 못함" in by["최종 곳 수"]["원문"] and "찾지 못함" in by["자료가 없어 못 한 검사('모름')의 처리"]["원문"]
+    assert all(r["원문"] for r in ev["표"])

@@ -33,6 +33,13 @@ def _block_net(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _tp_review_facts_in_tmp(monkeypatch, tmp_path):
+    """비교대상 검토의 모델 추출 저장분(tp_review_facts.json)을 시험마다 빈 임시 폴더로 — 사용자 캐시에 쓰지 않고, 앞 시험의 저장분이 뒤 시험의 모델 호출을 숨기지 않게."""
+    from korean_tax_mcp import tp_review
+    monkeypatch.setattr(tp_review, "_facts_path", lambda: tmp_path / "tp-facts" / "tp_review_facts.json")
+
+
+@pytest.fixture(autouse=True)
 def _no_edition_recheck(request, monkeypatch):
     """확인 기준일 뒤 연혁 재확인은 법제처를 부른다. 그 시험만 켜고 나머지는 끈다."""
     if request.node.path.name.startswith(("test_verified_window", "test_judgment_window_2027")):

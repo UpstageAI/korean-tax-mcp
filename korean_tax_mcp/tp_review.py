@@ -11,6 +11,7 @@ import os
 import re
 
 from . import _mask_oc
+from . import ntis as _ntis
 from . import related_share as _rel
 from . import solar
 from . import tp_report as _tp
@@ -123,8 +124,9 @@ def _numeric(tested, cand, R):
         dep = a["의존 신호"]
         why = _rel.summary(rs, rp) + (f" ≥ {dep['기준']:.0%}" if dep["해당"] else f" — {dep['기준']:.0%} 미만") + " — 거래 비중만으로 법정 특수관계는 아님"
         basis = (f"related_review={dep['기준']}(사용자 입력)" if R.get("related_review") is not None
-                 else f"의존 신호 {dep['기준']:.0%}(법정 준용 — 국조법 시행령 제2조제2항제3호 다목, 자동 제외 아님)")
-        out["R5"] = {"판정": "다름" if dep["해당"] else "가까움", "이유": why, "기준": basis, "판정 주체": "도구(숫자)", "특수관계 거래 비중": a}
+                 else f"의존 신호 {dep['기준']:.0%}(빌린 기준 — 국조법 시행령 제2조제2항제3호 다목). 이 도구는 사람 확인으로 두고, 선별(계산 MCP tp_comparable_screen)은 기본으로 빼되 사유와 함께 되살릴 수 있음")
+        out["R5"] = {"판정": "다름" if dep["해당"] else "가까움", "이유": why, "기준": basis, "판정 주체": "도구(숫자)", "특수관계 거래 비중": a,
+                     **({"선별에서": REL_REVIVE} if dep["해당"] and R.get("related_review") is None else {})}
     t, c = _num(tested.get("sales")), _num(cand.get("sales"))
     if t and c and t > 0 and c > 0:
         m = c / t
@@ -233,6 +235,23 @@ def _cand_evidence(quote, tested, pat, others=None):
 # 끊는 선: 1층 다름 제외 / 2층(숫자 차이) 사람 확인 / 품목·거래단계·마케팅·연구개발(R1~R4) 가운데 둘 이상 다름 제외, 하나 사람 확인 / 5층은 제외 사유 아님(보고서에 차이만).
 # 판례 정답 세트로 고친 두 곳(2026-11-19): 특수관계 거래 비중(R5)은 의존도만으로 특수관계가 아니어서(2009두24122) 0층 제외가 아니라 사람 확인,
 # 마케팅·연구개발만 함께 달라도 제외된 사건(2024두54065)이 있어 '둘 이상 다름'은 3·4층만이 아니라 R1~R4로 센다.
+# 2026-12-25 결정: 특수관계 매출·매입 50% 이상은 선별(계산 MCP tp_comparable_screen)에서 기본으로 뺀다 — 50%가 시행령 제2조제2항제3호 다목을 빌린 것이고
+# 비교대상에 정해진 기준은 아니라고 적고, 뺀 회사는 사유와 함께 되살릴 수 있게. 이 도구의 권고는 판례 정답 세트(2009두24122: 매입 53% 의존만으로 특수관계 아님 → 적정)대로
+# '사람 확인'을 유지하고, 선별에서 기본으로 빠진다는 것과 되살릴 때 확인할 것을 신호에 적는다.
+# 같은 날: 1층(제조·유통 가르기)은 매출 구성 자료가 없어도 조용히 건너뛰지 않는다 — 결과 맨 위 '못 한 검사'와 후보별 이유에 '못 함'을 적는다
+# (권고는 그대로 — 판례 정답 세트의 후보는 매출 구성 숫자가 없음. 가르지 못한 후보는 선별의 기능 대분류에서 미확인으로 남는다).
+REL_REVIVE = ("특수관계 거래 50% 이상은 선별(계산 MCP tp_comparable_screen)에서 기본으로 빠짐 — 50%는 시행령 제2조제2항제3호 다목(거래 의존)을 빌린 기준이고 비교대상에 정해진 숫자 기준은 아님. "
+              "되살리려면 그 상대방이 사업방침을 실질적으로 결정하는 관계가 아니고 거래 조건이 독립 거래와 같다는 사유를 달아 manual_decisions에 accept")
+NO_MAJOR = "1층 기능 대분류(제조·유통)를 못 함 — 매출 구성 자료(mix·goods_merch_ratio)를 넘기지 않음"
+_KSIC_MAJOR = ((10, 34, "A"), (45, 47, "B"))
+
+
+def _code_major(code):
+    """등록 업종코드(한국표준산업분류) 앞 두 자리 → A 제조(10~34)·B 유통(45~47), 그 밖은 None."""
+    c = re.sub(r"\D", "", str(code or ""))[:2]
+    if len(c) < 2:
+        return None
+    return next((m for lo, hi, m in _KSIC_MAJOR if lo <= int(c) <= hi), None)
 MAJOR = {"A": "제조", "B": "유통", "C": "서비스", "D": "무형자산·플랫폼"}
 _ROLE_MAJOR = {"판매": "B", "제조": "A", "용역": "C"}
 LAYER2 = ("R3", "R5", "R7", "R14")     # 숫자 차이 — 광고·판촉(세부 유형: 전부 유통·제한위험 유통), 특수관계 거래 비중, 규모, 재고
@@ -276,10 +295,10 @@ def _cand_subtype(c, major):
 def _funnel_pre(tested, c, numeric):
     """0~2층 — 반환 {'층', '결과'(제외|사람 확인|통과), '사유', '대분류', '세부'}. 문장 판정(3층 이후) 전에 숫자로만."""
     tm = _tested_major(tested)
-    if "mix" not in c and "goods_merch_ratio" not in c:      # 1층 숫자 자료를 넘기지 않은 호출(사업 설명만) — 1층은 건너뜀
+    if "mix" not in c and "goods_merch_ratio" not in c:      # 1층 숫자 자료를 넘기지 않은 호출(사업 설명만) — 1층을 못 함: 조용히 건너뛰지 않고 '못 함'을 남김(2026-12-25)
         d2 = [k for k in LAYER2 if numeric.get(k, {}).get("판정") == "다름"]
         return {"층": 2, "결과": "사람 확인" if d2 else "통과", "사유": ("숫자 차이 — " + "; ".join(f"{SIGNALS[k]['이름']}: {numeric[k]['이유']}" for k in d2)) if d2 else "",
-                "대분류": "자료 없음", "대분류 근거": "mix·goods_merch_ratio를 넘기지 않아 1층(기능 대분류)을 건너뜀"}
+                "대분류": "자료 없음", "대분류 근거": "mix·goods_merch_ratio를 넘기지 않아 1층(기능 대분류)을 하지 못함", "못 함": NO_MAJOR}
     cm, ev = _cand_major(c)
     sub = _cand_subtype(c, cm)
     sub_name, sub_ev = (sub if isinstance(sub, tuple) else (sub, ""))
@@ -287,11 +306,90 @@ def _funnel_pre(tested, c, numeric):
     if tm and cm in MAJOR and cm != tm:
         return {"층": 1, "결과": "제외", "사유": f"1층 기능 대분류 다름 — 후보 {sub_name}, 분석대상 {MAJOR[tm]}", **info}
     if cm in ("혼합", "판단불가"):
-        return {"층": 1, "결과": "사람 확인", "사유": f"1층 기능 대분류 {cm} — {ev}", **info}
+        return {"층": 1, "결과": "사람 확인", "사유": f"1층 기능 대분류 {cm} — {ev}", **info, **({"못 함": f"1층 기능 대분류(제조·유통)를 못 함 — {ev}"} if cm == "판단불가" else {})}
     d2 = [k for k in LAYER2 if numeric.get(k, {}).get("판정") == "다름"]
     if d2:
         return {"층": 2, "결과": "사람 확인", "사유": "2층 숫자 차이 — " + "; ".join(f"{SIGNALS[k]['이름']}: {numeric[k]['이유']}" for k in d2), **info}
     return {"층": 2, "결과": "통과", "사유": "", **info}
+
+def _missed(tested, candidates, pre):
+    """못 한 검사 — 결과 맨 위에 둘 목록. 자료가 없어 못 한 검사를 조용히 건너뛰지 않는다(2026-12-25)."""
+    out = []
+    n = len(candidates)
+    if _tested_major(tested) is None:
+        out.append("제조·유통 가르기(1층)를 못 함 — 분석대상 기능이 없음(tested.role 또는 function)")
+    und = [c["name"] for c in candidates if pre[c["name"]].get("못 함") and pre[c["name"]]["대분류"] == "판단불가"]
+    if und:                                              # 자료는 넘겼는데 가르지 못한 후보 — '자료를 넘기라'는 안내를 붙이지 않음
+        out.append(f"제조·유통 가르기(1층)를 못 한 후보 {len(und)}곳(전체 {n}곳) — 넘긴 매출 구성·원가 자료로는 가르지 못함(값이 비었거나 커버리지 밖). 후보별 '깔때기'의 대분류 근거를 보고 "
+                   "매출 가운데 제품·상품·용역 비중을 사람이 확인 — 선별(tp_comparable_screen)에서 미확인으로 남음: " + ", ".join(und[:10]) + (" 등" if len(und) > 10 else ""))
+    no = [c["name"] for c in candidates if pre[c["name"]].get("못 함") and pre[c["name"]]["대분류"] == "자료 없음"]
+    if no:
+        out.append(f"제조·유통 가르기(1층)를 못 한 후보 {len(no)}곳(전체 {n}곳) — 매출 구성 자료(mix 또는 goods_merch_ratio)가 없음. 권고가 '포함'이어도 기능 대분류는 확인되지 않은 것 — 선별(tp_comparable_screen)에서 미확인으로 남음. "
+                   "계산 MCP kr_comparable_candidates의 후보_프로필(mix_*·goods_merch_ratio)을 후보의 mix·goods_merch_ratio로 넘기세요: " + ", ".join(no[:10]) + (" 등" if len(no) > 10 else ""))
+    rel = [c["name"] for c in candidates if _num(c.get("related_sales")) is None and _num(c.get("related_purchase")) is None]
+    if rel:
+        out.append(f"특수관계 거래 비중(0층)을 못 본 후보 {len(rel)}곳(전체 {n}곳) — related_sales·related_purchase가 없어 독립성을 확인하지 못함")
+    return out
+
+
+def _code_check(tested, candidates):
+    """등록 업종코드의 대분류(제조·유통)가 분석대상 기능과 다른 후보 — 탐색 업종 코드를 분석대상 기능에 맞추라는 알림. 코드만으로 빼지는 않는다."""
+    tm = _tested_major(tested)
+    if tm not in ("A", "B"):
+        return None
+    off = [c["name"] for c in candidates if _code_major(c.get("industry_code")) in ("A", "B") and _code_major(c.get("industry_code")) != tm]
+    if not off:
+        return None
+    return {"다른 업종 후보 수": len(off), "후보": off[:20],
+            "안내": f"등록 업종이 {MAJOR['A' if tm == 'B' else 'B']}업인 후보 {len(off)}곳 — 분석대상은 {MAJOR[tm]}. 후보 탐색 업종 코드를 분석대상 기능에 맞추세요"
+                  f"({'도매 및 소매업 45~47' if tm == 'B' else '제조업 10~34'}). 등록 코드만으로 빼지는 않고(코드 오등록이 있음) 매출 구성(1층)으로 가름"}
+
+
+# 모델 추출(신호별 판정 초안·이유·근거 문장)은 한 번 뽑아 저장해 두고 같은 입력에는 다시 쓴다(2026-12-25) — 온도 0이어도 다시 부르면 100곳 중 10곳이 갈렸음.
+# 저장하는 것은 모델이 낸 그대로이고, 근거 문장 대조·불명으로 낮추기·원문 낱말 규칙·권고는 저장분에 코드가 매번 다시 적용한다(같음·다름의 마지막 결정은 코드).
+FACTS_VERSION = "1"
+FACTS_MAX = 20000
+
+
+def _facts_on():
+    return os.environ.get("KOREAN_TAX_MCP_TP_FACTS", "1") != "0"
+
+
+def _facts_path():
+    return _ntis.CACHE / "tp_review_facts.json"
+
+
+def _facts_load():
+    try:
+        with open(_facts_path(), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _facts_save(d):
+    try:
+        p = _facts_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        d = {**_facts_load(), **d}                       # 그 사이 다른 실행이 저장한 것도 살림 — 합친 다음에 상한으로 자름
+        if len(d) > FACTS_MAX:
+            d = dict(list(d.items())[-FACTS_MAX:])
+        tmp = p.with_suffix(f".{os.getpid()}.tmp")       # 동시에 도는 다른 실행과 임시 파일이 겹치지 않게
+        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        pass                                             # 저장을 못 해도 판정은 그대로 — 다음에 다시 뽑을 뿐
+
+
+def _fact_key(tested, c, sigs, group):
+    import hashlib
+    blob = json.dumps([FACTS_VERSION, solar.config()[2], {k: tested.get(k) for k in ("role", "limited_risk", "products", "channel", "description")},
+                       c["name"], str(c.get("description", ""))[:1500], c.get("sales_lines", []), _channel_text(c), sorted(sigs), list(group),
+                       _instruction(), _schema()],        # 지시문·판정 형식이 바뀌면 예전 저장분을 쓰지 않음
+                      ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
 
 def _instruction():
     return ("후보마다 '판정할 신호'만 판정한다. 근거 문장은 입력 원문(후보 description·sales_lines·sales_channel, 분석대상 products·channel·description)에서 "
@@ -639,6 +737,9 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
                      "특수관계 거래 비중": {"의존 신호": {k: _rel.DATA["의존 신호"][k] for k in ("값", "성격", "출처")},
                                      "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "성격", "출처")}, "안내": _rel.DATA["숫자 기준 없음"]}}}
 
+    missed = _missed(tested, candidates, pre)
+    code_check = _code_check(tested, candidates)
+    base = {"못 한 검사": missed, **({"업종 코드 점검": code_check} if code_check else {}), **base}
     mode = solar.mode()
     if judgments is None and mode == "host_ai" and any(targets.values()):
         return {**base, "mode": "host_ai", "단계": "1/2 — 사용자 AI가 문장 신호를 판정해 judgments로 다시 부르기",
@@ -646,30 +747,49 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
                 "후보 원문": [{"name": c["name"], "description": str(c.get("description", ""))[:1500], "sales_lines": c.get("sales_lines", []), **({"sales_channel": _channel_text(c)} if _channel_text(c) else {})} for c in candidates],
                 "판정 형식": _schema(), "판단 안내": _instruction(),
                 "주의": "AI 판정과 도구 권고는 검토 보조 — 사람이 승인·수정"}
-    dropped, failed = [], {}
+    dropped, failed, reused = [], {}, set()
     if judgments is not None:
         judged, dropped = _verify(judgments, tested, cand_by, targets)
         who = "사용자 AI"
     elif any(targets.values()):
         judged, failed = {}, {}
         todo = [c for c in candidates if targets[c["name"]]]
+        store = _facts_load() if _facts_on() else None
+        stored_new = False
         for group in SIGNAL_GROUPS:                       # 신호를 한 번에 다 물으면 판정 범위가 섞임(품목에 브랜드·제조를 겹쳐 셈) — 핵심 신호와 나머지를 따로 물음
             tg = {n: [k for k in v if k in group] for n, v in targets.items()}
-            gtodo = [c for c in todo if tg[c["name"]]]
+            gtodo = []
+            for c in (c for c in todo if tg[c["name"]]):  # 같은 입력으로 전에 뽑아 둔 것이 있으면 모델을 다시 부르지 않음
+                raw = store.get(_fact_key(tested, c, tg[c["name"]], group)) if store is not None else None
+                if raw:
+                    j, d = _verify({"판정": raw}, tested, cand_by, tg)
+                    for n, rows_ in j.items():
+                        judged.setdefault(n, {}).update(rows_)
+                    dropped += d
+                    reused.add(c["name"])
+                else:
+                    gtodo.append(c)
             for i in range(0, len(gtodo), SOLAR_CHUNK):   # 후보가 많으면 답이 길어져 JSON이 잘림 — 묶음을 작게 나눠 부르고, 실패한 묶음만 불명
                 part = gtodo[i:i + SOLAR_CHUNK]
                 for attempt in range(2):                  # Solar가 가끔 깨진 JSON을 냄 — 한 번 다시 부름
                     try:
-                        j, d = _verify(solar.chat_json(_prompt(tested, part, tg, group), max_tokens=SOLAR_MAX_TOKENS), tested, cand_by, tg)
+                        raw = solar.chat_json(_prompt(tested, part, tg, group), max_tokens=SOLAR_MAX_TOKENS)
+                        j, d = _verify(raw, tested, cand_by, tg)
                         for n, rows_ in j.items():
                             judged.setdefault(n, {}).update(rows_)
                         dropped += d
                         for c in part:
                             failed.pop((c["name"], group), None)
+                            mine = [r for r in (raw.get("판정", []) if isinstance(raw, dict) else []) if isinstance(r, dict) and r.get("후보") == c["name"]]
+                            if store is not None and mine:
+                                store[_fact_key(tested, c, tg[c["name"]], group)] = mine
+                                stored_new = True
                         break
                     except Exception as e:
                         for c in part:
                             failed[(c["name"], group)] = f"{type(e).__name__}: {_mask_oc(str(e))[:120]}"
+        if store is not None and stored_new:
+            _facts_save(store)
         failed = {n: msg for (n, _g), msg in failed.items()}
         if failed and len(failed) == len(todo):
             return {"error": f"Solar 판정 실패(후보 {len(failed)}개 모두): {next(iter(failed.values()))} — Solar 설정을 빼면 사용자 AI가 판정하는 방식(host_ai)으로 돌아감"}
@@ -718,6 +838,8 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
                               "이유": "후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위나 남의 브랜드 상품 판매만으로 추정하지 않음) — AI 이유: " + str(r4.get("이유", ""))[:120],
                               "원문 확인": "후보 원문에 연구개발·브랜드 서술 없음 — 불명으로 낮춤"}
         rec, why = _recommend(rows, pre[n])
+        if pre[n].get("못 함") and rec != "제외 후보":     # 못 한 검사를 통과로 읽지 않게 이유에 남김 — 선별(tp_comparable_screen)의 기능 대분류에서 미확인으로 남음
+            why += " · " + pre[n]["못 함"] + "(선별에서 미확인으로 남음)"
         more = _more_info(rows, pre[n], rec)
         sig_rows = []
         for k in sorted(rows, key=lambda x: int(x[1:])):
@@ -739,6 +861,9 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
            "승인 안내": "권고·판정마다 근거 문장과 판례가 붙어 있다 — 사람은 승인하거나 판정·권고를 고쳐 사유를 남긴다. 제외로 확정한 후보와 사유는 decisions로 넘기면 남긴 후보와 같은 잣대인지 대조한다.",
            "계산 다음 단계": "확정한 후보로 계산 MCP tp_comparable_screen → arm_length_range(정상가격 범위)",
            "주의": "AI 판정과 도구 권고는 검토 보조 — 정상가격이나 비교가능성을 확정하지 않는다. 판례는 tp_cases.json 본문 대조분, 인용 전에 get_tax_ruling으로 본문 확인"}
+    if reused:
+        out["판정 재사용"] = {"후보 수": len(reused), "안내": "같은 입력(분석대상 글·후보 원문·판정할 신호·모델)으로 전에 뽑아 둔 모델 추출(판정 초안·이유·근거 문장)을 다시 씀 — 다시 돌려도 결과가 같음. "
+                                                    "근거 문장 대조·불명으로 낮추기·원문 낱말 규칙·권고는 저장분에 도구가 매번 다시 적용. 새로 뽑으려면 환경변수 KOREAN_TAX_MCP_TP_FACTS=0"}
     if dropped:
         out["무시한 판정"] = dropped[:20]
     if failed:
