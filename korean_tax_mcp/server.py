@@ -1587,6 +1587,8 @@ def nominee_trust_guide(
     restored_date: Annotated[str | None, Field(description="환원·이전일 YYYY-MM-DD(선택)")] = None,
     filed: Annotated[bool | None, Field(description="증여세 신고 여부(선택) — 부과제척기간 10년·15년")] = None,
     asset_value: Annotated[float | None, Field(description="재산 가액(원, 선택) — 계산 MCP 인자 미리 채움")] = None,
+    transfer_date: Annotated[str | None, Field(description="주주명부가 없는 법인일 때 증여세·양도소득세 신고서에 적힌 소유권이전일, 없으면 주식등변동상황명세서의 거래일 YYYY-MM-DD(선택)")] = None,
+    additional_holidays: Annotated[list[str] | None, Field(description="신고기한 무렵의 설·추석 연휴·대체공휴일·임시공휴일 YYYY-MM-DD 목록(선택) — 공휴일표가 없는 해에 씀")] = None,
 ) -> dict:
     """Korean deemed gift on nominee-held (title-trusted) property — Inheritance and Gift Tax Act Article 45-2 — as in force on the deemed gift date: covered assets, presumption of a tax-avoidance purpose and rebuttal, failure to transfer title, timing and valuation date, taxpayer (actual owner for deemed gifts on or after 2019-01-01, nominee's secondary property liability), aggregation and tax base, filing deadline, assessment period, restoration, case law on repeated taxation, corporate links, and the Real Estate Real Name Act for land and buildings. It does not compute tax.
 
@@ -1599,7 +1601,7 @@ def nominee_trust_guide(
     """
     return _nominee_trust.guide(trust_type, asset_type, registration_date, acquisition_date, agreement, exception, origin, nominee_kind,
                                 avoided_taxes, non_tax_purposes, inheritance_return_date, inheritance_return_type, foreknown,
-                                no_shareholder_register, restored_to, restored_date, filed, asset_value)
+                                no_shareholder_register, restored_to, restored_date, filed, asset_value, transfer_date, additional_holidays)
 
 
 @mcp.tool(annotations=RO)

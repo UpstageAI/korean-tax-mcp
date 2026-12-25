@@ -32,6 +32,7 @@ def test_historical_notice_says_other_routes_exist():
     r = tax_appeal.appeal_path("고지", "2026-09-28", "2026-07-10", "이의신청 결정 받음", "2026-08-20", extra_holidays=[])
     assert [x["경로"] for x in r["경로"]] == ["심판청구"]
     assert "다시 이의신청을 할 수 없습니다" in r["다른 경로 안내"] and "제61조제2항" in r["다른 경로 안내"]
+    assert "같은 처분에 이의신청" not in r["다른 경로 안내"]
 
 
 def test_no_office_for_a_route_that_is_closed():

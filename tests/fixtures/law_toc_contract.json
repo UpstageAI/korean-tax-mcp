@@ -5174,6 +5174,35 @@
               "description": "재산 가액(원, 선택) — 계산 MCP 인자 미리 채움",
               "title": "Asset Value"
             },
+            "transfer_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "주주명부가 없는 법인일 때 증여세·양도소득세 신고서에 적힌 소유권이전일, 없으면 주식등변동상황명세서의 거래일 YYYY-MM-DD(선택)",
+              "title": "Transfer Date"
+            },
+            "additional_holidays": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "신고기한 무렵의 설·추석 연휴·대체공휴일·임시공휴일 YYYY-MM-DD 목록(선택) — 공휴일표가 없는 해에 씀",
+              "title": "Additional Holidays"
+            },
             "lang": {
               "default": "ko",
               "description": "Output language. English labels and official texts where available.",
@@ -9384,7 +9413,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "c18ea412ddbf7eecf867494d3d1fc387c5be4569dca7f532953410add1f079fc",
+    "tools_list": "e1b59f8768c4f16f3a18d4a50344058ef66c1d80f2d7938dc9723da7e05c45d8",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "a153bfb102053b3f47b1f818c4ce2dff21b4ac84a881bbc34da14f56596d690b",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
