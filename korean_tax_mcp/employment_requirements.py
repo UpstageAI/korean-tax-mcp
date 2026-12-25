@@ -265,7 +265,7 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
                 "2027.1.1. 시행 개정": AMEND_2027}
     문제 = []
     if isinstance(year, int) and not isinstance(year, bool) and year > YEAR_MAX:
-        return {"error": "입력 확인 필요", "문제": [f"year={year!r} — 이 도구는 {YEAR_MIN}~{YEAR_MAX} 과세연도만 대조함"], "2027.1.1. 시행 개정": AMEND_2027,
+        return {"error": "입력 확인 필요", "문제": [f"year={year!r} — 이 도구는 {YEAR_MIN}~{YEAR_MAX} 과세연도만 대조함"], "2027.1.1. 시행 개정": AMEND_2027 + (". 통합고용세액공제의 적용기간은 2028.12.31.이 속하는 과세연도까지(2027.1.1. 시행본 제29조의8제1항)" if year >= 2029 else ""),
                 "다음 단계": [f"law_article(law_name='{_L}', article='제29조의8', as_of='{year}1231')", f"article_addenda(law_name='{_L}', article='제29조의8')"]}
     if not isinstance(year, int) or isinstance(year, bool) or not YEAR_MIN <= year <= YEAR_MAX:
         return {"error": "입력 확인 필요", "문제": [f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도(2017년 이전은 다른 제도)"]}
