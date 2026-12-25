@@ -5518,7 +5518,7 @@
               "type": "object"
             },
             "candidates": {
-              "description": "비교대상 후보(최대 20개) — [{name, description: 사업보고서 '사업의 개요'·감사보고서 회사 개요 원문, sales_lines: 매출 구성 행 이름 목록, 숫자(선택) advert, rnd, related_sales: 특수관계 매출 비중, related_purchase: 특수관계 매입 비중(둘 다 늘 숫자로 보여 주고 50% 이상이면 사람 확인 — 자동 제외 아님), company_size(선택): 중소|중견|대|일반 — 상증법 정상거래비율 참고선(30%·중견 40%·중소 50%)에 씀, 모르면 빼기, sales, export, inv, production: 계산 MCP kr_comparable_candidates의 production(사업보고서 '원재료 및 생산설비'의 외주 문장·생산능력 원문 — 있으면 직접 제조 여부를 이것으로 먼저 봄), mix: 계산 MCP 프로필의 매출 구성 {product, merchandise, service, sw_license, platform_fee, coverage}, goods_merch_ratio: 계산 MCP 프로필의 재화 원가·재고 상품 비율 — mix나 goods_merch_ratio를 주면 기능 대분류(1층)를 숫자로 먼저 판정, industry_code: 계산 MCP 프로필의 DART 등록 업종코드 — 주면 품목(R1)을 원문 낱말과 교차 확인하고 엇갈리면 '업종코드 오등록 의심'으로 사람 확인, sales_channel: 계산 MCP 프로필의 sales_channel(사업보고서 판매조직·판매경로·주요 매출처 원문) — 거래단계(R2) 판정 원문에 더함}]. 결과의 후보별 '추가 정보 확인 필요'는 불명인 품목·거래단계·광고·연구개발 가운데 알면 권고가 바뀌는 것만. 계산 MCP kr_comparable_profile_compare 결과의 비율을 그대로 옮겨도 됨",
+              "description": "비교대상 후보(최대 20개) — 계산 MCP kr_comparable_candidates의 후보_프로필 항목을 그대로 넣어도 됨(공시 숫자·매출 구성·업종코드를 도구가 규칙으로 읽음). 직접 적을 때는 [{name, description: 사업보고서 '사업의 개요'·감사보고서 회사 개요 원문, sales_lines: 매출 구성 행 이름 목록, 숫자(선택) advert, rnd, related_sales: 특수관계 매출 비중, related_purchase: 특수관계 매입 비중(둘 다 늘 숫자로 보여 주고 50% 이상이면 사람 확인 — 자동 제외 아님), company_size(선택): 중소|중견|대|일반 — 상증법 정상거래비율 참고선(30%·중견 40%·중소 50%)에 씀, 모르면 빼기, sales, export, inv, production: 계산 MCP kr_comparable_candidates의 production(사업보고서 '원재료 및 생산설비'의 외주 문장·생산능력 원문 — 있으면 직접 제조 여부를 이것으로 먼저 봄), mix: 계산 MCP 프로필의 매출 구성 {product, merchandise, service, sw_license, platform_fee, coverage}, goods_merch_ratio: 계산 MCP 프로필의 재화 원가·재고 상품 비율 — mix나 goods_merch_ratio를 주면 기능 대분류(1층)를 숫자로 먼저 판정, industry_code: 계산 MCP 프로필의 DART 등록 업종코드 — 주면 품목(R1)을 원문 낱말과 교차 확인하고 엇갈리면 '업종코드 오등록 의심'으로 사람 확인, sales_channel: 계산 MCP 프로필의 sales_channel(사업보고서 판매조직·판매경로·주요 매출처 원문) — 거래단계(R2) 판정 원문에 더함}]. 결과의 후보별 '추가 정보 확인 필요'는 불명인 품목·거래단계·광고·연구개발 가운데 알면 권고가 바뀌는 것만. 계산 MCP kr_comparable_profile_compare 결과의 비율을 그대로 옮겨도 됨",
               "items": {
                 "additionalProperties": true,
                 "type": "object"
@@ -5570,6 +5570,14 @@
               "default": null,
               "description": "사람이 제외로 확정한 후보와 사유(선택) — [{name, reason}]. 같은 사유가 남긴 후보 설명에도 있는지 대조(정성 선정 일관성)",
               "title": "Decisions"
+            },
+            "repeat": {
+              "default": 1,
+              "description": "같은 후보를 따로 판정할 횟수(기본 1, 최대 3 — Solar 판정일 때만). 2 이상이면 권고가 제외 후보와 그 밖으로 갈린 후보를 '판정 갈림'으로 따로 두고 갈린 신호·물을 것을 적음(다수결 아님). 모델 호출이 그만큼 늘어남",
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Repeat",
+              "type": "integer"
             },
             "lang": {
               "default": "ko",
@@ -7848,7 +7856,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "2b59bcd3cc5c9f16b67a5a026919d0b90a541c9bb23ea60ed118d491a0c4c66e",
+    "tools_list": "de1ec0f6e93791479222f4126dce83495e5ac1371d18e2573732a38907ef1248",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
