@@ -98,7 +98,7 @@ def test_account_criminal_threshold():
 def test_trust_statement_starts_2025():
     assert J(O.guide(2024, "개인", holdings=["해외신탁"]))["해외신탁"]["판정"] == "해당 없음"
     j = J(O.guide(2025, "개인", holdings=["해외신탁"]))["해외신탁"]
-    assert j["판정"] == "의무 확인" and j["근거"] == "국제조세조정에 관한 법률 제58조제3항"
+    assert j["판정"] == "의무 확인" and j["근거"].startswith("국제조세조정에 관한 법률 제58조제3항")
     assert "2025.1.1." in O.guide(2025, "개인", holdings=["해외신탁"])["신고·자료 제출"]["해외신탁"]["적용 시기"]
 
 
@@ -226,3 +226,35 @@ def test_readme_table_is_clean():
 def test_registered():
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     assert "offshore_case_guide" in names and "offshore_case_guide" in GROUPS["international"][1]
+
+
+def test_reporting_requirements_from_text_1225():
+    """해외 자산 신고 요건 — 조문 원문(제53·54·56·58·59·91조, 시행령 제92조, 부칙 제19928호)과 맞춘 문언."""
+    d = O.guide(2026, "개인", "거주자·내국법인", holdings=list(O.HOLDINGS))["신고·자료 제출"]
+    acc, sub, re_, tr = (d[h] for h in O.HOLDINGS)
+    assert "5억원을 넘는" in acc["의무"] and "종료일 기준" in acc["의무"] and "시행령 제92조" in acc["근거"]
+    assert "외국인 거주자" in acc["면제"] and "182일" in acc["면제"] and "해외신탁명세" in acc["면제"]
+    assert "수정신고·기한 후 신고" in acc["미이행"] and "90일" in acc["미이행"] and "80% 소명 간주 규정은 없음" in acc["미이행"]
+    assert "제1호 자료(해외직접투자의 명세)" in sub["미이행"] and "제5호·제6호" in sub["미이행"] and "80%" in sub["미이행"]
+    assert "제1호 또는 제2호" in re_["미이행"] and "처분 명세만" in re_["미이행"]
+    assert "제59조제1항제3호" in tr["미이행"] and "10억원" in tr["미이행"] and "제54조제6호" in tr["의무"]
+    assert "10억원" not in O.guide(2025, "개인", holdings=["해외신탁"])["신고·자료 제출"]["해외신탁"]["미이행"]
+
+
+def test_year_2027_and_calc_handoff_1225():
+    from datetime import date
+    r = O.guide(2027, "법인", "거주자·내국법인", structures=["기지회사"], holdings=["해외금융계좌", "해외현지법인"], unreported=["해외현지법인"], today=date(2028, 8, 1))
+    assert "error" not in r and "2027년 개정 여부" in J(r)["해외금융계좌"]["근거"]
+    t3 = r["고리"][2]["부를 도구"][0]
+    assert t3["인자"]["year"] == 2026 and "2027년 개정 여부 확인 필요" in t3["안내"]
+    c = r["계산 다음 단계"][0]
+    assert c["도구"] == "계산 MCP overseas_reporting_obligations" and c["인자"] == {"filings": ["해외직접투자명세등"]}
+    assert any(x.startswith("fiscal_end") for x in c["채울 인자"]) and any("해외금융계좌 신고" in x for x in c["채울 인자"])
+    # 개인은 종료일을 채워 주고, 대상이 확정되지 않은 것은 filings에 넣지 않는다
+    c = O.guide(2026, "개인", holdings=["해외금융계좌", "해외부동산"])["계산 다음 단계"][0]
+    assert c["인자"] == {"fiscal_end": "2026-12-31"} and "해외부동산등명세" in c["채울 인자"][0]
+    # 계산 도구가 받지 않는 연도(2021년 이전)와 의무자가 아닌 경우에는 넘기지 않는다
+    assert O.guide(2020, "개인", holdings=["해외금융계좌"])["계산 다음 단계"] == []
+    assert O.guide(2026, "개인", "비거주자·외국법인", holdings=["해외금융계좌"])["계산 다음 단계"] == []
+    assert O.guide(2024, "개인", "거주자·내국법인", holdings=["해외신탁"])["계산 다음 단계"] == []
+    assert "error" in O.guide(2028, "개인")
