@@ -26,6 +26,7 @@
 import datetime
 
 from . import other_income, royalty_withholding, seeding, verified_window
+from .rows import row as _j, won as _won
 
 LAWS = ("소득세법", "소득세법 시행령", "부가가치세법", "부가가치세법 시행령", "법인세법", "법인세법 시행령")
 CHECKED, SCOPE = datetime.date(2026, 12, 24), "협찬"
@@ -102,14 +103,6 @@ Q_LICENSE = ("대가에 결과물(영상·사진·초상)을 광고 소재로 �
              "들어 있으면 그 부분은 사용료로 따로 판정해야 합니다(국내 사용 여부·조약 제한세율) — royalty_withholding_guide(licensed=['용역','저작권']).")
 Q_OBLIGATION = ("현금을 주면서 게시·촬영 등 용역 제공을 약정했나요?",
                 "약정했으면 용역 대가로 이 행을 판정합니다. 약정이 없으면 용역 대가라는 전제가 서지 않아 판정하지 않습니다.")
-
-
-def _won(x):
-    return f"{int(round(x)):,}원"
-
-
-def _j(item, verdict, reason, basis, **extra):
-    return {"항목": item, "판정": verdict, "사유": reason, "근거": basis, **extra}
 
 
 def _q(pair, **fmt):

@@ -23,6 +23,7 @@ import datetime
 
 from . import verified_window
 from .periods import add_years as _add_years
+from .rows import row as _j, won as _won
 
 _L, _R = "소득세법", "소득세법 시행령"
 DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
@@ -112,14 +113,6 @@ def _d(s, name, 문제):
     except ValueError:
         문제.append(f"{name} — YYYY-MM-DD 형식의 실제 날짜")
         return None
-
-
-def _j(항목, 판정, 사유, 근거):
-    return {"항목": 항목, "판정": 판정, "사유": 사유, "근거": 근거}
-
-
-def _won(x):
-    return f"{int(round(x)):,}원"
 
 
 def threshold(d):

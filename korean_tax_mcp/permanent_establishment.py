@@ -27,6 +27,8 @@
 """
 from __future__ import annotations
 
+from .rows import row as _j
+
 YEAR_MIN, YEAR_MAX = 2016, 2026
 PLACE_TYPES = ("지점·사무소·영업소", "상점·판매장소", "작업장·공장·창고", "건설현장", "용역 제공 장소", "광산·천연자원 장소")
 ACTIVITIES = ("자산 구입", "판매 목적 아닌 저장·보관", "광고·선전·정보·시장조사", "타인에게 가공")
@@ -163,10 +165,6 @@ def _elements(year, taxpayer):
             out["연락사무소"] = ("국내사업장에 해당하지 않고 업무연락·시장조사 등 비영업적 기능만 하는 외국법인연락사무소는 현황 자료를 다음 연도 2월 10일까지 제출"
                              "(법인세법 제94조의2 — 2022 시행본부터, 2023 시행본부터 계산서 매입처별합계표 제출 추가)")
     return out
-
-
-def _j(item, verdict, reason, basis):
-    return {"항목": item, "판정": verdict, "사유": reason, "근거": basis}
 
 
 def guide(year=None, taxpayer="외국법인", fixed_place=None, place_types=None, construction_months=None, service_months_in_12=None,
