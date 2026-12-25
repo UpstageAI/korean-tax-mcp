@@ -36,3 +36,17 @@ def test_withholding_recheck_fixes():
     old, new = R.substance_article(I._dt.date(2020, 12, 31)), R.substance_article(I._dt.date(2021, 1, 1))
     assert "제2조의2" in old and new == "국제조세조정에 관한 법률 제3조"
     assert "제2조의2" in str(I.guide(payment_date="2019-06-30", payment_kind="차입금 이자", recipient_type="법인", recipient_country="미국"))
+
+
+def test_review_followups_1226():
+    r = W._foreign({"외국인": True}, 2026, False, [])
+    assert r["판정"] == "확인 필요" and "100분의 21" in r["2027.1.1. 시행 개정"]
+    assert "2027.1.1. 시행 개정" not in W._foreign({"외국인": True}, 2025, False, [])
+    assert "100분의 21" in str(W.guide(year=2026, employee={"외국인": True, "최초근로일": "2025-03-01"}))
+    r = S.guide(founded_on="20250301", region="수도권과밀억제권역", industry="제조업", venture_confirmed_on="20270201")
+    assert any("계산하지 않음" in x["용도"] for x in r["계산 다음 단계"])
+    r = S.guide(founded_on="20250301", region="수도권과밀억제권역", industry="제조업", venture_confirmed_on="20261231")
+    assert not any("계산하지 않음" in x["용도"] for x in r["계산 다음 단계"])
+    from korean_tax_mcp import interest_withholding as I
+    assert "직장공제회 초과반환금(제9호 단서)" in str(I.guide(payment_date="2026-03-31", payment_kind="차입금 이자"))
+    assert "제2항을 호로 나누며" in str(B.guide(year=2026)) and "제2항제2호 신설" not in str(B.guide(year=2026))
