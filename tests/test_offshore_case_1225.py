@@ -238,7 +238,8 @@ def test_reporting_requirements_from_text_1225():
     assert "제1호 자료(해외직접투자의 명세)" in sub["미이행"] and "제5호·제6호" in sub["미이행"] and "80%" in sub["미이행"]
     assert "제1호 또는 제2호" in re_["미이행"] and "처분 명세만" in re_["미이행"]
     assert "제59조제1항제3호" in tr["미이행"] and "10억원" in tr["미이행"] and "제54조제6호" in tr["의무"]
-    assert "10억원" not in O.guide(2025, "개인", holdings=["해외신탁"])["신고·자료 제출"]["해외신탁"]["미이행"]
+    assert "천재지변" in acc["미이행"] and "천재지변" in re_["미이행"] and "가목" in sub["미이행"]
+    assert "2027.1.1. 이후" in O.guide(2025, "개인", holdings=["해외신탁"])["신고·자료 제출"]["해외신탁"]["미이행"]
 
 
 def test_year_2027_and_calc_handoff_1225():
@@ -248,8 +249,13 @@ def test_year_2027_and_calc_handoff_1225():
     t3 = r["고리"][2]["부를 도구"][0]
     assert t3["인자"]["year"] == 2026 and "2027년 개정 여부 확인 필요" in t3["안내"]
     c = r["계산 다음 단계"][0]
-    assert c["도구"] == "계산 MCP overseas_reporting_obligations" and c["인자"] == {"filings": ["해외직접투자명세등"]}
-    assert any(x.startswith("fiscal_end") for x in c["채울 인자"]) and any("해외금융계좌 신고" in x for x in c["채울 인자"])
+    assert c["도구"] == "계산 MCP overseas_reporting_obligations" and c["인자"] == {}
+    assert any(x.startswith("fiscal_end") for x in c["채울 인자"]) and any("해외금융계좌 신고" in x and "해외직접투자명세등(내지 않았다고 입력)" in x for x in c["채울 인자"])
+    # 미이행으로 나와도 금액·면제 기준은 확인 전이므로 filings를 확정값으로 넘기지 않는다
+    c = O.guide(2022, "개인", "거주자·내국법인", unreported_account_amount=1, today=date(2024, 1, 1))["계산 다음 단계"][0]
+    assert "filings" not in c["인자"] and c["채울 인자"]
+    c = O.guide(2026, "개인", "거주자·내국법인", holdings=["해외신탁"])["계산 다음 단계"][0]
+    assert "1억원으로 계산" in c["안내"]
     # 개인은 종료일을 채워 주고, 대상이 확정되지 않은 것은 filings에 넣지 않는다
     c = O.guide(2026, "개인", holdings=["해외금융계좌", "해외부동산"])["계산 다음 단계"][0]
     assert c["인자"] == {"fiscal_end": "2026-12-31"} and "해외부동산등명세" in c["채울 인자"][0]
