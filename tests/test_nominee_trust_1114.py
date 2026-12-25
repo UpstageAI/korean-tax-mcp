@@ -49,7 +49,7 @@ def test_lapse_dates_and_transition():
 
 def test_limitation():
     a = N.guide("타인명의", "비상장주식", "2019-03-01", filed=False)                       # G3
-    assert a["부과제척기간"]["부과제척기간"].startswith("15년") and a["부과제척기간"]["법정신고기한"].startswith("2019-06-30")
+    assert a["부과제척기간"]["부과제척기간"].startswith("15년") and a["부과제척기간"]["법정신고기한"].startswith("2019-07-01")    # 2019-06-30은 일요일(국세기본법 제5조①)
     assert N.guide("타인명의", "비상장주식", "2019-03-01", filed=True)["부과제척기간"]["부과제척기간"].startswith("10년")
     assert N.due_date(__import__("datetime").date(2019, 11, 5)).isoformat() == "2020-02-29"
 
