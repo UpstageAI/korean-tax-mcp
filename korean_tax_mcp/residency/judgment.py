@@ -358,6 +358,10 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
         stay_basis = f"출입국 날짜로 계산한 {year}년 체류일수 {stay_days}일(입국 다음날~출국일 가운데 {year}년 안의 날, 일시 출국 {inp.temporary_exit_days}일 포함)"
     else:
         stay_basis = f"입력된 {year}년 국내 체류일수 {stay_days}일"
+    if inp.domestic_stay_days is None and inp.entry_dates is None:
+        stay_basis = f"{year}년 체류일수 정보 없음"
+    if year < 2018:
+        reached = None   # 2017년 이전 소득은 앞 해의 일수와 더해 세므로 이 해의 일수만으로 183일이 되는 날을 정하지 못한다
 
     if year < 2015:
         # 법률 제12852호(2015.1.1. 시행) 전 소득세법 제1조의2①1호는 '1년 이상의 거소', 시행령 제4조③은 2과세기간에 걸쳐 1년 이상
@@ -377,7 +381,8 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
             f"{stay_basis} → 183일 이상이므로 소득세법 시행령 제4조 제3항에 따라 "
             f"국내에 183일 이상 거소를 둔 것으로 본다. "
             + (f"183일이 되는 날({reached[0]})부터 거주자(시행령 제2조의2 ①3호)" if reached else
-               "거주자가 되는 시기는 거소를 둔 기간이 183일이 되는 날(시행령 제2조의2 ①3호)")
+               "거주자가 되는 시기는 거소를 둔 기간이 183일이 되는 날(시행령 제2조의2 ①3호)"
+               + (" — 2015~2017년 소득은 앞 해부터 이어진 거소 일수를 더해 셈" if year < 2018 else ""))
             + " — 그 전 기간은 국내 주소가 없으면 비거주자."
         )
         res_article = "시행령 제4조 ③ · 제2조의2 ①3호"
@@ -402,7 +407,7 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
         if year >= 2026 and inp.entry_dates is None:
             pending.append(f"{year - 1}년부터 이어서 머물렀거나 {year + 1}년까지 이어서 머물렀으면 2과세기간에 걸쳐 계속하여 183일 이상인지 확인 "
                            "(시행령 §4③2호, 2026.1.1. 이후 개시하는 과세기간부터) — entry_dates·exit_dates를 넣으면 계산")
-        elif year >= 2026 and any(b >= date(year, 12, 31) for _, b in _stays(inp.entry_dates, inp.exit_dates)):
+        elif year >= 2026 and any(a <= date(year, 12, 31) < b for a, b in _stays(inp.entry_dates, inp.exit_dates)):
             pending.append(f"{year}년 말에도 국내에 머물고 있음 — 이어서 183일이 되는 날이 {year + 1}년이면 그 날부터 거주자(시행령 §4③2호·제2조의2 ①3호)")
 
     if year >= 2018 and res == "183일 이상 거소" and addr != "주소 있음" and (reached is None or reached[0] > date(year, 1, 1)):
