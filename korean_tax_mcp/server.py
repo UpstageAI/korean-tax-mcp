@@ -8,12 +8,9 @@ LAW_OC(법제처, 무료): 시점별 조문·위임 체계
 AI 판단(대조·요약·번역): 기본은 사용자 AI(호스트)가 수행 — 원문 발췌와 판단 안내를 반환, Upstage로 전송 없음
 UPSTAGE_API_KEY 또는 KOREAN_TAX_MCP_SOLAR_BASE_URL(선택): Solar가 대조·요약·번역 수행
 """
-import json
 import os
 import re
-import ssl
 import time
-import urllib.request
 
 from datetime import date
 from typing import Annotated, Literal
@@ -21,7 +18,7 @@ from typing import Annotated, Literal
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, residency, solar, timeline, tribunal
+from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, solar, timeline, tribunal
 from . import tax_appeal
 from . import correction_claim as _correction_claim
 from . import timing_rules as _timing_rules_data
@@ -103,7 +100,6 @@ Tax = Literal["법인", "부가", "소득", "양도", "상증", "국기", "국�
 Kind = Literal["해석", "판례"]
 LAW = "정식 법령명(예: 법인세법, 법인세법 시행령)"
 ART = "조문 번호. '제52조' 또는 '제28조의2' 형식"
-NTIS_NOTE = "읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시."
 
 
 def _err(e):

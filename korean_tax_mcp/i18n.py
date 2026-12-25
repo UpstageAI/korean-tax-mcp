@@ -4,10 +4,7 @@ Solar 설정(UPSTAGE_API_KEY 또는 온프렘)이 있을 때만 Solar 기계 번
 원문이 한국어뿐인 해석·판례·통칙 본문은 번역하지 않고 원문을 둔다(길고, 인용은 원문 기준이어야 하므로).
 """
 import json
-import os
 import re
-import ssl
-import urllib.request
 
 KEYS = {
     # tax_audit_procedure_check

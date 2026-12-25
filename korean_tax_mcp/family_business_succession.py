@@ -16,7 +16,7 @@
   · 납부유예(제72조의2): 2023.1.1. 이후 상속개시분, 중소기업 가업으로 가업상속공제를 받지 않은 경우
   · 피상속인 지분율(시행령 제15조제3항제1호가목): 2022.12.31. 이전 상속개시분 50%(상장 30%) → 2023.1.1. 이후 상속개시분 40%(상장 20%)(대통령령 제33278호 부칙 제2조제1항)"""
 
-from datetime import date, timedelta
+from datetime import date
 
 from . import verified_window
 from .periods import add_years as _add_years
@@ -58,23 +58,6 @@ def _d(s):
         return s
     y, m, d = (int(x) for x in str(s).strip().replace(".", "-").split("-")[:3])
     return date(y, m, d)
-
-
-def _years_between(a, b):
-    return (b - a).days / 365.2425
-
-
-def era(d):
-    """상속개시일 → 법 문언 구간."""
-    if d < date(2017, 1, 1):
-        return "2016"
-    if d < date(2018, 1, 1):
-        return "2017"
-    if d < date(2022, 1, 1):
-        return "2018-2021"
-    if d < date(2023, 1, 1):
-        return "2022"
-    return "2023-"
 
 
 def article(d):

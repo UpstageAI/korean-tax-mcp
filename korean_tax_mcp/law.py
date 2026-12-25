@@ -1779,22 +1779,6 @@ def _pick_paragraph(body, paragraph_spec):
     return None
 
 
-def _paragraphs_matching_keyword(body, kw):
-    """키워드가 들어간 항 번호 목록(제N항 형태). 줄 맨 앞 원문자 기준 항 분할.
-    항 구분이 없으면 빈 리스트."""
-    if not body or not kw:
-        return []
-    _, paragraphs = _split_paragraphs(body)
-    if not paragraphs:
-        return []
-    kw_lower = kw.lower()
-    matched = []
-    for hang_no, para_text in paragraphs:
-        if kw_lower in para_text.lower():
-            matched.append(hang_no)
-    return sorted(set(matched), key=lambda x: int(re.search(r"\d+", x).group()))
-
-
 def _항_범위(raw_paragraphs, suffix="전문"):
     """포함된 항 범위 문자열. 하나뿐이면 '제N항 전문', 여러 개면 '제N항~제M항 전문'.
     생략 항 표시에도 같은 방식으로 쓴다( suffix='생략' )."""
