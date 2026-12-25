@@ -29,7 +29,7 @@ def test_shareholding_boundary_2023():
 
 
 def test_unverified_marks_removed_2023():
-    r = G.guide("2023-01-01", decedent_share_pct=45, share_holding_years=10, ceo_ratio=0.3, ceo_years_in_last10=4,
+    r = G.guide("2023-01-01", decedent_share_pct=45, share_holding_years=10, ceo_ratio=0.3, ceo_years=8, ceo_years_in_last10=4,
                 heir_age=17, heir_years_in_business=3, heir_officer_by_deadline=True, heir_ceo_within_2y=True)
     txt = str(r["요건"]) + str(r["판정"])
     assert "미확인" not in txt

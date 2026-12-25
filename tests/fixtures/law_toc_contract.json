@@ -2694,7 +2694,7 @@
                 }
               ],
               "default": null,
-              "description": "피상속인 사망 당시 나이(선택) — 65세 전 사망이면 상속인 2년 종사 요건 예외",
+              "description": "피상속인 사망 당시 나이(선택) — 65세 이전 사망이면 상속인 2년 종사 요건 예외(65를 넣으면 '확인 필요' — 생년월일·사망일로 확인)",
               "title": "Decedent Age At Death"
             },
             "unavoidable_death": {
@@ -2772,7 +2772,7 @@
                 }
               ],
               "default": null,
-              "description": "상속인의 배우자가 상속인 요건을 모두 갖췄는지(선택)",
+              "description": "상속인의 배우자가 상속인 요건(나이·종사·임원 취임·대표이사 취임)을 모두 갖췄는지(선택) — true면 상속인이 갖춘 것으로 봄",
               "title": "Spouse Qualifies"
             },
             "business_property_value": {
@@ -8076,7 +8076,7 @@
                 }
               ],
               "default": null,
-              "description": "지급자가 국가·지방자치단체·거주자·내국법인 또는 외국법인·비거주자의 국내사업장인지(선택) — 이자·배당·선박등임대",
+              "description": "지급자 요건을 갖췄는지(선택) — 이자: 국가·지방자치단체·거주자·내국법인 또는 외국법인·비거주자의 국내사업장이 지급(외국법인·비거주자가 지급하고 그 국내사업장의 손금·필요경비에 산입되는 이자 포함, 거주자·내국법인의 국외사업장이 직접 차용한 차입금의 이자는 제외). 배당: 내국법인, 법인으로 보는 단체, 그 밖에 국내에 소재하는 자가 지급. 선박등임대: 임차인이 거주자·내국법인 또는 외국법인·비거주자의 국내사업장(국가·지방자치단체는 해당 없음)",
               "title": "Payer In Korea"
             },
             "performed_in_korea": {
@@ -8102,7 +8102,7 @@
                 }
               ],
               "default": null,
-              "description": "자산이 국내에 있는지, 유가증권이면 내국법인 발행분·국내 상장분인지(선택) — 부동산소득·부동산등양도·유가증권양도",
+              "description": "자산이 국내에 있는지(선택) — 부동산소득·부동산등양도·유가증권양도. 유가증권이면 내국법인이 발행한 주식등·그 밖의 유가증권, 증권시장에 상장된 외국법인 발행 주식등, 외국법인의 국내사업장이 발행한 그 밖의 유가증권인지",
               "title": "Asset In Korea"
             },
             "used_in_korea": {
@@ -8318,7 +8318,7 @@
                 }
               ],
               "default": null,
-              "description": "우회거래로 낸 한국 조세부담 ÷ 경제적 실질에 따라 계산한 조세부담(소수, 0.4 = 40%, 선택) — 0.5 이하면 추정 대상",
+              "description": "우회거래로 낸 한국 조세부담 ÷ 경제적 실질에 따라 계산한 조세부담(소수, 0.4 = 40%, 선택) — 0.5 이하면 추정 대상. 조세부담은 소득세·법인세와 그 밖에 조세조약 적용대상 조세만 넣어 계산(시행령 제3조제3항)",
               "title": "Tax Burden Ratio"
             },
             "transaction_amount": {
@@ -8346,7 +8346,7 @@
                 }
               ],
               "default": null,
-              "description": "우회거래를 통한 조세부담 감소액(원, 선택)",
+              "description": "우회거래를 통한 조세부담 감소액(원, 선택) — 소득세·법인세와 그 밖에 조세조약 적용대상 조세만 넣어 계산(시행령 제3조제3항)",
               "title": "Tax Reduction"
             },
             "business_purpose_proven": {
@@ -9413,7 +9413,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "dc8747d11b5d7d51a305a70027b9cfbf9f30ce8f53bd1bfdca0d385f4b7186cf",
+    "tools_list": "4b246a001f3bddcd378b34e8b4cef7890ab5e38861cce79c56fa12003773a1b8",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "a153bfb102053b3f47b1f818c4ce2dff21b4ac84a881bbc34da14f56596d690b",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
