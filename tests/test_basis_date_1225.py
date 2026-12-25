@@ -44,3 +44,11 @@ def test_law_article_guidance_names_event_date_before_period_end():
     assert server._AS_OF_PICK.index("사건일") < server._AS_OF_PICK.index("과세기간 종료일")
     doc = server.law_article.__doc__ if hasattr(server.law_article, "__doc__") else ""
     assert "그 기간 말일" not in (doc or "")
+
+
+def test_adjustment_note_has_an_english_key():
+    import asyncio, json
+    from korean_tax_mcp.server import mcp
+    r = asyncio.run(mcp.call_tool("correction_claim_deadline", {"tax": "부가가치세", "filing_deadline": "2020-07-25", "filing": "기한 내", "reason": "과다 신고", "lang": "en"}))
+    body = json.loads(r.content[0].text)
+    assert "2020-07-27" in body["filing_deadline_adjusted"] and "신고기한 보정" not in body
