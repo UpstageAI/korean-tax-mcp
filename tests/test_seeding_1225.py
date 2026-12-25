@@ -68,14 +68,32 @@ def test_unknown_facts_become_questions_and_both_outcomes_are_shown():
     assert [q["질문"] for q in row["확인할 사실"]] == [seeding.Q_PRICE[0]] and "금액" not in row["넘길 값"]["인자"]["items"][0]
 
 
-def test_income_side_is_left_undecided_except_for_a_vat_business():
-    for who, agreed in itertools.product(("국내개인", "국내면세사업자"), (True, False, None)):
+def test_income_side_is_left_undecided_except_for_a_vat_business_paid_in_kind():
+    for who, agreed in [*itertools.product(("국내개인", "국내면세사업자"), (True, False, None)), ("국내과세사업자", False), ("국내과세사업자", None)]:
         row = _one(받는_사람=who, 게시_의무=agreed, 견본품=False, 금액=100_000)
         assert row["상태"] == "확인 필요" and row["판정하지 않은 부분"]["구분"] == "받는 사람의 소득과 원천징수"      # '판정함'으로 세지 않는다
         text = json.dumps({k: v for k, v in row.items() if k != "판정하지 않은 부분"}, ensure_ascii=False)
-        assert "원천징수" not in text and "사업소득" not in text and "기타소득" not in text
+        if who != "국내과세사업자":
+            assert "원천징수" not in text and "사업소득" not in text and "기타소득" not in text
     row = _one(받는_사람="국내과세사업자", 게시_의무=True, 금액=100_000)
     assert row["상태"] == "판정함" and "판정하지 않은 부분" not in row and any(p["항목"] == "원천징수" and p["판정"] == "대상 아님" for p in row["판정"])
+
+
+def test_individual_with_a_sample_is_asked_whether_a_business():
+    for agreed in (False, None):                                                        # 견본품 예외는 '다른 사업자'에게 준 경우 — 약정을 몰라도 묻는다
+        row = _one(받는_사람="국내개인", 게시_의무=agreed, 견본품=True, 금액=100_000)
+        assert seeding.Q_RECIPIENT[0] in [q["질문"] for q in row["확인할 사실"]]
+
+
+def test_memo_does_not_state_one_vat_amount_when_the_outcomes_differ():
+    """사업자에게 준 견본품이고 게시 약정을 모르면 — 약정이 있으면 10%, 없으면 세액 없음."""
+    rows = [{"이름": "가", "받는_사람": "국내과세사업자", "형태": "제품", "견본품": True, "금액": 100_000},
+            {"이름": "나", "받는_사람": "국내과세사업자", "형태": "제품", "견본품": False, "금액": 100_000}]
+    r = payment_memo.two_versions(D, rows)
+    todo = {t["대상"]: t for t in r["대표용"]["지금 할 일"]}
+    assert [a["항목"] for a in todo["가"]["금액"]] == ["제품 시가", "낼 부가가치세 — 게시 약정 있음일 때(판정 확인용)"]
+    assert "내지 않습니다" in todo["가"]["할 일"] and [a["항목"] for a in todo["나"]["금액"]] == ["제품 시가", "낼 부가가치세(판정 확인용)"]
+    assert todo["가"]["드러날 가능성"] == todo["나"]["드러날 가능성"] == "높음" and r["대조"]["일치"]       # 약정이 있을 때 걸리는 세금계산서 대조를 빼지 않는다
 
 
 def test_rulings_carry_the_old_law_warning():
