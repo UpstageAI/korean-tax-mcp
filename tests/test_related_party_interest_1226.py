@@ -49,7 +49,8 @@ def test_order_rule_by_year():
     o19, o20 = R.guide(year=2019, **ALL_IN)["적용 순서"], R.guide(year=2020, **ALL_IN)["적용 순서"]
     assert o19["판정"] == o20["판정"] == "적용" and "구 제16조제1항" in o19["내용"] and "같으면 제14조" in o20["내용"]
     assert "제4조의2" not in o19["내용"] and "제4조의2" in o20["내용"]                 # 2019.12.31. 개정으로 추가
-    assert R.guide(year=2016, **ALL_IN)["적용 순서"]["판정"] == "해당 없음"           # 2017.3.28. 시행본에 제16조 없음
+    o16 = R.guide(year=2016, **ALL_IN)["적용 순서"]                                  # 2017.3.28. 시행본에도 제16조 제목은 있음
+    assert o16["판정"] == "확인 필요" and "조 제목만 확인" in o16["근거"]
     for y in (2017, 2018):                                                            # 2018.7.1. 시행본에 있으나 시행일·적용례 미대조
         o = R.guide(year=y, **ALL_IN)["적용 순서"]
         assert o["판정"] == "확인 필요" and "제15조의2에 관한 부분" in o["내용"] and "제16조제2항·제3항" in o["내용"]
