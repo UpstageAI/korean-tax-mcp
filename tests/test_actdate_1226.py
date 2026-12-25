@@ -50,11 +50,6 @@ def test_offshore_fraud_2020_onward_offshore_basis():
         e = l4["효과"]
         assert "부과제척기간 15년(" in e and "가산세 60%(" in e and "국제거래에서 발생한 부정행위면" not in e
         assert _intl_fact(l4) == []
-    # 법인 2020 사업연도에 2019년 거래가 들어 있을 수 있음 — 그 거래분은 종전 기준
-    e = _link4(2020, actor="법인", holdings=(), structures=("특수관계 거래",), fraud=True)["효과"]
-    assert "2019년에 한 거래가 이 사업연도에 들어 있으면" in e
-    assert "2019년에 한 거래가" not in _link4(2020, fraud=True)["효과"]
-    assert "2019년에 한 거래가" not in _link4(2021, actor="법인", holdings=(), structures=("특수관계 거래",), fraud=True)["효과"]
 
 
 def test_offshore_non_fraud_and_domestic_unchanged():
@@ -130,14 +125,20 @@ def test_domestic_121_proviso_item4_by_year():
     assert "제89조제1항제3호·제4호" not in w(2019) and "2020.1.1. 이후 양도분부터" in w(2019)
 
 
-# ── 사업연도가 역년과 다른 법인: 경계를 넘는 사업연도의 반대쪽 안내 ──
+# ── 사업연도가 역년과 다른 법인: 연도 라벨을 가정하지 않고 날짜 조건으로 안내 ──
+FY = "사업연도가 역년과 다르면 연도가 아니라 날짜로 가름"
+
+
 def test_offshore_noncalendar_corporate_notes():
     corp = dict(actor="법인", holdings=(), structures=("특수관계 거래",))
-    e19 = _link4(2019, fraud=True, **corp)["효과"]
-    assert "2020.1.1. 이후에 한 거래가 이 사업연도에 들어 있으면" in e19 and "'역외거래' 기준" in e19
-    e18 = _link4(2018, fraud=True, **corp)["효과"]
-    assert "2019.1.1. 이후에 끝나면 납세의무가 2019년에 성립" in e18
-    assert "2019.1.1. 이후에 끝나면" in _link4(2018, no_return=True, **corp)["효과"]
-    # 개인(역년 과세기간)과 경계가 아닌 연도에는 붙지 않음
-    assert "이후에 끝나면" not in _link4(2018, fraud=True)["효과"] and "2020.1.1. 이후에 한 거래" not in _link4(2019, fraud=True)["효과"]
-    assert "이후에 끝나면" not in _link4(2019, fraud=True, **corp)["효과"] and "2020.1.1. 이후에 한 거래" not in _link4(2018, fraud=True, **corp)["효과"]
+    for y in (2018, 2019, 2020):
+        e = _link4(y, fraud=True, **corp)["효과"]
+        assert FY in e and "사업연도 종료일(법인세 납세의무 성립)이 2019.1.1. 이후면" in e and "거래일이 2020.1.1. 이후인 거래분이면" in e
+        for kw in (dict(no_return=True), {}):
+            e = _link4(y, **kw, **corp)["효과"]
+            assert FY in e and "부정행위 가산세는 거래일" not in e      # 부정행위가 아니면 가산세 쪽은 붙이지 않음
+    for y in (2017, 2021):
+        assert FY not in _link4(y, fraud=True, **corp)["효과"]
+    assert FY not in _link4(2019, fraud=True)["효과"]                                          # 개인(역년 과세기간)
+    assert FY not in _link4(2019, actor="법인", holdings=(), structures=("차명재산",), fraud=True)["효과"]   # 역외 아님
+    assert "2019년에 한 거래가" not in _link4(2020, fraud=True, **corp)["효과"]                   # 연도 라벨을 가정한 옛 안내는 없앰
