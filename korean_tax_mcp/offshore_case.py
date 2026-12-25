@@ -129,7 +129,7 @@ def _duties(year, actor="개인"):
             "도구": "계산 MCP overseas_subsidiary_statement",
             "자료 경로": "외국환거래법에 따른 해외직접투자 신고 자료가 따로 있음(제59조제1항은 외국환거래법 제18조에 따라 신고한 금액을 소명 대상에서 뺌)"},
         "해외부동산": {
-            "의무": "외국에 있는 부동산·권리를 취득해 보유하거나 처분한 거주자(외국인 거주자 제외)·내국법인은 과세기간·사업연도 종료일이 속하는 달의 말일부터 6개월 이내에 제출 — 취득가액 2억원 이상이면 취득·투자운용(임대 포함)·처분 명세와 종료일 현재 보유현황, "
+            "의무": "외국에 있는 부동산·권리를 취득해 보유하거나 처분한 거주자(소득세법 제3조제1항 단서의 외국인 거주자는 제외)·내국법인은 과세기간·사업연도 종료일이 속하는 달의 말일부터 6개월 이내에 제출 — 취득가액 2억원 이상이면 취득·투자운용(임대 포함)·처분 명세와 종료일 현재 보유현황, "
                   "취득가액 2억원 미만이고 처분가액 2억원 이상이면 처분 명세",
             "근거": "국제조세조정에 관한 법률 제58조제2항",
             "미이행": "취득가액·처분가액·투자운용 소득의 10% 이하 과태료(1억원 한도, 제91조제2항). " + waiver + ". 제출·보완 요구를 받으면 60일 이내 제출(" + req + "). "
@@ -138,7 +138,7 @@ def _duties(year, actor="개인"):
             "자료 경로": "외국환거래법에 따른 자본거래(해외부동산 취득) 신고 자료가 따로 있음(제58조제2항은 외국환거래법 제3조제1항제19호의 자본거래를 전제)"
 },
         "해외신탁": {
-            "의무": "외국 법령에 따른 신탁(신탁법에 따른 신탁과 유사한 것)을 설정하거나 재산을 이전한 거주자(외국인 거주자 제외)·내국법인(위탁자)은 과세기간·사업연도 종료일이 속하는 달의 말일부터 6개월 이내에 해외신탁명세 제출 — "
+            "의무": "외국 법령에 따른 신탁(신탁법에 따른 신탁과 유사한 것)을 설정하거나 재산을 이전한 거주자(소득세법 제3조제1항 단서의 외국인 거주자는 제외)·내국법인(위탁자)은 과세기간·사업연도 종료일이 속하는 달의 말일부터 6개월 이내에 해외신탁명세 제출 — "
                   "위탁자가 신탁재산을 실질적으로 통제하는 등 요건을 갖춘 신탁은 설정일부터 종료일까지 매 과세기간, 그 밖의 신탁은 설정일이 속하는 과세기간. "
                   "위탁자가 여럿이면 각자 제출하되 일부가 낸 것을 세무서장이 확인하면 나머지는 면제(제58조제4항). 명세를 낼 때 해외금융계좌정보를 함께 내면 계좌 신고는 면제(제54조제6호)",
             "근거": "국제조세조정에 관한 법률 제58조제3항·제4항, 부칙 제19928호 제3조",
@@ -150,21 +150,27 @@ def _duties(year, actor="개인"):
     }
 
 
-def _exposure(holding, structures, outside=False):
+def _exposure(holding, structures, outside=False, year=YEAR_MAX):
     """과세당국이 자료를 받는 법정 경로가 있는지로 나눈 등급."""
     if outside:
         return {"대상": holding, "등급": "해당 없음", "이유": "비거주자·외국법인은 신고·자료 제출 의무자가 아니어서 신고 자료와 대조하는 이 분류의 대상이 아님 — 실질 귀속자가 거주자·내국법인으로 바뀌면 다시 봄"}
+    if holding == "해외신탁" and year < 2025:
+        return {"대상": holding, "등급": "해당 없음", "이유": f"해외신탁명세 제출은 2025.1.1. 이후 개시하는 과세기간부터라 {year}년분에는 대조할 제출 자료가 없음 — 요청에 따른 조세정보 교환에 달림"}
     hidden = [s for s in structures if s in ("차명재산", "명의위장 사업자", "기지회사")]
+    old = year <= 2020      # 2021.1.1. 전부개정 전에는 조문 번호가 다르다 — 그해 시행본의 조문은 대조하지 않았다
+    a_exch, a_req, a_both = (("현행 제36조제6항 — 그해 시행본 조문은 대조하지 않음", "현행 제36조제1항 — 그해 시행본 조문은 대조하지 않음", "제34조제4항(2021.1.1. 전부개정 전)") if old
+                             else ("제36조제6항", "제36조제1항", "제53조제2항제1호"))
     if holding == "해외금융계좌":
-        grade, why = "높음", "정기 금융정보 교환 대상(제36조제6항)이고 계좌 신고와 대조됨"
+        grade, why = "높음", f"정기 금융정보 교환 대상({a_exch})이고 계좌 신고와 대조됨"
     elif holding in ("해외현지법인", "해외부동산"):
         grade, why = "높음", "외국환거래법 신고 자료가 따로 있고 명세 제출 의무와 대조됨"
     else:
         grade, why = "중간", "자료가 따로 들어오는 법정 경로가 확인되지 않음 — 요청에 따른 조세정보 교환과 자금 출처 소명 요구에 달림"
     if hidden and holding == "해외금융계좌":
-        why += f". {', '.join(hidden)} 구조여도 명의자와 실질적 소유자 모두 신고의무자(제53조제2항제1호)이고, 체약상대국과 교환하는 조세정보에는 실제소유자 정보가 포함됨(제36조제1항)"
+        why += (f". {', '.join(hidden)} 구조여도 명의자와 실질적 소유자가 각각 그 계좌를 보유한 것으로 보아({a_both}) 거주자·내국법인이고 잔액 기준을 넘으면 각자 신고 대상이고, "
+                f"체약상대국과 교환하는 조세정보에는 실제소유자 정보가 포함됨({a_req})")
     elif hidden and grade == "높음":
-        grade, why = "중간", why + f". 다만 {', '.join(hidden)} 구조로 본인 명의 신고 자료가 없으면 요청에 따른 조세정보 교환(제36조제1항, 실제소유자 정보)에 달림"
+        grade, why = "중간", why + f". 다만 {', '.join(hidden)} 구조로 본인 명의 신고 자료가 없으면 요청에 따른 조세정보 교환({a_req}, 실제소유자 정보)에 달림"
     return {"대상": holding, "등급": grade, "이유": why}
 
 
@@ -225,7 +231,8 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
         tools2 = [{"도구": "domestic_source_income_guide", "인자": {"year": ly, "recipient": "비거주자" if actor == "개인" else "외국법인"}, **lnote, "용도": "소득이 어느 호의 국내원천소득인지와 과세방식"},
                   {"도구": "permanent_establishment_guide", "인자": {"year": ly, "taxpayer": "비거주자" if actor == "개인" else "외국법인"}, **lnote, "용도": "국내사업장이 있어 신고납부 대상인지"},
                   {"도구": "treaty_withholding_rates", "인자": cargs, **cmore, "용도": "조약 제한세율"}]
-        effect2 = "국내원천소득에 해당하는 것만 과세 — 국내사업장 귀속이면 신고납부, 아니면 지급자가 원천징수"
+        effect2 = ("국내원천소득에 해당하는 것만 과세 — 국내사업장이 있거나 국내원천 부동산소득이 있으면 신고납부(그때도 원천징수되는 소득은 따로 과세), 그 밖에는 지급자가 원천징수. "
+                   + ("퇴직소득·부동산등양도소득은 거주자와 같은 방법으로 분류과세(소득세법 제121조제2항~제4항)" if actor == "개인" else "근거: 법인세법 제91조제1항~제3항"))
     else:
         tools2 = [{"도구": "domestic_source_income_guide", "인자": {"year": ly, "recipient": "비거주자" if actor == "개인" else "외국법인"}, **lnote, "용도": "고리 1이 비거주자·외국법인으로 정해지면 — 국내원천소득 구분"},
                   {"도구": "계산 MCP foreign_tax_credit" if actor == "법인" else "계산 MCP individual_foreign_tax_credit", "용도": f"고리 1이 {who}로 정해지면 — 국외원천소득의 외국납부세액공제"}]
@@ -294,7 +301,9 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
                 J.append(_j(h, "확인 필요" if h in unreported else "의무 확인", ("제출하지 않았다고 입력 — 거주자·내국법인으로 정해지면 미이행. " if h in unreported else "") + late,
                             "국제조세조정에 관한 법률 제58조제1항(2021.1.1. 시행본), 부칙 제18588호 제5조·제6조"))
             else:
-                J.append(_j(h, "미이행" if h in unreported else "의무 확인", ("제출하지 않았다고 입력 — " if h in unreported else "") + late + (". 과태료 금액은 2021년 시행본의 과태료 조문으로 확인" if h in unreported else ""),
+                J.append(_j(h, ("확인 필요" if not_due else "미이행") if h in unreported else "의무 확인",
+                            ((f"제출하지 않았다고 입력했으나 기한(역년 기준 {due_text})이 아직 지나지 않음 — " if not_due else "제출하지 않았다고 입력 — ") if h in unreported else "") + late
+                            + (". 과태료 금액은 2021년 시행본의 과태료 조문으로 확인" if h in unreported and not not_due else ""),
                             "국제조세조정에 관한 법률 제58조제1항(2021.1.1. 시행본), 부칙 제18588호 제5조·제6조"))
             tools4.append({"도구": "law_article(law_name='국제조세조정에 관한 법률', article='제58조', as_of='20211231')", "용도": f"{h} — 2021년 시행본의 제출 의무"})
             continue
@@ -361,7 +370,7 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
                     + (["해외금융계좌: 매월 말일 잔액 합계의 최고액이 5억원을 넘는지, 신고 면제 사유(제54조)에 해당하는지"] if "해외금융계좌" in holdings and not old else [])
                     + (["해외현지법인: 지분율(직접·간접 10% 이상인지)과 내지 않은 자료가 제58조제1항 몇 호의 자료인지"] if "해외현지법인" in holdings and not old else [])
                     + (["해외부동산: 물건별 취득가액·처분가액이 2억원 이상인지"] if "해외부동산" in holdings and not old else []) + [ "과세기간별 신고 여부(무신고·과소신고)와 부정행위에 해당할 사정(차명, 이중장부, 거짓 증빙 등)"]}
-    exposure = [_exposure(h, structures, outside=bool(status and not inside)) for h in holdings]
+    exposure = [_exposure(h, structures, outside=bool(status and not inside), year=year) for h in holdings]
     # 계산 MCP로 넘길 값 — 대상 목록(filings)은 확정값으로 넣지 않고, 금액·면제·적용 시기를 확인한 뒤 채우게 한다
     calc = []
     live = [x["항목"] for x in J if x["판정"] in ("의무 확인", "미이행", "확인 필요")]
