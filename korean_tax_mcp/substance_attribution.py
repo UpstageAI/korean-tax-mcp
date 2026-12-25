@@ -78,7 +78,7 @@ def _elements(year):
     return out
 
 
-def _linked(scenario, year, country):
+def _linked(scenario, year, country, cross_border=True):
     """시나리오별로 함께 걸리는 규정과 이어 쓸 도구."""
     if scenario == "차명재산":
         return [
@@ -112,10 +112,17 @@ def _linked(scenario, year, country):
              "도구": f"treaty_withholding_rates(country='실질귀속자 거주지국')·tax_treaty(country='{country}', keyword='수익적 소유자')"},
             {"규정": "국내원천소득 구분과 원천징수", "근거": "법인세법 제93조·제98조, 소득세법 제119조·제156조", "내용": "소득 종류별 국내 세율과 조약 제한세율 비교", "도구": "domestic_source_income_guide → 계산 MCP nonresident_withholding"},
         ]
-    return [
-        {"규정": "우회거래 추정", "근거": f"{_intl(year)}제4항", "내용": "조세부담이 절반 이하로 줄면 납세의무자가 정당한 사업 목적을 입증해야 함(2020년 이후)", "도구": "tax_burden_ratio·transaction_amount·tax_reduction을 넣어 다시 호출"},
-        {"규정": "국내원천소득 구분과 원천징수", "근거": "법인세법 제93조·제98조, 소득세법 제119조·제156조", "내용": "직접 거래로 다시 볼 때의 소득 종류·세율", "도구": "domestic_source_income_guide → 계산 MCP nonresident_withholding"},
-    ]
+    if not cross_border:
+        return [{"규정": "국내 우회·다단계 거래", "근거": "국세기본법 제14조제3항", "내용": "국내거래에는 조세부담 비율로 추정하는 규정이 없음 — 세법의 혜택을 부당하게 받기 위한 것인지는 과세관청이 입증",
+                 "도구": "search_rulings_by_issue로 같은 구조의 판례 확인"}]
+    if year <= 2019:
+        first = {"규정": "우회거래(추정 규정 신설 전)", "근거": f"{_intl(year)}제3항", "내용": "추정 규정(제4항)은 2019.12.31. 신설 — 이 연도에는 조약·법의 혜택을 부당하게 받기 위한 거래인지를 과세관청이 입증",
+                 "도구": "search_rulings_by_issue로 같은 구조의 판례 확인"}
+    else:
+        first = {"규정": "우회거래 추정", "근거": f"{_intl(year)}제4항", "내용": "조세부담이 절반 이하로 줄면 납세의무자가 정당한 사업 목적을 입증해야 함",
+                 "도구": "multi_step·tax_burden_ratio·transaction_amount·tax_reduction을 넣어 다시 호출"}
+    return [first,
+            {"규정": "국내원천소득 구분과 원천징수", "근거": "법인세법 제93조·제98조, 소득세법 제119조·제156조", "내용": "직접 거래로 다시 볼 때의 소득 종류·세율", "도구": "domestic_source_income_guide → 계산 MCP nonresident_withholding"}]
 
 
 def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=None, real_controller_exists=None, avoidance_purpose=None,
@@ -142,7 +149,7 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
         if v is not None and v < 0:
             return {"error": f"{k}는 0 이상(원)"}
     if cross_border is None:
-        cross_border = scenario in ("기지회사", "도관회사")
+        cross_border = scenario in ("기지회사", "도관회사", "우회거래")
     intl = _intl(year)
     basis1 = "국세기본법 제14조제1항" + (f", {intl}제1항" if cross_border else "")
     J, check = [], []
@@ -174,18 +181,26 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
         else:
             J.append(_j("귀속", "확인 필요", "세 사정이 모두 채워져야 판정", basis1))
 
-    # 2. 우회·다단계 거래
+    # 2. 우회·다단계 거래 — bypass: None(보지 않음)·"아님"·"미확정"·"추정 없음"·"번복"·"적용"
     bypass = None
     if scenario == "우회거래" or multi_step is not None or tax_burden_ratio is not None:
-        basis3 = "국세기본법 제14조제3항" + (f", {intl}제3항" if cross_border or scenario == "우회거래" else "")
+        basis3 = "국세기본법 제14조제3항" + (f", {intl}제3항" if cross_border else "")
         if multi_step is False:
+            bypass = "아님"
             J.append(_j("우회·다단계 거래", "해당 없음", "제3자를 통하거나 둘 이상의 거래를 거친 것이 아니라고 입력", basis3))
+        elif multi_step is None:
+            bypass = "미확정"
+            J.append(_j("우회·다단계 거래", "확인 필요", "제3자를 통한 간접 거래이거나 둘 이상의 행위·거래를 거쳤는지부터 정해야 함 — 추정은 그 뒤에 봄", basis3))
+            check.append("제3자를 통한 간접 거래이거나 둘 이상의 행위·거래를 거쳤는지(multi_step)")
         else:
-            if multi_step is None:
-                check.append("제3자를 통한 간접 거래이거나 둘 이상의 행위·거래를 거쳤는지(multi_step)")
-            presumed = None
-            if year <= 2019:
+            J.append(_j("우회·다단계 거래", "충족", "제3자를 통하거나 둘 이상의 행위·거래를 거쳤다고 입력", basis3))
+            bypass = "미확정"
+            if not cross_border:
+                J.append(_j("우회거래 추정", "해당 없음", "조세부담 비율로 추정하는 규정은 국제거래에만 있음 — 국내거래는 세법의 혜택을 부당하게 받기 위한 것인지를 과세관청이 입증", "국세기본법 제14조제3항"))
+                check.append("중간 단계를 둔 사업상 이유와, 직접 거래했을 때와 견준 세 부담 차이")
+            elif year <= 2019:
                 J.append(_j("우회거래 추정", "해당 없음", "추정 규정은 2019.12.31. 신설 — 이 연도에는 과세관청이 부당한 혜택 목적을 입증", f"{intl}(제4항 신설 전)"))
+                check.append("중간 단계의 실체와 사업 목적 — 부당한 혜택 목적인지는 과세관청이 입증")
             elif year == 2020:
                 J.append(_j("우회거래 추정", "확인 필요", "2020년 시행령의 비율·금액 기준을 대조하지 못함 — 그해 시행령으로 확인", f"{intl}제4항"))
                 check.append("2020년에 시행 중이던 국제조세조정에 관한 법률 시행령의 우회거래 기준(law_article as_of=20201231)")
@@ -193,52 +208,55 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
                 J.append(_j("우회거래 추정", "확인 필요", "우회거래 조세부담 ÷ 경제적 실질에 따른 조세부담(tax_burden_ratio)을 넣어야 판정", f"{intl}제4항, 시행령 제3조제1항"))
                 check.append("우회거래로 낸 한국 조세와, 직접 거래했다면 냈을 한국 조세(소득세·법인세·조약 대상 조세만)")
             elif tax_burden_ratio > RATIO_MAX:
-                presumed = False
+                bypass = "추정 없음"
                 J.append(_j("우회거래 추정", "해당 없음", f"조세부담 비율 {tax_burden_ratio:.0%} — 50% 이하가 아님", f"{intl}제4항, 시행령 제3조제1항"))
             elif transaction_amount is None or tax_reduction is None:
                 J.append(_j("우회거래 추정", "확인 필요", f"조세부담 비율 {tax_burden_ratio:.0%}로 50% 이하 — 소액 제외(거래금액 10억원 이하이고 감소액 1억원 이하)인지 금액을 넣어야 판정", f"{intl}제4항, 시행령 제3조제2항"))
                 check.append("우회거래 금액(transaction_amount)과 조세부담 감소액(tax_reduction)")
             elif transaction_amount <= AMOUNT_MAX and tax_reduction <= REDUCTION_MAX:
-                presumed = False
+                bypass = "추정 없음"
                 J.append(_j("우회거래 추정", "해당 없음", f"거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 10억원 이하이고 1억원 이하라 추정에서 제외", f"{intl}제4항 괄호, 시행령 제3조제2항"))
             else:
-                presumed = True
                 J.append(_j("우회거래 추정", "추정됨", f"조세부담 비율 {tax_burden_ratio:.0%}(50% 이하), 거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 소액 제외에 해당하지 않음", f"{intl}제4항, 시행령 제3조제1항·제2항"))
-            if presumed:
                 if business_purpose_proven:
-                    bypass = False
+                    bypass = "번복"
                     J.append(_j("정당한 사업 목적", "추정 번복", "납세의무자가 정당한 사업 목적 등 조세회피 의도가 없음을 입증했다고 입력 — 추정이 깨지고, 부당한 혜택 목적은 과세관청이 입증", f"{intl}제4항"))
                 elif business_purpose_proven is False:
-                    bypass = True
+                    bypass = "적용"
                     J.append(_j("정당한 사업 목적", "미입증", "정당한 사업 목적을 입증하지 못함 — 경제적 실질에 따라 직접 거래 또는 연속된 하나의 거래로 보아 적용", f"{intl}제3항·제4항"))
                 else:
                     J.append(_j("정당한 사업 목적", "확인 필요", "추정 상태 — 납세의무자가 정당한 사업 목적을 입증할 수 있는지에 따라 갈림", f"{intl}제4항"))
                     check.append("중간 단계를 둔 사업상 이유를 보여 주는 자료(의사결정 기록, 중간 법인의 실체·기능·위험 부담)")
-            elif scenario == "우회거래" and presumed is not True:
-                check.append("추정이 없으면 '세법·조약의 혜택을 부당하게 받기 위한 것'인지를 과세관청이 입증 — 중간 단계의 실체와 사업 목적")
 
+    laws = "세법·조세조약" if cross_border else "세법"
+    tail = {"번복": " 우회거래 추정은 번복됨", "추정 없음": " 우회거래 추정 대상도 아님", "아님": " 우회·다단계 거래도 아님"}.get(bypass, "")
+    attr_pending = attribution is None and any(x["항목"] == "귀속" for x in J)
     if attribution is True:
-        concl = "실질 지배·관리자에게 귀속(입력 사실 기준) — 명의자가 아닌 실질 귀속자 기준으로 세법" + ("·조세조약" if cross_border else "") + "을 적용"
-    elif bypass is True:
-        concl = "우회거래로 추정되고 사업 목적 미입증(입력 사실 기준) — 직접 거래한 것으로 보아 세법·조세조약을 적용"
-    elif attribution is False and bypass is not None:
-        concl = "명의자에게 귀속하고 우회거래 추정도 번복(입력 사실 기준)"
+        concl = f"실질 지배·관리자에게 귀속(입력 사실 기준) — 명의자가 아닌 실질 귀속자 기준으로 {laws}을 적용"
+    elif bypass == "적용":
+        concl = f"우회거래로 추정되고 사업 목적 미입증(입력 사실 기준) — 직접 거래한 것으로 보아 {laws}을 적용"
+    elif attr_pending or bypass == "미확정":
+        concl = ("명의자에게 귀속(귀속 사정 기준)이나 우회·다단계 거래 판단이 남음 — " if attribution is False else "") + "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
     elif attribution is False:
-        concl = "명의자에게 귀속(입력 사실 기준) — 명의와 실질의 괴리가 인정되지 않음"
-    elif bypass is False:
+        concl = "명의자에게 귀속(입력 사실 기준) — 명의와 실질의 괴리가 인정되지 않음." + tail if tail else "명의자에게 귀속(입력 사실 기준) — 명의와 실질의 괴리가 인정되지 않음"
+    elif bypass == "번복":
         concl = "우회거래 추정 번복(입력 사실 기준) — 부당한 혜택 목적은 과세관청이 입증"
+    elif bypass == "추정 없음":
+        concl = "우회거래 추정 대상 아님(입력 사실 기준) — 부당한 혜택 목적은 과세관청이 입증"
+    elif bypass == "아님":
+        concl = "우회·다단계 거래 아님(입력 사실 기준) — 제3항을 적용할 거래가 없음"
     else:
         concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
     country = treaty_country or "상대국"
-    linked = _linked(scenario, year, country)
+    linked = _linked(scenario, year, country, cross_border)
     calc = [{"도구": "계산 MCP assessment_limitation", "용도": "부과제척기간(역외거래·부정행위 여부에 따라 7·10·15년)"}]
     names = {"차명재산": ("nominee_gift_tax", "명의신탁 증여의제 증여세"), "기지회사": ("cfc_deemed_dividend", "직접 귀속이 인정되지 않을 때 — 특정외국법인 유보소득 배당간주액"),
              "도관회사": ("nonresident_withholding", "실질귀속자 기준 원천징수세액"), "우회거래": ("nonresident_withholding", "직접 거래로 볼 때의 원천징수세액")}
-    if scenario in names:
+    if scenario in names and (cross_border or names[scenario][0] != "nonresident_withholding"):
         calc.insert(0, {"도구": f"계산 MCP {names[scenario][0]}", "용도": names[scenario][1]})
     return {"기준 연도": year, "적용 기준": APPLICATION, "시나리오": scenario, "국제거래": bool(cross_border), "결론": concl, "판정": J, "확인 필요": check,
             "요소": _elements(year), "함께 걸리는 규정": linked,
             "다음 단계": [f"law_article(law_name='국세기본법', article='제14조', as_of='{year}1231')로 원문 확인"]
-            + ([f"law_article(law_name='국제조세조정에 관한 법률', article='{intl.split()[-1]}', as_of='{year}1231')"] if cross_border or scenario == "우회거래" else [])
+            + ([f"law_article(law_name='국제조세조정에 관한 법률', article='{intl.split()[-1]}', as_of='{year}1231')"] if cross_border else [])
             + ["search_rulings_by_issue로 같은 구조의 판례를 찾아 사실관계 비교"],
             "계산 다음 단계": calc, "해석·판례": RULINGS, "해석·판례 안내": RULINGS_NOTE, "한계": LIMITS, "확인 시행본": VERIFIED}

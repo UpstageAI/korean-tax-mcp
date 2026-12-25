@@ -8201,7 +8201,7 @@
                 }
               ],
               "default": null,
-              "description": "국제거래인지(선택) — 생략하면 기지회사·도관회사는 국제거래로 봄",
+              "description": "국제거래인지(선택) — 생략하면 기지회사·도관회사·우회거래는 국제거래로 봄. 우회거래 추정(조세부담 50% 이하)은 국제거래에만 있음",
               "title": "Cross Border"
             },
             "nominee_lacks_control": {
@@ -8409,7 +8409,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "d2901865d968771d8d97c44a0bed9585f1f09cb6c07c2335cc03c443c7dab7ef",
+    "tools_list": "da8547ee9a7f70bdff147efce2e3f3590c9c9a748a90db814e0e7f3085d4aafc",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "eca8a10f27c2e5480f31e45343b6c526e819778ac6a5f1fde61940dfe5b32c6f",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",

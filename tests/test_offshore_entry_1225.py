@@ -272,6 +272,49 @@ def test_substance_presumption_by_year():
     assert J(S.guide(2024, "우회거래", multi_step=False))["우회·다단계 거래"]["판정"] == "해당 없음"
 
 
+def test_substance_domestic_bypass_has_no_presumption():
+    kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000, business_purpose_proven=False)
+    r = S.guide(2024, "우회거래", cross_border=False, **kw)
+    assert r["국제거래"] is False and J(r)["우회거래 추정"]["판정"] == "해당 없음" and J(r)["우회거래 추정"]["근거"] == "국세기본법 제14조제3항"
+    assert r["결론"].startswith("확인 필요") and "조세조약" not in r["결론"] and _calc_names(r) == ["assessment_limitation"]
+    assert [x["근거"] for x in r["함께 걸리는 규정"]] == ["국세기본법 제14조제3항"] and not any("국제조세조정" in s for s in r["다음 단계"])
+    # 차명재산(국내)에 우회거래 입력을 넣어도 국제거래 추정을 적용하지 않는다
+    r = S.guide(2024, "차명재산", **kw)
+    assert J(r)["우회거래 추정"]["판정"] == "해당 없음" and "정당한 사업 목적" not in J(r)
+    # 우회거래는 생략하면 국제거래
+    assert S.guide(2024, "우회거래")["국제거래"] is True
+
+
+def test_substance_bypass_needs_multi_step_first():
+    kw = dict(tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000, business_purpose_proven=False)
+    r = S.guide(2024, "우회거래", **kw)                        # multi_step 미입력 — 전제가 정해지지 않으면 추정까지 가지 않는다
+    assert J(r)["우회·다단계 거래"]["판정"] == "확인 필요" and "우회거래 추정" not in J(r) and r["결론"].startswith("확인 필요")
+    r = S.guide(2024, "우회거래", multi_step=False)
+    assert r["결론"].startswith("우회·다단계 거래 아님") and r["확인 필요"] == []
+
+
+def test_substance_nominee_attribution_with_open_bypass():
+    no = dict(nominee_lacks_control=False, real_controller_exists=True, avoidance_purpose=True)
+    kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000)
+    r = S.guide(2024, "도관회사", **no, **kw)                  # 귀속은 명의자, 우회거래는 추정 상태로 열려 있음
+    assert r["결론"].startswith("명의자에게 귀속(귀속 사정 기준)이나") and "확인 필요" in r["결론"]
+    r = S.guide(2024, "도관회사", business_purpose_proven=False, **no, **kw)
+    assert r["결론"].startswith("우회거래로 추정되고 사업 목적 미입증")
+    r = S.guide(2024, "도관회사", business_purpose_proven=True, **no, **kw)
+    assert r["결론"].startswith("명의자에게 귀속(입력 사실 기준)") and "추정은 번복" in r["결론"]
+    r = S.guide(2024, "도관회사", **no, **dict(kw, tax_burden_ratio=0.8))
+    assert "추정 대상도 아님" in r["결론"]
+    assert S.guide(2024, "우회거래", **dict(kw, tax_burden_ratio=0.8))["결론"].startswith("우회거래 추정 대상 아님")
+
+
+def test_substance_linked_rules_by_year():
+    old = S.guide(2019, "우회거래")["함께 걸리는 규정"][0]
+    assert old["근거"] == "국제조세조정에 관한 법률 제2조의2제3항" and "신설 전" in old["규정"]
+    assert S.guide(2020, "우회거래")["함께 걸리는 규정"][0]["근거"] == "국제조세조정에 관한 법률 제2조의2제4항"
+    assert S.guide(2021, "우회거래")["함께 걸리는 규정"][0]["근거"] == "국제조세조정에 관한 법률 제3조제4항"
+    assert S.guide(2018, "기지회사")["함께 걸리는 규정"][1]["근거"] == "법인세법 제1조제1호"
+
+
 def test_substance_linked_rules():
     by = {s: [x["근거"] for x in S.guide(2024, s)["함께 걸리는 규정"]] for s in S.SCENARIOS}
     assert "상속세 및 증여세법 제45조의2" in by["차명재산"] and "조세범 처벌법 제11조" in by["명의위장 사업자"]

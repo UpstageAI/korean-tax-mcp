@@ -2288,7 +2288,7 @@ def domestic_source_income_guide(
 def substance_attribution_guide(
     year: Annotated[int | None, Field(description="소득·거래가 귀속되는 과세기간의 연도(2016~2026). 생략하면 요소와 연도별 변화")] = None,
     scenario: Annotated[Literal["차명재산", "명의위장 사업자", "기지회사", "도관회사", "우회거래"] | None, Field(description="사안 유형 — 차명재산(타인 명의 주식·예금 등), 명의위장 사업자, 기지회사(조세피난처 등의 외형뿐인 회사에 소득 유보), 도관회사(조약 혜택을 위한 중간 법인), 우회거래(제3자·다단계 거래)")] = None,
-    cross_border: Annotated[bool | None, Field(description="국제거래인지(선택) — 생략하면 기지회사·도관회사는 국제거래로 봄")] = None,
+    cross_border: Annotated[bool | None, Field(description="국제거래인지(선택) — 생략하면 기지회사·도관회사·우회거래는 국제거래로 봄. 우회거래 추정(조세부담 50% 이하)은 국제거래에만 있음")] = None,
     nominee_lacks_control: Annotated[bool | None, Field(description="명의자에게 그 재산·사업을 지배·관리할 능력이 없는지(선택)")] = None,
     real_controller_exists: Annotated[bool | None, Field(description="명의자에 대한 지배권 등을 통해 실질적으로 지배·관리하는 자가 따로 있는지(선택)")] = None,
     avoidance_purpose: Annotated[bool | None, Field(description="명의와 실질의 괴리가 조세회피 목적에서 비롯됐는지(선택)")] = None,
