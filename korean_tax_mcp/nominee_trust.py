@@ -23,7 +23,7 @@ Claude 작성(2026-11-14).
 """
 import datetime
 
-from . import verified_window
+from . import periods, verified_window
 from .periods import iso_text_or_problem as _d
 
 _L = "상속세 및 증여세법"
@@ -143,6 +143,7 @@ def _rules(reg, deemed, nominee_kind):
         "물적납세의무": "없음(2019.1.1. 이후 의제분부터)",
         "과세 관할": "수증자(명의자) 주소지 관할 세무서장등(제6조② 본문)",
         "합산": ("2016~2018 시행본 제47조① 괄호(합산배제증여재산)에 제45조의2가 없음 — 같은 증여자(실제소유자)에게서 10년 이내에 받은 증여재산가액(다른 명의신탁 의제분 포함)을 합산. "
+               "합산은 그 합친 금액이 1천만원 이상일 때이고, 증여자가 직계존속이면 그 직계존속의 배우자에게서 받은 것도 같은 사람에게서 받은 것으로 봄(제47조②). "
                "제55조①1호는 공제를 인정하지 않는다는 뜻이고 재차증여 가산을 배제하지 않음 — 과세표준 = 합산한 금액 − 감정평가수수료, 먼저 낸 증여세는 납부세액공제(제58조)"),
         "합산 해석": _c("합산_종전"),
     }
@@ -165,27 +166,76 @@ def _common(reg, deemed, trust_type, acquisition):
 
 
 def due_date(deemed):
-    """증여의제일이 속하는 달의 말일부터 3개월이 되는 날(제68조①) — 휴일 이월 전."""
+    """증여의제일이 속하는 달의 말일부터 3개월이 되는 날(제68조①) — 휴일 이월 전(달력상 말일)."""
     m = deemed.month + 3
     y, m = deemed.year + (m - 1) // 12, (m - 1) % 12 + 1
     return datetime.date(y + m // 12, m % 12 + 1, 1) - datetime.timedelta(days=1)
 
 
-def _limitation(deemed, filed):
-    due = due_date(deemed)
-    years = 15 if filed is False else 10
-    return {
-        "법정신고기한": f"{due.isoformat()}(증여의제일이 속하는 달의 말일부터 3개월 — 토·일·공휴일이면 다음 날, 국세기본법 제5조①)",
-        "부과제척기간": (f"{years}년" if filed is not None else "10년(신고) / 15년(무신고·부정행위·거짓·누락신고)")
-                    + " — 국세를 부과할 수 있는 날(법정신고기한 다음 날)부터",
+_FIXED_HOLIDAYS = {(1, 1), (3, 1), (5, 1), (5, 5), (6, 6), (8, 15), (10, 3), (12, 25)}
+# 2016~2025년 달 말일(법정신고기한이 될 수 있는 날)과 그 뒤 며칠에 걸린 설·추석 연휴, 부처님오신날, 임시공휴일 —
+# 날짜가 해마다 달라 위 고정 공휴일로는 못 잡는 것만. 이 범위의 다른 달 말일은 토·일요일과 고정 공휴일만으로 기한이 정해진다.
+_PAST_MOVABLE = {datetime.date.fromisoformat(x) for x in (
+    "2017-10-02", "2017-10-04", "2017-10-05", "2017-10-06",       # 임시공휴일, 추석 연휴·대체공휴일
+    "2020-04-30", "2020-09-30", "2020-10-01", "2020-10-02",       # 부처님오신날, 추석 연휴
+    "2022-01-31", "2022-02-01", "2022-02-02",                     # 설 연휴
+    "2023-09-28", "2023-09-29", "2023-10-02",                     # 추석 연휴, 임시공휴일
+)}
+_PAST_TABLE_UNTIL = 2025
+
+
+def _closed(day, extra):
+    if day.weekday() >= 5 or day in extra:
+        return True
+    if day.year in periods.HOLIDAYS:        # 공휴일표가 있는 해(대체공휴일·설·추석 포함) — 노동절은 표와 따로 본다
+        return day in periods.HOLIDAYS[day.year] or (day.month, day.day) == (5, 1)
+    return day in _PAST_MOVABLE or (day.month, day.day) in _FIXED_HOLIDAYS or ((day.month, day.day) == (10, 9) and day.year >= 2013)
+
+
+def statutory_due(deemed, extra=()):
+    """법정신고기한 — 달력상 말일이 토·일요일, 공휴일·대체공휴일, 노동절이면 그 다음 날(국세기본법 제5조①).
+    (기한, 달력상 말일, 공휴일을 확인한 해인지) — 2025년까지는 달 말일에 걸린 연휴·임시공휴일을 실었고, 2026년부터는 공휴일표를 쓴다.
+    표가 없는 해는 날짜가 고정된 공휴일과 입력받은 날만 반영한다."""
+    raw = due_date(deemed)
+    extra = set(extra)
+    due = periods.next_open_day(raw, lambda d: _closed(d, extra))
+    return due, raw, all(d.year in periods.HOLIDAYS or d.year <= _PAST_TABLE_UNTIL for d in (raw, due))
+
+
+def _limitation(deemed, filed, extra=(), asset_value=None):
+    due, raw, tabled = statutory_due(deemed, extra)
+    start = due + datetime.timedelta(days=1)
+    if filed is None:
+        period = "10년(신고) / 15년(무신고·부정행위·거짓신고·누락신고)"
+    elif filed:
+        period = "10년 — 다만 부정행위로 증여세를 포탈하거나 환급·공제받은 경우와 거짓신고·누락신고를 한 부분은 15년(제26조의2④1호·3호)"
+    else:
+        period = "15년(신고서를 제출하지 않음 — 제26조의2④2호)"
+    out = {
+        "법정신고기한": f"{due.isoformat()}(증여의제일이 속하는 달의 말일부터 3개월 — 그날이 토·일요일, 공휴일·대체공휴일, 노동절이면 그 다음 날, 국세기본법 제5조①)",
+    }
+    if due != raw:
+        out["달력상 말일"] = f"{raw.isoformat()} — 쉬는 날이라 {due.isoformat()}로 넘어감"
+    if not tabled:
+        out["휴일 확인"] = ("이 해의 공휴일표는 싣지 않아 토·일요일과 날짜가 고정된 공휴일·노동절만 반영했습니다 — 달력상 말일이나 그 다음 날이 설·추석 연휴, 대체공휴일, 임시공휴일이면 "
+                        "additional_holidays에 그 날짜를 넣어 다시 확인하세요.")
+    out.update({
+        "납세의무 성립": "증여세는 증여에 의하여 재산을 취득하는 때 — 여기서는 증여의제일(국세기본법 제21조②3호). 무신고·과소신고가산세는 법정신고기한이 경과하는 때(같은 항 11호 가목)",
+        "부과제척기간": period + f" — 국세를 부과할 수 있는 날(법정신고기한 다음 날 {start.isoformat()})부터",
+        "기산일": start.isoformat(),
         "근거": "국세기본법 제26조의2④(2020.1.1. 이후 시행본). 2019.12.31. 이전 시행본은 제26조의2①4호 — 기간은 같음(10년, 부정행위·무신고·거짓·누락신고 15년)",
-        "안 날부터 1년 특례": ("부정행위로 포탈 + 명의신탁 증여의제(제26조의2⑤7호) + 재산가액 50억원 초과면 과세관청이 안 날부터 1년 이내 부과 가능. "
-                         "상속인·증여자·수증자가 사망했거나 50억원 이하면 적용 안 함(2026.10.2. 시행본 문언). "
+        "안 날부터 1년 특례": ("부정행위로 증여세(명의신탁 증여의제는 해당 명의신탁과 관련한 국세 포함)를 포탈 + 명의신탁 증여의제(제26조의2⑤7호)면 과세관청이 증여가 있음을 안 날부터 1년 이내 부과 가능. "
+                         "상속인이나 증여자 및 수증자가 사망한 경우와 포탈세액 산출의 기준이 되는 재산가액이 50억원 이하인 경우에는 적용 안 함 — 재산가액은 제5항 각 호에 해당하는 재산의 가액을 합친 것(2026.10.2. 시행본 문언). "
                          "명의신탁 증여의제 호(7호)는 2020.1.1. 시행본에 신설 — 2019.12.31. 이전 시행본 제26조의2④에는 제3자 명의 재산 등 1호~6호만 있음. "
                          "2020.1.1. 전에 종전 제26조의2①4호 기간이 이미 끝난 분은 종전 규정(법률 제16841호 부칙 제18조)"),
+        "불복·판결 뒤": "이의신청·심사청구·심판청구·감사원 심사청구·행정소송의 결정이나 판결이 확정되면 위 기간이 지났어도 확정된 날부터 1년까지 경정이나 그 밖에 필요한 처분 가능(제26조의2⑥1호)",
         "해석": _c("제척기간"),
-        "계산": "만료일은 계산 MCP의 nominee_gift_tax 또는 assessment_limitation(inheritance_gift=True)",
-    }
+        "계산": "만료일은 계산 MCP의 nominee_gift_tax 또는 assessment_limitation(inheritance_gift=True) — 법정신고기한이 쉬는 날로 넘어간 경우 그쪽 기산일이 위 기산일과 같은지 확인",
+    })
+    if asset_value is not None:
+        out["50억원 기준"] = (f"입력한 재산 가액 {int(asset_value):,}원 — 이 재산만으로는 50억원 {'초과' if asset_value > 5_000_000_000 else '이하'}. "
+                           "제5항 각 호에 해당하는 다른 재산이 있으면 합쳐서 판정")
+    return out
 
 
 def _corporate(asset_type, reg):
@@ -253,7 +303,8 @@ def _overview():
 
 def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_date=None, agreement=None, exception=None, origin=None,
           nominee_kind=None, avoided_taxes=None, non_tax_purposes=None, inheritance_return_date=None, inheritance_return_type=None,
-          foreknown=None, no_shareholder_register=None, restored_to=None, restored_date=None, filed=None, asset_value=None):
+          foreknown=None, no_shareholder_register=None, restored_to=None, restored_date=None, filed=None, asset_value=None,
+          transfer_date=None, additional_holidays=None):
     if trust_type is None and asset_type is None and registration_date is None and acquisition_date is None:
         return _overview()
     문제 = []
@@ -267,6 +318,13 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
     acq_d = _d(acquisition_date, "acquisition_date", 문제)
     inh_d = _d(inheritance_return_date, "inheritance_return_date", 문제)
     rst_d = _d(restored_date, "restored_date", 문제)
+    tr_d = _d(transfer_date, "transfer_date", 문제)
+    extra = set()
+    if additional_holidays is not None:
+        if not isinstance(additional_holidays, list):
+            문제.append("additional_holidays — YYYY-MM-DD 목록")
+        else:
+            extra = {d for d in (_d(x, "additional_holidays", 문제) for x in additional_holidays) if d}
     for n, v in (("avoided_taxes", avoided_taxes), ("non_tax_purposes", non_tax_purposes)):
         if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
             문제.append(f"{n} — 문자열 목록")
@@ -293,6 +351,11 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
     if trust_type == "명의개서해태" and acq_d is None:
         return {"error": "입력 확인 필요", "문제": ["acquisition_date — 실제소유자의 소유권취득일(YYYY-MM-DD)"]}
     dd = deemed_date(trust_type, reg_d, acq_d)
+    # 주주명부·사원명부가 없는 법인: 증여일은 신고서상 소유권이전일, 없으면 주식등변동상황명세서 거래일(제45조의2④ 후단, 시행령 제34조의2 — 2020.1.1. 이후 증여분)
+    by_transfer = bool(no_shareholder_register and trust_type == "타인명의" and tr_d and tr_d >= D2020)
+    if by_transfer:
+        dd = tr_d
+    date_open = bool(no_shareholder_register and not by_transfer and dd >= D2020)
     if dd < D2016:
         return {"error": "입력 확인 필요", "문제": [f"증여의제일 {dd} — 2016-01-01부터 지원(그 전 시행본은 대조하지 않음)"]}
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, dd, SCOPE)
@@ -377,6 +440,19 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
     else:
         시기 = {"증여의제일": dd.isoformat(), "산식": "명의자 명의로 등기등을 한 날(주식은 주주명부·실질주주명부에 기재한 때 — 기본통칙 45의2-0…3)",
               "근거": f"{_L} 제45조의2①", "평가기준일": dd.isoformat()}
+    if by_transfer:
+        시기["산식"] = (f"주주명부·사원명부가 없는 법인 — 입력한 transfer_date({tr_d})를 증여일로 봄: 증여세·양도소득세 등 과세표준신고서에 기재된 소유권이전일, "
+                    "그것이 없으면 주식등변동상황명세서에 기재된 거래일(제45조의2④ 후단, 시행령 제34조의2)")
+        시기["근거"] = f"{_L} 제45조의2④ 후단, 시행령 제34조의2"
+    if date_open:
+        시기["증여의제일 확정 여부"] = (
+            "확인 필요 — 주주명부·사원명부가 없는 법인은 증여일을 과세표준신고서에 기재된 소유권이전일(없으면 주식등변동상황명세서 거래일)로 정합니다(제45조의2④ 후단, 시행령 제34조의2). "
+            + ("위 증여의제일·신고기한·제척기간은 입력한 registration_date로 낸 것이니, 신고서·명세서의 그 날짜(2020.1.1. 이후)를 transfer_date로 넣어 다시 확인하세요."
+               if trust_type == "타인명의" else
+               "명의개서를 하지 않은 경우에 이 규정으로 증여일이 달라지는지는 조문만으로 정해지지 않아, 위 증여의제일(소유권취득일 다음다음 해 1.1.)은 신고서·명세서의 날짜와 견주어 확인하세요."))
+    if tr_d and not by_transfer:
+        시기["transfer_date 안내"] = ("입력한 transfer_date는 쓰지 않았습니다 — 주주명부·사원명부가 없는 법인(no_shareholder_register)의 타인 명의 재산이고 "
+                                 "그 날짜가 2020.1.1. 이후일 때만 증여일로 봅니다(제45조의2④ 후단, 법률 제16846호 부칙 제2조).")
     if no_shareholder_register:
         시기["주주명부가 없을 때"] = {
             "판정 자료": "법인세법 제109조①·제119조로 제출한 주주등 서류·주식등변동상황명세서(제45조의2④)",
@@ -388,7 +464,7 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
     out = {"증여의제일": dd.isoformat(), "적용 규정": {"구분": "2019.1.1. 이후 체계" if reg == "신" else "종전 체계", "사유": why},
            "증여의제": {"판정": 해당, "사유": 사유},
            "증여시기": 시기, "납세의무": _rules(reg, dd, nominee_kind), "세액 계산 요소": _common(reg, dd, trust_type, acq_d),
-           "부과제척기간": _limitation(dd, filed), "판정": 판정}
+           "부과제척기간": _limitation(dd, filed, extra, asset_value), "판정": 판정}
     if reg == "종전" and dd >= D2019:
         out["경과조치 주의"] = "증여의제일은 2019.1.1. 이후지만 종전 규정(명의자 납세의무·실제소유자 연대) — 법률 제16102호 부칙 제6조"
     if restored_to:
@@ -411,6 +487,8 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
             args["nominee_kind"] = nominee_kind
         out["계산 다음 단계"] = {"도구": "계산 MCP nominee_gift_tax", "인자": args,
                              "평가": "가액은 inheritance_gift_valuation(비상장주식은 unlisted_stock_valuation, 상장주식은 stock_price)로 평가기준일 기준"}
+        if date_open:
+            out["계산 다음 단계"]["주의"] = "deemed_gift_date는 확정 전 — 신고서상 소유권이전일(없으면 명세서 거래일)을 확인한 뒤 넣을 것"
     out["한계"] = ["조세회피목적·명의신탁 합의·매도대금 취득 등 사실 판단은 입력값으로만 씀 — 최종 판단은 증명 자료에 따름",
                  "2016.1.1. 전 증여의제분은 다루지 않음. 2026.12.31. 뒤 증여의제분은 법제처 연혁에 원문 대조를 마친 개정 말고 새 개정이 없을 때만 답함('연혁 재확인'). 2018.12.31. 이전 의제분의 같은 증여자 10년 합산은 해석(서면-2016-상속증여-5376, 서울고등법원 2016누33027)에 따라 안내하고 세액은 계산 MCP nominee_gift_tax",
                  "세대생략 할증은 조세심판원 결정(조심 2014서5656) 한 건이 근거 — 법원 판결·예규는 찾지 못함(국세법령정보시스템 검색 2026-11-15)",
