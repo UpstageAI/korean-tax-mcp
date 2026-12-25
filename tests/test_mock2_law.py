@@ -183,8 +183,11 @@ def test_article_text_has_no_raw_img_tag(drf):
 # ── timing_rules (#37·#71) ─────────────────────────────────────────────────
 
 def test_timing_rules_says_when_tax_has_no_own_rules():
+    # 양도·상증은 양도·취득시기, 증여재산 취득시기 줄이 생겨 '고유 규칙 없음' 안내 대신 그 줄을 준다(2026-12-25)
     r = T.lookup("양도")
-    assert "law_article" in r.get("안내", "") and "제98조" in r["안내"], r
+    assert any(x["근거"] == "소득세법 제98조" for x in r["규칙"]) and "고유 규칙 없음" not in r.get("안내", ""), r
+    r = T.lookup("종부")
+    assert "law_article" in r.get("안내", "") and "제3조" in r["안내"], r
 
 
 def test_timing_rules_kind_ignores_spacing():

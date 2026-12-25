@@ -14,8 +14,8 @@ GROUPS = {
         "tax_appeal_path", "correction_claim_deadline", "tax_audit_procedure_check",
         "tax_crime_guide", "tax_crime_procedure_guide",
     )),
-    "local_tax": ("지방세 이의신청·심판례", (
-        "tax_appeal_path", "search_tribunal_decisions", "get_tribunal_decision",
+    "local_tax": ("지방세 이의신청·심판례·취득세 중과·감면", (
+        "tax_appeal_path", "search_tribunal_decisions", "get_tribunal_decision", "acquisition_surcharge_guide", "local_tax_relief_guide",
     )),
     "income": ("소득 구분·과세 요건", (
         "interest_income_guide", "dividend_income_guide", "wage_income_guide", "business_income_guide",
