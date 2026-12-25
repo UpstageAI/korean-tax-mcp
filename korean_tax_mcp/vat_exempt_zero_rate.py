@@ -168,6 +168,8 @@ _ATTACH_2023 = dict(_ATTACH_2019, **{
 })
 
 _RULINGS = [
+    {"문서번호": "서삼46015-10546", "일자": "2003.04.02.", "구분": "주택 임대", "id": "010000000000051327",
+     "요지": "겸용건물의 주택 부수토지 한도는 건물 정착면적에 주택 연면적이 건물 전체 연면적에서 차지하는 비율을 곱한 면적으로 계산"},
     {"문서번호": "서면-2024-부가-5065", "일자": "2025.11.27.", "구분": "의료보건", "id": "200000000000016299",
      "요지": "의사가 제공하는 비후성 흉터·켈로이드 흉터 시술, 편평 사마귀 시술, 딸기코(주사비) 시술은 면세"},
     {"문서번호": "기준-2021-법령해석부가-0012", "일자": "2021.02.09.", "구분": "의료보건", "id": "010000000000465131",
@@ -339,11 +341,15 @@ def _housing(d, f):
             ratio_land = hf / (hf + bf) if hf + bf else 0.0
     if hf is not None and fp is not None and la is not None:
         mult = 10 if f.get("outside_urban") else 5
-        limit = max(hf, fp * mult)
+        limit = max(hf, fp * ratio_land * mult)
         land = la * ratio_land
-        if ratio_land < 1.0 and (land <= limit) != (land <= max(hf, fp * ratio_land * mult)):
-            out.append(_j("부수토지", "확인 필요", f"주택 부분 부수토지 {land:g}㎡ — 정착면적 배율 한도를 건물 전체 정착면적({fp:g}㎡ × {mult}배 = {fp * mult:g}㎡)으로 보면 한도 안, "
-                          f"주택 부분 비율로 나눈 정착면적으로 보면 한도 {max(hf, fp * ratio_land * mult):g}㎡를 넘음. {mix_h}제2호 '그 범위는 {lim_h}과 같다'의 적용 방식은 집행기준·해석례로 확인", base + mix_h + "제2호"))
+        if ratio_land < 1.0:
+            why = f"주택 연면적 {hf:g}㎡와 주택분 정착면적 {fp * ratio_land:g}㎡(정착면적 {fp:g}㎡ × 주택 연면적 비율) × {mult}배 중 넓은 면적"
+            b = base + mix_h + "제2호, 서삼46015-10546(2003.4.2.)"
+            if land <= limit:
+                out.append(_j("부수토지", "면세", f"주택분 부수토지 {land:g}㎡ ≤ 한도 {limit:g}㎡({why}). 나머지 토지 {la - land:g}㎡는 사업용 건물분", b))
+            else:
+                out.append(_j("부수토지", "일부 과세", f"주택분 부수토지 {land:g}㎡ 중 한도 {limit:g}㎡({why})를 넘는 {land - limit:g}㎡는 토지의 임대로 봄. 나머지 토지 {la - land:g}㎡는 사업용 건물분", b))
         elif land <= limit:
             out.append(_j("부수토지", "면세", f"주택 부수토지 {land:g}㎡ ≤ 한도 {limit:g}㎡(주택 연면적 {hf:g}㎡와 정착면적 {fp:g}㎡ × {mult}배 중 넓은 면적)", base + lim_h))
         else:
