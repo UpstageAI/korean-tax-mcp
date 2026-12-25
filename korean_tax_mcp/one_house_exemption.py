@@ -18,7 +18,7 @@
 
 import datetime as _dt
 
-from .periods import in_holiday_table, roll_deadline
+from .periods import HOLIDAY_TABLE_NOTE, in_holiday_table, roll_deadline
 from .periods import add_years as _add_years, last_day_counting_first_day, reached_counting_first_day
 from .periods import iso_date_or_problem as _date
 
@@ -93,10 +93,10 @@ def _by_deadline(day, until):
     if in_holiday_table(until) or (day - rolled).days > 7:
         return "미충족", why
     # 공휴일표가 없는 해 — 설·추석 연휴, 대체·임시공휴일이 이어졌는지는 정하지 못한다
-    more = " 이 해의 설·추석 연휴, 대체공휴일, 임시공휴일은 반영하지 않았으니 이어지는 휴일이 있었는지 확인"
+    more = " " + HOLIDAY_TABLE_NOTE + " 이어지는 휴일이 있었는지 확인"
     if rolled != until:
         return "확인 필요", why + "." + more
-    return "확인 필요", f" — 말일이 설·추석 연휴, 대체공휴일, 임시공휴일이었으면 그 다음 날까지로 늘어남({_ROLL_BASIS})." + more
+    return "확인 필요", f" — 말일이 설·추석 연휴나 임시공휴일 같은 쉬는 날이었으면 그 다음 날까지로 늘어남({_ROLL_BASIS})." + more
 
 
 def deadline_years(transfer, new_acq, both_adjusted, new_contract=None):
@@ -369,7 +369,7 @@ def _residence(spans, acq, t, basis):
         a, b = held[0]
         ok = reached_counting_first_day(a, b, 2)
         return {"항목": "거주기간 2년", "판정": "충족" if ok else "미충족",
-                "사유": f"전입 {a} ~ 전출 {b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}(전입일을 넣어 셈 — 서면인터넷방문상담4팀-82)" + note, "근거": basis}
+                "사유": f"{'보유기간 중 거주' if cut else '전입'} {a} ~ {'' if cut else '전출 '}{b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}(전입일을 넣어 셈 — 서면인터넷방문상담4팀-82)" + note, "근거": basis}
     low = sum((b - a).days for a, b in held)            # 전입일을 넣지 않은 날수
     days = sum((b - a).days + 1 for a, b in held)        # 전입일을 넣은 날수
     res = "충족" if low >= 731 else "미충족" if days < 730 else "확인 필요"
