@@ -113,7 +113,7 @@ def test_treaty_proof_document_from_2023():
 def test_treaty_fund_cases():
     kw = dict(OK, beneficial_owner=None)
     r = T.guide("2025-03-10", "외국법인", fund_case="투자자 미입증", **kw)
-    assert J(r)["실질귀속자"]["근거"] == "법인세법 제93조의2제1항제3호·제2항" and r["결론"].startswith("조약 혜택 적용 안 됨")
+    assert J(r)["실질귀속자"]["근거"] == "법인세법 제93조의2제1항제3호·제2항" and r["결론"].startswith("투자자를 입증하지 못한 부분은 조약 혜택 적용 안 됨")
     r = T.guide("2025-03-10", "비거주자", fund_case="투자자 입증", **kw)
     assert J(r)["실질귀속자"]["판정"] == "충족" and J(r)["실질귀속자"]["근거"] == "소득세법 제119조의2제1항 본문" and r["결론"].startswith("제한세율 적용 가능")
     r = T.guide("2025-03-10", "외국법인", fund_case="조약상 납세의무자", **kw)
@@ -225,7 +225,7 @@ def test_blocked_benefit_leaves_no_open_questions():
     r = T.guide("2025-03-10", "외국법인", resident_of_treaty_country=False)
     assert r["결론"].startswith("조약 혜택 적용 안 됨") and r["확인 필요"] == []
     r = T.guide("2025-03-10", "외국법인", treaty_in_force=True, resident_of_treaty_country=True, through_fund=True, fund_case="투자자 미입증")
-    assert r["결론"].startswith("조약 혜택 적용 안 됨") and r["확인 필요"]
+    assert r["결론"].startswith("투자자를 입증하지 못한 부분은 조약 혜택 적용 안 됨") and r["확인 필요"]
 
 
 def test_registered():

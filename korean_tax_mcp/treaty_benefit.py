@@ -152,7 +152,8 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     # 3. 실질귀속자
     fund_basis = f"{L} {A['기구']}제1항"
     investor = "외국법인" if recipient == "외국법인" else "비거주자"
-    if through_fund:
+    fund_owner_conflict = bool(through_fund and beneficial_owner is False and d >= FUND_RULE_FROM and fund_case in ("조약상 납세의무자", "조약상 수익적 소유자") and d >= FUND_WORDING_CHECKED)
+    if through_fund and not (d < FUND_RULE_FROM and beneficial_owner is not None):
         if d < FUND_RULE_FROM:
             J.append(_j("실질귀속자", "확인 필요", f"국외투자기구 실질귀속자 특례({L} {A['기구']})는 2020.1.1. 시행 — 이 지급일에는 특례 없이 국세기본법 제14조와 조약 해석으로 판단", "국세기본법 제14조제1항"))
             check.append("국외투자기구와 그 투자자 가운데 누가 소득을 실질적으로 지배·처분하는지")
@@ -178,7 +179,12 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
                 if ho == "제1호":
                     why += ". 다만 법인 아닌 단체(소득세법 제2조제3항의 법인으로 보는 단체 제외)인 국외투자기구는 제2호·제3호에 해당하는 경우로 한정되어 제1호로는 실질귀속자가 될 수 없음 — 기구가 법인(또는 법인으로 보는 단체)임을 전제"
                     check.append("국외투자기구가 법인 아닌 단체인지 — 그러면 제1호(조약상 납세의무자)로는 실질귀속자가 되지 못하고 제2호·제3호에 해당하는 경우로 한정(" + fund_basis + " 단서 괄호)")
-                J.append(_j("실질귀속자", "충족", why, f"{fund_basis}{ho}"))
+                if fund_owner_conflict:      # 기구가 실질귀속자라는 입력과 '받는 자가 실질귀속자가 아니다'라는 입력이 서로 어긋난다
+                    J.append(_j("실질귀속자", "확인 필요", f"국외투자기구가 {ho}로 실질귀속자가 된다고 입력했는데(fund_case) 받는 자가 실질귀속자가 아니라고도 입력(beneficial_owner=False) — "
+                                "기구가 조약 혜택을 받을 목적의 도관이면 그 기구를 실질귀속자로 보지 않으므로 어느 쪽이 맞는지 확인", f"{fund_basis}{ho}, 국제조세조정에 관한 법률 제3조"))
+                    check.append("국외투자기구가 조약의 혜택 요건을 실제로 갖췄는지, 받은 소득을 그대로 넘기는 도관인지(fund_case와 beneficial_owner 입력이 어긋남)")
+                else:
+                    J.append(_j("실질귀속자", "충족", why, f"{fund_basis}{ho}"))
     elif beneficial_owner is True:
         J.append(_j("실질귀속자", "충족", "받는 자가 그 소득과 관련한 위험을 부담하고 처분할 권리를 가진 실질귀속자라고 입력", (f"{L} {A['기구']}제1항 괄호(실질귀속자의 뜻)" if d >= FUND_RULE_FROM else f"{L} {A['제한세율' if benefit == '제한세율' else '면제']}제1항") + ", 국세기본법 제14조제1항"))
     elif beneficial_owner is False:
@@ -231,7 +237,10 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     domestic = f"{L} {A['원천']} 각 호의 국내세율로 원천징수"
     if full_block:
         check = []      # 혜택 전체를 막는 사유가 정해지면 남은 질문은 결론을 바꾸지 못한다(투자자 미입증은 그 부분만 막으므로 남김)
-    if blocked:
+    if blocked and not full_block:
+        concl = (f"투자자를 입증하지 못한 부분은 조약 혜택 적용 안 됨(입력 사실 기준) — 그 부분은 {domestic}. "
+                 "입증한 투자자 부분이 있으면 그 부분은 투자자별로 조약·거주자·신청 요건을 따로 판정(fund_case='투자자 입증')")
+    elif blocked:
         concl = f"조약 혜택 적용 안 됨(입력 사실 기준) — {'; '.join(blocked)}. {domestic}"
     elif out_of_procedure:
         concl = f"{benefit} 신청 절차의 대상 소득이 아님 — {out_of_procedure}"
@@ -257,7 +266,10 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
             duties.append(f"세무서장이 요건 미충족·사실과 다르다고 보면 소득지급자에게서 세액을 징수({L} {proc_art}제4항)")
     fund_unchecked = d < (_dt.date(2019, 1, 1) if benefit == "제한세율" else _dt.date(2022, 2, 18))
     if through_fund and not out_of_procedure:
-        duties.append(f"국외투자기구를 통해 지급되면 기구가 실질귀속자의 신청서를 모아 국외투자기구 신고서와 함께 제출({L} {proc_art}제2항)" + ("; 기구가 조약상 납세의무자로 실질귀속자가 되는 경우에는 투자자의 국가별 현황이 든 국외투자기구 신고서를 함께 제출(제1항 후단)" if fund_case == "조약상 납세의무자" and recipient == "외국법인" and d >= FUND_RULE_FROM else "")
+        fund_is_owner = fund_case in ("조약상 납세의무자", "조약상 수익적 소유자") and d >= FUND_RULE_FROM
+        duties.append((f"국외투자기구가 실질귀속자가 되는 경우에는 기구가 실질귀속자로서 신청서를 제출({L} {proc_art}제1항)" if fund_is_owner
+                       else f"국외투자기구를 통해 지급되면 기구가 실질귀속자(투자자)의 신청서를 모아 그 명세가 든 국외투자기구 신고서와 함께 제출({L} {proc_art}제2항)")
+                      + ("; 조약상 납세의무자로 실질귀속자가 되는 경우에는 투자자의 국가별 현황이 든 국외투자기구 신고서를 함께 제출(제1항 후단)" if fund_case == "조약상 납세의무자" and recipient == "외국법인" and d >= FUND_RULE_FROM else "")
                       + (f" — 이 지급일의 시행본은 대조하지 않음(law_article as_of={d:%Y%m%d}로 확인)" if fund_unchecked else ""))
     if not out_of_procedure and not full_block:
         duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})"
@@ -268,6 +280,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
         applies = not blocked and application_received is not False
         calc.append({"도구": "계산 MCP nonresident_withholding",
                      "용도": ("제한세율과 국내세율 중 낮은 쪽으로 원천징수세액" if applies and benefit == "제한세율" else "비과세·면제가 적용되지 않을 때의 원천징수세액" if applies else "조약 혜택 없이 국내세율로 원천징수세액")
+                             + (" — 투자자를 입증하지 못한 부분만. 입증한 부분은 투자자별로 따로 계산" if blocked and not full_block else "")
                              + (" — 혜택 적용이 정해지면" if applies and (pending or treaty_shopping_suspected is None) else ""),
                      "인자": {"income_kind": CALC_KIND[income_kind], "recipient_type": "법인" if recipient == "외국법인" else "개인", "year": d.year},
                      "채울 인자": ["amount", "residence_country"] + (["treaty_rate"] if applies and benefit == "제한세율" else [])})
