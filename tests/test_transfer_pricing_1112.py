@@ -56,7 +56,8 @@ def test_domestic_counterparty():
 
 def test_old_law_warning_and_input_errors():
     assert "구 국제조세조정에 관한 법률" in T.guide("재화", as_of="2020-12-31")["기준일 주의"]
-    assert "기준일 주의" not in T.guide("재화", as_of="20210101")
+    assert "2020년에 개시한 과세연도" in T.guide("재화", as_of="20210101")["기준일 주의"]   # 전부개정은 과세연도 개시일 기준(부칙 제17651호 제2조)
+    assert "기준일 주의" not in T.guide("재화", as_of="20220101")
     assert "error" in T.guide("부동산") and "error" in T.guide("재화", exception="기타") and "error" in T.guide("재화", facts={"x": True})
 
 
