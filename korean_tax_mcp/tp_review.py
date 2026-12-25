@@ -682,10 +682,13 @@ BASIS_FUNC = "보는 것의 근거: 시행규칙 제6조①2호(연구ㆍ개발,
 _STAGE_CUE = re.compile(r"판매|공급|납품|유통|도매|소매|대리점|고객|소비자|거래처|채널|경로|매출처|직영|가맹|온라인|쇼핑")
 
 
-def _related(text, pat, limit=3):
-    """pat에 걸리는 문장 — 사람·사용자 AI가 읽을 문장을 고르는 데만 씀."""
-    sents = [x.strip() for x in re.split(r"(?<=[.。])\s+|\n", str(text or "")) if x.strip()]
-    return [x[:200] for x in sents if pat.search(x)][:limit]
+_SENT_END = re.compile(r"(?<!\d)\.(?=\s|$)\s*|[。\n]")     # 문장 끝 — 소수점('0.5%')·날짜('2001. 3. 2.')·주소('www.a.kr') 안의 점에서는 자르지 않음
+
+
+def _related(text, pat, limit=8):
+    """pat에 걸리는 문장 — 사람·사용자 AI가 읽을 문장을 고르는 데만 씀. 반환 (문장 목록, 다 보여 주지 못한 문장 수)."""
+    hit = [x.strip() for x in _SENT_END.split(str(text or "")) if x.strip() and pat.search(x)]
+    return [x[:200] for x in hit[:limit]], max(0, len(hit) - limit)
 _NEG = r"(?![^.]{0,15}(?:없|않|아니))"
 _R3_OWN = re.compile(r"(?:광고|마케팅|판촉|프로모션|홍보)[^.]{0,30}(?:직접|자체|집행|기획)" + _NEG + r"|(?:직접|자체)[^.]{0,20}(?:광고|마케팅|판촉|프로모션)" + _NEG)
 _R3_HQ = re.compile(r"(?:마케팅|광고)[^.]{0,25}본사|본사[^.]{0,15}(?:마케팅|광고)")
@@ -945,7 +948,8 @@ def _fact_rules(tested, c, role, numeric):
         if ev:
             fact("직접 제조 여부", cm, ev, "원문 낱말·공시 숫자")
         f2 = {"후보 제조": cm_eff, "분석대상 제조": tm}
-        rel = _related(t, _STAGE_CUE)
+        rel, rel_more = _related(f"{c.get('description') or ''}\n" + "\n".join(map(str, c.get("sales_lines") or [])) + f"\n{_channel_text(c)}", _STAGE_CUE)   # 설명·매출 구성 줄·판매경로 원문을 따로 자름
+        same = "제조 여부는 같음" if tm != "불명" and cm_eff == tm else f"제조 여부 — 후보 {cm_eff}, 분석대상 {tm if tm != '불명' else '비교하지 않음(role 없음)'}"
         rule = ("제조 여부(원문 낱말·생산설비·매출 구성)가 다르면 다름. 제조 여부가 같으면 거래단계(도매·소매 등 판매 상대)를 봐야 하는데, 도구는 문장을 읽어 거래단계를 정하지 않음 — "
                 "불명으로 두고 관련 문장을 보여 줌(원문으로 확인되는 판정을 judgments로 넣으면 받음) · " + BASIS_STAGE + " · " + WORDS_BASIS)
         if tm != "불명" and cm_eff in ("직접 제조", "안 함") and cm_eff != tm:
@@ -954,8 +958,8 @@ def _fact_rules(tested, c, role, numeric):
             rows["R2"] = {**_rule_row("불명", "후보가 실제로 제조하는지 원문으로 알 수 없음(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음) — 생산설비·판매경로 자료로 2차 확인", ev, rule, facts=f2),
                           "원문 확인": "원문 낱말로 도구가 판정", "판정 주체": "도구(원문 낱말)"}
         else:
-            rows["R2"] = _rule_row("불명", ("제조 여부는 같음" if tm != "불명" else "분석대상 제조 여부는 role이 없어 비교하지 않음") + " — 거래단계(판매 상대가 사업자인지 소비자인지, 판매 방식)는 도구가 문장으로 정하지 않음. "
-                                   + ("관련 문장을 읽어 확인: " + " / ".join(rel) if rel else "후보 원문에 판매 상대·채널 서술이 없음 — 판매경로 자료로 확인"), " / ".join(rel[:2]), rule, open_=True,
+            rows["R2"] = _rule_row("불명", same + " — 거래단계(판매 상대가 사업자인지 소비자인지, 판매 방식)는 도구가 문장으로 정하지 않음. "
+                                   + ("관련 문장을 읽어 확인: " + " / ".join(rel) + (f" (그 밖에 {rel_more}문장 더 있음 — 후보 원문 전체를 확인)" if rel_more else "") if rel else "후보 원문에 판매 상대·채널 서술이 없음 — 판매경로 자료로 확인"), " / ".join(rel[:2]), rule, open_=True,
                                    facts={**f2, **({"거래단계 관련 문장": rel} if rel else {})})
 
     if "R3" in sigs:
@@ -1226,6 +1230,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None):
     open_ = {n: [k for k, r in f[0].items() if r.get("미결")] for n, f in fact.items()}       # 규칙이 정하지 못한 신호 — 사용자 쪽 판정이 있으면 받음
     allow = {n: targets[n] + open_[n] for n in targets}
     base["판정 방식"] = ("권고를 정하는 신호(품목·거래단계·마케팅·연구개발)와 사업부문 혼재는 도구가 원문 낱말·공시 숫자에서 뽑은 사실에 규칙을 적용해 정함 — 모델은 이 신호를 판정하지 않으므로 같은 입력이면 결과가 같음. "
+                      "다만 거래단계의 판매 상대(도매·소매)와 규칙이 못 정한 품목은 도구가 불명으로 두며, 사용자 쪽 판정(judgments, 근거 문장이 원문과 대조되는 것만)을 넣으면 그 판정이 권고에 쓰이고 판정 주체가 표시됨 — 그 부분은 넣은 판정에 따라 달라짐. "
                       "규칙이 정하지 못한 신호는 불명으로 두고 후보별 '사실'과 물을 것을 냄. 모델(또는 사용자 AI)은 권고에 쓰지 않는 참고 신호(수출 비중·위험·계약·전략)만 판정")
     missed = _missed(tested, candidates, pre)
     code_check = _code_check(tested, candidates)
