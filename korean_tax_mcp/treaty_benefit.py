@@ -1,0 +1,242 @@
+"""조세조약 혜택(제한세율·비과세·면제) 적용 판정 안내 — 조약이 있는지, 받는 자가 그 나라 거주자이고 실질귀속자인지, 절차를 갖췄는지를 차례로 대어 본다.
+
+대조한 조문(법제처 연혁본, 2026-12-25):
+  · 법인세법 제98조의6 — 2019.1.1.·2020.1.1.·2022.2.18.·2026.7.1. 시행본, 제98조의4 — 2022.2.18.·2026.7.1. 시행본
+  · 법인세법 제93조의2 — 2019.1.1.(삭제 상태)·2020.1.1.·2026.7.1. 시행본, 소득세법 제119조의2 — 2020.1.1.·2026.7.1. 시행본
+  · 소득세법 제156조의6 — 2026.7.1. 시행본, 제156조의2 — 2022.7.1.·2026.7.1. 시행본
+  · 국제조세조정에 관한 법률 제3조(2021.1.1.·2026.1.2. 시행본)·제2조의2(2020 연말 시행본)
+지급일로 나눈 경계(실질귀속자 증명서류 2023.1.1., 원천징수의무자의 세무서 제출 2026.1.1., 경정청구 기산일)는 사용료 원천징수 안내(royalty_withholding)가 부칙으로 대조한 상수를 그대로 쓴다.
+이 모듈은 사실 판단을 하지 않는다 — 입력한 사실을 요건에 대어 보고, 모르는 사실은 '확인 필요'로 둔다.
+"""
+import datetime as _dt
+
+from . import royalty_withholding as _rw
+from .rows import row as _j
+
+DATE_MIN, DATE_MAX = _dt.date(2016, 1, 1), _dt.date(2026, 12, 31)
+RECIPIENTS = ("외국법인", "비거주자")
+BENEFITS = ("제한세율", "비과세·면제")
+FUND_CASES = ("조약상 납세의무자", "조약상 수익적 소유자", "투자자 입증", "투자자 미입증")
+INCOME_KINDS = ("이자", "배당", "사용료", "인적용역", "사업", "유가증권양도", "기타")
+CALC_KIND = {"이자": "이자", "배당": "배당", "사용료": "사용료", "인적용역": "인적용역", "기타": "기타"}
+
+FUND_RULE_FROM = _dt.date(2020, 1, 1)        # 법인세법 제93조의2·소득세법 제119조의2: 2020.1.1. 시행본부터(2019.1.1. 시행본은 삭제 상태)
+FUND_WORDING_CHECKED = _dt.date(2022, 1, 1)  # 제1호·제2호 문언 개정(법인세법 2021.12.21., 소득세법 2021.12.8.) — 시행일은 대조하지 않아 2021~2022 지급분은 원문 확인
+EXEMPT_PARA_FROM = _dt.date(2023, 1, 1)      # 제98조의4·제156조의2 제4항(세무서장의 징수) 신설 2022.12.31. — 경정청구가 제4항 → 제5항
+
+VERIFIED = (
+    "법인세법 제98조의6 — 2019.1.1.·2020.1.1.·2022.2.18.·2026.7.1. 시행본, 제98조의4 — 2022.2.18.·2026.7.1. 시행본",
+    "법인세법 제93조의2 — 2019.1.1.(삭제 상태)·2020.1.1.·2026.7.1. 시행본, 소득세법 제119조의2 — 2020.1.1.·2026.7.1. 시행본",
+    "소득세법 제156조의6 — 2026.7.1. 시행본, 제156조의2 — 2022.7.1.·2026.7.1. 시행본",
+    "국제조세조정에 관한 법률 제3조 — 2021.1.1.·2026.1.2. 시행본, 제2조의2 — 2020 연말 시행본",
+)
+LIMITS = (
+    "사실 판단(거주자인지, 실질귀속자인지, 조약 남용인지)은 하지 않고 입력값을 요건에 대어 봄 — 모르는 사실은 '확인 필요'",
+    "조약별 혜택 배제 조항(주요 목적 기준, 혜택 제한 조항 등)과 조문별 요건(지분율·보유기간)은 tax_treaty·treaty_withholding_rates로 따로 확인",
+    "국외투자기구 특례의 제1호·제2호 문언이 바뀐 시행일과 2020년 적용례(부칙)는 대조하지 않음 — 2020~2022 지급분은 law_article(as_of)로 확인",
+    "신청서 제출 기한·서식·보관 의무는 시행령·시행규칙 사항이라 여기서 다루지 않음(사용료·이자는 royalty_withholding_guide·interest_withholding_guide)",
+    "비거주자의 제한세율 절차(소득세법 제156조의6)는 2026.7.1. 시행본만 직접 대조 — 항 번호 경계는 법인세법 제98조의6과 같은 날로 봄(사용료 안내의 연도별 대조를 따름)",
+    "비과세·면제 경정청구의 항 번호 경계(2023.1.1.)는 2022년 시행본과 현행본의 차이로 정함 — 개정 부칙 적용례는 대조하지 않음",
+)
+APPLICATION = "payment_date는 소득을 지급하는 날(원천징수 시점). 신청서 관련 경계(2023.1.1.·2026.1.1.)는 법문상 '신청하는 경우부터'라 지급 전에 신청서를 받는 통상의 경우를 전제로 지급일로 가른다."
+
+
+def _arts(recipient):
+    if recipient == "외국법인":
+        return {"법": "법인세법", "제한세율": "제98조의6", "면제": "제98조의4", "기구": "제93조의2", "원천": "제98조제1항"}
+    return {"법": "소득세법", "제한세율": "제156조의6", "면제": "제156조의2", "기구": "제119조의2", "원천": "제156조제1항"}
+
+
+def _claim(d, benefit, A):
+    """미적용분 경정청구 — (조·항, 기간)."""
+    if benefit == "제한세율":
+        para = "제5항" if d >= _rw.FILING_DUTY_FROM else "제4항"
+        art = A["제한세율"]
+    else:
+        para = "제5항" if d >= EXEMPT_PARA_FROM else "제4항"
+        art = A["면제"]
+    if d >= _rw.CLAIM_11TH_FROM:
+        period = "세액이 원천징수된 날이 속하는 달의 다음 달 11일부터 5년 이내"
+    else:
+        period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내 — 2018.12. 이전 원천징수분은 2023.12.31.까지 이 기간이 모두 끝남"
+    return f"{A['법']} {art}{para}", period
+
+
+def _parse(s):
+    if isinstance(s, _dt.date):
+        return s
+    try:
+        return _dt.date.fromisoformat(str(s))
+    except ValueError:
+        return None
+
+
+def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind=None, treaty_in_force=None, resident_of_treaty_country=None,
+          beneficial_owner=None, through_fund=None, fund_case=None, application_received=None, treaty_shopping_suspected=None, treaty_country=None):
+    if payment_date is None or recipient is None:
+        return {"순서": ["1. 조세조약이 있고 그 소득 조문이 혜택(제한세율·비과세·면제)을 주는가 — tax_treaty, treaty_withholding_rates",
+                       "2. 받는 자가 상대국 거주자인가 — 거주자증명서",
+                       "3. 받는 자가 그 소득의 실질귀속자인가 — 국외투자기구를 거치면 법인세법 제93조의2·소득세법 제119조의2",
+                       "4. 조약 혜택을 부당하게 받으려는 우회거래가 아닌가 — 국제조세조정에 관한 법률 제3조, substance_attribution_guide",
+                       "5. 절차 — 지급 전에 신청서(와 실질귀속자 증명서류)를 받았는가. 못 받았으면 국내세율로 원천징수하고 5년 안에 경정청구"],
+                "적용 기준": APPLICATION, "안내": "payment_date(YYYY-MM-DD)와 recipient(외국법인·비거주자)를 넣으면 요건별 판정을 돌려줍니다.", "한계": LIMITS, "확인 시행본": VERIFIED}
+    d = _parse(payment_date)
+    if d is None:
+        return {"error": "payment_date는 YYYY-MM-DD"}
+    if not DATE_MIN <= d <= DATE_MAX:
+        return {"error": "payment_date는 2016-01-01~2026-12-31"}
+    if recipient not in RECIPIENTS:
+        return {"error": f"recipient는 {' | '.join(RECIPIENTS)}"}
+    if benefit not in BENEFITS:
+        return {"error": f"benefit은 {' | '.join(BENEFITS)}"}
+    if income_kind is not None and income_kind not in INCOME_KINDS:
+        return {"error": f"income_kind는 {' | '.join(INCOME_KINDS)}"}
+    if fund_case is not None and fund_case not in FUND_CASES:
+        return {"error": f"fund_case는 {' | '.join(FUND_CASES)}"}
+    if fund_case is not None and through_fund is False:
+        return {"error": "fund_case는 국외투자기구를 통해 지급받는 경우(through_fund=True)에만"}
+    if fund_case is not None:
+        through_fund = True
+    A = _arts(recipient)
+    L = A["법"]
+    country = treaty_country or "상대국"
+    J, check, blocked = [], [], []      # blocked: 혜택을 막는 확정 사유
+
+    # 0. 비과세·면제 신청 절차의 대상 소득인지
+    out_of_procedure = None
+    if benefit == "비과세·면제" and income_kind is not None:
+        if income_kind == "사업":
+            out_of_procedure = f"국내원천 사업소득은 {L} {A['면제']}제1항의 비과세·면제 신청 대상에서 제외 — 조약의 사업소득 조항(고정사업장이 없으면 면제)은 이 신청 절차 없이 적용 여부를 판단"
+        elif income_kind == "인적용역" and d < _rw.EXEMPT_APP_SERVICE_FROM:
+            out_of_procedure = f"2025.12.31.까지는 국내원천 인적용역소득이 {L} {A['면제']}제1항의 비과세·면제 신청 대상에서 제외(2026.1.1. 이후 발생분부터 대상)"
+        J.append(_j("신청 절차 대상 소득", "해당 없음" if out_of_procedure else "충족",
+                    out_of_procedure or f"{income_kind}소득은 비과세·면제 신청 대상", f"{L} {A['면제']}제1항"))
+
+    # 1. 조약
+    if treaty_in_force is True:
+        J.append(_j("조세조약", "충족", f"{country}과(와)의 조세조약이 지급일에 발효 중이고 그 소득 조문이 {benefit}을(를) 준다고 입력", "조세조약(tax_treaty)"))
+    elif treaty_in_force is False:
+        J.append(_j("조세조약", "미충족", "발효 중인 조세조약이 없거나 그 소득에 혜택을 주는 조문이 없다고 입력", "조세조약(tax_treaty)"))
+        blocked.append("적용할 조세조약 혜택이 없음")
+    else:
+        J.append(_j("조세조약", "확인 필요", "조약 발효 여부와 그 소득 조문의 제한세율·면제 요건", "조세조약(tax_treaty)"))
+        check.append(f"{country} 조세조약의 발효일과 해당 소득 조문(tax_treaty, 배당·이자·사용료는 treaty_withholding_rates)")
+
+    # 2. 상대국 거주자
+    if resident_of_treaty_country is True:
+        J.append(_j("상대국 거주자", "충족", "받는 자가 조약상 상대국 거주자라고 입력(거주자증명서)", "조세조약의 거주자 조항"))
+    elif resident_of_treaty_country is False:
+        J.append(_j("상대국 거주자", "미충족", "받는 자가 그 조약의 상대국 거주자가 아니라고 입력", "조세조약의 거주자 조항"))
+        blocked.append("받는 자가 조약 상대국 거주자가 아님")
+    else:
+        J.append(_j("상대국 거주자", "확인 필요", "상대국 과세당국이 발급한 거주자증명서로 확인", "조세조약의 거주자 조항"))
+        check.append("받는 자의 거주자증명서(상대국 과세당국 발급)")
+
+    # 3. 실질귀속자
+    fund_basis = f"{L} {A['기구']}제1항"
+    investor = "외국법인" if recipient == "외국법인" else "비거주자"
+    if through_fund:
+        if d < FUND_RULE_FROM:
+            J.append(_j("실질귀속자", "확인 필요", f"국외투자기구 실질귀속자 특례({L} {A['기구']})는 2020.1.1. 시행 — 이 지급일에는 특례 없이 국세기본법 제14조와 조약 해석으로 판단", "국세기본법 제14조제1항"))
+            check.append("국외투자기구와 그 투자자 가운데 누가 소득을 실질적으로 지배·처분하는지")
+        elif fund_case is None:
+            J.append(_j("실질귀속자", "확인 필요", "국외투자기구를 통해 지급 — 기구가 실질귀속자로 보는 세 경우(조약상 납세의무자, 조약상 수익적 소유자, 투자자 미입증)에 해당하는지에 따라 갈림", fund_basis))
+            check.append("국외투자기구가 설립지국에서 조약상 납세의무자인지, 조약이 그 기구를 수익적 소유자로 다루는지, 투자자 명세를 입증할 수 있는지(fund_case)")
+        elif fund_case == "투자자 미입증":
+            J.append(_j("실질귀속자", "미충족", "국외투자기구가 투자자를 입증하지 못하면 그 기구를 실질귀속자로 보되 조세조약의 비과세·면제·제한세율을 적용하지 않음(입증하지 못한 부분에 한정)", f"{fund_basis}제3호·제2항"))
+            blocked.append("국외투자기구가 투자자를 입증하지 못함(입증하지 못한 부분)")
+        elif fund_case == "투자자 입증":
+            J.append(_j("실질귀속자", "충족", f"기구가 실질귀속자로 보는 경우가 아니고 투자자를 입증 — 기구를 통해 지급받는 {investor}(투자자)가 실질귀속자. 조약·거주자 요건은 투자자별로 봄", f"{fund_basis} 본문"))
+            check.append("투자자별 거주지국과 그 나라 조약의 혜택 요건 — 국외투자기구 신고서의 투자자 명세")
+        else:
+            ho = "제1호" if fund_case == "조약상 납세의무자" else "제2호"
+            if d < FUND_WORDING_CHECKED:
+                why = ("2020.1.1. 시행본 문언은 '거주지국에서 납세의무를 부담하고 조세를 부당하게 감소시킬 목적으로 설립한 것이 아닐 것'" if ho == "제1호"
+                       else "2020.1.1. 시행본 문언은 '조세조약에서 실질귀속자로 인정되는 것으로 규정된 경우'")
+                J.append(_j("실질귀속자", "확인 필요", f"{why} — 현행 문언과 달라 그 지급일의 시행본으로 요건을 다시 확인", f"{fund_basis}{ho}"))
+                check.append(f"{L} {A['기구']}의 지급일 시행본(law_article as_of={d:%Y%m%d})")
+            else:
+                why = ("기구가 조약에 따라 설립지국에서 납세의무를 부담하고 조약의 비과세·면제·제한세율 요건을 갖췄다고 입력 — 기구가 실질귀속자" if ho == "제1호"
+                       else "조약이 그 기구를 수익적 소유자로 취급하고 조약의 혜택 요건을 갖췄다고 입력 — 기구가 실질귀속자")
+                J.append(_j("실질귀속자", "충족", why, f"{fund_basis}{ho}"))
+    elif beneficial_owner is True:
+        J.append(_j("실질귀속자", "충족", "받는 자가 그 소득과 관련한 위험을 부담하고 처분할 권리를 가진 실질귀속자라고 입력", f"{L} {A['제한세율' if benefit == '제한세율' else '면제']}제1항, 국세기본법 제14조제1항"))
+    elif beneficial_owner is False:
+        J.append(_j("실질귀속자", "미충족", "받는 자가 명의·형식상 수취인일 뿐 실질귀속자가 아니라고 입력 — 조약은 실질귀속자의 거주지국 기준으로 다시 봄", "국세기본법 제14조제1항"))
+        blocked.append("받는 자가 실질귀속자가 아님(실질귀속자의 거주지국 조약으로 다시 판정)")
+    else:
+        J.append(_j("실질귀속자", "확인 필요", "받는 자가 소득을 실질적으로 지배·처분하는지, 받은 소득을 다른 자에게 넘길 의무가 있는지", "국세기본법 제14조제1항"))
+        check.append("받는 자의 실체(직원·시설·의사결정)와 받은 소득의 흐름 — 다른 자에게 그대로 넘기는지" + ("" if through_fund is False else ", 국외투자기구를 거치는지(through_fund)"))
+
+    # 4. 조약 남용
+    intl = "국제조세조정에 관한 법률 제2조의2" if d.year <= 2020 else "국제조세조정에 관한 법률 제3조"
+    if treaty_shopping_suspected is True:
+        J.append(_j("조약 남용(우회거래)", "확인 필요", "제3자를 통하거나 둘 이상의 거래를 거쳐 조약 혜택을 받는 구조라고 입력 — 부당한 혜택 목적이면 직접 거래로 보아 조약을 다시 적용", f"{intl}제3항" + ("·제4항" if d.year >= 2020 else "")))
+        check.append("우회거래 추정 여부 — substance_attribution_guide(scenario='우회거래' 또는 '도관회사')")
+    elif treaty_shopping_suspected is False:
+        J.append(_j("조약 남용(우회거래)", "해당 없음", "중간 단계를 둔 구조가 아니라고 입력", f"{intl}제3항"))
+    else:
+        check.append("받는 자와 최종 수익자 사이에 중간 법인·거래 단계가 있는지(treaty_shopping_suspected)")
+
+    # 5. 절차
+    proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
+    docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
+    claim_basis, claim_period = _claim(d, benefit, A)
+    if out_of_procedure:
+        pass
+    elif application_received is True:
+        J.append(_j("신청 절차", "충족", f"지급 전에 {docs}를 받았다고 입력" + (" — 소득지급자는 받은 신청서를 납세지 관할 세무서장에게 제출" if benefit == "비과세·면제" else ""), f"{L} {proc_art}제1항"))
+    elif application_received is False:
+        J.append(_j("신청 절차", "미충족", f"지급 전에 {docs}를 받지 못함 — {benefit}을(를) 적용하지 않고 국내세율로 원천징수. {claim_period} 경정청구로 돌려받을 수 있음", f"{L} {proc_art}제3항, {claim_basis}"))
+    else:
+        J.append(_j("신청 절차", "확인 필요", f"지급 전에 {docs}를 받아야 {benefit} 적용 — 못 받거나 서류로 실질귀속자를 파악할 수 없으면 국내세율로 원천징수", f"{L} {proc_art}제1항·제3항"))
+        check.append(f"{'제한세율 적용신청서' if benefit == '제한세율' else '비과세·면제신청서'}" + ("와 실질귀속자 증명서류" if d >= _rw.PROOF_DOC_FROM else "") + "를 지급 전에 받았는지(application_received)")
+
+    pending = any(x["판정"] == "확인 필요" for x in J)
+    domestic = f"{L} {A['원천']} 각 호의 국내세율로 원천징수"
+    if any("입증하지 못한 부분" not in b for b in blocked):
+        check = []      # 혜택 전체를 막는 사유가 정해지면 남은 질문은 결론을 바꾸지 못한다(투자자 미입증은 그 부분만 막으므로 남김)
+    if blocked:
+        concl = f"조약 혜택 적용 안 됨(입력 사실 기준) — {'; '.join(blocked)}. {domestic}"
+    elif out_of_procedure:
+        concl = f"{benefit} 신청 절차의 대상 소득이 아님 — {out_of_procedure}"
+    elif application_received is False:
+        concl = (f"지급 때는 {benefit} 적용 안 됨 — 신청서 미수령으로 {domestic}. " + ("실체 요건에 확인할 것이 남아 있고, 갖추면 " if pending else "실체 요건은 입력 사실 기준 충족이라 ") + f"{claim_period} 경정청구 가능")
+    elif pending or treaty_shopping_suspected is None:
+        concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
+    else:
+        concl = f"{benefit} 적용 가능(입력 사실 기준)"
+
+    duties = []
+    if benefit == "제한세율":
+        if d >= _rw.FILING_DUTY_FROM:
+            duties.append(f"원천징수의무자는 받은 신청서 등을 지급일이 속하는 연도의 다음 연도 2월 말일까지 납세지 관할 세무서장에게 제출({L} {proc_art}제4항, 2026.1.1. 이후 신청분부터)")
+        else:
+            duties.append("원천징수의무자가 신청서를 세무서에 내는 의무는 2026.1.1. 이후 신청분부터 — 이 지급일에는 보관")
+    else:
+        duties.append(f"소득지급자는 받은 신청서를 납세지 관할 세무서장에게 제출({L} {proc_art}제1항) — 기한은 시행령으로 확인")
+        if d >= EXEMPT_PARA_FROM:
+            duties.append(f"세무서장이 요건 미충족·사실과 다르다고 보면 소득지급자에게서 세액을 징수({L} {proc_art}제4항)")
+    if through_fund and d >= FUND_RULE_FROM:
+        duties.append(f"국외투자기구를 통해 지급되면 기구가 실질귀속자의 신청서를 모아 국외투자기구 신고서와 함께 제출({L} {proc_art}제2항)" + ("; 기구가 조약상 납세의무자로 실질귀속자가 되는 경우에는 투자자의 국가별 현황이 든 국외투자기구 신고서를 함께 제출(제1항 후단)" if fund_case == "조약상 납세의무자" and recipient == "외국법인" else ""))
+    duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})")
+
+    calc = []
+    if income_kind in CALC_KIND and not out_of_procedure:
+        applies = not blocked and application_received is not False
+        calc.append({"도구": "계산 MCP nonresident_withholding",
+                     "용도": ("제한세율과 국내세율 중 낮은 쪽으로 원천징수세액" if applies and benefit == "제한세율" else "비과세·면제가 적용되지 않을 때의 원천징수세액" if applies else "조약 혜택 없이 국내세율로 원천징수세액")
+                             + (" — 혜택 적용이 정해지면" if applies and (pending or treaty_shopping_suspected is None) else ""),
+                     "인자": {"income_kind": CALC_KIND[income_kind], "recipient_type": "법인" if recipient == "외국법인" else "개인", "year": d.year},
+                     "채울 인자": ["amount", "residence_country"] + (["treaty_rate"] if applies and benefit == "제한세율" else [])})
+    nxt = [f"tax_treaty(country='{country}')로 해당 소득 조문과 혜택 배제 조항 확인"]
+    if income_kind in ("이자", "배당", "사용료"):
+        nxt.append(f"treaty_withholding_rates(country='{country}', income='{income_kind}')로 제한세율과 지분 요건")
+    if income_kind == "사용료":
+        nxt.append("royalty_withholding_guide로 사용료 구분·서식·기한")
+    if income_kind == "이자":
+        nxt.append("interest_withholding_guide로 이자 원천징수 절차")
+    if treaty_shopping_suspected or beneficial_owner is False:
+        nxt.append("substance_attribution_guide로 실질 귀속자와 우회거래 추정 판정")
+    return {"기준일": d.isoformat(), "적용 기준": APPLICATION, "수취인": recipient, "혜택": benefit, "결론": concl, "판정": J, "확인 필요": check,
+            "절차": duties, "계산 다음 단계": calc, "다음 단계": nxt, "한계": LIMITS, "확인 시행본": VERIFIED}
