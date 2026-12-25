@@ -157,7 +157,10 @@ def test_review_fixes_follow_the_year_and_the_text():
     assert "증명하는 서류" in str(ds.guide(2023, "외국법인", "이자", payer_in_korea=True, has_pe=False))
     s = str(ds.guide(2026, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=True))
     assert "제156조제15항" not in s and "제121조제2항 단서" in s
-    assert "2021 시행본은 이 도구가 대조하지 않음" in str(ds.guide(2021, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False))
+    assert "제156조제15항" not in str(ds.guide(2026, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=True, attributable_to_pe=True, payer_is_individual=False))
+    assert "제156조제15항" in str(ds.guide(2026, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=False))
+    s = str(ds.guide(2021, "외국법인", "선박등임대", payer_in_korea=True, has_pe=False))
+    assert "2021 시행본은 이 도구가 대조하지 않음" in s and "2022.12.31." not in s
     r = tb.guide("2019-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=False, application_received=True)
     assert "오류가 있는 경우" not in str(r)
     r = tb.guide("2024-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=False, application_received=True)
