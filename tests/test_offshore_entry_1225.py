@@ -50,6 +50,15 @@ def test_residence_article_moves_in_2019():
     assert "제1조제2항" in C.guide(2018)["요소"]["외국법인 기준"] and "제2조제2항" in C.guide(2019)["요소"]["외국법인 기준"]
 
 
+def test_residence_scope_articles_by_year():
+    # 2018년까지 납세의무 제2조·과세소득의 범위 제3조, 2019년부터 제3조·제4조
+    assert "제2조제1항제1호, 제3조제1항" in C.guide(2018, head_office_in_korea=True)["효과"]
+    assert "제3조제1항제1호, 제4조제1항" in C.guide(2019, head_office_in_korea=True)["효과"]
+    kw = dict(**ABROAD, **ALL_OUT, foreign_entity_criteria=["설립지 법상 법인격"])
+    assert "제2조제1항제2호, 제3조제1항·제4항" in C.guide(2018, **kw)["효과"] and "제3조제1항제2호, 제4조제4항" in C.guide(2024, **kw)["효과"]
+    assert "제3조제1항·제4항" in C.guide(2017, head_office_in_korea=True)["요소"]["과세 범위"]
+
+
 def test_residence_effective_management():
     r = C.guide(2024, **ABROAD, **ALL_IN)
     assert r["결론"].startswith("내국법인") and J(r)["실질적 관리장소"]["판정"] == "국내(입력 사실 기준)" and "전부" in r["효과"]
@@ -76,7 +85,13 @@ def test_residence_foreign_entity_criteria_by_year():
     assert J(r)["외국법인 기준"]["판정"] == "해당 없음" and "외국법인 기준 미충족" in r["결론"]
     r = C.guide(2020, **dict(kw, foreign_entity_criteria=["독립한 권리·의무 주체", "유한책임사원만으로 구성"]))
     assert r["결론"].startswith("외국법인") and "독립한" not in J(r)["외국법인 기준"]["사유"]
-    assert "외국법인 기준 미충족" in C.guide(2024, **dict(kw, foreign_entity_criteria=[]))["결론"]
+    r = C.guide(2024, **dict(kw, foreign_entity_criteria=[]))
+    assert "외국법인 기준 미충족" in r["결론"] and r["계산 다음 단계"] == [] and "어느 쪽도 아님" in r["효과"]
+    assert not any("다시 호출" in s for s in r["다음 단계"])
+    # 삭제된 기준을 겹쳐 넣어도 유효 기준이 없으면 충족이 아님
+    twice = dict(kw, foreign_entity_criteria=["독립한 권리·의무 주체", "독립한 권리·의무 주체"])
+    assert J(C.guide(2020, **twice))["외국법인 기준"]["판정"] == "해당 없음" and J(C.guide(2019, **twice))["외국법인 기준"]["판정"] == "확인 필요"
+    assert C.guide(2018, **twice)["결론"].startswith("외국법인")
     assert any("foreign_entity_criteria" in c for c in C.guide(2024, **ABROAD, **ALL_OUT)["확인 필요"])
 
 
