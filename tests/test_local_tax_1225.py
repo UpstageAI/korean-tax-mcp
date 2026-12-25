@@ -1,0 +1,178 @@
+"""취득세 중과 판정·지방세 감면 판정·시기 규칙표 추가 줄 — 조문 문언 대조 시험(2026-12-25). 외부 호출 없음.
+대조: 지방세법 제6조제19호·제11조·제13조·제13조의2·제13조의3·제16조, 같은 법 시행령 제27조·제28조의2~제28조의6,
+지방세특례제한법 제36조의3·제177조의2·제178조·제180조, 지방세기본법 제35조·제38조·제39조·시행령 제19조,
+소득세법 제98조·시행령 제162조, 상속세 및 증여세법 시행령 제24조."""
+import asyncio
+import itertools
+import json
+
+from korean_tax_mcp import acquisition_surcharge as A
+from korean_tax_mcp import local_tax_relief as R
+from korean_tax_mcp import timing_rules as T
+from korean_tax_mcp.server import mcp
+
+
+def J(r):
+    return {x["항목"]: x for x in r["판정"]}
+
+
+def test_surcharge_overview_and_errors():
+    r = A.guide()
+    assert set(r["유형"]) == set(A.CASES) and r["중과기준세율"].startswith("2%")
+    for kw in (dict(acquisition_date="2020-08-11", case="다주택"), dict(acquisition_date="2027-01-01", case="다주택"), dict(acquisition_date="2025/01/01", case="다주택"),
+               dict(acquisition_date="2025-01-01", case="주택"), dict(acquisition_date="2025-01-01", case="다주택", house_count=0),
+               dict(acquisition_date="2025-01-01", case="사치성재산", luxury_kind="요트"), dict(acquisition_date="2025-01-01", case="대도시 법인", standard_rate=40)):
+        assert "error" in A.guide(**kw), kw
+
+
+def test_multi_home_rates():
+    g = lambda **k: A.guide("2025-05-01", "다주택", **k)
+    # 제13조의2제1항제2호: 조정대상지역 2주택(일시적 2주택 제외)·그 밖 3주택 8%, 제3호: 조정대상지역 3주택 이상·그 밖 4주택 이상 12%
+    assert g(house_count=2, adjusted_area=True, temporary_two_home=False)["세율"]["값"] == "8%"
+    assert g(house_count=3, adjusted_area=False)["세율"]["값"] == "8%"
+    assert g(house_count=3, adjusted_area=True)["세율"]["값"] == "12%"
+    assert g(house_count=4, adjusted_area=False)["세율"]["값"] == "12%" and g(house_count=4)["세율"]["값"] == "12%"
+    r = g(house_count=2, adjusted_area=False)
+    assert r["결론"].startswith("중과 대상 아님") and r["세율"]["값"] is None and r["확인 필요"] == []
+    assert g(house_count=1)["결론"].startswith("중과 대상 아님")
+    r = g(house_count=2, adjusted_area=True, temporary_two_home=True)
+    assert r["결론"].startswith("중과 대상 아님") and r["추징"] and any("제28조의5" in c for c in r["확인 필요"])
+    assert g(house_count=2, adjusted_area=True)["결론"].startswith("확인 필요") and g(house_count=3)["결론"].startswith("확인 필요") and g()["결론"].startswith("확인 필요")
+    # 계산 MCP 안내는 2025년 이후 개인 주택 매매만
+    c = g(house_count=2, adjusted_area=True, temporary_two_home=False)["계산 다음 단계"][0]
+    assert c["인자"] == {"acquisition_date": "2025-05-01", "acquisition_type": "개인 주택 매매", "house_count": 2, "adjusted_area": True, "surcharge_exception": False}
+    assert A.guide("2024-05-01", "다주택", house_count=3, adjusted_area=True)["계산 다음 단계"] == []
+
+
+def test_low_price_exception_by_version():
+    g = lambda **k: A.guide("2025-05-01", "다주택", house_count=3, adjusted_area=False, **k)
+    r = g(official_price=100_000_000)
+    assert r["결론"].startswith("중과 제외 주택") and J(r)["저가주택 예외"]["판정"] == "해당" and len(r["확인 필요"]) == 1
+    # 수도권 밖 1억 초과 2억 이하는 시행본에 따라 갈려 확인 필요
+    r = g(official_price=150_000_000, in_capital_area=False)
+    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and "8%" in r["결론"]
+    assert g(official_price=150_000_000)["결론"].startswith("확인 필요")
+    assert g(official_price=150_000_000, in_capital_area=True)["세율"]["값"] == "8%"
+    assert g(official_price=200_000_001, in_capital_area=False)["세율"]["값"] == "8%"
+
+
+def test_corporate_house_and_gift():
+    r = A.guide("2021-03-01", "법인 주택", official_price=500_000_000)
+    assert r["세율"]["값"] == "12%" and J(r)["법인의 주택 유상취득"]["근거"] == "지방세법 제13조의2제1항제1호" and r["계산 다음 단계"] == []
+    g = lambda **k: A.guide("2025-05-01", "주택 무상취득", **k)
+    assert g(adjusted_area=True, official_price=300_000_000, donor_one_home_family=False)["세율"]["값"] == "12%"       # 3억원 '이상'
+    assert g(adjusted_area=True, official_price=299_999_999)["결론"].startswith("중과 대상 아님")
+    assert g(adjusted_area=False)["결론"].startswith("중과 대상 아님")
+    assert g(adjusted_area=True, official_price=500_000_000, donor_one_home_family=True)["결론"].startswith("중과 대상 아님")
+    r = g(adjusted_area=True, official_price=500_000_000)
+    assert r["결론"].startswith("확인 필요") and len(r["확인 필요"]) == 1
+
+
+def test_metro_corporation_and_overlaps():
+    kw = dict(corp_event="설립", years_since_event=2, excluded_industry=False)
+    r = A.guide("2025-05-01", "대도시 법인", standard_rate=4, is_housing=False, **kw)
+    assert r["세율"]["값"] == "8%" and "4%×3 − 2%×2" in r["세율"]["식"]            # 제13조제2항: 표준세율의 300% − 중과기준세율의 200%
+    assert A.guide("2025-05-01", "대도시 법인", is_housing=True, **kw)["세율"]["값"] == "12%"   # 주택은 제13조의2제1항제1호 세율
+    r = A.guide("2025-05-01", "대도시 법인", **kw)
+    assert r["세율"]["값"] is None and "표준세율×3 − 2%×2" in r["세율"]["식"] and r["세율"]["안내"]
+    assert A.guide("2025-05-01", "대도시 법인", corp_event="설립", years_since_event=5.5)["결론"].startswith("대도시 법인 중과 대상 아님")
+    r = A.guide("2025-05-01", "대도시 법인", corp_event="전입", years_since_event=1, excluded_industry=True)
+    assert r["결론"].startswith("대도시 법인 중과 대상 아님") and any("제13조제3항" in x for x in r["추징"])
+    assert A.guide("2025-05-01", "대도시 법인")["결론"].startswith("확인 필요")
+    # 제13조제6항: 제1항+제2항 → 표준세율의 300%, 제7항: 제2항+제5항 → 표준세율의 300% + 중과기준세율의 200%
+    assert A.guide("2025-05-01", "본점·공장 신증설+대도시 법인", standard_rate=2.8, **kw)["세율"]["값"] == "8.4%"
+    assert A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, **kw)["세율"]["값"] == "16%"
+    assert "2%×6" in A.guide("2025-05-01", "대도시 법인+사치성재산", is_housing=True, **kw)["세율"]["식"]
+    assert A.guide("2025-05-01", "본점·공장 신증설", standard_rate=2.8)["세율"]["값"] == "6.8%"        # 제13조제1항
+
+
+def test_luxury_and_villa_repeal():
+    assert A.guide("2025-05-01", "사치성재산", standard_rate=4, luxury_kind="고급오락장")["세율"]["값"] == "12%"   # 제13조제5항: + 중과기준세율의 400%
+    r = A.guide("2023-03-14", "사치성재산", luxury_kind="별장")
+    assert r["결론"].startswith("중과 대상 아님") and "2023.3.14." in r["결론"]
+    r = A.guide("2023-03-13", "사치성재산", standard_rate=4, luxury_kind="별장")
+    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and any("부칙" in c for c in r["확인 필요"])
+    assert A.guide("2025-05-01", "사치성재산")["결론"].startswith("확인 필요")
+    r = A.guide("2025-05-01", "주택 중과+사치성재산", luxury_kind="고급주택")
+    assert "20% 또는 16%" in r["세율"]["식"] and J(r)["동시 적용"]["근거"] == "지방세법 제13조의2제3항"
+    assert any("67㎡" in c for c in r["확인 필요"]) and not any("67㎡" in c for c in A.guide("2026-07-01", "사치성재산", luxury_kind="고급주택")["확인 필요"])
+
+
+def test_surcharge_no_contradiction_over_inputs():
+    for case in A.CASES:
+        for hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk, sr in itertools.product(
+                (None, 1, 2, 3), (None, True, False), (None, False), (None, 90_000_000, 150_000_000), (None, False), (None, True), (None, "설립"), (None, 2, 6),
+                (None, True, False), (None, True), (None, "고급주택", "별장"), (None, 4)):
+            r = A.guide("2022-06-01", case, sr, hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk)
+            assert "error" not in r and r["결론"]
+            if r["세율"]["값"]:
+                assert "중과" in r["결론"] and not r["결론"].startswith("확인 필요")
+            if r["결론"].startswith("확인 필요"):
+                assert r["확인 필요"]
+
+
+def test_relief_requirements_and_cap():
+    ok = dict(acquisition_price=500_000_000, no_prior_home=True, paid_transfer=True, minor=False)
+    r = R.guide("2025-05-01", small_home=False, computed_tax=5_000_000, **ok)
+    assert r["결론"].startswith("감면 대상") and r["감면 계산"]["감면액"].startswith("2,000,000") and r["감면 계산"]["납부할 취득세"].startswith("3,000,000")
+    r = R.guide("2025-05-01", small_home=True, computed_tax=2_500_000, **ok)
+    assert r["감면 계산"]["납부할 취득세"].startswith("0") and "제177조의2제1항제2호" in r["최소납부"]
+    # 2024.5.17. 시행본은 200만원 한 가지
+    r = R.guide("2024-12-31", small_home=True, computed_tax=5_000_000, **ok)
+    assert r["감면 한도"].startswith("200만원") and r["감면 계산"]["감면액"].startswith("2,000,000") and r["계산 다음 단계"] == []
+    assert R.guide("2025-05-01", **ok)["결론"].startswith("감면 대상") and "300만원" in R.guide("2025-05-01", **ok)["감면 한도"]
+    # 12억원 '이하'
+    assert R.guide("2025-05-01", **dict(ok, acquisition_price=1_200_000_000))["결론"].startswith("감면 대상")
+    r = R.guide("2025-05-01", **dict(ok, acquisition_price=1_200_000_001))
+    assert r["결론"].startswith("감면 대상 아님") and r["확인 필요"] == [] and r["추징"] == [] and r["계산 다음 단계"] == []
+    assert R.guide("2025-05-01", **dict(ok, minor=True))["결론"].startswith("감면 대상 아님")
+    assert R.guide("2025-05-01", **dict(ok, paid_transfer=False))["결론"].startswith("감면 대상 아님")
+    assert R.guide("2025-05-01", **dict(ok, no_prior_home=None))["결론"].startswith("확인 필요")
+    for bad in (dict(acquisition_date="2024-05-16"), dict(acquisition_date="2027-01-01"), dict(acquisition_date="2025-05-01", acquisition_price=0)):
+        assert "error" in R.guide(**bad)
+    assert len(R.guide()["공통 규칙"]) == 3
+
+
+def test_relief_2026_version():
+    ok = dict(acquisition_price=500_000_000, no_prior_home=True, paid_transfer=True, minor=False, small_home=False)
+    r = R.guide("2026-03-01", **ok)
+    assert r["결론"].startswith("확인 필요") and {"대한민국 국민", "거주 목적"} <= set(J(r))
+    r = R.guide("2026-03-01", citizen=True, live_in=True, **ok)
+    assert r["결론"].startswith("감면 대상") and len(r["추징"]) == 1 and "3년 이내" in r["추징"][0] and any("as_of" in c for c in r["확인 필요"])
+    assert R.guide("2026-03-01", citizen=False, live_in=True, **ok)["결론"].startswith("감면 대상 아님")
+    r = R.guide("2025-12-31", **ok)
+    assert "대한민국 국민" not in J(r) and len(r["추징"]) == 3 and "3개월 이내" in r["추징"][0]
+    c = R.guide("2026-03-01", citizen=True, live_in=True, **dict(ok, small_home=True))["계산 다음 단계"][0]["인자"]
+    assert c["first_home_eligible"] is True and c["first_home_special"] is True and c["acquisition_price"] == 500_000_000
+
+
+def test_timing_rows_added():
+    r = T.lookup(tax="양도", kind="양도·취득시기")
+    by = {x["항목"]: x for x in r["규칙"]}
+    assert len(by) == 11 and by["원칙"]["시기"].startswith("해당 자산의 대금을 청산한 날") and by["원칙"]["근거"] == "소득세법 제98조"
+    assert "빠른 날" in by["장기할부조건"]["시기"] and by["상속·증여로 취득한 자산"]["근거"].endswith("제5호")
+    assert all("여기서 기산" in x for x in r["규칙"]) and "안내" not in r
+    r = T.lookup(tax="상증", kind="증여재산 취득시기")
+    assert len(r["규칙"]) == 6 and any("등기·등록접수일" in x["시기"] for x in r["규칙"])
+    r = T.lookup(tax="지방", kind="부과제척기간 기산일")
+    by = {x["항목"]: x for x in r["규칙"]}
+    assert len(by) == 4 and by["신고납부하도록 규정된 지방세"]["시기"] == "해당 지방세 신고기한의 다음 날" and by["신고납부하지 않는 지방세"]["시기"] == "해당 지방세의 납세의무성립일"
+    assert all("10년" in x["여기서 기산"] and "7년" in x["여기서 기산"] and "5년" in x["여기서 기산"] for x in r["규칙"])
+    assert len(T.lookup(tax="지방", kind="납세의무 확정")["규칙"]) == 3
+    r = T.lookup(tax="지방", kind="징수권 소멸시효 기산일")
+    assert len(r["규칙"]) == 3 and all("5천만원" in x["여기서 기산"] for x in r["규칙"])
+    assert T.lookup(keyword="취득시기")["규칙"] and len(T._DATA["규칙"]) == 168
+
+
+def test_tools_registered():
+    tools = asyncio.run(mcp.list_tools())
+    names = {t.name for t in tools}
+    assert {"acquisition_surcharge_guide", "local_tax_relief_guide"} <= names
+
+    def call(name, **a):
+        r = asyncio.run(mcp.call_tool(name, a)); r = r[0] if isinstance(r, tuple) else r
+        return json.loads(getattr(r, "content", r)[0].text)
+    assert call("acquisition_surcharge_guide", acquisition_date="2025-05-01", case="다주택", house_count=3, adjusted_area=True)["세율"]["값"] == "12%"
+    assert call("local_tax_relief_guide", acquisition_date="2025-05-01", acquisition_price=500000000, no_prior_home=True, paid_transfer=True, minor=False, small_home=True)["결론"].startswith("감면 대상")
+    en = call("acquisition_surcharge_guide", acquisition_date="2025-05-01", case="다주택", house_count=3, adjusted_area=True, lang="en")
+    assert "conclusion" in en and "clawback" in en

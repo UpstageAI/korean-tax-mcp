@@ -42,7 +42,10 @@ KEYS = {
     # corporate_residence_guide · domestic_source_income_guide · substance_attribution_guide
     "효과": "effect", "시나리오": "scenario", "국제거래": "cross_border", "함께 걸리는 규정": "linked_rules", "규정": "rule_name", "수취인": "recipient",
     "추가로 넣을 인자": "more_args", "고리": "links", "부를 도구": "tools_to_call", "확인할 사실": "facts_to_check", "신고·자료 제출 판정": "reporting_verdicts", "신고·자료 제출": "reporting_duties",
-    "혜택": "benefit", "절차": "procedure", "적용 규칙": "rules_in_force", "역할별 과세": "charge_by_role", "최저한세율": "minimum_rate", "요건": "requirements", "순서": "order",
+    "혜택": "benefit", "절차": "procedure", "적용 규칙": "rules_in_force", "역할별 과세": "charge_by_role", "최저한세율": "minimum_rate",
+    "유형": "case", "요소": "elements", "추징": "clawback", "주택 수 판단": "house_count_rules", "감면": "relief", "감면 한도": "relief_cap", "감면 계산": "relief_computation",
+    "최소납부": "minimum_payment", "공통 규칙": "general_rules", "다루는 감면": "relief_covered", "중과기준세율": "surcharge_base_rate", "식": "formula",
+    "산출세액": "computed_tax", "감면액": "relief_amount", "납부할 취득세": "tax_payable", "요건": "requirements", "순서": "order",
     "드러날 가능성": "exposure", "드러날 가능성 안내": "exposure_note", "등급": "grade", "대상": "subject", "의무": "duty", "미이행": "non_compliance", "자료 경로": "information_channel", "적용 시기": "applies_from",
     # law_article · find_article
     "원문(한국어)": "original_korean", "목차": "toc", "개요": "outline", "이 조가 속한 곳": "located_in", "같은 곳 조문": "sibling_articles",
