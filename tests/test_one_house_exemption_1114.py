@@ -134,7 +134,7 @@ def test_specials():
     assert J(G.guide("2025-01-02", special="동거봉양", special_date="2015-01-01"))["동거봉양 합가 특례"]["판정"] == "미충족"
     # 상속주택 — 제155조제2항: 일반주택은 상속개시 당시 보유
     assert J(G.guide("2025-01-01", acquisition_date="2019-01-01", special="상속주택", special_date="2020-01-01"))["상속주택 특례"]["판정"] == "충족"
-    assert J(G.guide("2025-01-01", acquisition_date="2021-01-01", special="상속주택", special_date="2020-01-01"))["상속주택 특례"]["판정"] == "대상 아님"
+    assert J(G.guide("2025-01-01", acquisition_date="2021-01-01", special="상속주택", special_date="2020-01-01"))["상속주택 특례"]["판정"] == "확인 필요"      # 상속개시 당시 보유한 입주권·분양권으로 취득한 신축주택일 수 있음
     assert J(G.guide("2025-01-01", special="농어촌주택"))["농어촌주택 특례"]["판정"] == "확인 필요"
 
 
