@@ -1003,8 +1003,14 @@ REL_NONE_STATED = "거래 없음 명시"      # 원문이 문장으로 거래가
 REL_OTHER = "특수관계 그 밖의 거래"       # 매출·매입 줄이 아닌 거래(외주비·지급수수료 등) — 합치지 않고 이름·금액·인용문만 보여 줌
 REL_KEY, REL_ASK_KEY = "선별에 넘길 특수관계 값", "특수관계 사실 요청"
 _REL_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")              # 소수점까지 한 숫자로 — 소수 부분만 따로 맞추지 못하게
-_REL_UNIT_WORD = r"[십백천만억조]*원"
-_REL_UNIT_DECL = re.compile(r"단위\s*[:：]?\s*(" + _REL_UNIT_WORD + r")")
+_REL_UNIT_WORD = r"(?:[십백천만억조]+(?:\s*원)?|원)"        # 띄어 쓴 '백만 원', '원' 없이 '12억'도 숫자에 붙은 단위
+REL_PARTIAL = "일부 버림"
+
+
+def _rel_unit(u):
+    u = re.sub(r"\s", "", u)
+    return u if u.endswith("원") else u + "원"
+_REL_UNIT_DECL = re.compile(r"단위\s*[:：]?\s*([십백천만억조]*\s*원)")
 
 
 _NORM_DROP = re.compile(r"[\s\"'“”‘’·.,()\[\]*]")           # _norm이 지우는 글자
@@ -1039,17 +1045,19 @@ def _rel_amount(val, unit, text, span, uquote):
     hits = [m for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0] and m.group(0).replace(",", "") == digits]
     if not hits:
         return None, "금액 숫자가 인용문이 걸친 원문 숫자와 통째로 같지 않음(숫자의 일부만 맞는 것은 받지 않음)"
-    if any(re.search(r"[(△▲\-−]\s*$", text[ls:m.start()]) for m in hits):
+    if any(re.search(r"[(△▲\-−–—]\s*$", text[ls:m.start()]) or re.match(r"\s*\(\s*[\-−–]\s*\)", text[m.end():le]) for m in hits):
         return None, "괄호·△·−로 적힌 음수 금액 — 사람 확인"
     if any(re.search(r"\d\s*[십백천만억조]+\s*$", text[ls:m.start()]) or re.match(r"\s*[십백천만억조]+\s*\d", text[m.end():le]) for m in hits):
         return None, "여러 단위로 나눠 적힌 금액(예: 1억 2,000만원) — 사람 확인"
+    if any(re.match(r"\s*[%％]", text[m.end():le]) for m in hits):
+        return None, "퍼센트로 적힌 숫자 — 금액이 아님"
     if unit not in REL_UNITS:
         return None, "단위는 " + "|".join(REL_UNITS) + " 가운데 하나"
     d = _REL_UNIT_DECL.search(uquote)
-    decl = bool(d and d.group(1) == unit and _norm(uquote) in _norm(text))
+    decl = bool(d and _rel_unit(d.group(1)) == unit and _norm(uquote) in _norm(text))
     for m in hits:
         u = re.match(r"\s*(" + _REL_UNIT_WORD + r")", text[m.end():le])
-        if (u and u.group(1) != unit) or (not u and not decl):
+        if (u and _rel_unit(u.group(1)) != unit) or (not u and not decl):
             return None, ("단위 대조 실패 — 원문에서 숫자 바로 뒤에 단위가 붙어 있으면 그 단위여야 하고, 없으면 단위 인용문이 주석 원문의 '단위: ○원' 표기 그대로이며 "
                           "그 단위가 넣은 단위와 통째로 같아야 함")
     amt = Decimal(digits) * REL_UNITS[unit]
@@ -1068,7 +1076,7 @@ def _rel_note(c):
 def _related_facts(facts, cand_by):
     """모델이 읽은 특수관계 금액 대조 — 반환 ({후보: {항목: {'금액': 원|None, '상태': '금액'|'항목 없음', '근거': [...]}}}, 버린 사실 목록). 저장하지 않고 이번에 넣은 것만 쓴다."""
     rows = facts.get("사실") if isinstance(facts, dict) else facts
-    got, dropped = {}, []
+    got, dropped, partial = {}, [], set()                       # partial: 넣은 사실 가운데 버려진 것이 있는 (후보, 항목) — 남은 줄만 더해 합계처럼 내지 않음
     for r in rows if isinstance(rows, list) else []:
         if not isinstance(r, dict) or r.get("항목") not in (*REL_ITEMS, REL_OTHER):
             continue
@@ -1078,6 +1086,8 @@ def _related_facts(facts, cand_by):
 
         def drop(why):
             dropped.append({"후보": name[:60], "항목": item, "값": val[:40], "인용문": quote[:160], "버린 까닭": why})
+            if "이미 읽은" not in why:
+                partial.add((name, item))
 
         note = _rel_note(cand_by[name]) if name in cand_by else None
         if name not in cand_by:
@@ -1093,8 +1103,8 @@ def _related_facts(facts, cand_by):
         elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
             text = str(note["text"])
             ls, le, _ = _rel_lines(text, span)
-            if val == REL_NONE_STATED and "|" in text[ls:le]:
-                drop("'거래 없음 명시'는 표의 줄이 아니라 거래가 없다고 적은 문장을 인용해야 함")
+            if val == REL_NONE_STATED and ("|" in text[ls:le] or any(len(m.group(0).replace(",", "")) >= 4 for m in _REL_NUM.finditer(text, span[0], span[1]))):
+                drop("'거래 없음 명시'는 표의 줄이나 금액이 적힌 문장이 아니라 거래가 없다고 적은 문장을 인용해야 함")
                 continue
             e = {"값": val, "인용문": quote[:300]}
             if e not in got.setdefault(name, {}).setdefault(item, []):
@@ -1120,6 +1130,7 @@ def _related_facts(facts, cand_by):
             for e in amts:
                 if any(e is x for x in bad):
                     dropped.append({"후보": name[:60], "항목": item, "값": e["값"], "인용문": e["인용문"][:160], "버린 까닭": "같은 원문 줄에서 서로 다른 금액이 같은 항목으로 들어옴 — 어느 쪽도 쓰지 않음(사람 확인)"})
+                    partial.add((name, item))
                 elif not any(same(e, o) for o in kept):
                     kept.append(e)
             items[item] = [e for e in lst if "_줄" not in e] + [{k: v for k, v in e.items() if k != "_줄"} for e in kept]
@@ -1137,6 +1148,9 @@ def _related_facts(facts, cand_by):
                     dropped.append({"후보": name[:60], "항목": item, "값": e["값"], "인용문": e["인용문"][:160], "버린 까닭": "같은 항목에 서로 다른 종류의 값(금액·항목 없음·거래 없음 명시)이 함께 들어옴 — 어느 쪽도 쓰지 않음"})
                 continue
             kind = kinds.pop()
+            if (name, item) in partial:                       # 일부가 버려짐 — 금액도 0도 내지 않고 다시 묻는다
+                out.setdefault(name, {})[item] = {"금액": None, "상태": REL_PARTIAL, "근거": lst}
+                continue
             out.setdefault(name, {})[item] = ({"금액": None, "상태": REL_NOITEM, "근거": lst} if kind == REL_NOITEM else {"금액": 0, "상태": REL_NONE_STATED, "근거": lst} if kind == REL_NONE_STATED
                                               else {"금액": sum(e["금액(원)"] for e in lst), "상태": "금액", "근거": lst})
     return out, dropped
@@ -1152,7 +1166,10 @@ def _related_out(c, rf):
         if item == REL_OTHER:
             continue
         col, word = REL_ITEMS[item]
-        if e["상태"] == REL_NOITEM:
+        if e["상태"] == REL_PARTIAL:
+            gaps[col] = f"모델이 읽은 특수관계 {word} 사실 가운데 대조에서 버려진 것이 있어 합계를 내지 않음 — 사람 확인(버린 까닭은 '버린 특수관계 사실')"
+            ev.append({"항목": item, "상태": "넣은 사실 일부가 버려짐 — 합계를 내지 않음", "대조를 통과한 것": e["근거"]})
+        elif e["상태"] == REL_NOITEM:
             gaps[col] = f"모델이 읽음 — 특수관계 주석 표에 {word} {REL_NOITEM}(0으로 보지 않음)"
             ev.append({"항목": item, "상태": REL_NOITEM, "근거": e["근거"]})
         else:
@@ -1173,7 +1190,7 @@ def _related_ask(candidates, relf):
         if not note:
             continue
         need = [w for w in (note["need"] if isinstance(note.get("need"), list) else []) if w in ("매출", "매입")] or ["매출", "매입"]
-        want = [it for it, (_col, w) in REL_ITEMS.items() if w in need and it not in (relf.get(c["name"]) or {})]
+        want = [it for it, (_col, w) in REL_ITEMS.items() if w in need and ((relf.get(c["name"]) or {}).get(it) or {}).get("상태") in (None, REL_PARTIAL)]
         if want:
             per[c["name"]] = {"뽑을 항목": want, "주석 원문": str(note["text"]), "잘림": bool(note.get("truncated")),
                               **({"안내": f"원문 전체 {note['chars']}자 가운데 앞부분만 실음 — 잘린 뒤에 표가 있으면 공시 원문에서 확인"} if note.get("truncated") and note.get("chars") else {})}
