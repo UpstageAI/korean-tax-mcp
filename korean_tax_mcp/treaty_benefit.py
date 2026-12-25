@@ -25,12 +25,15 @@ CALC_KIND = {"이자": "이자", "배당": "배당", "사용료": "사용료", "
 FUND_RULE_FROM = _dt.date(2020, 1, 1)        # 법인세법 제93조의2·소득세법 제119조의2: 2020.1.1. 시행본부터(2019.1.1. 시행본은 삭제 상태)
 FUND_WORDING_CHECKED = _dt.date(2022, 1, 1)  # 제1호·제2호 문언 개정(법인세법 2021.12.21., 소득세법 2021.12.8.) — 시행일은 대조하지 않아 2021~2022 지급분은 원문 확인
 EXEMPT_PARA_FROM = _dt.date(2023, 1, 1)      # 제98조의4·제156조의2 제4항(세무서장의 징수) 신설 2022.12.31. — 경정청구가 제4항 → 제5항
+# 비과세·면제 신청 대상에 인적용역소득을 넣은 개정(2026.1.1. 시행)의 경과조치 — 둘 다 '시행 전에 발생한' 인적용역소득은 종전 규정
+SERVICE_ADDENDA = {"외국법인": "법률 제20613호 부칙 제1조제1호·제10조", "비거주자": "법률 제20615호 부칙 제1조제3호·제15조"}
 
 VERIFIED = (
     "법인세법 제98조의6 — 2019.1.1.·2020.1.1.·2022.2.18.·2026.7.1. 시행본, 제98조의4 — 2022.2.18.·2026.7.1. 시행본",
     "법인세법 제93조의2 — 2019.1.1.(삭제 상태)·2020.1.1.·2026.7.1. 시행본, 소득세법 제119조의2 — 2020.1.1.·2026.7.1. 시행본",
     "소득세법 제156조의6 — 2026.7.1. 시행본, 제156조의2 — 2022.7.1.·2026.7.1. 시행본",
     "국제조세조정에 관한 법률 제3조 — 2021.1.1.·2026.1.2. 시행본, 제2조의2 — 2020 연말 시행본",
+    "인적용역소득의 비과세·면제 신청 대상 편입 — 법인세법 법률 제20613호 부칙 제1조제1호·제10조, 소득세법 법률 제20615호 부칙 제1조제3호·제15조",
 )
 LIMITS = (
     "사실 판단(거주자인지, 실질귀속자인지, 조약 남용인지)은 하지 않고 입력값을 요건에 대어 봄 — 모르는 사실은 '확인 필요'",
@@ -41,7 +44,8 @@ LIMITS = (
     "경정청구 근거 항은 청구하는 때의 현행 조문(제5항)으로 적음 — 지급 당시 번호(제한세율 2025년까지, 비과세·면제 2022년까지 제4항)는 괄호로 덧붙임",
     "경정청구 기간이 지났는지는 지급일에 원천징수했다고 보고 기준일(today, 기본 오늘)과 견줌 — 실제 원천징수일·후발적 사유는 따로 확인",
 )
-APPLICATION = "payment_date는 소득을 지급하는 날(원천징수 시점). 신청서 관련 경계(2023.1.1.·2026.1.1.)는 법문상 '신청하는 경우부터'라 지급 전에 신청서를 받는 통상의 경우를 전제로 지급일로 가른다."
+APPLICATION = ("payment_date는 소득을 지급하는 날(원천징수 시점). 신청서 관련 경계(2023.1.1.·2026.1.1.)는 법문상 '신청하는 경우부터'라 지급 전에 신청서를 받는 통상의 경우를 전제로 지급일로 가른다. "
+               "인적용역소득의 비과세·면제 신청 대상 편입(2026.1.1.)은 지급일이 2026.1.1. 이후이고 소득도 그 뒤에 발생해야 함(부칙: 시행 전에 발생한 소득은 종전 규정) — 발생일은 accrual_date.")
 
 
 def _arts(recipient):
@@ -89,7 +93,7 @@ def _claim_deadline(d):
 
 def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind=None, treaty_in_force=None, resident_of_treaty_country=None,
           beneficial_owner=None, through_fund=None, fund_case=None, application_received=None, treaty_shopping_suspected=None, treaty_country=None,
-          today=None):
+          today=None, accrual_date=None):
     if payment_date is None or recipient is None:
         return {"순서": ["1. 조세조약이 있고 그 소득 조문이 혜택(제한세율·비과세·면제)을 주는가 — tax_treaty, treaty_withholding_rates",
                        "2. 받는 자가 상대국 거주자인가 — 거주자증명서",
@@ -102,6 +106,11 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
         return {"error": "payment_date는 YYYY-MM-DD"}
     if not DATE_MIN <= d <= DATE_MAX:
         return {"error": "payment_date는 2016-01-01~2026-12-31"}
+    a = None
+    if accrual_date is not None:
+        a = _parse(accrual_date)
+        if a is None:
+            return {"error": "accrual_date는 YYYY-MM-DD"}
     if recipient not in RECIPIENTS:
         return {"error": f"recipient는 {' | '.join(RECIPIENTS)}"}
     if benefit not in BENEFITS:
@@ -124,10 +133,28 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     if benefit == "비과세·면제" and income_kind is not None:
         if income_kind == "사업":
             out_of_procedure = f"국내원천 사업소득은 {L} {A['면제']}제1항의 비과세·면제 신청 대상에서 제외 — 조약의 사업소득 조항(고정사업장이 없으면 면제)은 이 신청 절차 없이 적용 여부를 판단"
-        elif income_kind == "인적용역" and d < _rw.EXEMPT_APP_SERVICE_FROM:
-            out_of_procedure = f"2025.12.31.까지는 국내원천 인적용역소득이 {L} {A['면제']}제1항의 비과세·면제 신청 대상에서 제외(2026.1.1. 이후 발생분부터 대상)"
-        J.append(_j("신청 절차 대상 소득", "해당 없음" if out_of_procedure else "충족",
-                    out_of_procedure or f"{income_kind}소득은 비과세·면제 신청 대상", f"{L} {A['면제']}제1항"))
+        elif income_kind == "인적용역":
+            # 인적용역소득의 편입(2026.1.1.)은 '시행 전에 발생한' 소득에 종전 규정 — 지급일이 아니라 발생일로 가른다
+            service_basis = f"{L} {A['면제']}제1항, {SERVICE_ADDENDA[recipient]}"
+            old_rule = (f"2026.1.1. 전에 발생한 국내원천 인적용역소득은 종전 규정이라 {L} {A['면제']}제1항의 비과세·면제 신청 대상에서 제외"
+                        f"({SERVICE_ADDENDA[recipient]} — 지급일이 아니라 소득이 발생한 때로 가름)")
+            if d < _rw.EXEMPT_APP_SERVICE_FROM:
+                # 지급(원천징수)하는 때에 개정규정이 아직 시행 전 — 발생일과 관계없이 그때의 시행본(인적용역 제외)
+                out_of_procedure = (f"지급일 {d.isoformat()}은 개정규정 시행(2026.1.1.) 전이라 그때 시행본의 {L} {A['면제']}제1항이 국내원천 인적용역소득을 비과세·면제 신청 대상에서 제외"
+                                    f" — 2026.1.1. 이후 지급분도 그 전에 발생한 소득이면 종전 규정({SERVICE_ADDENDA[recipient]})")
+            elif a is not None:
+                if a < _rw.EXEMPT_APP_SERVICE_FROM:
+                    out_of_procedure = f"소득 발생일 {a.isoformat()} — " + old_rule
+                else:
+                    J.append(_j("신청 절차 대상 소득", "충족", f"지급일·소득 발생일 모두 2026.1.1. 이후 — 국내원천 인적용역소득은 비과세·면제 신청 대상", service_basis))
+            else:
+                J.append(_j("신청 절차 대상 소득", "확인 필요", "2026.1.1. 이후 발생한 국내원천 인적용역소득부터 비과세·면제 신청 대상 — 지급일이 2026년이라도 용역을 2025.12.31. 이전에 제공해 "
+                            "그때 발생한 소득이면 종전 규정이라 신청 대상이 아님(조약의 면제는 이 신청 절차 밖에서 판단)", service_basis))
+                check.append("인적용역소득이 발생한 날(용역 제공 시기) — 2026.1.1. 이후면 비과세·면제 신청 대상, 2025.12.31. 이전이면 종전 규정(accrual_date)")
+        if income_kind != "인적용역" or out_of_procedure:
+            J.append(_j("신청 절차 대상 소득", "해당 없음" if out_of_procedure else "충족",
+                        out_of_procedure or f"{income_kind}소득은 비과세·면제 신청 대상",
+                        f"{L} {A['면제']}제1항" + (f", {SERVICE_ADDENDA[recipient]}" if income_kind == "인적용역" else "")))
 
     # 1. 조약
     if treaty_in_force is True:
