@@ -11,10 +11,11 @@ from . import payment_memo as P
 from . import tax_memo as M
 
 TITLE = "메모 — 대표용(한 장)"
-_N, _SCALE = r"\d[\d,]*(?:\.\d+)?", {"조": 10**12, "억": 10**8, "천만": 10**7, "백만": 10**6, "십만": 10**5, "만": 10**4, "천": 10**3, "백": 100}
-_S = "|".join(sorted(_SCALE, key=len, reverse=True))
-NUMBER = re.compile(rf"((?<![\d\w])[-−△])?((?:{_N}\s?(?:{_S})(?![가-힣]*\s?항)\s?)+(?:{_N})?|{_N})\s*(%p|%|퍼센트|원|개월|일|년|월|명|건|회|배|세|주)?")
-_PART = re.compile(rf"({_N})\s?({_S})?")
+_D = r"\d[\d,]*(?:\.\d+)?"
+_SMALL = rf"(?:{_D}\s?천\s?(?:{_D}\s?백\s?)?(?:{_D}\s?십\s?)?(?:{_D})?|{_D}\s?백\s?(?:{_D}\s?십\s?)?(?:{_D})?|{_D}\s?십(?:\s?{_D})?|{_D})"          # 2천5백, 5백, 30, 3,000
+NUMBER = re.compile(rf"(?:(?<![\d\w])(-|−|△\s?))?(?=\d)((?:{_SMALL}\s?조\s?)?(?:{_SMALL}\s?억\s?)?(?:{_SMALL}\s?만\s?)?)({_SMALL})?\s*(%p|%|퍼센트|원|개월|일|년|월|명|건|회|배|세|주)?")
+_BIG = re.compile(rf"({_SMALL})\s?(조|억|만)")
+_UNIT = {"조": 10**12, "억": 10**8, "만": 10**4, "천": 1000, "백": 100, "십": 10, "": 1}
 _ARTICLE = re.compile(r"제\s*\d+\s*(?:조|항|호|장|절|관)(?:의\s*\d+)?")
 MOVES = ("", "확인하지 못한 것의 내용(세무사용 '한계와 미확인 사항')", "우선순위가 '보통'인 확인 사항(세무사용 '위험과 확인할 점')")
 PLAIN_HELP = "그 항목에 plain(쉬운 말 한 문장)을 넣으면 대표용에만 그 문장을 씁니다"
@@ -30,13 +31,21 @@ def _plain(raw):
     return M._s(raw.get("plain")) if isinstance(raw, dict) else ""
 
 
+def _small(text):
+    return sum(float(n.replace(",", "")) * _UNIT[k] for n, k in re.findall(rf"({_D})\s?(천|백|십|)", text or ""))
+
+
 def _numbers(text):
-    """글에 나온 수 → {(값, 단위)}. '3천만원'·'30,000,000원'은 같은 값, '1억 5,000만원'은 한 수로 읽는다. 단위가 다르면(3%·3원·3일) 다른 수다.
+    """글에 나온 수 → {(값, 단위)}. '3천만원'·'30,000,000원'은 같은 값, '1억 2천5백만원'은 한 수로 읽는다. 단위가 다르면(3%·3원·3일) 다른 수다.
     조·항·호 번호는 금액이나 수량이 아니므로 뺀다."""
     out = set()
-    for sign, body, unit in NUMBER.findall(_ARTICLE.sub(" ", text)):
-        value = sum(float(n.replace(",", "")) * _SCALE.get(k, 1) for n, k in _PART.findall(body))
-        out.add((round(-value if sign else value, 6), {"퍼센트": "%"}.get(unit, unit)))
+    for sign, big, small, unit in NUMBER.findall(_ARTICLE.sub(" ", text)):
+        head = sum(_small(n) * _UNIT[k] for n, k in _BIG.findall(big))
+        unit, minus = {"퍼센트": "%"}.get(unit, unit), -1 if sign else 1
+        if big and small and unit != "원":          # '1억 10% 감면' — 큰 수 뒤의 다른 수까지 한 수로 묶지 않는다
+            out |= {(round(minus * head, 6), ""), (round(_small(small), 6), unit)}
+        elif big or small:
+            out.add((round(minus * (head + _small(small)), 6), unit))
     return out
 
 
