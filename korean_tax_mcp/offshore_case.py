@@ -331,7 +331,7 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
                     + (["해외현지법인: 지분율(직접·간접 10% 이상인지)과 내지 않은 자료가 제58조제1항 몇 호의 자료인지"] if "해외현지법인" in holdings and not old else [])
                     + (["해외부동산: 물건별 취득가액·처분가액이 2억원 이상인지"] if "해외부동산" in holdings and not old else []) + [ "과세기간별 신고 여부(무신고·과소신고)와 부정행위에 해당할 사정(차명, 이중장부, 거짓 증빙 등)"]}
     exposure = [_exposure(h, structures, outside=bool(status and not inside)) for h in holdings]
-    # 계산 MCP로 넘길 값 — 미이행으로 판정된 것만 filings에 넣고, 나머지는 대상으로 확인된 뒤 채우게 한다
+    # 계산 MCP로 넘길 값 — 대상 목록(filings)은 확정값으로 넣지 않고, 금액·면제·적용 시기를 확인한 뒤 채우게 한다
     calc = []
     live = [x["항목"] for x in J if x["판정"] in ("의무 확인", "미이행", "확인 필요")]
     if live and year >= 2022:
