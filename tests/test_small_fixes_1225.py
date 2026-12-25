@@ -54,3 +54,13 @@ def test_transfer_pricing_particle():
     from korean_tax_mcp import transfer_pricing as TP
     assert TP.guide("금전대차")["먼저 볼 방법"]["이유"].startswith("금전대차는 ")
     assert TP.guide("지급보증")["먼저 볼 방법"]["이유"].startswith("지급보증은 ")
+
+
+def test_royalty_guide_names_the_calc_tool_that_exists():
+    # 계산 MCP 0.81.1의 도구 이름은 withholding_late_payment_penalty (withholding_penalty라는 도구는 없음)
+    import re
+    from pathlib import Path
+    from korean_tax_mcp import royalty_withholding
+    text = Path(royalty_withholding.__file__).read_text(encoding="utf-8")
+    assert "withholding_late_payment_penalty" in text
+    assert not re.search(r"(?<!late_payment_)(?<![a-z_])withholding_penalty", text)
