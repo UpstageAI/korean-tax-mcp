@@ -3,6 +3,7 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
+from . import law as _law
 from .periods import next_open_day
 
 Reason = Literal[
@@ -129,7 +130,7 @@ def assess(
             "원문 대조": "지방세기본법 제50조 — 2026.10.2. 시행본",
         }
 
-    today = as_of or datetime.now(timezone(timedelta(hours=9))).date()
+    today = as_of or _law.today_date()
     ordinary = reason in ORDINARY
     checks = ["선택한 사유의 원문 요건에 실제 사실관계와 증빙이 들어맞는지 확인."]
     result = {

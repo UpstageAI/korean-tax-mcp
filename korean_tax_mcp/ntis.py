@@ -218,7 +218,7 @@ def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_
             item = {"쟁점": issue, "결과": acc}
             if recent_years > 0:
                 try:   # 최근 문서 검색만 실패하면 정확도 결과는 살리고 따로 알린다
-                    y, m, d = (date.today() - timedelta(days=recent_years * 365)).timetuple()[:3]
+                    y, m, d = (drf.today_date() - timedelta(days=recent_years * 365)).timetuple()[:3]
                     start = f"{y:04d}{m:02d}{d:02d}"
                     kw = _keywords(issue, 3) or issue
                     recent = _search(kw, kinds, tax, "최신", 2, start)
@@ -399,7 +399,7 @@ def basic_rules(law, article="", keyword=""):
 
 @net.ttl_cache(maxsize=32, ttl=TTL)
 def _standards(lid):
-    return _latest("ASISTE001MR02", "exeBaseDVOList", lid, range(date.today().year + 1, 2014, -1))
+    return _latest("ASISTE001MR02", "exeBaseDVOList", lid, range(drf.today_date().year + 1, 2014, -1))
 
 
 def exec_standards(law, article="", keyword=""):
