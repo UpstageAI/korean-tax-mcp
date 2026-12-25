@@ -173,6 +173,15 @@ def due_date(deemed):
 
 
 _FIXED_HOLIDAYS = {(1, 1), (3, 1), (5, 1), (5, 5), (6, 6), (8, 15), (10, 3), (12, 25)}
+# 2016~2025년 달 말일(법정신고기한이 될 수 있는 날)과 그 뒤 며칠에 걸린 설·추석 연휴, 부처님오신날, 임시공휴일 —
+# 날짜가 해마다 달라 위 고정 공휴일로는 못 잡는 것만. 이 범위의 다른 달 말일은 토·일요일과 고정 공휴일만으로 기한이 정해진다.
+_PAST_MOVABLE = {datetime.date.fromisoformat(x) for x in (
+    "2017-10-02", "2017-10-04", "2017-10-05", "2017-10-06",       # 임시공휴일, 추석 연휴·대체공휴일
+    "2020-04-30", "2020-09-30", "2020-10-01", "2020-10-02",       # 부처님오신날, 추석 연휴
+    "2022-01-31", "2022-02-01", "2022-02-02",                     # 설 연휴
+    "2023-09-28", "2023-09-29", "2023-10-02",                     # 추석 연휴, 임시공휴일
+)}
+_PAST_TABLE_UNTIL = 2025
 
 
 def _closed(day, extra):
@@ -180,16 +189,17 @@ def _closed(day, extra):
         return True
     if day.year in periods.HOLIDAYS:        # 공휴일표가 있는 해(대체공휴일·설·추석 포함) — 노동절은 표와 따로 본다
         return day in periods.HOLIDAYS[day.year] or (day.month, day.day) == (5, 1)
-    return (day.month, day.day) in _FIXED_HOLIDAYS or ((day.month, day.day) == (10, 9) and day.year >= 2013)
+    return day in _PAST_MOVABLE or (day.month, day.day) in _FIXED_HOLIDAYS or ((day.month, day.day) == (10, 9) and day.year >= 2013)
 
 
 def statutory_due(deemed, extra=()):
     """법정신고기한 — 달력상 말일이 토·일요일, 공휴일·대체공휴일, 노동절이면 그 다음 날(국세기본법 제5조①).
-    (기한, 달력상 말일, 공휴일표로 확인했는지) — 표가 없는 해는 날짜가 고정된 공휴일과 입력받은 날만 반영한다."""
+    (기한, 달력상 말일, 공휴일을 확인한 해인지) — 2025년까지는 달 말일에 걸린 연휴·임시공휴일을 실었고, 2026년부터는 공휴일표를 쓴다.
+    표가 없는 해는 날짜가 고정된 공휴일과 입력받은 날만 반영한다."""
     raw = due_date(deemed)
     extra = set(extra)
     due = periods.next_open_day(raw, lambda d: _closed(d, extra))
-    return due, raw, all(d.year in periods.HOLIDAYS for d in (raw, due))
+    return due, raw, all(d.year in periods.HOLIDAYS or d.year <= _PAST_TABLE_UNTIL for d in (raw, due))
 
 
 def _limitation(deemed, filed, extra=(), asset_value=None):
@@ -198,7 +208,7 @@ def _limitation(deemed, filed, extra=(), asset_value=None):
     if filed is None:
         period = "10년(신고) / 15년(무신고·부정행위·거짓신고·누락신고)"
     elif filed:
-        period = "10년 — 다만 부정행위로 증여세를 포탈한 경우와 거짓신고·누락신고를 한 부분은 15년(제26조의2④1호·3호)"
+        period = "10년 — 다만 부정행위로 증여세를 포탈하거나 환급·공제받은 경우와 거짓신고·누락신고를 한 부분은 15년(제26조의2④1호·3호)"
     else:
         period = "15년(신고서를 제출하지 않음 — 제26조의2④2호)"
     out = {
@@ -437,9 +447,12 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
     if date_open:
         시기["증여의제일 확정 여부"] = (
             "확인 필요 — 주주명부·사원명부가 없는 법인은 증여일을 과세표준신고서에 기재된 소유권이전일(없으면 주식등변동상황명세서 거래일)로 정합니다(제45조의2④ 후단, 시행령 제34조의2). "
-            + ("위 증여의제일·신고기한·제척기간은 입력한 registration_date로 낸 것이니, 그 날짜를 transfer_date로 넣어 다시 확인하세요."
+            + ("위 증여의제일·신고기한·제척기간은 입력한 registration_date로 낸 것이니, 신고서·명세서의 그 날짜(2020.1.1. 이후)를 transfer_date로 넣어 다시 확인하세요."
                if trust_type == "타인명의" else
                "명의개서를 하지 않은 경우에 이 규정으로 증여일이 달라지는지는 조문만으로 정해지지 않아, 위 증여의제일(소유권취득일 다음다음 해 1.1.)은 신고서·명세서의 날짜와 견주어 확인하세요."))
+    if tr_d and not by_transfer:
+        시기["transfer_date 안내"] = ("입력한 transfer_date는 쓰지 않았습니다 — 주주명부·사원명부가 없는 법인(no_shareholder_register)의 타인 명의 재산이고 "
+                                 "그 날짜가 2020.1.1. 이후일 때만 증여일로 봅니다(제45조의2④ 후단, 법률 제16846호 부칙 제2조).")
     if no_shareholder_register:
         시기["주주명부가 없을 때"] = {
             "판정 자료": "법인세법 제109조①·제119조로 제출한 주주등 서류·주식등변동상황명세서(제45조의2④)",

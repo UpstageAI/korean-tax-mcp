@@ -9,7 +9,7 @@ def test_due_date_moves_past_a_weekend():
     r = N.guide("타인명의", "비상장주식", "2022-04-01")["부과제척기간"]
     assert r["법정신고기한"].startswith("2022-08-01") and r["달력상 말일"].startswith("2022-07-31")
     assert r["기산일"] == "2022-08-02" and "2022-08-02" in r["부과제척기간"]
-    assert "additional_holidays" in r["휴일 확인"]          # 공휴일표가 없는 해
+    assert "휴일 확인" not in r
 
 
 def test_due_date_on_a_working_day_stays():
@@ -25,11 +25,27 @@ def test_unrolled_deadline_uses_fixed_and_given_holidays():
     # 명의개서 해태는 늘 1.1. 의제 → 4.30. 2022-04-30(토) → 5.1.(일·노동절) → 5.2.
     r = N.guide("명의개서해태", "비상장주식", acquisition_date="2020-03-10")["부과제척기간"]
     assert r["법정신고기한"].startswith("2022-05-02")
-    # 2023-09-30(토) → 10.1.(일) → 10.2.(임시공휴일, 입력) → 10.3.(개천절) → 10.4.
-    assert N.guide("타인명의", "비상장주식", "2023-06-10")["부과제척기간"]["법정신고기한"].startswith("2023-10-02")
-    r = N.guide("타인명의", "비상장주식", "2023-06-10", additional_holidays=["2023-10-02"])["부과제척기간"]
-    assert r["법정신고기한"].startswith("2023-10-04") and r["기산일"] == "2023-10-05"
+    # 2023-09-30(토) → 10.1.(일) → 10.2.(임시공휴일) → 10.3.(개천절) → 10.4.
+    r = N.guide("타인명의", "비상장주식", "2023-06-10")["부과제척기간"]
+    assert r["법정신고기한"].startswith("2023-10-04") and r["기산일"] == "2023-10-05" and "휴일 확인" not in r
     assert N.guide("타인명의", "비상장주식", "2023-06-10", additional_holidays=["10월 2일"])["error"] == "입력 확인 필요"
+    # 입력한 휴일도 반영: 2021-06-30(수)을 쉬는 날로 넣으면 7.1.
+    assert N.guide("타인명의", "비상장주식", "2021-03-15", additional_holidays=["2021-06-30"])["부과제척기간"]["법정신고기한"].startswith("2021-07-01")
+
+
+def test_past_month_ends_that_fall_in_a_holiday_run():
+    D = datetime.date
+    for deemed, want in ((D(2017, 6, 5), D(2017, 10, 10)),      # 9.30.(토) → 임시공휴일·개천절·추석·한글날
+                         (D(2020, 1, 5), D(2020, 5, 4)),        # 4.30.(부처님오신날) → 노동절 → 주말
+                         (D(2020, 6, 5), D(2020, 10, 5)),       # 9.30.(추석 연휴) → 주말
+                         (D(2021, 10, 5), D(2022, 2, 3)),       # 1.31.(설 연휴)
+                         (D(2022, 9, 5), D(2023, 1, 2)),        # 12.31.(토) → 1.1.(일)
+                         (D(2020, 11, 5), D(2021, 3, 2)),       # 2.28.(일) → 3.1.
+                         (D(2023, 1, 5), D(2023, 5, 2))):       # 4.30.(일) → 노동절
+        assert N.statutory_due(deemed)[0] == want, deemed
+    # 2028년은 공휴일표가 없어 확인 안내를 붙인다
+    assert N.statutory_due(D(2027, 11, 10))[2] is False
+    assert "additional_holidays" in N._limitation(D(2027, 11, 10), None)["휴일 확인"]
 
 
 def test_holiday_table_year_needs_no_extra_input():
@@ -54,7 +70,8 @@ def test_no_register_company_without_the_date_is_left_open():
     r = N.guide("타인명의", "비상장주식", "2019-03-05", no_shareholder_register=True, transfer_date="2019-05-20")
     assert r["증여의제일"] == "2019-03-05" and "증여의제일 확정 여부" not in r["증여시기"]
     # 주주명부가 있으면 transfer_date를 쓰지 않는다
-    assert N.guide("타인명의", "비상장주식", "2022-03-05", transfer_date="2022-05-20")["증여의제일"] == "2022-03-05"
+    r = N.guide("타인명의", "비상장주식", "2022-03-05", transfer_date="2022-05-20")
+    assert r["증여의제일"] == "2022-03-05" and "쓰지 않았습니다" in r["증여시기"]["transfer_date 안내"]
 
 
 def test_limitation_notes_follow_the_statute():
