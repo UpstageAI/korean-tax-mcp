@@ -707,7 +707,7 @@ def _find_word(w, text):
 _P_FAMILY = (("기계", "기기", "장비", "설비", "장치", "기구"), ("소재", "재료", "자재", "원료", "원자재"))   # 넓은 낱말 — 혼자서는 제품군을 가르지 못함. 같은 묶음 안의 다른 낱말은 같은지 다른지 정하지 않음
 _P_BROAD = {w for f in _P_FAMILY for w in f}
 _P_BROAD_ORDER = sorted(_P_BROAD, key=lambda x: (-len(x), x))
-_P_TAIL = ("제품", "부품", "상품", "용품")
+_P_TAIL = ("제품", "부품", "상품")
 _P_STOP = set("해외 본사 국내 수입 수출 수출입 판매 판매업 제조 제조업 생산 유통 도매 소매 도소매 도매업 소매업 공급 무역 중개 사업 영업 관련 각종 기타 단일 품목 완제품 반제품 제품 상품 부품 만든 주요 주된 "
               "전문 당사 회사 주식회사 이하 브랜드 자체 자사 그룹 글로벌 일체 전반 포함 대한 위한 통한 목적 설립 매출 매출액 내수 용역 서비스 수수료 수익 임대 임대료 렌탈 공사 수리 설치 보수 외 것 수 그 이".split())
 _P_ACT = re.compile(r"수출입|수입(?!금)|판매(?!처)|제조(?!사|업체|업자|원)|도\W?소매|도매|소매|유통|무역|공급|중개|수리|임대|생산|매입|제작|설계|보수")
@@ -856,16 +856,16 @@ def _r1_general(tested, c):
     # 매출 구성에 품목 이름이 둘 이상 있고 금액이 있으면, 같은 제품군 낱말이 걸린 품목의 매출 비중을 봄 — 절반 미만이면 가까움을 주지 않음(다른 제품군이 섞인 회사)
     keys = spec + [x for _, x in broad]
     named = [(lab, a) for lab, a in _rows(c) if a is not None and _named_label(lab)]
+    other_fam = lambda lab: bool(t_fams) and bool(cf := {fam_of(b) for _, w in _ptokens(lab) for b in _tail_broad(w)}) and not t_fams & cf   # 낱말은 같아도 제품군 낱말 묶음이 다른 줄
     share = None
     if len(named) >= 2:
         tot = sum(a for _, a in named)
-        other_fam = lambda lab: bool(t_fams) and bool(cf := {fam_of(b) for _, w in _ptokens(lab) for b in _tail_broad(w)}) and not t_fams & cf   # 낱말은 같아도 제품군 낱말 묶음이 다른 줄
         share = sum(a for lab, a in named if not other_fam(lab) and any(k in w for _, w in _ptokens(lab) for k in keys)) / tot
         words["같은 제품군 품목의 매출 비중"] = f"{share:.0%}(품목 이름이 있는 매출 구성 {len(named)}줄 기준)"
     # 다른 제품군 품목의 매출 비중 — 품목 이름이 있고 분석대상 낱말도 같은 묶음 낱말도 없는 줄 ÷ 금액이 있는 매출 구성 줄 전체
     fam_ = {x for f in _P_FAMILY if any(b in f for _, b in broad) for x in f}
     amt = [(lab, a) for lab, a in _rows(c) if a is not None]
-    oth = [(lab, a) for lab, a in amt if _named_label(lab) and not any(k in w for _, w in _ptokens(lab) for k in list(keys) + sorted(fam_))]
+    oth = [(lab, a) for lab, a in amt if _named_label(lab) and (other_fam(lab) or not any(k in w for _, w in _ptokens(lab) for k in list(keys) + sorted(fam_)))]
     other_share = sum(a for _, a in oth) / sum(a for _, a in amt) if amt else None
     other_names = [lab[:30] for lab, _ in sorted(oth, key=lambda x: -x[1])]
     if other_share is not None:
@@ -874,7 +874,7 @@ def _r1_general(tested, c):
     if other_share is not None and other_share >= 0.5 and not in_desc and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
         return ("불명", f"매출 구성에 분석대상 제품군 낱말이 없는 품목 {other_names[:4]}이(가) 매출의 {other_share:.0%} — 다른 제품군인지 표현만 다른지 낱말로는 가르지 못함. 주요 취급 품목을 확인",
                 " / ".join(f"매출 구성 품목 '{x}'" for x in other_names[:4])[:300], {**words, "일치 수준": "낱말 없는 품목이 매출 절반 이상"}, True, "낮음")
-    if (hit_spec or hit_use or hit_broad) and share is not None and 0 < share < 0.5 and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
+    if (hit_spec or hit_use or hit_broad) and share is not None and share < 0.5 and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
         return ("불명", f"같은 제품군 낱말이 걸린 품목의 매출 비중이 {share:.0%}로 절반 미만 — 다른 제품군이 섞인 회사인지 확인", q(hit_spec + hit_use + hit_broad),
                 {**words, "일치 수준": "같은 제품군 비중 절반 미만"}, True, "낮음")
     if hit_spec:
