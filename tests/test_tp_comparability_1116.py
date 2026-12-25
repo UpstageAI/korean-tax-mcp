@@ -159,7 +159,7 @@ def test_stage_evidence_marks_source_text_vs_record_1225():
     assert "원문" in ev["읽는 법"] and "기록" in ev["읽는 법"] and "get_tax_ruling" in ev["읽는 법"]
     assert "제14조제2항" in by["기능 대분류(제조·유통·서비스)"]["원문"] and "2012두23341" in by["기능 대분류(제조·유통·서비스)"]["기록"]
     rel = by["특수관계 거래 비중(50% 이상 기본 제외)"]
-    assert "제2조제2항제3호 다목" in rel["원문"] and "빌린 기준" in rel["원문"] and "2009두24122" in rel["기록"] and "되살릴 수 있게" in rel["기록"]
+    assert "제2조제2항제3호 다목" in rel["원문"] and "빌린 기준" in rel["원문"] and "2009두24122" in rel["기록"] and "53%" in rel["기록"] and "되살릴 수 있게" in rel["기록"]
     assert "2020인2307" in by["지배주주(확인 신호)"]["기록"] and "제7조제1항제4호" in by["내부 비교대상 확인"]["원문"]
     assert "찾지 못함" in by["최종 곳 수"]["원문"] and "찾지 못함" in by["자료가 없어 못 한 검사('모름')의 처리"]["원문"]
     assert all(r["원문"] for r in ev["표"])
