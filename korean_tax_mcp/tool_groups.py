@@ -32,6 +32,7 @@ GROUPS = {
         "residency_check", "residency_report", "tax_treaty", "treaty_withholding_rates",
         "permanent_establishment_guide", "royalty_withholding_guide", "interest_withholding_guide",
         "corporate_residence_guide", "domestic_source_income_guide", "substance_attribution_guide", "offshore_case_guide", "treaty_benefit_guide", "global_minimum_tax_scope",
+        "related_party_interest_guide",
     )),
     "transfer_pricing": ("이전가격·정상가격·OECD 지침", (
         "transfer_pricing_guide", "transfer_pricing_far", "transfer_pricing_report",

@@ -8964,6 +8964,159 @@
         }
       },
       {
+        "name": "related_party_interest_guide",
+        "description": "Check which Korean limits apply to interest paid to foreign controlling shareholders and foreign related parties — thin capitalization, the 30% earnings-stripping cap, hybrid financial instruments, and the order when they overlap, by fiscal year.\n\n국외지배주주·국외특수관계인에게 지급하는 이자의 손금불산입 요건 판정 — 과소자본(출자금액의 2배 초과 차입금), 소득 대비 과다이자(조정소득금액의 30% 초과 순이자비용), 혼성금융상품, 그리고 겹칠 때의 적용 순서를 사업연도별 조문으로 대어 본다.\n언제: 외국 모회사·관계회사에서 돈을 빌린 법인의 이자를 비용으로 인정받을 수 있는지 처음 가를 때, 어느 연도에 어느 조문이 걸리는지 볼 때.\n입력: year, borrower, from_controlling_shareholder, from_shareholder_related, guaranteed_by_controlling_shareholder, from_foreign_related, financial, arm_length_proven, hybrid_instrument, taxed_by_counterpart.\n반환: {기준 연도, 적용 기준, 차입 법인, 결론, 판정: [{항목, 판정(적용 대상·해당 없음·확인 필요), 사유, 근거}], 적용 순서: {판정, 내용, 근거}, 확인 필요, 계산 다음 단계: [{도구, 인자, 채울 인자, 용도}], 다음 단계, 한계, 확인 시행본}.\n사업연도 개시 연도에 따라 다름: 2020년까지는 구 제14조·제15조의2·제15조의3, 2021년부터 제22조·제24조·제25조(2021.1.1. 전부개정, 부칙 제17651호 제2조), 적용 순서는 2019·2020년 개시분 구 제16조, 2021년부터 제26조. 소득 대비 과다이자는 2019년 개시분부터(같은 부칙 제6조), 혼성금융상품은 2021년부터 지급한 사업연도 손금불산입에서 적정기간 종료 사업연도 익금산입으로 바뀜(2021.1.1. 전 지급분은 종전, 같은 부칙 제24조), 혼성금융상품 자료 제출은 2023.1.1. 시행, 제26조제2항·제3항 개정 순서는 2025년 개시분부터(부칙 제20612호 제4조).\n요건 판정만 — 손금불산입 금액은 계산 MCP thin_capitalization·excess_interest_limits. 시행령(배수·금융업·혼성금융상품 범위·적정기간)은 현행본으로 대조. 읽기 전용, 외부 호출 없음.",
+        "inputSchema": {
+          "properties": {
+            "year": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "사업연도 개시일이 속하는 연도(2016~2026). 생략하면 규정 순서 요지",
+              "title": "Year"
+            },
+            "borrower": {
+              "default": "내국법인",
+              "description": "이자를 지급하는 쪽",
+              "enum": [
+                "내국법인",
+                "외국법인 국내사업장"
+              ],
+              "title": "Borrower",
+              "type": "string"
+            },
+            "from_controlling_shareholder": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외지배주주(외국주주·그 외국주주가 출자한 외국법인 등)에게서 빌린 금액이 있는지(선택)",
+              "title": "From Controlling Shareholder"
+            },
+            "from_shareholder_related": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외지배주주의 특수관계인에게서 빌린 금액이 있는지(선택)",
+              "title": "From Shareholder Related"
+            },
+            "guaranteed_by_controlling_shareholder": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외지배주주의 지급보증(담보 제공 등 실질적 보증 포함)으로 제3자에게서 빌린 금액이 있는지(선택)",
+              "title": "Guaranteed By Controlling Shareholder"
+            },
+            "from_foreign_related": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외특수관계인에게서 빌린 금액이 있는지(선택) — 소득 대비 과다이자",
+              "title": "From Foreign Related"
+            },
+            "financial": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "금융 및 보험업을 하는 법인인지(선택) — 과다이자 적용 배제, 과소자본 배수 6배",
+              "title": "Financial"
+            },
+            "arm_length_proven": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "차입 규모·조건이 특수관계 없는 자 사이의 통상적인 차입과 같거나 유사함을 증명할 수 있는지(선택) — 과소자본 적용 배제",
+              "title": "Arm Length Proven"
+            },
+            "hybrid_instrument": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외특수관계인과의 거래 중 우리는 부채·이자, 상대국은 자본·배당으로 보는 금융상품이 있는지(선택)",
+              "title": "Hybrid Instrument"
+            },
+            "taxed_by_counterpart": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 이자가 적정기간 안에 상대국에서 상대방 소득에 포함되는 등 과세되는지(선택)",
+              "title": "Taxed By Counterpart"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "related_party_interest_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "acquisition_surcharge_guide",
         "description": "Check whether an acquisition falls under the heavier acquisition tax rates of the Local Tax Act (corporate and multi-home housing, gifted housing, corporations in the Seoul overconcentration zone, head office or factory construction, luxury property) and return the rate formula.\n\n취득세 중과 판정 — 법인·다주택의 주택 유상취득, 조정대상지역 주택 무상취득, 대도시 법인의 부동산 취득, 과밀억제권역 본점·공장 신증설, 사치성재산과 그 동시 적용에 사실을 대어 중과 대상인지와 세율 식을 돌려준다(지방세법 제13조·제13조의2·제13조의3·제16조).\n언제: 취득세가 표준세율인지 중과세율인지 가를 때, 주택 수·일시적 2주택·저가주택 예외를 따질 때, 대도시 법인 중과와 사치성재산이 겹칠 때의 세율 식이 필요할 때.\n입력: acquisition_date(취득일), case(중과 유형), standard_rate(표준세율 %), house_count, adjusted_area, temporary_two_home, official_price, in_capital_area, donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind, city_factory.\n반환: {기준일, 적용 기준, 유형, 결론, 판정: [{항목, 판정(해당·해당 없음·확인 필요), 사유, 근거}], 확인 필요, 세율: {식, 값, 중과기준세율, 안내}, 추징, 주택 수 판단?, 계산 다음 단계, 다음 단계, 한계, 확인 시행본}. 날짜·유형을 생략하면 {유형, 요소, 중과기준세율, 주택 수 판단, 적용 기준, 안내, 한계, 확인 시행본}.\n취득일에 따라 다름: 주택 중과(제13조의2)는 2020.8.12. 시행본부터, 별장 중과는 2023.3.14. 삭제, 저가주택 예외는 시행본에 따라 1억원 이하 또는 수도권 1억원·수도권 밖 2억원 이하, 일시적 2주택 기간은 시행본에 따라 3년 또는 3년(둘 다 조정대상지역이면 2년), 주택 수에서 빼는 소형주택 특례는 2024.1.10. 이후 취득 — 갈리는 곳은 '확인 필요'로 돌려준다.\n판정하지 않는 것: 과밀억제권역·대도시·조정대상지역 해당 여부, 대도시 중과 제외 업종, 고급주택·고급오락장의 면적·가액 기준은 넣은 사실을 그대로 쓴다. 세액은 계산하지 않음(2025년 이후 개인 주택 매매는 계산 MCP calc_acquisition_house). 감면은 local_tax_relief_guide. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
@@ -9391,6 +9544,7 @@
     "other_income_guide",
     "pension_income_guide",
     "permanent_establishment_guide",
+    "related_party_interest_guide",
     "research_issue",
     "residency_check",
     "residency_report",
@@ -9426,9 +9580,9 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "f56bf1e9fe48e79fc75ea20b3a93840192b4c67f3df61120e09f3e4cdf6c9809",
+    "tools_list": "ad8dab95dcdd27e6cc94a2d359fef7d371b06c76a3fe9f3eeb2a1dfcf965222f",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
-    "evaluator_tools": "a153bfb102053b3f47b1f818c4ce2dff21b4ac84a881bbc34da14f56596d690b",
+    "evaluator_tools": "900d8a56b9722ac3398641f4164e46ea890a80633c89aed723e61569514d7716",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },

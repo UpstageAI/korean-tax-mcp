@@ -44,6 +44,7 @@ from . import substance_attribution as _substance
 from . import offshore_case as _offshore
 from . import treaty_benefit as _treaty_benefit
 from . import global_minimum_tax as _gmt
+from . import related_party_interest as _rpi
 from . import tax_audit_procedure as _tax_audit_proc
 from . import tax_crime_procedure as _tax_crime_proc
 from . import nominee_trust as _nominee_trust
@@ -2419,6 +2420,33 @@ def global_minimum_tax_scope(
     적용 대상인지만 판정 — 실효세율·추가세액·배분액은 계산하지 않음. 신고기한은 종료일부터 15개월(최초적용연도 18개월)이 되는 날과 2026.6.30. 중 늦은 날이며, 그날이 토·일요일·공휴일·노동절이면 그 다음 날. 읽기 전용, 외부 호출 없음.
     """
     return _gmt.guide(fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def related_party_interest_guide(
+    year: Annotated[int | None, Field(description="사업연도 개시일이 속하는 연도(2016~2026). 생략하면 규정 순서 요지")] = None,
+    borrower: Annotated[Literal["내국법인", "외국법인 국내사업장"], Field(description="이자를 지급하는 쪽")] = "내국법인",
+    from_controlling_shareholder: Annotated[bool | None, Field(description="국외지배주주(외국주주·그 외국주주가 출자한 외국법인 등)에게서 빌린 금액이 있는지(선택)")] = None,
+    from_shareholder_related: Annotated[bool | None, Field(description="국외지배주주의 특수관계인에게서 빌린 금액이 있는지(선택)")] = None,
+    guaranteed_by_controlling_shareholder: Annotated[bool | None, Field(description="국외지배주주의 지급보증(담보 제공 등 실질적 보증 포함)으로 제3자에게서 빌린 금액이 있는지(선택)")] = None,
+    from_foreign_related: Annotated[bool | None, Field(description="국외특수관계인에게서 빌린 금액이 있는지(선택) — 소득 대비 과다이자")] = None,
+    financial: Annotated[bool | None, Field(description="금융 및 보험업을 하는 법인인지(선택) — 과다이자 적용 배제, 과소자본 배수 6배")] = None,
+    arm_length_proven: Annotated[bool | None, Field(description="차입 규모·조건이 특수관계 없는 자 사이의 통상적인 차입과 같거나 유사함을 증명할 수 있는지(선택) — 과소자본 적용 배제")] = None,
+    hybrid_instrument: Annotated[bool | None, Field(description="국외특수관계인과의 거래 중 우리는 부채·이자, 상대국은 자본·배당으로 보는 금융상품이 있는지(선택)")] = None,
+    taxed_by_counterpart: Annotated[bool | None, Field(description="그 이자가 적정기간 안에 상대국에서 상대방 소득에 포함되는 등 과세되는지(선택)")] = None,
+) -> dict:
+    """Check which Korean limits apply to interest paid to foreign controlling shareholders and foreign related parties — thin capitalization, the 30% earnings-stripping cap, hybrid financial instruments, and the order when they overlap, by fiscal year.
+
+    국외지배주주·국외특수관계인에게 지급하는 이자의 손금불산입 요건 판정 — 과소자본(출자금액의 2배 초과 차입금), 소득 대비 과다이자(조정소득금액의 30% 초과 순이자비용), 혼성금융상품, 그리고 겹칠 때의 적용 순서를 사업연도별 조문으로 대어 본다.
+    언제: 외국 모회사·관계회사에서 돈을 빌린 법인의 이자를 비용으로 인정받을 수 있는지 처음 가를 때, 어느 연도에 어느 조문이 걸리는지 볼 때.
+    입력: year, borrower, from_controlling_shareholder, from_shareholder_related, guaranteed_by_controlling_shareholder, from_foreign_related, financial, arm_length_proven, hybrid_instrument, taxed_by_counterpart.
+    반환: {기준 연도, 적용 기준, 차입 법인, 결론, 판정: [{항목, 판정(적용 대상·해당 없음·확인 필요), 사유, 근거}], 적용 순서: {판정, 내용, 근거}, 확인 필요, 계산 다음 단계: [{도구, 인자, 채울 인자, 용도}], 다음 단계, 한계, 확인 시행본}.
+    사업연도 개시 연도에 따라 다름: 2020년까지는 구 제14조·제15조의2·제15조의3, 2021년부터 제22조·제24조·제25조(2021.1.1. 전부개정, 부칙 제17651호 제2조), 적용 순서는 2019·2020년 개시분 구 제16조, 2021년부터 제26조. 소득 대비 과다이자는 2019년 개시분부터(같은 부칙 제6조), 혼성금융상품은 2021년부터 지급한 사업연도 손금불산입에서 적정기간 종료 사업연도 익금산입으로 바뀜(2021.1.1. 전 지급분은 종전, 같은 부칙 제24조), 혼성금융상품 자료 제출은 2023.1.1. 시행, 제26조제2항·제3항 개정 순서는 2025년 개시분부터(부칙 제20612호 제4조).
+    요건 판정만 — 손금불산입 금액은 계산 MCP thin_capitalization·excess_interest_limits. 시행령(배수·금융업·혼성금융상품 범위·적정기간)은 현행본으로 대조. 읽기 전용, 외부 호출 없음.
+    """
+    return _rpi.guide(year, borrower, from_controlling_shareholder, from_shareholder_related, guaranteed_by_controlling_shareholder,
+                      from_foreign_related, financial, arm_length_proven, hybrid_instrument, taxed_by_counterpart)
 
 
 @mcp.tool(annotations=RO)
