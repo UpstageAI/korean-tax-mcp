@@ -202,6 +202,33 @@ def religious_expense(amount):
     return 32_000_000 + (amount - 60_000_000) * 0.2, "6천만원 초과 → 3,200만원 + (6천만원 초과분 × 20%)"
 
 
+def _calc_facts(item, d, f, todo):
+    """이 도구가 받은 사실 → 계산 MCP other_income_aggregate의 같은 뜻 인자. 모르는 필수 값은 todo에 적는다.
+    인자 이름은 korean-tax-calc-mcp 0.81.0에 실제로 넣어 확인했다(2026-12-25)."""
+    out, act = {}, f.get("actual_expense")
+    if act is not None:
+        name = {"투표권환급금": "unit_bet", "슬롯머신": "stake", "서화골동품": "actual_cost", "복권": "actual_cost",
+                "산업재산권등": "actual_expense", "지역권지상권": "actual_expense", "일시적인적용역": "actual_expense", "원고료인세": "actual_expense"}.get(item)
+        if name:
+            out[name] = int(act)
+    if item in ("투표권환급금", "슬롯머신") and d.year == 2016:
+        out["occurred_on"] = d.isoformat()          # 과세최저한(제84조)이 2016.7.1.에 바뀌어 날짜가 필요하다
+    if item == "투표권환급금":
+        if f.get("ticket_total") is not None: out["ticket_total"] = int(f["ticket_total"])
+        if f.get("refund_per_vote") is not None: out["per_bet_refund"] = int(f["refund_per_vote"])
+    if item == "서화골동품":
+        for mine, theirs in (("to_museum", "museum"), ("living_domestic_artist", "living_domestic_artist"), ("business_premises", "business_setup")):
+            if f.get(mine) is not None: out[theirs] = bool(f[mine])
+    if item == "직무발명보상금":
+        out["paid_date"] = d.isoformat()
+        if f.get("related_party") is not None: out["related_party"] = bool(f["related_party"])
+        if f.get("employment_exempt_used") is not None:
+            out["employment_exempt_used"] = int(f["employment_exempt_used"])
+        else:
+            todo["items[0].employment_exempt_used"] = "같은 해 재직 중에 받아 비과세된 직무발명보상금(원) — 없으면 0"
+    return out
+
+
 def _expense(item, d, amount, f):
     kind = ITEMS[item][2]
     act = f.get("actual_expense")
@@ -527,6 +554,8 @@ def guide(date=None, income_item=None, amount=None, facts=None):
             nxt = {"도구": "계산 MCP religious_income", "인자": {"year": d.year, **({"amount": int(amount)} if amount is not None else {})}}
         elif calc_kind:
             it = {"kind": calc_kind, **({"amount": int(amount)} if amount is not None else {})}
+            todo = {}
+            it.update(_calc_facts(item, d, f, todo))
             if item in ("산업재산권등", "지역권지상권", "일시적인적용역", "원고료인세") and d.year == 2018:
                 it["receipt_date"] = d.isoformat()
             if item == "서화골동품" and f.get("holding_10y"):
@@ -534,6 +563,10 @@ def guide(date=None, income_item=None, amount=None, facts=None):
             if item == "위약금배상금" and f.get("deposit_forfeited") and amount is not None:
                 it["deposit_substituted"] = int(amount)
             nxt = {"도구": "계산 MCP other_income_aggregate", "인자": {"year": d.year, "items": [it]}}
+            if amount is None:
+                todo["items[0].amount"] = "받은 금액(원)"
+            if todo:
+                nxt["채울 인자"] = todo          # 계산 도구가 꼭 받아야 하는데 아직 모르는 값 — 0이나 추측으로 채우지 않는다
         if nxt:
             nxt["주의"] = "계산 MCP 인자 이름·허용값은 그 도구 설명으로 확인. 요건(소득 구분·연도별 판단)은 이 도구, 금액 계산은 계산 MCP"
             out["계산 다음 단계"] = nxt

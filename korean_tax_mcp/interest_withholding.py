@@ -347,7 +347,7 @@ _EN_KEYS = {
     "합계(%)": "total_rate_pct", "제한세율(%)": "treaty_cap_pct", "지방소득세": "local_income_tax", "경로": "path", "전제": "premises", "막힌 사실": "blocking_facts",
     "가능한 결과": "possible_outcomes", "세율 확신도": "rate_confidence", "원천징수 시점": "withholding_timing", "순액 약정 반영": "gross_up", "과세표준": "tax_base",
     "판정": "judgments", "항목": "item", "사유": "reason", "근거": "basis", "확신도": "confidence", "확인할 사실": "facts_to_check", "결정 트리": "decision_tree",
-    "다음에 부를 도구": "next_tools", "계산 다음 단계": "next_calculation", "도구": "tool", "용도": "purpose", "인자": "arguments", "근거 없음": "no_basis",
+    "다음에 부를 도구": "next_tools", "계산 다음 단계": "next_calculation", "도구": "tool", "용도": "purpose", "인자": "arguments", "채울 인자": "arguments_to_fill", "근거 없음": "no_basis",
     "미확인": "unverified", "한계": "limits", "확인 시행본": "verified_versions", "기준일 주의": "as_of_warning", "조약 조회": "treaty_lookup",
     "지급보증수수료 회신": "guarantee_fee_rulings", "실질귀속자 해석": "beneficial_owner_rulings", "문서": "document", "사실": "facts", "회신": "reply", "요지": "summary",
     "요소": "elements", "지급일별로 달라지는 것": "changes_by_payment_date", "입력": "inputs", "안내": "guidance",
@@ -684,7 +684,8 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
         nxt.append("search_tax_rulings(query='외국법인 지급보증수수료 국내원천소득')·get_tax_ruling으로 사실이 같은 회신을 찾아 소득 구분을 정함")
         nxt.append(f"tax_treaty(country='{cname}', keyword='기타소득')·(keyword='사업소득')로 조약 조항 확인")
         calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "소득 구분을 정한 뒤 그 소득으로 계산 — '이자'로 넣으면 이자 세율로 계산되므로 넣지 않음",
-                     "인자": {"income_kind": "기타 또는 사업소득 구분 후", "recipient_type": "개인" if ind else "법인", "residence_country": cname, "year": d.year}})
+                     "채울 인자": {"income_kind": "기타소득으로 정해지면 '기타' — 사업소득으로 정해지면 이 도구로 계산하지 않음", "amount": "지급액(원)"},
+                     "인자": {"recipient_type": "개인" if ind else "법인", "residence_country": cname, "year": d.year}})
     else:
         args = {"income_kind": "이자", "amount": "지급액(원)", "recipient_type": "개인" if ind else "법인", "residence_country": cname, "year": d.year}
         if kind == "채권 이자":
@@ -706,7 +707,10 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
             calc.append({"도구": "계산 MCP thin_capitalization", "용도": "과소자본 초과 차입금·손금불산입 이자·배당 처분분 원천징수 재계산",
                          "인자": {"equity": "국외지배주주 출자금액(원)", "borrowings": "국외지배주주 관련 차입금 적수 기준 금액(원)", "total_interest": "그 차입금 이자(원)", "year": d.year,
                                 "recipient_residence_country": cname, "recipient_type": "개인" if ind else "법인"}})
-            calc.append({"도구": "계산 MCP arm_length_range", "용도": "특수관계 차입 이자율이 비교 이자율 범위 안인지(정상이자율)", "인자": {"comparables": "비교 대상 이자율 목록(소수)"}})
+            calc.append({"도구": "계산 MCP arm_length_range", "용도": "특수관계 차입 이자율이 비교 이자율 범위 안인지(정상이자율)", "채울 인자": {"comparables": "비교 대상 이자율 목록(소수, 둘 이상)", "tested_value": "이 차입의 이자율(소수)", "base_amount": "이자율을 곱하는 원금(원, 선택 — 주면 조정액까지)",
+                                      **({} if payer == PAYERS[0] else {"tested_is_resident": "이자를 지급하는 쪽이 거주자(내국법인 포함)인지 true | false"})},
+                         # 이자를 지급하는 쪽이 분석대상 — 이자율이 높을수록 그 쪽 소득이 줄어든다
+                         "인자": {**({"tested_is_resident": True} if payer == PAYERS[0] else {}), "higher_is_more_income": False, **({"year": d.year} if d.year <= 2026 else {})}})
         nxt.append(f"treaty_withholding_rates(country='{cname}', income='이자')로 세율별 근거 문장과 요건(고정사업장·특수관계·원천 규칙·혜택 배제) 확인")
         nxt.append(f"tax_treaty(country='{cname}', article='{T.get('조문') or '이자 조문'}')로 조문 전체와 개정 의정서 확인")
         if related_party is not False:
