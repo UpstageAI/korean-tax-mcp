@@ -160,7 +160,7 @@ flowchart LR
 |---|---|
 | 나(또는 파견 직원)는 한국 거주자인가? 조약상 tie-break로는 어느 나라 거주자인가? | `residency_check`(규칙, 키 불필요) → 서술형 검토는 `residency_report` |
 | 외국법인·비거주자에게 국내사업장(고정사업장)이 있는가? | `permanent_establishment_guide`(법인세법 제94조·제94조의2, 소득세법 제120조, 2016–2026 연도별) → 조약의 고정사업장 조항은 `tax_treaty` |
-| 외국에 세운 법인이 내국법인인가, 해외로 나가는 지급이 국내원천소득인가, 명의와 실질이 다를 때 누구에게 귀속되는가? | `corporate_residence_guide`(법인세법 제2조) → `domestic_source_income_guide`(법인세법 제93조·소득세법 제119조) → `substance_attribution_guide`(국세기본법 제14조·국제조세조정에 관한 법률 제3조) |
+| 외국에 세운 법인이 내국법인인가, 해외로 나가는 지급이 국내원천소득인가, 명의와 실질이 다를 때 누구에게 귀속되는가? | `corporate_residence_guide`(법인세법 제2조, 2018년까지 제1조) → `domestic_source_income_guide`(법인세법 제93조·소득세법 제119조) → `substance_attribution_guide`(국세기본법 제14조·국제조세조정에 관한 법률 제3조, 2020년까지 제2조의2) |
 | 한국–X국 조세조약의 거주자·사업소득·고정사업장 조항은? | `tax_treaty` — 96개국, 영문 정본이 있으면 영문 |
 | X국에 지급하는 배당·이자·사용료의 조약 제한세율, 지방소득세 포함 여부는? | `treaty_withholding_rates` — 세율별 근거 문장, 지분 요건, 고정사업장·특수관계·원천 규칙·혜택 배제 조항 |
 | 외국법인에 지급하는 사용료(특허·노하우·상표·저작권·소프트웨어)를 몇 %로 원천징수하고 어떤 절차를 밟는가? | `royalty_withholding_guide` — 소득 구분 → 국내원천 → 세율 → 절차 → 세금부담 약정 → 이전가격 순서의 요소별 판정과 0·10·15·20% 결정 경로 → 세액은 계산 MCP `nonresident_withholding` |
@@ -255,9 +255,9 @@ flowchart LR
 | | `residency_check` | 거주자·비거주자 3단계 판정(규칙) |
 | | `residency_report` | 판정 검토 보고서(기본 사용자 AI, 선택 Solar) |
 | | `permanent_establishment_guide` | 국내사업장(고정사업장) 판정 — 법인세법 제94조·소득세법 제120조 요소별, 2016–2026 연도별 |
-| | `corporate_residence_guide` | 내국법인·외국법인 판정 — 본점·주사무소·실질적 관리장소(법인세법 제2조), 2016–2026 연도별 |
+| | `corporate_residence_guide` | 내국법인·외국법인 판정 — 본점·주사무소·실질적 관리장소(법인세법 제2조, 2018년까지 제1조), 2016–2026 연도별 |
 | | `domestic_source_income_guide` | 국내원천소득 구분 — 법인세법 제93조·소득세법 제119조 호별, 신고납부·원천징수 과세방식 |
-| | `substance_attribution_guide` | 실질과세·명의 위장 귀속 판정 틀 — 국세기본법 제14조·국제조세조정에 관한 법률 제3조(차명·기지회사·도관회사·우회거래) |
+| | `substance_attribution_guide` | 실질과세·명의 위장 귀속 판정 틀 — 국세기본법 제14조·국제조세조정에 관한 법률 제3조(2020년까지 제2조의2) — 차명·기지회사·도관회사·우회거래 |
 | | `royalty_withholding_guide` | 국외 지급 사용료 원천징수 요건 — 소득 구분·국내원천(법인세법 제93조제8호)·조약 제한세율·지방소득세·절차(제98조의6)·세금부담 약정·이전가격, 지급일별 조문(2016–2026), 개인 수취인(소득세법), 미등록 특허 전원합의체 판결 |
 | | `interest_withholding_guide` | 국외 지급 이자 원천징수 요건 — 소득 구분(지급보증수수료 구분)·국내원천(법인세법 제93조제1호)·세율(14·20%)·조약 제한세율·지방소득세·실질귀속자·신청서(지급 전 수령·3년, 2026 세무서 제출)·지급 시점(미지급·원본 전입·면제)·세금부담 약정, 과소자본·과다이자는 계산 MCP로, 지급일별 조문(2016–2026), 개인 수취인(소득세법) |
 | 문서·서식 (3) | `search_forms` | 별표·서식 |
@@ -289,7 +289,7 @@ flowchart LR
 | 세목·소득별 요건 규칙 | 소득세법·상증법·부가가치세법·부동산실명법 2016–2026 시행본·부칙 | 패키지에 내장 | `interest_income_guide`·`dividend_income_guide`·`wage_income_guide`·`business_income_guide`·`pension_income_guide`·`other_income_guide`·`retirement_income_guide`·`one_house_exemption_guide`·`family_business_succession_guide`·`vat_exempt_zero_rate_guide`·`nominee_trust_guide` |
 | 거주자 판정 규칙 | 소득세법 제1조의2, 시행령 제2조·제2조의2·제3조, 조약 tie-break | 패키지에 내장 + 조약은 조회 | `residency_check`·`residency_report` |
 | 국내사업장 판정 규칙 | 법인세법 제94조·제94조의2, 소득세법 제120조 2016–2026 | 패키지에 내장 | `permanent_establishment_guide` |
-| 내국법인 판정·국내원천소득 구분·실질 귀속 규칙 | 법인세법 제2조·제93조, 소득세법 제119조, 국세기본법 제14조, 국제조세조정에 관한 법률 제3조 2016–2026 | 패키지에 내장 | `corporate_residence_guide`, `domestic_source_income_guide`, `substance_attribution_guide` |
+| 내국법인 판정·국내원천소득 구분·실질 귀속 규칙 | 법인세법 제2조(2018년까지 제1조)·제93조, 소득세법 제119조, 국세기본법 제14조, 국제조세조정에 관한 법률 제3조(2020년까지 제2조의2) 2016–2026 | 패키지에 내장 | `corporate_residence_guide`, `domestic_source_income_guide`, `substance_attribution_guide` |
 | 내 PC 문서 | 지정한 폴더의 PDF | 로컬(`KOREAN_TAX_MCP_DOCS`) | `search_local_documents` |
 
 내장 자료는 확인한 시행본과 확인일을 결과에 함께 돌려줍니다. 그 뒤 개정됐을 수 있으니 적용 연도 조문(`law_article`의 `as_of`)으로 다시 확인하세요.

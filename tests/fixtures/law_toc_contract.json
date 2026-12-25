@@ -8155,7 +8155,7 @@
       },
       {
         "name": "substance_attribution_guide",
-        "description": "Substance-over-form attribution test — when the named holder differs from the real one (nominee assets, a business run under another's name, a base company in a low-tax jurisdiction, a conduit used for treaty benefits, a roundabout transaction), who is the taxpayer and whether the treaty-shopping presumption applies.\n\n실질과세·명의 위장 귀속 판정 틀 — 국세기본법 제14조와 국제조세조정에 관한 법률 제3조(2020년까지 제2조의2)에 사실을 대어, 귀속을 가르는 세 사정(명의자의 지배·관리 능력, 실질 지배·관리자, 조세회피 목적)과 우회거래 추정(조세부담 50% 이하, 10억원·1억원 소액 제외, 사업 목적 입증)을 요건별로 돌려준다.\n언제: 차명 재산, 명의위장 사업자, 조세피난처의 페이퍼컴퍼니, 조약 혜택용 도관회사, 다단계 우회거래에서 누구를 납세의무자로 볼지 정리할 때. 역외 사안의 셋째 고리(귀속 바로잡기).\n입력: year(2016~2026), scenario, cross_border, 귀속 사정(nominee_lacks_control, real_controller_exists, avoidance_purpose), 우회거래 사실(multi_step, tax_burden_ratio, transaction_amount, tax_reduction, business_purpose_proven), treaty_country.\n반환: {기준 연도, 적용 기준, 시나리오, 국제거래, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·추정됨 등), 사유, 근거}], 확인 필요(사실 확인 질문), 요소, 함께 걸리는 규정: [{규정, 근거, 내용, 도구}], 다음 단계, 계산 다음 단계, 해석·판례: [{문서번호, 구분, 일자, id, 쟁점, 요지, 읽은 범위}], 한계, 확인 시행본}.\n연도에 따라 다름: 2019년까지 우회거래 추정 없음, 2020년 추정 신설(시행령 기준은 대조하지 못해 확인 필요), 2021년부터 제3조·시행령 제3조.\n사실 판단(지배·관리 능력, 조세회피 목적)은 하지 않고 넣은 답을 요건에 댐. 함께 걸리는 규정으로 명의신탁 증여의제(nominee_trust_guide), 명의대여 처벌(tax_crime_guide), 특정외국법인 유보소득(계산 MCP cfc_deemed_dividend), 실질적 관리장소(corporate_residence_guide), 역외거래 제척기간(계산 MCP assessment_limitation)을 가리킴. 읽기 전용, 외부 호출 없음.",
+        "description": "Substance-over-form attribution test — when the named holder differs from the real one (nominee assets, a business run under another's name, a base company in a low-tax jurisdiction, a conduit used for treaty benefits, a roundabout transaction), who is the taxpayer and whether the treaty-shopping presumption applies.\n\n실질과세·명의 위장 귀속 판정 틀 — 국세기본법 제14조와 국제조세조정에 관한 법률 제3조(2020년까지 제2조의2)에 사실을 대어, 귀속을 가르는 세 사정(명의자의 지배·관리 능력, 실질 지배·관리자, 조세회피 목적)과 우회거래 추정(조세부담 50% 이하, 10억원·1억원 소액 제외, 사업 목적 입증)을 요건별로 돌려준다.\n언제: 차명 재산, 명의위장 사업자, 조세피난처의 페이퍼컴퍼니, 조약 혜택용 도관회사, 다단계 우회거래에서 누구를 납세의무자로 볼지 정리할 때. 역외 사안의 셋째 고리(귀속 바로잡기).\n입력: year(2016~2026), scenario, cross_border, 귀속 사정(nominee_lacks_control, real_controller_exists, avoidance_purpose), 우회거래 사실(multi_step, tax_burden_ratio, transaction_amount, tax_reduction, business_purpose_proven), treaty_country.\n반환: {기준 연도, 적용 기준, 시나리오, 국제거래, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·추정됨 등), 사유, 근거}], 확인 필요(사실 확인 질문), 요소, 함께 걸리는 규정: [{규정, 근거, 내용, 도구}], 다음 단계, 계산 다음 단계, 해석·판례: [{문서번호, 구분, 일자, id, 쟁점, 요지, 읽은 범위}], 한계, 확인 시행본}.\n연도에 따라 다름: 2019년까지 우회거래 추정 없음, 2020년 추정 신설(시행령 제3조의2, 2020.2.11. 시행), 2021년부터 제3조·시행령 제3조(기준 같음).\n사실 판단(지배·관리 능력, 조세회피 목적)은 하지 않고 넣은 답을 요건에 댐. 함께 걸리는 규정으로 명의신탁 증여의제(nominee_trust_guide), 명의대여 처벌(tax_crime_guide), 특정외국법인 유보소득(계산 MCP cfc_deemed_dividend), 실질적 관리장소(corporate_residence_guide), 역외거래 제척기간(계산 MCP assessment_limitation)을 가리킴. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
           "properties": {
             "year": {
@@ -8409,7 +8409,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "feee9d4a43f40fa94dfa3f37ca55e46a5012fd18a7ceafe1fbd055e9edfffdce",
+    "tools_list": "4215c06e0e733d7818384f4dcf73d8cc3dd7007be331dc52d8d68a48d1f362b8",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "eca8a10f27c2e5480f31e45343b6c526e819778ac6a5f1fde61940dfe5b32c6f",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",

@@ -1,7 +1,7 @@
 """실질과세·명의 위장 귀속 판정 틀 — 명의와 실질이 다를 때 누구에게 귀속시키는지(국세기본법 제14조, 국제거래는 국제조세조정에 관한 법률 제3조).
 
 대조한 조문(법제처 연혁본, 2026-12-25): 국세기본법 제14조(2016.7.1.·2026.10.2. 시행본 — 제1항·제3항 문언 같음),
-국제조세조정에 관한 법률 제2조의2(2020.6.9. 시행본)·제3조(2021.1.1.·2026.1.2. 시행본), 같은 법 시행령 제3조(2021.2.17.·2026.2.27. 시행본),
+국제조세조정에 관한 법률 제2조의2(2020.6.9. 시행본)·제3조(2021.1.1.·2026.1.2. 시행본), 같은 법 시행령 제3조의2(2020.2.11.·2020.8.12. 시행본)·제3조(2021.2.17.·2026.2.27. 시행본),
 국세기본법 제26조의2제1항·제2항·제5항(2026.10.2. 시행본), 부가가치세법 제60조제1항제2호(2026.1.2. 시행본), 조세범 처벌법 제11조(2021.1.1. 시행본),
 국제조세조정에 관한 법률 제27조제1항·제2항(2021.1.1.·2022.1.1.·2026.1.2. 시행본)·제17조(2016.1.1.·2020.6.9. 시행본).
 귀속 판단의 세 가지 사정은 판결 이유에서 읽은 범위만 옮긴다(RULINGS). 이 도구는 사실 판단을 하지 않고 넣은 사실을 요건에 대어 줄 세운다.
@@ -10,7 +10,7 @@ from .rows import row as _j, won as _won
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
 SCENARIOS = ("차명재산", "명의위장 사업자", "기지회사", "도관회사", "우회거래")
-RATIO_MAX = 0.5                 # 시행령 제3조제1항 — 경제적 실질에 따른 조세부담의 50% 이하
+RATIO_MAX = 0.5                 # 시행령 제3조제1항(2020년은 제3조의2제1항) — 경제적 실질에 따른 조세부담의 50% 이하
 AMOUNT_MAX = 1_000_000_000      # 제2항제1호 — 우회거래 금액 10억원 이하
 REDUCTION_MAX = 100_000_000     # 제2항제2호 — 조세부담 감소액 1억원 이하
 
@@ -18,7 +18,7 @@ VERIFIED = [
     "국세기본법 제14조 — 2016.7.1. 시행본, 2026.10.2. 시행본",
     "국제조세조정에 관한 법률 제2조의2 — 2020.6.9. 시행본(제4항·제5항 2019.12.31. 신설)",
     "국제조세조정에 관한 법률 제3조 — 2021.1.1. 시행본, 2026.1.2. 시행본",
-    "국제조세조정에 관한 법률 시행령 제3조 — 2021.2.17. 시행본, 2026.2.27. 시행본",
+    "국제조세조정에 관한 법률 시행령 제3조의2 — 2020.2.11.·2020.8.12. 시행본, 제3조 — 2021.2.17.·2026.2.27. 시행본(네 시행본의 50%·10억원·1억원 기준이 같음)",
     "국세기본법 제26조의2제1항·제2항·제5항 — 2026.10.2. 시행본",
     "부가가치세법 제60조제1항제2호 — 2026.1.2. 시행본",
     "조세범 처벌법 제11조 — 2021.1.1. 시행본",
@@ -26,7 +26,7 @@ VERIFIED = [
 ]
 LIMITS = [
     "명의자에게 지배·관리 능력이 있는지, 조세회피 목적인지는 사실 판단 — 이 도구는 넣은 답을 요건에 대어 볼 뿐이고, 증빙으로 뒷받침되는지는 따로 확인해야 한다",
-    "우회거래 추정(국제조세조정에 관한 법률 제3조제4항)의 비율·금액은 2021년 이후 시행령으로만 대조했다 — 2020년분은 그해 시행령을 찾지 못해 '확인 필요'로 돌려준다",
+    "우회거래 추정의 비율·금액 기준은 2020년 시행령 제3조의2(2020.2.11. 시행)와 2021년 이후 시행령 제3조(2021.2.17. 시행)로 대조했다 — 2020.1.1.~2.10. 거래에 시행령 기준이 적용되는지(부칙)는 대조하지 않았다",
     "부과제척기간·가산세·처벌 조문은 2026년 시행본(조세범 처벌법은 2021.1.1. 시행본) 기준 — 지난 연도는 계산 MCP assessment_limitation과 law_article(as_of)로 그해 기준을 본다",
     "조세조약의 수익적 소유자·혜택 제한 조항은 판정하지 않는다 — tax_treaty로 조약 문언 확인",
     "명의신탁 증여의제의 요건은 nominee_trust_guide, 조세포탈·명의대여 처벌은 tax_crime_guide가 맡는다",
@@ -55,12 +55,17 @@ RULINGS = [
 RULINGS_NOTE = "문서번호·요지는 국세법령정보시스템에서 읽은 범위만 옮겼다. 원문은 get_tax_ruling(id). 대법원 2008두8499 전원합의체 판결문 자체는 읽지 않았다(다른 판결의 인용으로만 확인)."
 
 
+def _dec(year):
+    """우회거래 추정 기준을 정한 시행령 조 — 2020년 제3조의2, 2021년부터 제3조."""
+    return "시행령 제3조의2" if year <= 2020 else "시행령 제3조"
+
+
 def _intl(year):
     return "국제조세조정에 관한 법률 제2조의2" if year <= 2020 else "국제조세조정에 관한 법률 제3조"
 
 
 def _elements(year):
-    intl = _intl(year)
+    intl, dec = _intl(year), _dec(year)
     out = {
         "귀속(제1항)": "과세 대상인 소득·수익·재산·행위·거래의 귀속이 명의일 뿐이고 사실상 귀속되는 자가 따로 있으면 사실상 귀속되는 자를 납세의무자로 함(국세기본법 제14조제1항) — "
                    f"국제거래에서는 사실상 귀속되는 자를 납세의무자로 하여 조세조약을 적용({intl}제1항)",
@@ -71,8 +76,8 @@ def _elements(year):
     }
     if year >= 2020:
         out["우회거래 추정(제4항)"] = (f"우회거래로 우리나라에 납부할 조세부담이 경제적 실질에 따라 계산한 조세부담의 50% 이하가 되면, 납세의무자가 정당한 사업 목적 등 조세회피 의도가 없음을 입증하지 못하는 한 "
-                               f"혜택을 부당하게 받기 위한 거래로 추정({intl}제4항) — 우회거래 금액 10억원 이하이고 조세부담 감소액 1억원 이하이면 추정에서 제외(시행령 제3조제1항·제2항, 2021년 이후 시행본으로 대조). "
-                               "조세부담은 소득세·법인세와 조세조약 적용대상 조세만 포함(시행령 제3조제3항)")
+                               f"혜택을 부당하게 받기 위한 거래로 추정({intl}제4항) — 우회거래 금액 10억원 이하이고 조세부담 감소액 1억원 이하이면 추정에서 제외({_dec(year)}제1항·제2항). "
+                               f"조세부담은 소득세·법인세와 조세조약 적용대상 조세만 포함({_dec(year)}제3항)")
     else:
         out["우회거래 추정(제4항)"] = "2019년까지 없음(2019.12.31. 신설) — 부당하게 혜택을 받기 위한 거래인지는 과세관청이 입증"
     return out
@@ -133,9 +138,6 @@ def _linked(scenario, year, country, cross_border=True):
     if year <= 2019:
         first = {"규정": "우회거래(추정 규정 신설 전)", "근거": f"{_intl(year)}제3항", "내용": "추정 규정(제4항)은 2019.12.31. 신설 — 이 연도에는 조약·법의 혜택을 부당하게 받기 위한 거래인지를 과세관청이 입증",
                  "도구": "search_rulings_by_issue로 같은 구조의 판례 확인"}
-    elif year == 2020:
-        first = {"규정": "우회거래 추정", "근거": f"{_intl(year)}제4항", "내용": "추정 규정은 2020년부터 있으나 그해 시행령의 비율·금액 기준을 이 도구가 대조하지 못함",
-                 "도구": "law_article(law_name='국제조세조정에 관한 법률 시행령', as_of='20201231')로 그해 기준 확인"}
     else:
         first = {"규정": "우회거래 추정", "근거": f"{_intl(year)}제4항", "내용": "조세부담이 절반 이하로 줄면 납세의무자가 정당한 사업 목적을 입증해야 함",
                  "도구": "multi_step·tax_burden_ratio·transaction_amount·tax_reduction을 넣어 다시 호출"}
@@ -150,7 +152,8 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
                 "연도별로 달라지는 것": [
                     "2019년까지: 국제거래 실질과세는 국제조세조정에 관한 법률 제2조의2 제1항~제3항뿐 — 우회거래 추정 없음",
                     "2020년: 제2조의2제4항·제5항 신설(2019.12.31.) — 우회거래로 조세부담이 현저히 줄면 부당한 혜택 목적을 추정",
-                    "2021년부터: 전부개정으로 제3조로 이동(내용 같음), 시행령 제3조가 50%·10억원·1억원 기준을 정함"],
+                    "2020년 기준: 시행령 제3조의2(2020.2.11. 시행)가 50%·10억원·1억원 기준을 정함",
+                    "2021년부터: 전부개정으로 법 제3조·시행령 제3조로 이동(기준 같음)"],
                 "적용 기준": APPLICATION, "해석·판례": RULINGS, "해석·판례 안내": RULINGS_NOTE,
                 "안내": "year(2016~2026)와 scenario, 사실을 넣으면 요건별 판정을 돌려줍니다.", "한계": LIMITS, "확인 시행본": VERIFIED}
     try:
@@ -166,9 +169,11 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
     for k, v in (("transaction_amount", transaction_amount), ("tax_reduction", tax_reduction)):
         if v is not None and v < 0:
             return {"error": f"{k}는 0 이상(원)"}
+    if cross_border is False and scenario in ("기지회사", "도관회사"):
+        return {"error": f"{scenario}는 외국에 둔 법인을 거치는 국제거래 구조 — cross_border=False와 함께 쓸 수 없음(국내 명의 문제는 scenario='차명재산' 또는 '명의위장 사업자')"}
     if cross_border is None:
         cross_border = scenario in ("기지회사", "도관회사", "우회거래")
-    intl = _intl(year)
+    intl, dec = _intl(year), _dec(year)
     basis1 = "국세기본법 제14조제1항" + (f", {intl}제1항" if cross_border else "")
     J, check = [], []
     attribution = None
@@ -195,6 +200,8 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
             J.append(_j("귀속", "실질 지배·관리자에게 귀속", "세 사정이 모두 충족(입력 사실 기준) — 명의자가 아니라 실질적으로 지배·관리하는 자가 납세의무자", basis1))
         elif any(v is False for v in vals):
             attribution = False
+            asks = {p[4] for p in prongs}
+            check = [c for c in check if c not in asks]      # 하나라도 미충족이면 귀속은 정해짐 — 남은 사정은 결론을 바꾸지 못함
             J.append(_j("귀속", "명의자에게 귀속", "세 사정 가운데 충족되지 않는 것이 있음 — 명의와 실질의 괴리가 인정되지 않으면 귀속명의자에게 귀속", basis1))
         else:
             J.append(_j("귀속", "확인 필요", "세 사정이 모두 채워져야 판정", basis1))
@@ -219,23 +226,22 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
             elif year <= 2019:
                 J.append(_j("우회거래 추정", "해당 없음", "추정 규정은 2019.12.31. 신설 — 이 연도에는 과세관청이 부당한 혜택 목적을 입증", f"{intl}(제4항 신설 전)"))
                 check.append("중간 단계의 실체와 사업 목적 — 부당한 혜택 목적인지는 과세관청이 입증")
-            elif year == 2020:
-                J.append(_j("우회거래 추정", "확인 필요", "2020년 시행령의 비율·금액 기준을 대조하지 못함 — 그해 시행령으로 확인", f"{intl}제4항"))
-                check.append("2020년에 시행 중이던 국제조세조정에 관한 법률 시행령의 우회거래 기준(law_article as_of=20201231)")
             elif tax_burden_ratio is None:
-                J.append(_j("우회거래 추정", "확인 필요", "우회거래 조세부담 ÷ 경제적 실질에 따른 조세부담(tax_burden_ratio)을 넣어야 판정", f"{intl}제4항, 시행령 제3조제1항"))
+                J.append(_j("우회거래 추정", "확인 필요", "우회거래 조세부담 ÷ 경제적 실질에 따른 조세부담(tax_burden_ratio)을 넣어야 판정", f"{intl}제4항, {dec}제1항"))
                 check.append("우회거래로 낸 한국 조세와, 직접 거래했다면 냈을 한국 조세(소득세·법인세·조약 대상 조세만)")
             elif tax_burden_ratio > RATIO_MAX:
                 bypass = "추정 없음"
-                J.append(_j("우회거래 추정", "해당 없음", f"조세부담 비율 {_pct(tax_burden_ratio)} — 50% 이하가 아님", f"{intl}제4항, 시행령 제3조제1항"))
+                J.append(_j("우회거래 추정", "해당 없음", f"조세부담 비율 {_pct(tax_burden_ratio)} — 50% 이하가 아님", f"{intl}제4항, {dec}제1항"))
             elif transaction_amount is None or tax_reduction is None:
-                J.append(_j("우회거래 추정", "확인 필요", f"조세부담 비율 {_pct(tax_burden_ratio)}로 50% 이하 — 소액 제외(거래금액 10억원 이하이고 감소액 1억원 이하)인지 금액을 넣어야 판정", f"{intl}제4항, 시행령 제3조제2항"))
+                J.append(_j("우회거래 추정", "확인 필요", f"조세부담 비율 {_pct(tax_burden_ratio)}로 50% 이하 — 소액 제외(거래금액 10억원 이하이고 감소액 1억원 이하)인지 금액을 넣어야 판정", f"{intl}제4항, {dec}제2항"))
                 check.append("우회거래 금액(transaction_amount)과 조세부담 감소액(tax_reduction)")
             elif transaction_amount <= AMOUNT_MAX and tax_reduction <= REDUCTION_MAX:
                 bypass = "추정 없음"
-                J.append(_j("우회거래 추정", "해당 없음", f"거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 10억원 이하이고 1억원 이하라 추정에서 제외", f"{intl}제4항 괄호, 시행령 제3조제2항"))
+                J.append(_j("우회거래 추정", "해당 없음", f"거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 10억원 이하이고 1억원 이하라 추정에서 제외", f"{intl}제4항 괄호, {dec}제2항"))
             else:
-                J.append(_j("우회거래 추정", "추정됨", f"조세부담 비율 {_pct(tax_burden_ratio)}(50% 이하), 거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 소액 제외에 해당하지 않음", f"{intl}제4항, 시행령 제3조제1항·제2항"))
+                if year == 2020:
+                    check.append("거래일이 2020.2.11.(시행령 제3조의2 시행일) 전이면 그 기준이 적용되는지 부칙으로 확인")
+                J.append(_j("우회거래 추정", "추정됨", f"조세부담 비율 {_pct(tax_burden_ratio)}(50% 이하), 거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 소액 제외에 해당하지 않음", f"{intl}제4항, {dec}제1항·제2항"))
                 if business_purpose_proven:
                     bypass = "번복"
                     J.append(_j("정당한 사업 목적", "추정 번복", "납세의무자가 정당한 사업 목적 등 조세회피 의도가 없음을 입증했다고 입력 — 추정이 깨지고, 부당한 혜택 목적은 과세관청이 입증", f"{intl}제4항"))
@@ -251,6 +257,10 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
     attr_pending = attribution is None and any(x["항목"] == "귀속" for x in J)
     if attribution is True:
         concl = f"실질 지배·관리자에게 귀속(입력 사실 기준) — 명의자가 아닌 실질 귀속자 기준으로 {laws}을 적용"
+        if bypass == "미확정":
+            concl += ". 우회·다단계 거래 판단은 남아 있음(확인 필요)"
+        elif bypass == "적용":
+            concl += ". 우회거래로도 추정되고 사업 목적 미입증"
     elif bypass == "적용":
         concl = f"우회거래로 추정되고 사업 목적 미입증(입력 사실 기준) — 직접 거래한 것으로 보아 {laws}을 적용"
     elif attr_pending or bypass == "미확정":

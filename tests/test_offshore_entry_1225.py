@@ -292,7 +292,7 @@ def test_substance_bypass_presumption():
 def test_substance_presumption_by_year():
     kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000)
     assert J(S.guide(2019, "우회거래", **kw))["우회거래 추정"]["판정"] == "해당 없음"
-    assert J(S.guide(2020, "우회거래", **kw))["우회거래 추정"]["판정"] == "확인 필요"
+    assert J(S.guide(2020, "우회거래", **kw))["우회거래 추정"]["판정"] == "추정됨"      # 2020년은 시행령 제3조의2의 같은 기준
     assert J(S.guide(2021, "우회거래", **kw))["우회거래 추정"]["판정"] == "추정됨"
     assert J(S.guide(2024, "우회거래", multi_step=False))["우회·다단계 거래"]["판정"] == "해당 없음"
 
@@ -339,7 +339,7 @@ def test_substance_cfc_article_and_ratio_display():
     assert cfc(2022)["근거"].endswith("제27조") and "70%" in cfc(2022)["내용"]
     r = S.guide(2024, "우회거래", multi_step=True, tax_burden_ratio=0.501)
     assert "50.1%" in J(r)["우회거래 추정"]["사유"] and J(r)["우회거래 추정"]["판정"] == "해당 없음"
-    assert "law_article" in S.guide(2020, "우회거래")["함께 걸리는 규정"][0]["도구"]
+    assert S.guide(2020, "우회거래")["함께 걸리는 규정"][0]["근거"].endswith("제2조의2제4항")
 
 
 def test_residence_nonprofit_scope_and_poem_without_head_office():
@@ -353,6 +353,40 @@ def test_residence_nonprofit_scope_and_poem_without_head_office():
     r = C.guide(2024, head_office_in_korea=False, main_office_in_korea=False, foreign_entity_criteria=["설립지 법상 법인격"],
                 **{k: "국외" for k in kw})
     assert "비영리외국법인" in r["효과"]
+
+
+def test_round2_boundaries():
+    # 본점 미입력 + 네 사정 모두 국외 → 외국법인으로 단정하지 않는다
+    out = dict(board_meeting_place="국외", executive_work_place="국외", senior_management_place="국외", accounting_records_place="국외")
+    assert C.guide(2024, foreign_entity_criteria=["설립지 법상 법인격"], **out)["결론"].startswith("확인 필요")
+    # 외국법인 부동산등양도: 양수자가 개인이면 국내사업장 유무와 관계없이 원천징수 제외
+    kw = dict(asset_in_korea=True, payer_is_individual=True)
+    r = D.guide(2025, "외국법인", "부동산등양도", **kw)
+    assert J(r)["과세방식"]["판정"] == "원천징수 제외" and r["계산 다음 단계"] == [] and J(r)["과세방식"]["근거"].endswith("제91조")
+    assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=True, **kw))["과세방식"]["판정"] == "원천징수 제외"
+    assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=True, attributable_to_pe=False, **kw))["과세방식"]["근거"].endswith("제91조제1항")
+    assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=False, **kw))["과세방식"]["근거"].endswith("제91조제2항")
+    assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=True, attributable_to_pe=True, **kw))["과세방식"]["판정"] == "신고납부"
+    # 사용료: 2019년까지는 국내 지급이어도 사용지 기준 조약이면 국내원천이 아니라는 단서 → 확인 필요, 2020년부터 국내원천
+    assert J(D.guide(2019, "외국법인", "사용료", used_in_korea=False, paid_in_korea=True))["국내원천 해당"]["판정"] == "확인 필요"
+    assert J(D.guide(2020, "외국법인", "사용료", used_in_korea=False, paid_in_korea=True))["국내원천 해당"]["판정"] == "국내원천소득"
+    assert J(D.guide(2019, "외국법인", "사용료", used_in_korea=True))["국내원천 해당"]["판정"] == "국내원천소득"
+    # 2020년 우회거래 추정: 시행령 제3조의2(2020.2.11. 시행)의 같은 기준
+    kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000)
+    r = S.guide(2020, "우회거래", **kw)
+    assert J(r)["우회거래 추정"]["판정"] == "추정됨" and "제2조의2제4항, 시행령 제3조의2제1항·제2항" in J(r)["우회거래 추정"]["근거"]
+    assert any("2020.2.11." in c for c in r["확인 필요"])
+    assert "시행령 제3조제1항·제2항" in J(S.guide(2021, "우회거래", **kw))["우회거래 추정"]["근거"]
+    assert "시행령 제3조의2" in S.guide(2020, "우회거래")["요소"]["우회·다단계 거래(제3항)"] or "시행령 제3조의2" in str(S.guide(2020, "우회거래")["요소"])
+    # 기지회사·도관회사는 국제거래 구조
+    assert "error" in S.guide(2024, "기지회사", cross_border=False) and "error" in S.guide(2024, "도관회사", cross_border=False)
+    # 귀속이 실질 귀속자로 정해져도 우회거래 판단이 열려 있으면 결론에 남긴다
+    yes = dict(nominee_lacks_control=True, real_controller_exists=True, avoidance_purpose=True)
+    r = S.guide(2024, "도관회사", multi_step=True, tax_burden_ratio=0.3, **yes)
+    assert r["결론"].startswith("실질 지배·관리자에게 귀속") and "우회·다단계 거래 판단은 남아" in r["결론"]
+    # 한 사정이 미충족이면 귀속은 정해짐 — 나머지 사정 질문을 확인 필요에 남기지 않는다
+    r = S.guide(2024, "차명재산", nominee_lacks_control=False)
+    assert r["결론"].startswith("명의자에게 귀속") and not any("real_controller_exists" in c or "avoidance_purpose" in c for c in r["확인 필요"])
 
 
 def test_substance_linked_rules_by_year():

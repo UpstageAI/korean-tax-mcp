@@ -2305,7 +2305,7 @@ def substance_attribution_guide(
     언제: 차명 재산, 명의위장 사업자, 조세피난처의 페이퍼컴퍼니, 조약 혜택용 도관회사, 다단계 우회거래에서 누구를 납세의무자로 볼지 정리할 때. 역외 사안의 셋째 고리(귀속 바로잡기).
     입력: year(2016~2026), scenario, cross_border, 귀속 사정(nominee_lacks_control, real_controller_exists, avoidance_purpose), 우회거래 사실(multi_step, tax_burden_ratio, transaction_amount, tax_reduction, business_purpose_proven), treaty_country.
     반환: {기준 연도, 적용 기준, 시나리오, 국제거래, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·추정됨 등), 사유, 근거}], 확인 필요(사실 확인 질문), 요소, 함께 걸리는 규정: [{규정, 근거, 내용, 도구}], 다음 단계, 계산 다음 단계, 해석·판례: [{문서번호, 구분, 일자, id, 쟁점, 요지, 읽은 범위}], 한계, 확인 시행본}.
-    연도에 따라 다름: 2019년까지 우회거래 추정 없음, 2020년 추정 신설(시행령 기준은 대조하지 못해 확인 필요), 2021년부터 제3조·시행령 제3조.
+    연도에 따라 다름: 2019년까지 우회거래 추정 없음, 2020년 추정 신설(시행령 제3조의2, 2020.2.11. 시행), 2021년부터 제3조·시행령 제3조(기준 같음).
     사실 판단(지배·관리 능력, 조세회피 목적)은 하지 않고 넣은 답을 요건에 댐. 함께 걸리는 규정으로 명의신탁 증여의제(nominee_trust_guide), 명의대여 처벌(tax_crime_guide), 특정외국법인 유보소득(계산 MCP cfc_deemed_dividend), 실질적 관리장소(corporate_residence_guide), 역외거래 제척기간(계산 MCP assessment_limitation)을 가리킴. 읽기 전용, 외부 호출 없음.
     """
     return _substance.guide(year, scenario, cross_border, nominee_lacks_control, real_controller_exists, avoidance_purpose, multi_step,
