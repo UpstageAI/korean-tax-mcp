@@ -8,10 +8,11 @@
 국세기본법 제26조의2제1항·제2항·제4항·제5항, 제47조의2제1항, 제47조의3제1항(2026.10.2. 시행본).
 판정은 하지 않는다 — 고리별 판정은 각 도구가 맡고, 이 도구는 순서와 넘길 값을 잡는다.
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from . import law as _law
 
+from .periods import roll_deadline
 from .rows import row as _j, won as _won
 
 YEAR_MIN, YEAR_MAX = 2016, 2027
@@ -263,7 +264,10 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
     duties = _duties(year, actor)
     old = year <= 2020
     today = today or _law.today_date()        # 기한은 한국 날짜 기준
-    not_due = today <= date(year + 1, 6, 30)        # 해외금융계좌 신고기한·역년 기준 자료 제출기한(다음 연도 6.30.)이 아직 지나지 않음
+    # 해외금융계좌 신고기한·역년 기준 자료 제출기한(다음 연도 6.30.) — 그날이 토·일요일·공휴일이면 다음 날(국세기본법 제5조제1항)
+    due = roll_deadline(date(year + 1, 6, 30))[0]
+    due_text = f"{year + 1}.6.30." + ("" if due.day == 30 else f" — 휴일이라 {due.year}.{due.month}.{due.day}.까지")
+    not_due = today <= due
     J, tools4 = [], []
     if not inside and status:
         note4 = "비거주자·외국법인은 해외금융계좌 신고·해외현지법인 등 자료 제출 의무자가 아님(의무자는 거주자·내국법인)"
@@ -295,7 +299,7 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
             tools4.append({"도구": "law_article(law_name='국제조세조정에 관한 법률', article='제58조', as_of='20211231')", "용도": f"{h} — 2021년 시행본의 제출 의무"})
             continue
         if h in unreported and not_due:
-            J.append(_j(h, "확인 필요", f"신고·제출하지 않았다고 입력했으나 {year}년분의 기한(역년 기준 {year + 1}.6.30.)이 아직 지나지 않음 — 기한까지 신고·제출하면 미이행이 아님"
+            J.append(_j(h, "확인 필요", f"신고·제출하지 않았다고 입력했으나 {year}년분의 기한(역년 기준 {due_text})이 아직 지나지 않음 — 기한까지 신고·제출하면 미이행이 아님"
                         + ("" if h == "해외금융계좌" else "(사업연도가 역년과 다르면 종료일이 속하는 달의 말일부터 6개월)") + ". " + d["의무"], d["근거"]))
         elif h in unreported and status is None:
             # 1. 거주자·내국법인인지 정해지지 않았으면 미이행·처벌을 단정하지 않는다
@@ -318,10 +322,10 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
             J.append(_j(h, "의무 확인", d["의무"], d["근거"]))
         tools4.append({"도구": d["도구"], "용도": f"{h} 신고·제출 의무와 기한" + ("·과태료" if h in ("해외금융계좌", "해외현지법인") else "")})
     if "해외금융계좌" in unreported and not not_due and not (status and not inside) and (old or unreported_account_amount is None or unreported_account_amount > CRIMINAL_MIN):
-        args = {"act_date": f"{year + 1}-07-01", "offense": "해외금융계좌 신고의무 불이행"}      # 신고기한(다음 연도 6.30.)이 지난 날
+        args = {"act_date": (due + timedelta(days=1)).isoformat(), "offense": "해외금융계좌 신고의무 불이행"}      # 신고기한(다음 연도 6.30., 휴일이면 다음 날)이 지난 날
         if unreported_account_amount is not None:
             args["unreported_amount"] = unreported_account_amount
-        tools4.append({"도구": "tax_crime_guide", "인자": args, "용도": "해외금융계좌 신고의무 불이행의 처벌(50억원 초과)·정당한 사유·공소시효 — act_date는 신고기한(다음 연도 6월 30일)이 지난 날"})
+        tools4.append({"도구": "tax_crime_guide", "인자": args, "용도": "해외금융계좌 신고의무 불이행의 처벌(50억원 초과)·정당한 사유·공소시효 — act_date는 신고기한(다음 연도 6월 30일, 휴일이면 그 다음 날)이 지난 날"})
     offshore = bool(holdings or any(s in structures for s in ("기지회사", "도관회사", "우회거래", "특수관계 거래")))
     longer = offshore and year >= 2019      # 역외거래 7년·10년은 2019.1.1. 이후 납세의무 성립분부터(계산 MCP assessment_limitation 기준)
     if fraud:

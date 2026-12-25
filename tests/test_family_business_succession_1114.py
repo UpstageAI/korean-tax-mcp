@@ -68,7 +68,8 @@ def test_asset_disposal_thresholds():
     ev = lambda d, when, ratio, **k: J(G.guide(d, post_events=[{"event": "가업용 자산 처분", "date": when, "ratio": ratio}], **k))
     assert ev("2023-01-01", "2025-01-01", 39)["사후관리 — 가업용 자산 처분(2025-01-01)"]["판정"] == "해당 없음"
     assert ev("2023-01-01", "2025-01-01", 40)["사후관리 — 가업용 자산 처분(2025-01-01)"]["판정"] == "추징 사유"
-    assert ev("2023-01-01", "2028-01-01", 90)["사후관리 — 가업용 자산 처분(2028-01-01)"]["판정"] == "해당 없음"      # 5년 경과
+    assert ev("2023-01-01", "2028-01-01", 90)["사후관리 — 가업용 자산 처분(2028-01-01)"]["판정"] == "추징 사유"      # '5년 이내' — 만료일 당일 포함
+    assert ev("2023-01-01", "2028-01-02", 90)["사후관리 — 가업용 자산 처분(2028-01-02)"]["판정"] == "해당 없음"      # 5년 경과
     # 종전 규정(2023.1.1. 전 추징): 5년 이내 10%, 이후 20%
     assert ev("2020-03-01", "2022-03-01", 15, assessed_before_2023=True)["사후관리 — 가업용 자산 처분(2022-03-01)"]["판정"] == "추징 사유"
     assert ev("2020-03-01", "2025-06-01", 15, assessed_before_2023=True)["사후관리 — 가업용 자산 처분(2025-06-01)"]["판정"] == "해당 없음"
@@ -107,7 +108,8 @@ def test_shareholding_and_heir():
     r = J(G.guide("2019-05-01", ceo_years=12))
     assert r["피상속인 대표이사 재직"]["판정"] == "확인 필요"
     assert J(G.guide("2019-05-01", ceo_years=12, heir_succeeded_ceo=True))["피상속인 대표이사 재직"]["판정"] == "충족"
-    assert J(G.guide("2019-05-01", ceo_ratio=0.3, ceo_years_in_last10=4))["피상속인 대표이사 재직"]["판정"] == "미충족"
+    assert J(G.guide("2019-05-01", ceo_ratio=0.3, ceo_years=8, ceo_years_in_last10=4))["피상속인 대표이사 재직"]["판정"] == "미충족"
+    assert J(G.guide("2019-05-01", ceo_ratio=0.3, ceo_years_in_last10=4))["피상속인 대표이사 재직"]["판정"] == "확인 필요"   # 안 준 기준이 남음"
 
 
 def test_deferral_and_capacity_only_when_in_force():

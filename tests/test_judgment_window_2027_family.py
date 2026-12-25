@@ -49,11 +49,13 @@ def test_only_what_the_act_fixes_is_judged(history):  # noqa: F811
 
 
 def test_events_inside_and_outside_the_period(history):  # noqa: F811
-    r = f.guide(D, years_managed=22, post_events=[{"event": "지분 감소", "date": "2045-06-30"}, {"event": "지분 감소", "date": "2045-07-01"},
+    r = f.guide(D, years_managed=22, post_events=[{"event": "지분 감소", "date": "2045-06-30"}, {"event": "지분 감소", "date": "2045-07-02"},
                                                  {"event": "조세포탈·회계부정 형 확정", "date": "2030-01-01"}])
     rows = [(p["판정"], p["사유"]) for p in r["판정"] if p["항목"].startswith("사후관리")]
     assert rows[0][0] == "확인 필요" and "18년) 안" in rows[0][1]                        # 10년 + (30 − 22)
-    assert rows[1][0] == "해당 없음" and rows[2][0] == "추징 사유" and "5년 이내" in rows[2][1]
+    assert rows[1][0] == "해당 없음" and rows[2][0] == "확인 필요" and "5년 이내" in rows[2][1] and "상속인의 형" in rows[2][1]
+    last = f.guide(D, years_managed=22, post_events=[{"event": "지분 감소", "date": "2045-07-01"}])["판정"][-1]
+    assert last["판정"] == "확인 필요" and "안" in last["사유"]                              # 만료일 당일은 기간 안
 
 
 def test_a_new_decree_blocks_until_it_is_read(history):  # noqa: F811

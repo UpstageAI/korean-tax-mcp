@@ -1,0 +1,77 @@
+"""사후 검토에서 나온 것(2026-12-26) — 국제조세조정에 관한 법률 시행령 제3조제2항, 법 제27조제2항."""
+from datetime import date
+
+from korean_tax_mcp import substance_attribution as S
+from korean_tax_mcp import tax_appeal, tax_audit_procedure
+
+
+def J(r):
+    return {p["항목"]: p for p in r["판정"]}
+
+
+def test_small_amount_exclusion_needs_both_amounts():
+    g = lambda **k: J(S.guide(2025, "우회거래", multi_step=True, tax_burden_ratio=0.3, **k))["우회거래 추정"]
+    assert g(transaction_amount=5_000_000_000)["판정"] == "추정됨"                 # 거래금액만으로 제외가 아님이 확정
+    assert g(tax_reduction=400_000_000)["판정"] == "추정됨"
+    assert g(transaction_amount=900_000_000)["판정"] == "확인 필요"               # 감소액을 모르면 제외인지 알 수 없음
+    assert g(tax_reduction=100_000_000)["판정"] == "확인 필요"
+    assert g(transaction_amount=1_000_000_000, tax_reduction=100_000_000)["판정"] == "해당 없음"
+    assert g(transaction_amount=1_000_000_000, tax_reduction=100_000_001)["판정"] == "추정됨"
+    r = J(S.guide(2025, "우회거래", multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, business_purpose_proven=True))
+    assert r["정당한 사업 목적"]["판정"] == "추정 번복"
+
+
+def test_cfc_ten_percent_counts_related_parties():
+    assert "특수관계인이 직접 보유한 지분을 포함" in str(S.guide(2025, "기지회사")["함께 걸리는 규정"])
+    assert "그 해 조문으로 확인" in str(S.guide(2019, "기지회사")["함께 걸리는 규정"])
+
+
+def test_appeal_deadline_reads_the_shared_calendar():
+    # 2024-02-12(설 대체공휴일)이 90일째 — 공휴일표로 다음 날로 넘긴다(종전에는 2026~2027년만 답함)
+    assert tax_appeal._last_day(date(2023, 11, 14), 90, set()) == date(2024, 2, 13)
+    # 노동절: 국세기본법 제5조제1항은 모든 해, 민법 제161조(행정소송)는 공휴일이 된 2026년부터
+    assert tax_appeal._last_day(date(2025, 1, 31), 90, set()) == date(2025, 5, 2)
+    assert tax_appeal._last_day(date(2025, 1, 31), 90, set(), labor_day=False) == date(2025, 5, 1)
+    assert tax_appeal._last_day(date(2028, 1, 10), 90, set()) is None          # 표 밖의 해는 답하지 않음
+
+
+def test_audit_result_notice_deadline_rolls_over_public_holidays():
+    facts = tax_audit_procedure.AuditFacts.model_validate({
+        "audit_end": "2026-09-19", "result_notice": "2026-10-12", "result_stage": "전체", "result_exception": False,
+        "public_service_case": False, "result_deadline_nonbusiness_days": []})
+    # 20일째 2026-10-09(한글날, 금) → 토·일을 지나 10-12(월)까지 — 입력한 휴일이 없어도 공휴일표로 넘긴다
+    assert tax_audit_procedure.check(["결과통지"], facts, date(2026, 12, 3))["판정"][0]["판정"] == "요건 충족"
+
+
+def test_offshore_account_due_date_rolls_over_a_weekend():
+    from korean_tax_mcp import offshore_case as O
+    judged = lambda r: {p["항목"]: p for p in r["신고·자료 제출 판정"]}
+    crime = lambda r: [t for t in r["고리"][3]["부를 도구"] if t["도구"] == "tax_crime_guide"]
+    kw = dict(unreported_account_amount=6_000_000_000)
+    # 2023년분: 2024.6.30.이 일요일 → 기한 2024.7.1., 지난 날은 7.2.
+    r = O.guide(2023, "개인", "거주자·내국법인", today=date(2024, 7, 1), **kw)
+    assert judged(r)["해외금융계좌"]["판정"] == "확인 필요" and "2024.7.1.까지" in judged(r)["해외금융계좌"]["사유"] and not crime(r)
+    r = O.guide(2023, "개인", "거주자·내국법인", today=date(2024, 7, 2), **kw)
+    assert judged(r)["해외금융계좌"]["판정"] == "미이행" and crime(r)[0]["인자"]["act_date"] == "2024-07-02"
+    # 2017년분: 2018.6.30.이 토요일 → 기한 2018.7.2., 지난 날은 7.3.
+    r = O.guide(2017, "개인", "거주자·내국법인", today=date(2026, 12, 26), **kw)
+    assert crime(r)[0]["인자"]["act_date"] == "2018-07-03"
+    # 평일이면 그대로
+    r = O.guide(2024, "개인", "거주자·내국법인", today=date(2026, 12, 26), **kw)
+    assert crime(r)[0]["인자"]["act_date"] == "2025-07-01"
+
+
+def test_audit_result_notice_outside_the_holiday_table_is_not_called_late_within_a_week():
+    def verdict(notice, days):
+        facts = tax_audit_procedure.AuditFacts.model_validate({
+            "audit_end": "2028-01-07", "result_notice": notice, "result_stage": "전체", "result_exception": False,
+            "public_service_case": False, "result_deadline_nonbusiness_days": days})
+        # 기준일이 확인 범위 뒤면 check가 먼저 막으므로(그 판정은 다른 시험) 기한 계산만 따로 본다
+        return tax_audit_procedure._result(facts, date(2028, 3, 2))["판정"]
+    # 20일째 2028-01-27 — 표(2016~2027) 밖이라 설 연휴를 알 수 없다
+    assert verdict("2028-01-27", []) == "요건 충족"
+    assert verdict("2028-01-31", []) == "판단 불가"
+    assert verdict("2028-02-03", []) == "판단 불가"                  # 기한 뒤 7일째
+    assert verdict("2028-02-04", []) == "요건 불충족"
+    assert verdict("2028-01-31", ["2028-01-27", "2028-01-28"]) == "요건 충족"      # 확인한 휴일을 넣으면 그대로 넘긴다
+    assert verdict("2028-02-01", ["2028-01-27", "2028-01-28"]) == "요건 불충족"

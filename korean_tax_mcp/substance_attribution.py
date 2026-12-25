@@ -131,7 +131,8 @@ def _linked(scenario, year, country, cross_border=True):
             {"규정": "실질적 관리장소에 따른 내국법인", "근거": "법인세법 제1조제1호" if year <= 2018 else "법인세법 제2조제1호", "내용": "법인격은 인정하되 중요한 관리·상업적 결정이 국내에서 이루어지면 그 외국 설립 법인을 내국법인으로 과세",
              "도구": f"corporate_residence_guide(year={year})"},
             {"규정": "특정외국법인 유보소득 배당간주", "근거": _cfc(year)[0], "내용": "법인격과 소득 귀속은 그대로 두되, " + _cfc(year)[1] + " 출자한 내국인과 특수관계인 외국법인이면, "
-             "지분 10% 이상을 직접·간접 보유한 내국인이 배당 가능한 유보소득을 배당받은 것으로 봄", "도구": "계산 MCP cfc_deemed_dividend"},
+             "지분 10% 이상을 직접·간접 보유한 내국인이 배당 가능한 유보소득을 배당받은 것으로 봄"
+             + ("(10%를 볼 때 국세기본법 제2조제20호가목·나목의 특수관계인이 직접 보유한 지분을 포함)" if year >= 2021 else "(10%를 볼 때 가족 등이 직접 보유한 지분을 넣는 범위는 그 해 조문으로 확인)"), "도구": "계산 MCP cfc_deemed_dividend"},
             {"규정": "역외거래 부과제척기간", "근거": "국세기본법 제26조의2제1항·제2항", "내용": ("역외거래는 7년, 무신고 10년, 부정행위로 포탈하면 15년(2026.10.2. 시행본). " if year >= 2019
                     else "역외거래의 7년·10년은 2019.1.1. 이후 납세의무 성립분부터라 이 연도는 5년, 무신고 7년, 부정행위로 포탈하면 15년(정확한 만료일은 계산 도구로 확인). ")
                    +
@@ -239,6 +240,9 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
         else:
             J.append(_j("우회·다단계 거래", "충족", "제3자를 통하거나 둘 이상의 행위·거래를 거쳤다고 입력", basis3))
             bypass = "미확정"
+            # 소액 제외는 두 금액을 모두 갖춰야 하므로(시행령 제3조제2항) 한쪽만 넘어도 제외가 아니다
+            over_small = ((transaction_amount is not None and transaction_amount > AMOUNT_MAX)
+                          or (tax_reduction is not None and tax_reduction > REDUCTION_MAX))
             if not cross_border:
                 J.append(_j("우회거래 추정", "해당 없음", "조세부담 비율로 추정하는 규정은 국제거래에만 있음 — 국내거래는 세법의 혜택을 부당하게 받기 위한 것인지를 과세관청이 입증", "국세기본법 제14조제3항"))
                 check.append("중간 단계를 둔 사업상 이유와, 직접 거래했을 때와 견준 세 부담 차이")
@@ -251,10 +255,10 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
             elif tax_burden_ratio > RATIO_MAX:
                 bypass = "추정 없음"
                 J.append(_j("우회거래 추정", "해당 없음", f"조세부담 비율 {_pct(tax_burden_ratio)} — 50% 이하가 아님", f"{intl}제4항, {dec}제1항"))
-            elif transaction_amount is None or tax_reduction is None:
+            elif not over_small and (transaction_amount is None or tax_reduction is None):
                 J.append(_j("우회거래 추정", "확인 필요", f"조세부담 비율 {_pct(tax_burden_ratio)}로 50% 이하 — 소액 제외(거래금액 10억원 이하이고 감소액 1억원 이하)인지 금액을 넣어야 판정", f"{intl}제4항, {dec}제2항"))
                 check.append("우회거래 금액(transaction_amount)과 조세부담 감소액(tax_reduction)")
-            elif transaction_amount <= AMOUNT_MAX and tax_reduction <= REDUCTION_MAX:
+            elif not over_small:
                 bypass = "추정 없음"
                 J.append(_j("우회거래 추정", "해당 없음", f"거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 10억원 이하이고 1억원 이하라 추정에서 제외", f"{intl}제4항 괄호, {dec}제2항"))
             else:
@@ -262,7 +266,7 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
                     check.append("거래일이 2020.2.11.(시행령 제3조의2 시행일) 전이면 그 기준이 적용되는지 부칙으로 확인")
                 if year == 2021:
                     check.append("법 제3조는 2021.1.1. 시행, 시행령 제3조는 2021.2.17. 시행 — 그 사이 거래에 어느 시행령 조문이 적용되는지는 부칙으로 확인(종전 제3조의2와 50%·10억원·1억원 기준은 같음)")
-                J.append(_j("우회거래 추정", "추정됨", f"조세부담 비율 {_pct(tax_burden_ratio)}(50% 이하), 거래금액 {_won(transaction_amount)}·감소액 {_won(tax_reduction)} — 소액 제외에 해당하지 않음", f"{intl}제4항, {dec}제1항·제2항"))
+                J.append(_j("우회거래 추정", "추정됨", f"조세부담 비율 {_pct(tax_burden_ratio)}(50% 이하), 거래금액 {_won(transaction_amount) if transaction_amount is not None else '미입력'}·감소액 {_won(tax_reduction) if tax_reduction is not None else '미입력'} — 소액 제외(10억원 이하이고 1억원 이하, 둘 다 갖춰야 함)에 해당하지 않음", f"{intl}제4항, {dec}제1항·제2항"))
                 if business_purpose_proven:
                     bypass = "번복"
                     J.append(_j("정당한 사업 목적", "추정 번복", "납세의무자가 정당한 사업 목적 등 조세회피 의도가 없음을 입증했다고 입력 — 추정이 깨지고, 부당한 혜택 목적은 과세관청이 입증", f"{intl}제4항"))

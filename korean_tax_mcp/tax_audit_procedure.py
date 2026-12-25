@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from . import _tax_audit_text as source
-from .periods import next_open_day
+from .periods import roll_deadline
 
 Issue = Literal["중복조사", "사전통지", "연기", "기간연장", "범위확대", "결과통지"]
 Count = Annotated[int, Field(strict=True, ge=0)]
@@ -285,7 +285,8 @@ def _result(facts, day):
     allowance = 40 if facts.public_service_case else 20
     deadline = start + timedelta(days=allowance)
     holidays = facts.result_deadline_nonbusiness_days
-    deadline = next_open_day(deadline, lambda d: d.weekday() >= 5 or (holidays is not None and d in holidays))
+    # 쉬는 날은 다른 기한 도구와 같은 달력(국세기본법 제5조제1항 — 토·일요일, 공휴일·대체공휴일, 노동절)에 입력한 날을 더해 읽는다
+    deadline, _skipped, outside = roll_deadline(deadline, True, holidays or ())
     details = {"기간(일)": allowance, "기산 사건일": start.isoformat()}
     if isinstance(notice, date) and notice <= deadline:
         return _verdict(True, "결과 서면통지를 기한 내에 했습니다.", **details)
@@ -293,6 +294,11 @@ def _result(facts, day):
         return _verdict(None, "기준일에 통지 기한이 지나지 않았습니다.", "기한 내 서면통지 여부", **details)
     if holidays is None:
         return _verdict(None, "공휴일 등에 따른 만료일 이월을 확인해야 합니다.", "기본 만료일부터 연속하는 법정 휴일(없으면 빈 목록)", **details)
+    # 공휴일표 밖의 해는 설·추석 등을 알 수 없다 — 입력한 휴일도 없고 기한 뒤 7일 안이면 지났다고 단정하지 않는다
+    seen = notice if isinstance(notice, date) else day
+    if outside and not holidays and seen <= deadline + timedelta(days=7):
+        return _verdict(None, "통지 기한의 말일이 공휴일표 밖의 해에 있어 설·추석 연휴나 임시공휴일로 기한이 넘어가는지 확인하지 못했습니다.",
+                        "기본 만료일부터 연속하는 법정 휴일(확인해 result_deadline_nonbusiness_days에 입력)", **details)
     return _verdict(False, "결과 서면통지 기한이 지났습니다.", **details, 통지기한=deadline.isoformat())
 
 
