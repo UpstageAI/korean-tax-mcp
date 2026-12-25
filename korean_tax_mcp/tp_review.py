@@ -986,7 +986,8 @@ def _fact_request(tested, candidates, fact, mfx):
     per = {}
     for c in candidates:
         rows = fact[c["name"]][0]
-        want = [it for it, spec in FACT_ITEMS.items() if rows.get(spec["신호"], {}).get("판정") == "불명" and "값" not in (mfx.get(c["name"], {}).get(it) or {})]
+        r1_by_words = bool(_pack_for(tested)) or isinstance(tested.get("product_words"), dict)   # 품목을 업종 팩·product_words 낱말로 정하는 입력이면 품목 이름을 묻지 않음(그 길은 모델 사실을 쓰지 않음)
+        want = [it for it, spec in FACT_ITEMS.items() if rows.get(spec["신호"], {}).get("판정") == "불명" and not (it == "주된 품목" and r1_by_words) and "값" not in (mfx.get(c["name"], {}).get(it) or {})]
         if want:
             per[c["name"]] = {it: _fact_sentences(_fact_text(c), it) for it in want}
     if not per:
