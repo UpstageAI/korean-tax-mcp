@@ -49,7 +49,9 @@ def test_order_rule_by_year():
     o19, o20 = R.guide(year=2019, **ALL_IN)["적용 순서"], R.guide(year=2020, **ALL_IN)["적용 순서"]
     assert o19["판정"] == o20["판정"] == "적용" and "구 제16조제1항" in o19["내용"] and "같으면 제14조" in o20["내용"]
     assert "제4조의2" not in o19["내용"] and "제4조의2" in o20["내용"]                 # 2019.12.31. 개정으로 추가
-    assert R.guide(year=2018, **ALL_IN)["적용 순서"]["판정"] == "해당 없음"           # 과다이자가 아직 없음
+    assert R.guide(year=2017, **ALL_IN)["적용 순서"]["판정"] == "해당 없음"           # 구 제16조는 2019.1.1. 처음 시행
+    o18 = R.guide(year=2018, **ALL_IN)["적용 순서"]
+    assert o18["판정"] == "확인 필요" and "제15조의2에 관한 부분" in o18["내용"]      # 시행일에 걸치는 사업연도
     o24, o25 = R.guide(year=2024, **ALL_IN)["적용 순서"]["내용"], R.guide(year=2025, **ALL_IN)["적용 순서"]["내용"]
     assert "크게 계산되는 것 하나만" in o24 and "같으면 제22조" in o24
     assert "제40조" not in o24 and "2024.7.19. 시행본" in o24
