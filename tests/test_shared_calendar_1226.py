@@ -41,7 +41,7 @@ def test_residence_counts_only_while_owned():
     # 사기 전 임차로 산 기간은 보유기간 중의 거주가 아니다(소득세법 시행령 제154조제1항)
     base = dict(acquisition_date="2020-01-01", adjusted_area_at_acquisition=True)
     r = J(OH.guide("2022-06-01", residence_periods=[{"from": "2018-06-01", "to": "2020-06-01"}], **base))["거주기간 2년"]
-    assert r["판정"] == "미충족" and "보유기간 중" in r["사유"]
+    assert r["판정"] == "미충족" and "제154조제1항" in r["사유"] and "제154조제8항" in r["사유"] and r["사유"].startswith("보유기간 중 거주 2020-01-01 ~ 2020-06-01") and "첫날을 넣어 셈" in r["사유"]
     r = J(OH.guide("2023-06-01", residence_periods=[{"from": "2018-06-01", "to": "2021-12-31"}], **base))["거주기간 2년"]
     assert r["판정"] == "충족" and "2021-12-31" in r["사유"]                      # 취득일부터 2년이 되는 날
     r = J(OH.guide("2023-06-01", residence_periods=[{"from": "2018-06-01", "to": "2021-12-30"}], **base))["거주기간 2년"]
@@ -92,3 +92,16 @@ def test_undecided_days_outside_the_table_carry_the_note():
     assert row["판정"] == "확인 필요" and "설·추석" in row["사유"] and "확인하지 못했습니다" in row["사유"]
     row = J(OH.guide("2029-02-13", acquisition_date="2010-01-01", new_house_acquisition_date="2026-02-12", both_adjusted_at_new_acquisition=False))["일시적 2주택 — 처분기한"]
     assert row["판정"] == "확인 필요" and "확인하지 못했습니다" in row["사유"]
+
+
+def test_rules_the_tool_does_not_decide_are_listed():
+    r = OH.guide("2026-12-01", acquisition_date="2020-01-01", new_house_acquisition_date="2026-09-01", both_adjusted_at_new_acquisition=True)
+    row = J(r)["일시적 2주택 — 처분기한"]
+    assert "공고가 있은 날 이전" in str(row) and "3년" in str(row)
+    items = {x["항목"]: x for x in r["함께 확인"]}
+    assert "제154조제5항 단서" in items["주택이 아닌 건물을 주거용으로 쓴 경우의 보유기간"]["근거"]
+    assert "동일세대" in items["거주·보유기간 통산"]["내용"] and "가장 긴 사람" in items["공동상속주택의 거주기간"]["내용"]
+    assert "제18항" in items["처분기한 안에 양도하지 못한 사유"]["근거"] and "5년 이내" in items["협의매수·수용 뒤 잔존주택"]["내용"]
+    # 전입일부터 그대로 센 구간은 '전입일을 넣어 셈'
+    base = dict(acquisition_date="2020-01-01", adjusted_area_at_acquisition=True)
+    assert "전입일을 넣어 셈" in J(OH.guide("2023-06-01", residence_periods=[{"from": "2020-03-01", "to": "2022-12-31"}], **base))["거주기간 2년"]["사유"]
