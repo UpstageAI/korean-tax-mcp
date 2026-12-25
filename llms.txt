@@ -63,6 +63,7 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 - Permanent establishment under domestic law: `permanent_establishment_guide`, then `tax_treaty` for the treaty PE article
 - Local taxes: heavier acquisition tax rates `acquisition_surcharge_guide`; first-home relief, minimum payment and clawback `local_tax_relief_guide`
 - Treaty benefit on a payment abroad: `treaty_benefit_guide` (residence, beneficial owner, funds, procedure); Pillar Two scope: `global_minimum_tax_scope`
+- Interest on related-party debt from abroad (thin capitalization, 30% cap, hybrid instruments, order): `related_party_interest_guide`, amounts in the calculator MCP
 - Offshore case from scratch: `offshore_case_guide` lays out the four links (person, income, attribution, disclosure) and the tool for each
 - Offshore entry points: `corporate_residence_guide` (is the entity a Korean corporation), `domestic_source_income_guide` (is the income Korean-source), `substance_attribution_guide` (who the income is attributed to)
 - Intercompany pricing: `transfer_pricing_guide`, `transfer_pricing_far`, `transfer_pricing_report`
