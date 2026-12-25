@@ -317,6 +317,13 @@ def test_owner_version_says_what_it_moved_to_the_adviser_version(monkeypatch):
     assert r["ok"] and r["대표용 분량"]["세무사용으로 넘긴 것"] == list(payment_memo.MOVES[1:]) and "세무사용 메모로 넘긴 것" in r["대표용 글"]
 
 
+def test_owner_version_without_questions_does_not_claim_it_moved_them(monkeypatch):
+    monkeypatch.setattr(payment_memo, "OWNER_PAGES", 0.1)
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE[:1]}, check_only=True)
+    assert r["대표용"]["답해 주실 질문"] == [] and r["대표용 분량"]["세무사용으로 넘긴 것"] == [payment_memo.MOVES[1]]
+    assert "질문마다" not in r["대표용 글"]
+
+
 def test_owner_version_that_cannot_fit_is_flagged(monkeypatch):
     monkeypatch.setattr(payment_memo, "OWNER_PAGES", 0.3)
     r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE}, check_only=True)
