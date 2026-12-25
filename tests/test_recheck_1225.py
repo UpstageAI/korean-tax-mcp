@@ -86,3 +86,49 @@ def test_old_royalty_proviso_second_sentence_and_registration_basis():
     r = ds.guide(2026, "비거주자", "인적용역", performed_in_korea=True, has_pe=True, attributable_to_pe=True)
     assert "제168조" in _row(r, "국내사업장 귀속분의 원천징수")["사유"]
     assert "부동산소득소득" not in ds.guide(2026, "외국법인", "부동산소득", asset_in_korea=True)["결론"]
+
+
+from korean_tax_mcp import global_minimum_tax as gmt
+
+GMT = dict(prior_revenues_eur=[8e8, 8e8, 8e8, 8e8], multinational=True, located_in_korea=True, excluded_entity="해당 없음")
+
+
+def test_gmt_investment_entity_and_partially_owned_parent_exceptions():
+    r = gmt.guide("2026-01-01", role="부분소유모기업", holds_low_taxed_entity=True, **GMT)
+    notes = " ".join(r["역할별 과세"])
+    assert "제6항" in notes and "투자구성기업" in notes and "국외 저율과세구성기업" in notes
+    assert any("모두 보유한 다른 부분소유모기업" in c for c in r["확인 필요"])
+    r = gmt.guide("2025-01-01", role="그 밖의 구성기업", **GMT)
+    assert "투자구성기업 제외 — 제73조제5항" in " ".join(r["역할별 과세"]) and any("투자구성기업인지" in c for c in r["확인 필요"])
+    r = gmt.guide("2026-01-01", role="중간모기업", holds_low_taxed_entity=True, **GMT)
+    assert "지배지분을 직접 또는 간접으로 보유하는 다른 중간모기업" in " ".join(r["역할별 과세"])
+    r = gmt.guide("2026-01-01", role="최종모기업", holds_low_taxed_entity=True, **GMT)
+    assert not any("투자구성기업인지" in c for c in r["확인 필요"])
+
+
+def test_gmt_filing_duty_remains_and_revenue_is_annualised():
+    r = gmt.guide("2025-01-01", fiscal_year_end="2025-12-31", first_year=False, role="그 밖의 구성기업", **GMT)
+    assert "제4항" in r["신고"]["안내"] and "대통령령으로 정하는 경우" in r["신고"]["안내"]
+    assert "12개월로 환산" in next(j["사유"] for j in r["판정"] if j["항목"] == "연결매출액")
+
+
+from korean_tax_mcp import treaty_benefit as tb
+
+
+def test_treaty_unincorporated_fund_cannot_use_item_one():
+    r = tb.guide("2024-05-01", recipient="외국법인", through_fund=True, fund_case="조약상 납세의무자", treaty_shopping_suspected=False, application_received=True)
+    row = next(j for j in r["판정"] if j["항목"] == "실질귀속자")
+    assert "법인 아닌 단체" in row["사유"] and any("제2호·제3호" in c for c in r["확인 필요"])
+    r = tb.guide("2024-05-01", recipient="외국법인", through_fund=True, fund_case="조약상 수익적 소유자", treaty_shopping_suspected=False, application_received=True)
+    assert "법인 아닌 단체" not in next(j for j in r["판정"] if j["항목"] == "실질귀속자")["사유"]
+
+
+def test_treaty_filing_deadline_exception_and_presumption():
+    r = tb.guide("2026-03-02", recipient="외국법인", beneficial_owner=True, treaty_shopping_suspected=True, application_received=True)
+    text = " ".join(map(str, r.values()))
+    assert "휴업일·폐업일이 속하는 달의 다음다음 달 말일" in text and "제한세율에 오류" in text
+    assert any("50% 이하" in c and "10억원" in c for c in r["확인 필요"])
+    r = tb.guide("2026-03-02", recipient="외국법인", beneficial_owner=False, application_received=True)
+    assert "제3조제1항" in next(j for j in r["판정"] if j["항목"] == "실질귀속자")["근거"]
+    r = tb.guide("2019-03-02", recipient="외국법인", beneficial_owner=False, application_received=True)
+    assert "제2조의2제1항" in next(j for j in r["판정"] if j["항목"] == "실질귀속자")["근거"]
