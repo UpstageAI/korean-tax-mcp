@@ -114,7 +114,7 @@ def test_source_royalty_withholding():
     r = D.guide(2025, "외국법인", "사용료", used_in_korea=True, has_pe=False, treaty_country="일본")
     j = J(r)
     assert j["국내원천 해당"]["판정"] == "국내원천소득" and j["과세방식"]["판정"] == "원천징수" and "20%" in j["과세방식"]["사유"]
-    assert j["과세방식"]["근거"] == "법인세법 제98조제1항제6호, 제91조제2항"
+    assert j["과세방식"]["근거"] == "법인세법 제98조제1항제6호, 제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제3항)"
     step = r["계산 다음 단계"][0]
     assert step["인자"] == {"income_kind": "사용료", "recipient_type": "법인", "year": 2025} and _calc_names(r) == ["nonresident_withholding"]
     assert r["다음 단계"][0].startswith("royalty_withholding_guide") and any("일본" in s for s in r["다음 단계"])
@@ -138,8 +138,8 @@ def test_source_withholding_items_by_year():
     # 2018년까지 제1호~제5호(이자·배당·사용료·기타 제3호, 인적용역 제2호, 선박등임대·사업 제1호, 부동산등양도 제4호, 유가증권양도 제5호), 2019년부터 소득별 제1호~제8호
     def basis(year, recipient, kind, **kw):
         return J(D.guide(year, recipient, kind, has_pe=False, **kw))["과세방식"]["근거"]
-    assert basis(2018, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제3호, 제91조제2항"
-    assert basis(2019, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제6호, 제91조제2항"
+    assert basis(2018, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제3호, 제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제3항)"
+    assert basis(2019, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제6호, 제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제3항)"
     assert basis(2016, "외국법인", "이자", payer_in_korea=True).startswith("법인세법 제98조제1항제3호")
     assert basis(2018, "외국법인", "선박등임대", payer_in_korea=True).startswith("법인세법 제98조제1항제1호")
     assert basis(2018, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항, 제156조제1항제2호"
@@ -152,7 +152,7 @@ def test_source_withholding_items_by_year():
     assert "15%" not in why(2019, "기타") and "15%" in why(2020, "기타")
     assert J(D.guide(2017, "외국법인", "인적용역", performed_in_korea=False))["국내원천 해당"]["판정"] == "확인 필요"
     # 국내사업장이 있으나 귀속되지 않으면 제91조제3항, 국내사업장이 없으면 제2항
-    assert basis(2024, "외국법인", "사용료", used_in_korea=True).endswith("제91조제2항")
+    assert basis(2024, "외국법인", "사용료", used_in_korea=True).endswith("제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제3항)")
     assert J(D.guide(2024, "외국법인", "사용료", used_in_korea=True, has_pe=True, attributable_to_pe=False))["과세방식"]["근거"].endswith("제91조제3항")
 
 
@@ -365,7 +365,7 @@ def test_round2_boundaries():
     assert J(r)["과세방식"]["판정"] == "원천징수 제외" and r["계산 다음 단계"] == [] and J(r)["과세방식"]["근거"].endswith("제91조")
     assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=True, **kw))["과세방식"]["판정"] == "원천징수 제외"
     assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=True, attributable_to_pe=False, **kw))["과세방식"]["근거"].endswith("제91조제1항")
-    assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=False, **kw))["과세방식"]["근거"].endswith("제91조제2항")
+    assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=False, **kw))["과세방식"]["근거"].endswith("제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제1항)")
     assert J(D.guide(2025, "외국법인", "부동산등양도", has_pe=True, attributable_to_pe=True, **kw))["과세방식"]["판정"] == "신고납부"
     # 사용료: 2019년까지는 국내 지급이어도 사용지 기준 조약이면 국내원천이 아니라는 단서 → 확인 필요, 2020년부터 국내원천
     assert J(D.guide(2019, "외국법인", "사용료", used_in_korea=False, paid_in_korea=True))["국내원천 해당"]["판정"] == "확인 필요"
@@ -387,6 +387,31 @@ def test_round2_boundaries():
     # 한 사정이 미충족이면 귀속은 정해짐 — 나머지 사정 질문을 확인 필요에 남기지 않는다
     r = S.guide(2024, "차명재산", nominee_lacks_control=False)
     assert r["결론"].startswith("명의자에게 귀속") and not any("real_controller_exists" in c or "avoidance_purpose" in c for c in r["확인 필요"])
+
+
+def test_round3_open_judgments():
+    # 귀속 사정을 넣지 않았으면 우회거래가 적용돼도 결론에 귀속 판단이 남았다고 적는다
+    kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000, business_purpose_proven=False)
+    r = S.guide(2024, "도관회사", **kw)
+    assert "귀속되는지의 판단은 남아 있음(확인 필요)" in r["결론"] and r["계산 다음 단계"][0]["용도"].startswith("실질귀속자가 정해지면")
+    assert "남아 있음" not in S.guide(2024, "우회거래", **kw)["결론"]
+    # 다단계 거래가 아니라고 답하면 직접 거래로 다시 본 세액을 계산하라고 하지 않는다
+    r = S.guide(2024, "우회거래", multi_step=False)
+    assert _calc_names(r) == ["assessment_limitation"] and "다시 호출" not in r["함께 걸리는 규정"][0]["도구"]
+    assert not any(x["규정"] == "국내원천소득 구분과 원천징수" for x in r["함께 걸리는 규정"])
+    assert "다시 호출" in S.guide(2024, "우회거래")["함께 걸리는 규정"][0]["도구"]
+    # 명의자에게 귀속되면 명의신탁 증여의제 계산을 붙이지 않는다
+    assert _calc_names(S.guide(2024, "차명재산", nominee_lacks_control=False)) == ["assessment_limitation"]
+    assert _calc_names(S.guide(2024, "차명재산"))[0] == "nominee_gift_tax"
+
+
+def test_round3_real_estate_income_holder():
+    # 국내사업장이 없어도 국내원천 부동산소득이 있는 비거주자는 근로·연금소득이 종합과세(소득세법 제121조제2항)
+    r = D.guide(2025, "비거주자", "근로", performed_in_korea=True, has_pe=False)
+    assert J(r)["과세방식"]["판정"] == "분리과세" and "부동산소득이 있는 비거주자이면" in J(r)["과세방식"]["사유"]
+    assert any("국내원천 부동산소득이 있는 비거주자인지" in c for c in r["확인 필요"])
+    assert not any("부동산소득이 있는 비거주자인지" in c for c in D.guide(2025, "비거주자", "근로", performed_in_korea=True, has_pe=True)["확인 필요"])
+    assert "제3항" in J(D.guide(2025, "외국법인", "이자", payer_in_korea=True, has_pe=False))["과세방식"]["근거"]
 
 
 def test_substance_linked_rules_by_year():

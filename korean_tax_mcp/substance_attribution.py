@@ -263,6 +263,8 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
             concl += ". 우회거래로도 추정되고 사업 목적 미입증"
     elif bypass == "적용":
         concl = f"우회거래로 추정되고 사업 목적 미입증(입력 사실 기준) — 직접 거래한 것으로 보아 {laws}을 적용"
+        if attr_pending:
+            concl += ". 누구에게 귀속되는지의 판단은 남아 있음(확인 필요)"
     elif attr_pending or bypass == "미확정":
         concl = ("명의자에게 귀속(귀속 사정 기준)이나 우회·다단계 거래 판단이 남음 — " if attribution is False else "") + "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
     elif attribution is False:
@@ -280,8 +282,17 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
     calc = [{"도구": "계산 MCP assessment_limitation", "용도": "부과제척기간(역외거래·부정행위 여부에 따라 7·10·15년)"}]
     names = {"차명재산": ("nominee_gift_tax", "명의신탁 증여의제 증여세"), "기지회사": ("cfc_deemed_dividend", "직접 귀속이 인정되지 않을 때 — 특정외국법인 유보소득 배당간주액"),
              "도관회사": ("nonresident_withholding", "실질귀속자 기준 원천징수세액"), "우회거래": ("nonresident_withholding", "직접 거래로 볼 때의 원천징수세액")}
-    if scenario in names and (cross_border or names[scenario][0] != "nonresident_withholding"):
-        calc.insert(0, {"도구": f"계산 MCP {names[scenario][0]}", "용도": names[scenario][1]})
+    skip = ((scenario == "우회거래" and bypass == "아님")            # 다단계 거래가 아니면 직접 거래로 다시 볼 세액이 없다
+            or (scenario == "차명재산" and attribution is False))   # 명의자에게 귀속되면 명의신탁 증여의제를 계산할 일이 없다
+    if scenario in names and not skip and (cross_border or names[scenario][0] != "nonresident_withholding"):
+        use = names[scenario][1]
+        if scenario == "도관회사" and attr_pending:
+            use = "실질귀속자가 정해지면 — " + use
+        calc.insert(0, {"도구": f"계산 MCP {names[scenario][0]}", "용도": use})
+    if linked and linked[0]["규정"] == "우회거래 추정" and bypass in ("아님", "추정 없음", "번복", "적용"):
+        linked[0] = {**linked[0], "도구": "입력한 사실로 판정을 마침 — 판정 칸의 '우회·다단계 거래'·'우회거래 추정' 참고"}
+    if scenario == "우회거래" and bypass == "아님":
+        linked = [x for x in linked if x["규정"] != "국내원천소득 구분과 원천징수"]
     return {"기준 연도": year, "적용 기준": APPLICATION, "시나리오": scenario, "국제거래": bool(cross_border), "결론": concl, "판정": J, "확인 필요": check,
             "요소": _elements(year), "함께 걸리는 규정": linked,
             "다음 단계": [f"law_article(law_name='국세기본법', article='제14조', as_of='{year}1231')로 원문 확인"]

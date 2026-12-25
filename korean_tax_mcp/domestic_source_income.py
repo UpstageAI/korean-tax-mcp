@@ -162,7 +162,7 @@ def _method(kind, recipient, year, has_pe, attributable, payer_individual):
             return "신고납부", "국내사업장과 실질적으로 관련되거나 그 국내사업장에 귀속되는 소득 — 국내사업장을 가진 외국법인의 과세표준에 합산", "법인세법 제91조제1항"
         if kind == "부동산등양도" and payer_individual:
             # 양수자가 개인이면 국내사업장 유무·귀속과 관계없이 원천징수의무가 없다(제98조제1항 괄호)
-            std = "제91조제1항" if has_pe else "제91조제2항" if has_pe is False else "제91조"
+            std = "제91조제1항" if has_pe else "제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제1항)" if has_pe is False else "제91조"
             return ("원천징수 제외", "부동산등양도소득을 지급하는 자가 거주자·비거주자(개인)이면 원천징수의무가 없음 — "
                     + ("국내사업장이 있는 외국법인이라 원천징수되지 않은 이 소득은 국내원천소득 총합계액에 들어감" if has_pe else "외국법인이 신고·납부하는 절차는 법인세법 제97조 이하를 원문으로 확인"
                        + ("" if has_pe is False else "(국내사업장 유무에 따라 과세표준 조항이 갈림)")), f"법인세법 제98조제1항 괄호, {std}")
@@ -173,7 +173,7 @@ def _method(kind, recipient, year, has_pe, attributable, payer_individual):
                 return "확인 필요", "양수자(지급자)가 개인이면 원천징수의무가 없고 법인이면 지급할 때 원천징수", f"법인세법 제98조제1항{ho}·괄호"
         if has_pe:
             return "원천징수", f"국내사업장이 있으나 그 사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제3항"
-        return "원천징수", f"국내사업장이 없는 외국법인 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제2항"
+        return "원천징수", f"국내사업장이 없는 외국법인 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제3항)"
     if kind in ("퇴직", "부동산등양도"):
         why, basis = "국내원천 퇴직소득·부동산등양도소득이 있는 비거주자", "소득세법 제121조제2항"
         if kind == "부동산등양도":
@@ -190,11 +190,12 @@ def _method(kind, recipient, year, has_pe, attributable, payer_individual):
     if kind == "부동산소득":
         return "종합과세", "국내원천 부동산소득이 있는 비거주자는 국내원천소득을 종합하여 과세", "소득세법 제121조제2항"
     if has_pe is None:
-        return "확인 필요", "국내사업장이 있으면 종합과세, 없으면 소득별 분리과세", "소득세법 제121조제2항·제3항"
+        return "확인 필요", "국내사업장이 있으면(또는 국내원천 부동산소득이 있으면) 종합과세, 없으면 소득별 분리과세", "소득세법 제121조제2항·제3항"
     if ho is None:      # 근로·연금 — 제156조제1항의 원천징수 대상 호가 아니라 국내사업장 귀속 여부로 갈리지 않음
         if has_pe:
             return "종합과세", "국내사업장이 있는 비거주자의 국내원천 근로·연금소득은 종합하여 과세(제156조제1항으로 원천징수되는 소득이 아님)", "소득세법 제121조제2항"
-        return "분리과세", "국내사업장이 없는 비거주자는 소득별로 분리과세 — 근로·연금소득은 제156조제1항의 원천징수 대상 호에 없어 징수 방법을 따로 확인", "소득세법 제121조제3항"
+        return ("분리과세", "국내사업장이 없는 비거주자는 소득별로 분리과세 — 다만 국내원천 부동산소득이 있는 비거주자이면 근로·연금소득도 종합과세(제121조제2항). "
+                "근로·연금소득은 제156조제1항의 원천징수 대상 호에 없어 징수 방법을 따로 확인", "소득세법 제121조제3항(국내원천 부동산소득이 있으면 제2항)")
     if has_pe and attributable:
         return "종합과세", "국내사업장이 있는 비거주자의 국내원천소득(원천징수되는 소득 제외)", "소득세법 제121조제2항"
     if has_pe and attributable is None:
@@ -241,6 +242,8 @@ def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=
             what = "인적용역소득" if income_kind == "인적용역" else "건축·건설, 기계장치 등의 설치·조립, 그 밖의 작업이나 그 지휘·감독 용역의 소득"
             J.append(_j("국내사업장 귀속분의 원천징수", "확인 필요", f"{what}은 국내사업장에 귀속돼도 지급하는 자가 원천징수 — 그 국내사업장(비거주자)이 사업자등록을 했으면 제외", pe_basis))
             check.append("국내사업장이 사업자등록을 했는지" + ("" if income_kind == "인적용역" else ", 소득이 건축·건설·설치·조립 등 작업이나 그 지휘·감독 용역의 대가인지"))
+        if recipient == "비거주자" and income_kind in ("근로", "연금") and has_pe is False:
+            check.append("국내원천 부동산소득이 있는 비거주자인지 — 있으면 국내사업장이 없어도 종합과세(소득세법 제121조제2항)")
         if income_kind == "부동산등양도" and payer_is_individual is None:
             check.append("양수자(지급자)가 개인인지 법인인지(payer_is_individual) — 개인이면 원천징수의무 없음")
     country = treaty_country or "상대국"
