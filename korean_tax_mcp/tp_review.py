@@ -711,6 +711,14 @@ _P_JOSA = re.compile(r"(?:으로|의|과|와|을|를|류|등)$")
 _P_NONOBJ = re.compile(r"(?:에게|에서|로부터|부터|까지|에)$")          # 파는 상대·장소를 가리키는 말('제조업체에')은 품목이 아님
 
 
+_P_ACCOUNT = re.compile(r"상품|제품|매출액?|수출액?|내수|기타|용역|서비스|수수료|수익|수입금?|임대료?|렌탈|공사|수리|설치|교정|커미션|중계무역|부산물|영업|및|AS|[^가-힣A-Za-z]", re.I)
+
+
+def _named_label(label):
+    """매출 구성 줄 이름이 품목 이름인가 — '상품매출'·'용역매출' 같은 계정 이름뿐이면 품목 서술이 아님."""
+    return len(_P_ACCOUNT.sub("", str(label or ""))) >= 2 and bool(_ptokens(label))
+
+
 def _ptokens(text):
     """품목 서술에서 (용도 낱말들, 제품 낱말) 목록을 뽑음 — '…용'은 바로 뒤 낱말의 용도로 붙임."""
     out, mods = [], []
@@ -742,7 +750,7 @@ def _cand_product_phrases(c):
     out = []
     for r in c.get("product_rows") or []:
         lab = str(r.get("label") if isinstance(r, dict) else r)
-        if _ptokens(lab):
+        if _named_label(lab):
             out.append(("매출 구성 품목", lab[:80]))
     sents = re.split(r"[.。\n]", str(c.get("description") or ""))
     marked = any(_P_ACT.search(x) and _P_PURPOSE.search(x) for x in sents)      # 사업 목적을 밝힌 문장이 있으면 그 문장만, 없으면(짧은 설명) 사고파는 말이 있는 문장을 봄
@@ -796,7 +804,7 @@ def _r1_general(tested, c):
     # 매출 구성에 품목 이름이 둘 이상 있고 금액이 있으면, 같은 제품군 낱말이 걸린 품목의 매출 비중을 봄 — 절반 미만이면 가까움을 주지 않음(다른 제품군이 섞인 회사)
     keys = spec + [x for _, x in broad]
     named = [(str(r.get("label")), float(r["amount"])) for r in c.get("product_rows") or []
-             if isinstance(r, dict) and isinstance(r.get("amount"), (int, float)) and r["amount"] > 0 and _ptokens(r.get("label"))]
+             if isinstance(r, dict) and isinstance(r.get("amount"), (int, float)) and r["amount"] > 0 and _named_label(r.get("label"))]
     share = None
     if len(named) >= 2:
         tot = sum(a for _, a in named)
