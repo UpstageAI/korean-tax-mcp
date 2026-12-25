@@ -186,7 +186,8 @@ def _notice_tribunal(
     route = {
         "경로": "심판청구", "기산사실일": start.isoformat(), "기한 일수": 90, "근거": grounds,
         "마지막 날": last.isoformat() if calendar_checked else None,
-        "상태": ("기한 지남" if today > last else "기한 내") if calendar_checked else "판단 불가",
+        # 공휴일을 더하면 마지막 날은 늦어지기만 하므로, 예상 마지막 날까지는 확인 전에도 기한 안이다.
+        "상태": "기한 내" if today <= last else "기한 지남" if calendar_checked else "판단 불가",
         "필요 사실": [], "다음 단계": "심판청구서 제출일과 기한을 대조하세요.",
     }
     if not calendar_checked:
@@ -456,7 +457,10 @@ def appeal_path(
         if needs_calendar:
             requires.append(_EXTRA_HOLIDAY_PROMPT)
         pending = historical and bool(requires)
+        # 공휴일을 더하면 마지막 날은 늦어지기만 하므로, 그 확인만 남았고 예상 마지막 날 전이면 기한 안이다.
+        only_calendar = needs_calendar and len(requires) == 1
         status = blocked or (
+            "기한 내" if only_calendar and today <= last else
             "판단 불가" if not last or requires else "기한 지남" if today > last else "기한 내"
         )
         routes.append({

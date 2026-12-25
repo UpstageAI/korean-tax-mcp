@@ -123,3 +123,11 @@ def test_bonus_shares_on_nominee_shares_are_not_deemed_again():
 def test_spouse_co_owned_car_is_pointed_back_to_own_car():
     r = WG.guide(2026, items=[{"항목": "자가운전보조금", "월금액": 200_000, "차량": "기타", "업무사용": True}])
     assert "부부 공동명의는 예외" in r["판정"][0]["사유"]
+
+
+def test_co_ceo_period_counts_in_family_business_guide():
+    """상속증여세과-77, 서울고등법원-2022-누-53015."""
+    from korean_tax_mcp import server
+    fn = getattr(server.family_business_succession_guide, "fn", server.family_business_succession_guide)
+    text = str(fn(inheritance_date="2026-05-01"))
+    assert "공동대표이사·각자대표이사로 재직한 기간을 포함" in text and "2022누53015" in text

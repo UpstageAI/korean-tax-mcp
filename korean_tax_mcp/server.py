@@ -2137,8 +2137,8 @@ except Exception:
 @bilingual
 def residency_check(
     judgment_year: Annotated[int, Field(description="판정 대상 연도 (소득 지급 연도). 예: 2026")],
-    domestic_stay_days: Annotated[int | None, Field(description="직전연도(판정 연도-1) 국내 체류일수. 직접 입력값. entry_dates를 제공하면 자동 계산이 우선.")] = None,
-    entry_dates: Annotated[list[str] | None, Field(description="입국 날짜 목록(YYYY-MM-DD). 제공 시 입국 다음날~출국일로 체류일수 자동 계산.")] = None,
+    domestic_stay_days: Annotated[int | None, Field(description="판정 연도(그 해 1.1.~12.31.) 국내 체류일수. 직접 입력값. entry_dates를 제공하면 자동 계산이 우선.")] = None,
+    entry_dates: Annotated[list[str] | None, Field(description="입국 날짜 목록(YYYY-MM-DD). 제공 시 입국 다음날~출국일 가운데 판정 연도의 날을 자동 계산. 앞 해부터 이어진 체류도 넣는다.")] = None,
     exit_dates: Annotated[list[str] | None, Field(description="출국 날짜 목록(YYYY-MM-DD). entry_dates와 1:1 대응.")] = None,
     temporary_exit_days: Annotated[int, Field(description="관광·질병 치료 등 명백히 일시적인 출국 기간 합계(일). 시행령 제4조제2항에 따라 국내 거소로 간주.")] = 0,
     temporary_exit_reason: Annotated[str, Field(description="일시적 출국 사유 (예: '관광 5일, 치료 3일').")] = "",
@@ -2314,7 +2314,7 @@ def residency_check(
 @bilingual
 def residency_report(
     judgment_year: Annotated[int, Field(description="판정 대상 연도. residency_check와 동일.")],
-    domestic_stay_days: Annotated[int | None, Field(description="직전연도 국내 체류일수.")] = None,
+    domestic_stay_days: Annotated[int | None, Field(description="판정 연도(그 해 1.1.~12.31.) 국내 체류일수.")] = None,
     entry_dates: Annotated[list[str] | None, Field(description="입국 날짜 목록(YYYY-MM-DD).")] = None,
     exit_dates: Annotated[list[str] | None, Field(description="출국 날짜 목록(YYYY-MM-DD).")] = None,
     temporary_exit_days: Annotated[int, Field(description="일시 출국 기간 합계(일).")] = 0,
@@ -2517,7 +2517,7 @@ def royalty_withholding_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def interest_withholding_guide(
-    payment_date: Annotated[str | None, Field(description="이자 지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 미지급이면 지급 예정일. 생략하면 요소 목록·지급일별 변화·결정 트리")] = None,
+    payment_date: Annotated[str | None, Field(description="이자 지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 미지급이면 지급 예정일. 생략하면 요소 목록·지급일별 변화·결정 트리")] = None,
     recipient_country: Annotated[str | None, Field(description="수취인 거주지국(한글). 예: '미국', '싱가포르'. 조세조약 이자 조문을 조회해 세율·요건에 씀")] = None,
     recipient_type: Annotated[Literal["법인", "개인", "corporation", "individual"], Field(description="수취인이 외국법인인지 비거주자 개인인지. 개인은 소득세법(제119조제1호·제156조·제156조의6·제156조의8)으로 안내")] = "법인",
     payment_kind: Annotated[Literal["차입금 이자", "채권 이자", "지급보증수수료", "loan_interest", "bond_interest", "guarantee_fee"] | None,

@@ -586,3 +586,11 @@ def test_calendar_at_split_commencement(nominal, last):
     # 제36290호 부칙 본문(5월 1일)·단서(5월 11일). 국경일 규정 시행일 자체는 평일이다.
     receipt = date.fromisoformat(nominal) - timedelta(days=30)
     assert tax_appeal._last_day(receipt, 30, set()) == date.fromisoformat(last)
+
+
+@pytest.mark.parametrize("as_of,status", [("2026-11-02", "기한 내"), ("2026-11-03", "판단 불가")])
+def test_unchecked_calendar_can_only_push_the_deadline_later(as_of, status):
+    """공휴일을 더하면 마지막 날은 늦어지기만 한다 — 예상 마지막 날(2026-11-02)까지는 확인 전에도 기한 안."""
+    route = _route(_call("과세예고 통지", received_on="2026-10-01", as_of=as_of, preassessment_excluded=False), "과세전적부심사")
+    assert route["변동 공휴일 확인 전 예상 마지막 날"] == "2026-11-02"
+    assert route["상태"] == status and route["마지막 날"] is None

@@ -125,7 +125,7 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
         if lab is False:
             res, why = "대상 아님", "전담부서등이 없음"
         elif s.get("shareholder_executive"):
-            res, why = "대상 아님", "지배주주등 또는 10% 초과 주주인 임원(또는 그 특수관계인)"
+            res, why = "대상 아님", "지배주주등 또는 10% 초과 주주인 임원(또는 그 특수관계인). 과세연도 중에 해당하게 됐으면 제외 사유가 생긴 날 이전 기간의 인건비는 공제 대상이라 나누어 계산(서면-2017-법인-2477)"
         elif s["role"] == "행정사무":
             res, why = "대상 아님", "연구개발과제를 직접 수행·보조하지 않고 행정 사무를 담당"
         elif s["role"] in staff_ok:
