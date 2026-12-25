@@ -59,3 +59,35 @@ def test_conduit_links_beneficial_owner_rule_and_purpose_only_wording():
     assert "제93조의2" not in _linked(sa.guide(2019, "도관회사", cross_border=True), "실질귀속자와 제한세율 절차")["근거"].split(",")[0]
     r = sa.guide(2022, "도관회사", cross_border=True, nominee_lacks_control=False)
     assert "괴리가 인정되지 않음" in r["결론"]
+
+
+from korean_tax_mcp import offshore_case as oc
+
+TODAY = date(2026, 12, 25)
+
+
+def _link(r, n):
+    return next(x for x in r["고리"] if x["고리"].startswith(str(n)))
+
+
+def test_offshore_limitation_is_not_the_last_word():
+    r = oc.guide(2024, "법인", status="거주자·내국법인", holdings=["해외현지법인"], fraud=True, today=TODAY)
+    e = _link(r, 4)["효과"]
+    assert "제26조의2제6항제6호" in e and "받은 날부터 1년" in e and "상호합의 절차 종료일부터 1년" in e
+    assert "제67조" in e and "1만분의 14" in e and "그 부분만 15년" in e and "사망한 경우는 제외" in e
+    assert "국가·지방자치단체는 납세의무 없음" in _link(r, 1)["효과"]
+    r = oc.guide(2024, "개인", status="거주자·내국법인", today=TODAY)
+    assert "제6항제6호" not in _link(r, 4)["효과"] and "1만분의 14" not in _link(r, 4)["효과"]
+
+
+def test_offshore_old_exemption_trust_and_crypto():
+    r = oc.guide(2020, "개인", status="거주자·내국법인", unreported=["해외금융계좌"], holdings=["해외금융계좌"], today=TODAY)
+    text = str(r)
+    assert "183일 이하" in text and "제34조제5항" in text and "제54조제1호가목" not in text
+    r = oc.guide(2025, "개인", status="거주자·내국법인", holdings=["해외신탁"], today=TODAY)
+    assert any("제27조" in str(t.get("인자", "")) and "신탁재산별로" in t["용도"] for t in _link(r, 3)["부를 도구"])
+    r = oc.guide(2022, "개인", status="거주자·내국법인", holdings=["해외금융계좌"], today=TODAY)
+    assert "가상자산" in str(r) and "병과" in str(r)
+    assert "가상자산 거래 계좌" not in str(oc.guide(2021, "개인", status="거주자·내국법인", holdings=["해외금융계좌"], today=TODAY))
+    r = oc.guide(2021, "법인", status="거주자·내국법인", holdings=["해외현지법인"], unreported=["해외현지법인"], today=TODAY)
+    assert "어느 날로 보느냐에 따라 갈림" in str(r)
