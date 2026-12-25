@@ -184,8 +184,13 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
                 else:
                     res = "가능" if term >= 3 else "불가(장기 3년 미만)"
                 판정.append({"항목": "영장 없는 압수·수색(2호)", "판정": res,
-                           "사유": f"2023.1.17.부터 장기 3년 이상의 형에 해당하는 혐의자만 — 처벌법 법정형 장기: {term_why}",
+                           "사유": f"2023.1.17.부터 장기 3년 이상의 형에 해당하는 혐의자만 — 처벌법 법정형 장기: {term_why}. "
+                                 "'가능'이어도 도주·증거인멸 우려로 영장을 발부받을 시간적 여유가 없는 경우여야 하고, 혐의자 등에게 사유를 알려야 하며 48시간 이내에 영장을 청구해야 함",
                            "근거": f"{_P} 제9조①2호(2023.1.17. 개정, 부칙: 시행 이후 압수·수색부터), 조세범 처벌법 제{art}조(2021.1.1. 시행본)"})
+    if in_progress:
+        판정.append({"항목": "영장 없는 압수·수색(1호)", "판정": "가능",
+                   "사유": "조세범칙행위가 진행 중인 경우 — 혐의자 등에게 그 사유를 알리고 영장 없이 압수·수색할 수 있고, 압수·수색한 때부터 48시간 이내에 영장을 청구해야 함. 진행 중인지는 사실 판단(입력값)",
+                   "근거": f"{_P} 제9조①1호·②"})
     판정 += _threshold(annual_reported_revenue, annual_suspected_evasion, expected_evaded_tax, filed_return, registered)
     즉시 = [k for k, v in (("정상에 따라 징역형에 처할 것으로 판단(제1호)", prison_likely), ("통고대로 이행할 자금·납부 능력 없음(제2호)", cannot_pay),
                          ("거소 불명·서류 수령 거부로 통고 불가(제3호)", unreachable), ("도주·증거인멸 우려(제4호)", flight_or_destroy_risk)) if v]
@@ -202,12 +207,21 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
     if dates["notice_served_date"]:
         dl = dates["notice_served_date"] + datetime.timedelta(days=15)
         pd, ac = dates["paid_date"], dates["accused_date"]
-        if pd and (ac is None or pd < ac):
-            j, why = "고발하지 않음", f"이행일 {pd}" + ("(15일 안)" if pd <= dl else f" — 15일({dl})이 지났지만 고발 전 이행이라 고발하지 않음(제17조② 단서)")
+        served = dates["notice_served_date"]
+        early = (f"고발일 {ac}은 15일({dl})이 지나기 전 — 제17조②의 고발 요건(15일 이내 미이행)은 {dl}이 지나야 갖춰집니다. "
+                 "즉시 고발 사유(제17조①)에 따른 고발인지 확인하세요")
+        if pd and pd <= dl:                       # 15일 안에 이행 — 고발일과 견주지 않는다
+            j, why = "고발하지 않음", f"이행일 {pd}(15일 {dl} 안)"
+            if ac:
+                j, why = "확인 필요", f"15일({dl}) 안인 {pd}에 통고대로 이행 — 제17조②의 고발 요건이 없는데 고발일 {ac}이 입력됨"
+        elif pd and (ac is None or pd < ac):
+            j, why = "고발하지 않음", f"이행일 {pd} — 15일({dl})이 지났지만 고발 전 이행이라 고발하지 않음(제17조② 단서)"
         elif pd is None and ac is None:
-            j, why = "기한 안이면 이행 대기, 지나면 고발 의무", f"통고서 송달일 {dates['notice_served_date']}부터 15일({dl}) 이내에 이행하지 않으면 고발하여야 함"
+            j, why = "기한 안이면 이행 대기, 지나면 고발 의무", f"통고서 송달일 {served}부터 15일({dl}) 이내에 이행하지 않으면 고발하여야 함"
+        elif ac <= dl:                            # 15일째 되는 날까지는 '15일 이내' — 아직 불이행이 아님
+            j, why = "확인 필요", early
         else:
-            j, why = "고발 의무", f"15일({dl}) 이내 미이행" + (f", 고발일 {ac}" if ac else "")
+            j, why = "고발 의무", f"15일({dl}) 이내 미이행, 고발일 {ac}" + (f"(이행일 {pd}은 고발 뒤)" if pd else "")
         판정.append({"항목": "통고 불이행 고발", "판정": j, "사유": why, "근거": f"{_P} 제17조②"})
     if dates["notice_date"]:
         nd = dates["notice_date"]
@@ -215,6 +229,11 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
                    "사유": ("통고일부터 고발일까지의 기간 동안 공소시효 정지(2023.1.17. 이후 통고처분분)" if nd >= D2023 else "통고처분이 있으면 공소시효 진행 중단(2023.1.16.까지 통고처분분 — 개정 부칙)")
                            + (f" — 통고일 {nd}, 고발일 {dates['accused_date']}, 정지 기간 {(dates['accused_date'] - nd).days}일" if (nd >= D2023 and dates['accused_date']) else ""),
                    "근거": f"{_P} 제16조, 법률 제19212호 부칙"})
+        if dates["accused_date"] and dates["accused_date"] < nd:
+            판정[-1]["판정"], 판정[-1]["사유"] = "확인 필요", f"고발일 {dates['accused_date']}이 통고일 {nd}보다 앞섬 — 날짜를 확인하세요"
+        판정.append({"항목": "공소시효 기간", "판정": "7년(처벌법 제3조~제14조의 범칙행위)",
+                   "사유": "행위자가 특정범죄 가중처벌 등에 관한 법률 제8조의 적용을 받으면 양벌규정(제18조)의 법인은 10년. 기산일은 이 도구가 판정하지 않음",
+                   "근거": "조세범 처벌법 제22조"})
         판정.append({"항목": "통고처분 불복", "판정": "국세기본법상 심사·심판청구 대상 아님", "사유": "통고처분은 국세기본법 제55조①1호로 불복 대상에서 제외 — 이행하지 않으면 고발돼 형사절차에서 다툼", "근거": "국세기본법 제55조①1호"})
         if nd >= D2023:
             판정.append({"항목": "납부 방법", "판정": "국세징수법 제12조① 각 호의 방법", "사유": "현금(계좌이체 포함)·증권·국세납부대행기관을 통한 신용카드 등", "근거": f"{_P} 제15조⑤, 국세징수법 제12조①"})
