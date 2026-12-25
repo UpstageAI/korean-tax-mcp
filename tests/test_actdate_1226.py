@@ -142,3 +142,15 @@ def test_offshore_noncalendar_corporate_notes():
     assert FY not in _link4(2019, fraud=True)["효과"]                                          # 개인(역년 과세기간)
     assert FY not in _link4(2019, actor="법인", holdings=(), structures=("차명재산",), fraud=True)["효과"]   # 역외 아님
     assert "2019년에 한 거래가" not in _link4(2020, fraud=True, **corp)["효과"]                   # 연도 라벨을 가정한 옛 안내는 없앰
+
+
+# ── transfer_pricing_guide: 2021.1.1. 전부개정은 과세연도 개시일 기준(법률 제17651호 부칙 제2조) ──
+def test_transfer_pricing_fiscal_year_start_note():
+    from korean_tax_mcp import transfer_pricing as T
+    fy = "2020년에 개시한 과세연도"
+    assert fy in T.guide("재화", as_of="20210630")["기준일 주의"]
+    r = T.guide("금전대차", as_of="20210630")["기준일 주의"]
+    assert "2022.2.15. 개정 전" in r and fy in r                     # 둘 다 붙음
+    assert fy not in T.guide("재화", as_of="20201231")["기준일 주의"]  # 2020년 이전은 원래 안내
+    assert "기준일 주의" not in T.guide("재화", as_of="20220101")
+    assert "기준일 주의" not in T.guide("재화")
