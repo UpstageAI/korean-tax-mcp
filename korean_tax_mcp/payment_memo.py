@@ -397,6 +397,11 @@ def _row_names(ts, short):
 MOVES = ("", "대상 이름과 행별 금액(번호와 합계만 남김 — 세무사용 1절·3절)", "질문마다 답에 따라 달라지는 것(세무사용 6절)")
 
 
+def moved(o, level):
+    """level에서 실제로 세무사용에 넘긴 것 — 질문이 없으면 질문 쪽은 넘긴 것이 아니다."""
+    return [m for n, m in enumerate(MOVES[:level + 1]) if n == 1 or (n == 2 and o["답해 주실 질문"])]
+
+
 def owner_sections(o, level=0):
     """대표용 구획. level은 세무사용으로 넘긴 정도(MOVES의 앞에서부터 level개) — 0이면 넘긴 것이 없다."""
     short, no_change = level >= 1, level >= 2
@@ -430,7 +435,7 @@ def owner_sections(o, level=0):
         for t in o["판단하지 않은 것"]: why.setdefault(t["까닭"], []).append(t)
         out.append({"h": f"판단하지 않은 것({len(o['판단하지 않은 것'])}건)", "bullets": [f"{_row_names(ts, short)}: {text}" for text, ts in why.items()]})
     if level:
-        out.append({"h": "세무사용 메모로 넘긴 것", "paras": ["한 장에 맞추려고 뺐습니다: " + ", ".join(MOVES[1:level + 1]) + "."]})
+        out.append({"h": "세무사용 메모로 넘긴 것", "paras": ["한 장에 맞추려고 뺐습니다: " + ", ".join(moved(o, level)) + "."]})
     return out
 
 
@@ -573,14 +578,14 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
     def doc(key, sections):
         return {"lang": "ko", "head": s["head"], "footnotes": [], "notice": M._s(structure.get("notice")) or NOTICE, "english": None,
                 "title": TITLES[key][1], "sections": sections}
-    for level in range(len(MOVES)):          # 한 장에 들어갈 때까지 덜 중요한 것부터 세무사용으로 넘긴다
+    for level in range(len(MOVES) if r["대표용"]["답해 주실 질문"] else 2):          # 한 장에 들어갈 때까지 덜 중요한 것부터 세무사용으로 넘긴다
         owner = doc("owner", owner_sections(r["대표용"], level))
         drawn = memo_docx.OnePage(owner).build()
         pages = round(sum(drawn.height.values()) / (memo_docx.PAGE_H - 2 * memo_docx.MARGIN_TB), 2)
         if pages <= OWNER_PAGES: break
     docs = {"adviser": doc("adviser", adviser_sections(r["세무사용"])), "owner": owner}
     out["대표용 글"] = as_text(TITLES["owner"][1], owner["sections"])
-    out["대표용 분량"] = {"어림 쪽수": pages, "세무사용으로 넘긴 것": list(MOVES[1:level + 1])}
+    out["대표용 분량"] = {"어림 쪽수": pages, "세무사용으로 넘긴 것": moved(r["대표용"], level)}
     if pages > OWNER_PAGES:
         out["warnings"].append(f"대표용이 한 장을 넘을 수 있습니다(어림 {pages}쪽) — 행을 나눠 따로 만듭니다")
     out["ok"] = not out["warnings"]

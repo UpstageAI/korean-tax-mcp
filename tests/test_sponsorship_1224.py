@@ -298,6 +298,7 @@ def test_exempt_business_with_facility_or_unknown():
     assert not [p for p in row["판정"] if p["항목"] == "계산서"]                                 # 원천징수하지 않는 행에는 '영수증으로 갈음'이 없다
     r, row = _one(받는_사람="국내면세사업자", 게시_의무=True)
     assert row["상태"] == "확인 필요" and "면세사업자 등록" in row["확인할 사실"][0]["답에 따라 바뀌는 것"]
+    assert "원천징수한 경우" in _basis(row, "계산서")["판정"]                                    # 시설·고용을 모르면 갈음을 단정하지 않는다
     assert "계속_반복을 받지 않습니다" in sponsorship.guide(D, [{"받는_사람": "국내면세사업자", "계속_반복": True}])["error"]
 
 
