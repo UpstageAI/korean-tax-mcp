@@ -1007,33 +1007,55 @@ _REL_UNIT_WORD = r"[십백천만억조]*원"
 _REL_UNIT_DECL = re.compile(r"단위\s*[:：]?\s*(" + _REL_UNIT_WORD + r")")
 
 
-def _rel_amount(val, unit, quote, uquote, src):
-    """금액 사실 한 줄 대조 — 반환 (금액(원), 숫자 글, 버린 까닭). 금액 숫자는 인용문의 숫자 하나와 통째로 같아야 하고, 단위는 인용문에서 그 숫자 바로 뒤에 붙어 있거나
-    단위 인용문의 '단위: ○원' 표기와 통째로 같아야 한다(일부 글자만 맞는 것은 받지 않음). 괄호·△로 적힌 음수는 받지 않는다."""
-    from decimal import Decimal, InvalidOperation
+_NORM_DROP = re.compile(r"[\s\"'“”‘’·.,()\[\]*]")           # _norm이 지우는 글자
+
+
+def _rel_locate(quote, text):
+    """인용문이 주석 원문에 걸리는 첫 자리 — (원문 시작, 끝) 또는 None. 대조는 _norm 뒤 글자로 하되 자리는 원문 글자 위치로 돌려준다(숫자·부호·단위는 원문에서 읽기 위해)."""
+    keep = [i for i, ch in enumerate(text) if not _NORM_DROP.match(ch)]
+    nq = _norm(quote)
+    k = "".join(text[i] for i in keep).find(nq) if nq else -1
+    return (keep[k], keep[k + len(nq) - 1] + 1) if k >= 0 else None
+
+
+def _rel_lines(text, span):
+    """그 자리가 걸친 원문 줄 — (줄 시작, 줄 끝, 줄 번호 집합)."""
+    ls = text.rfind("\n", 0, span[0]) + 1
+    le = text.find("\n", span[1] - 1)
+    le = len(text) if le < 0 else le
+    first = text.count("\n", 0, ls)
+    return ls, le, set(range(first, first + text.count("\n", ls, le) + 1))
+
+
+def _rel_amount(val, unit, text, span, uquote):
+    """금액 사실 한 줄 대조 — 반환 (금액(원), 버린 까닭). 숫자·부호·단위는 모델이 준 인용문이 아니라 주석 원문의 그 자리에서 읽는다:
+    값은 인용문이 걸친 원문 숫자 하나와 통째로 같아야 하고(숫자 중간부터 인용하거나 소수점·괄호를 빼고 인용해도 원문 숫자로 견줌), 괄호·△·−가 붙은 음수와
+    여러 단위로 적힌 금액(1억 2,000만원)은 받지 않는다. 원문에서 숫자 바로 뒤에 단위가 붙어 있으면 그 단위만 인정하고, 없으면 단위 인용문의 '단위: ○원' 표기와 통째로 같아야 한다."""
+    from decimal import Decimal
     digits = val.replace(",", "").replace(" ", "")
-    try:
-        num = Decimal(digits)
-    except InvalidOperation:
-        num = None
-    if num is None or not re.fullmatch(r"\d+(?:\.\d+)?", digits):
-        return None, digits, f"값은 인용문에 적힌 금액 숫자(쉼표 허용) 또는 '{REL_NOITEM}'·'{REL_NONE_STATED}'"
-    hits = [m for m in _REL_NUM.finditer(quote) if m.group(0).replace(",", "") == digits]
+    if not re.fullmatch(r"\d+(?:\.\d+)?", digits):
+        return None, f"값은 인용문에 적힌 금액 숫자(쉼표 허용) 또는 '{REL_NOITEM}'·'{REL_NONE_STATED}'"
+    ls, le, _ = _rel_lines(text, span)
+    hits = [m for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0] and m.group(0).replace(",", "") == digits]
     if not hits:
-        return None, digits, "금액 숫자가 인용문 안에 그대로 없음(숫자의 일부만 맞는 것은 받지 않음)"
-    if all(re.search(r"[(△▲\-−]\s*$", quote[:m.start()]) for m in hits):
-        return None, digits, "괄호·△·−로 적힌 음수 금액 — 사람 확인"
+        return None, "금액 숫자가 인용문이 걸친 원문 숫자와 통째로 같지 않음(숫자의 일부만 맞는 것은 받지 않음)"
+    if any(re.search(r"[(△▲\-−]\s*$", text[ls:m.start()]) for m in hits):
+        return None, "괄호·△·−로 적힌 음수 금액 — 사람 확인"
+    if any(re.search(r"\d\s*[십백천만억조]+\s*$", text[ls:m.start()]) or re.match(r"\s*[십백천만억조]+\s*\d", text[m.end():le]) for m in hits):
+        return None, "여러 단위로 나눠 적힌 금액(예: 1억 2,000만원) — 사람 확인"
     if unit not in REL_UNITS:
-        return None, digits, "단위는 " + "|".join(REL_UNITS) + " 가운데 하나"
-    attached = any((u := re.match(r"\s*(" + _REL_UNIT_WORD + r")", quote[m.end():])) and u.group(1) == unit for m in hits)
-    if not attached:
-        d = _REL_UNIT_DECL.search(uquote)
-        if not d or d.group(1) != unit or _norm(uquote) not in src:
-            return None, digits, "단위 대조 실패 — 단위 인용문은 주석 원문의 '단위: ○원' 표기 그대로여야 하고 그 단위가 넣은 단위와 통째로 같아야 함(인용문에서 숫자 바로 뒤에 단위가 붙어 있으면 그것으로 대조)"
-    amt = num * REL_UNITS[unit]
+        return None, "단위는 " + "|".join(REL_UNITS) + " 가운데 하나"
+    d = _REL_UNIT_DECL.search(uquote)
+    decl = bool(d and d.group(1) == unit and _norm(uquote) in _norm(text))
+    for m in hits:
+        u = re.match(r"\s*(" + _REL_UNIT_WORD + r")", text[m.end():le])
+        if (u and u.group(1) != unit) or (not u and not decl):
+            return None, ("단위 대조 실패 — 원문에서 숫자 바로 뒤에 단위가 붙어 있으면 그 단위여야 하고, 없으면 단위 인용문이 주석 원문의 '단위: ○원' 표기 그대로이며 "
+                          "그 단위가 넣은 단위와 통째로 같아야 함")
+    amt = Decimal(digits) * REL_UNITS[unit]
     if amt != amt.to_integral_value():
-        return None, digits, "금액 × 단위가 원 단위 정수가 아님"
-    return int(amt), digits, ""
+        return None, "금액 × 단위가 원 단위 정수가 아님"
+    return int(amt), ""
 
 
 def _rel_note(c):
@@ -1062,33 +1084,50 @@ def _related_facts(facts, cand_by):
             drop("입력에 없는 후보")
         elif not note:
             drop("이 후보는 특수관계 주석 원문(related_note)을 받지 않음 — 대조할 원문이 없음")
-        elif item in REL_ITEMS and isinstance(note.get("need"), list) and REL_ITEMS[item][1] not in note["need"]:
+        elif item in REL_ITEMS and isinstance(note.get("need"), list) and note["need"] and REL_ITEMS[item][1] not in note["need"]:
             drop("도구가 이미 읽은 항목 — 모델 값으로 바꾸지 않음")
         elif len(_norm(quote)) < FACT_QUOTE_MIN:
             drop(f"인용문이 없거나 너무 짧음(글자 {FACT_QUOTE_MIN}개 미만) — 대조할 수 없음")
-        elif _norm(quote) not in _norm(note["text"]):
+        elif (span := _rel_locate(quote, str(note["text"]))) is None:
             drop("인용문이 그 후보의 특수관계 주석 원문에 글자 그대로 없음")
         elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
+            text = str(note["text"])
+            ls, le, _ = _rel_lines(text, span)
+            if val == REL_NONE_STATED and "|" in text[ls:le]:
+                drop("'거래 없음 명시'는 표의 줄이 아니라 거래가 없다고 적은 문장을 인용해야 함")
+                continue
             e = {"값": val, "인용문": quote[:300]}
             if e not in got.setdefault(name, {}).setdefault(item, []):
                 got[name][item].append(e)
         else:
-            amt, digits, why = _rel_amount(val, unit, quote, uquote, _norm(note["text"]))
+            text = str(note["text"])
+            amt, why = _rel_amount(val, unit, text, span, uquote)
             label = str(r.get("이름") or "").strip()
             if why:
                 drop(why)
             elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote)):
                 drop("그 밖의 거래는 '이름'(인용문에 적힌 거래 이름 그대로)이 있어야 함")
             else:
-                e = {**({"이름": label[:40]} if item == REL_OTHER else {}), "값": val, "단위": unit, "금액(원)": amt, "인용문": quote[:300], **({"단위 인용문": uquote[:80]} if uquote else {})}
-                lst = got.setdefault(name, {}).setdefault(item, [])
-                nq = _norm(quote)
-                same = lambda o: o.get("금액(원)") == amt and (nq in _norm(o["인용문"]) or _norm(o["인용문"]) in nq) and o.get("이름") == e.get("이름")   # 같은 줄을 표기만 달리해 두 번 넣은 것
-                if not any(same(o) for o in lst):
-                    lst.append(e)
+                e = {**({"이름": label[:40]} if item == REL_OTHER else {}), "값": val, "단위": unit, "금액(원)": amt, "인용문": quote[:300], **({"단위 인용문": uquote[:80]} if uquote else {}),
+                     "_줄": _rel_lines(text, span)[2]}
+                got.setdefault(name, {}).setdefault(item, []).append(e)
+    for name, items in got.items():                              # 같은 원문 줄에서 온 금액: 같은 금액이면 한 번만, 금액이 엇갈리면 그 줄에서 온 것을 모두 버림
+        for item, lst in items.items():
+            amts = [e for e in lst if "_줄" in e]
+            same = lambda x, y: x["_줄"] & y["_줄"] and x.get("이름") == y.get("이름")
+            bad = [e for e in amts if any(o is not e and same(e, o) and o["금액(원)"] != e["금액(원)"] for o in amts)]
+            kept = []
+            for e in amts:
+                if any(e is x for x in bad):
+                    dropped.append({"후보": name[:60], "항목": item, "값": e["값"], "인용문": e["인용문"][:160], "버린 까닭": "같은 원문 줄에서 서로 다른 금액이 같은 항목으로 들어옴 — 어느 쪽도 쓰지 않음(사람 확인)"})
+                elif not any(same(e, o) for o in kept):
+                    kept.append(e)
+            items[item] = [e for e in lst if "_줄" not in e] + [{k: v for k, v in e.items() if k != "_줄"} for e in kept]
     out = {}
     for name, items in got.items():
         for item, lst in items.items():
+            if not lst:
+                continue
             if item == REL_OTHER:
                 out.setdefault(name, {})[item] = {"상태": "그 밖", "근거": lst}
                 continue
