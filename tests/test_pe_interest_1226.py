@@ -28,4 +28,4 @@ def test_individual_pe_stays_unverified():
 def test_limits_text_updated():
     s = _run(payment_date="2017-05-01", recipient_type="개인", attributable_to_korean_pe=False)
     assert "2026.4.21. 시행본만 대조" not in s
-    assert "가목·나목·단서는" in s
+    assert "가목 괄호의 인용 호" in s and "가목이 정한 소득·나목·단서는" in s
