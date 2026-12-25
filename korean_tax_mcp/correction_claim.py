@@ -128,6 +128,13 @@ def assess(
         })
 
     holidays = set(additional_holidays or ())
+    # 국세기본법 제5조제1항 — 신고기한이 토·일요일·공휴일이면 그 다음 날이 기한이다. 달력 날짜를 그대로 넣어도 실제 법정신고기한으로 센다.
+    entered = filing_deadline
+    filing_deadline = _roll_deadline(entered, holidays)
+    if filing_deadline != entered:
+        result["신고기한 보정"] = (
+            f"입력한 신고기한({entered.isoformat()})은 토·일요일 또는 공휴일이라 그 다음 날 {filing_deadline.isoformat()}을 법정신고기한으로 봄"
+            "(국세기본법 제5조제1항)")
     if today > VERIFIED:
         checks.append("원문 대조 기준일 이후 시행본과 부칙 확인.")
     if today < date(2010, 2, 18) or (ordinary and filing_deadline < date(2010, 1, 1)):
