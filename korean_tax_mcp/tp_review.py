@@ -937,10 +937,14 @@ def _verify_facts(facts, tested, cand_by):
     """모델이 돌려준 사실 대조 — 인용문이 그 후보 원문에 글자 그대로(띄어쓰기·문장부호 차이만 허용) 있어야 받는다. 반환 ({후보: {항목: [[값, 인용문]]}}, 버린 사실 목록)."""
     ok, dropped = {}, []
     rows = facts.get("사실") if isinstance(facts, dict) else facts
+    if not isinstance(rows, list):
+        return ok, [{"후보": "", "항목": "", "값": "", "인용문": "", "버린 까닭": "facts 형식이 맞지 않음 — {'사실': [{후보, 항목, 값, 인용문}]}"}]
     for r in rows if isinstance(rows, list) else []:
         if not isinstance(r, dict):
             continue
         name, item = r.get("후보"), r.get("항목")
+        if not isinstance(name, str):
+            name = str(name)
         val, quote = str(r.get("값") or "").strip(), str(r.get("인용문") or "").strip()
 
         def drop(why):
@@ -1004,12 +1008,17 @@ def _model_facts(facts, tested, cand_by):
     """이번에 받은 사실(대조 통과분)을 저장분에 보태고, 후보별로 쓸 사실을 돌려준다 — 반환 ({후보: {항목: …}}, 버린 사실, 저장분만 쓴 후보, 이번에 받은 항목 수)."""
     ok, dropped = _verify_facts(facts, tested, cand_by) if facts is not None else ({}, [])
     store = _facts_load() if _facts_on() else None
+    replace = isinstance(facts, dict) and _truthy(facts.get("저장분 바꿈"))
     eff, new, reused = {}, {}, []
     for name in (FACT_TESTED, *cand_by):
         key = _mf_key(name, _tested_text(tested) if name == FACT_TESTED else _fact_text(cand_by[name]))
         subs = [x for x in (store.get(key) or [] if store is not None else []) if isinstance(x, dict)]
         sub = {k: sorted(v) for k, v in ok.get(name, {}).items()}
-        if sub and sub not in subs:
+        if sub and replace:                               # 사람이 인용문을 보고 다시 정한 사실 — 그 후보의 저장분을 이번 것으로 바꿈(갈림을 푸는 길)
+            if subs != [sub]:
+                subs = [sub]
+                new[key] = subs
+        elif sub and sub not in subs:
             subs = (subs + [sub])[-FACT_KEEP:]
             new[key] = subs
         elif subs and not sub:
@@ -1036,15 +1045,32 @@ def _fact_parts(c):
 
 def _fact_request(tested, candidates, fact, mfx):
     """도구가 못 정한 핵심 신호를 풀 사실 요청 — 후보마다 뽑을 항목과 관련 문장. 이미 받은(갈리지 않은) 사실은 다시 묻지 않는다."""
-    per = {}
+    per, tw = {}, []
+    have = lambda who, it: "값" in (mfx.get(who, {}).get(it) or {})
+    r1_by_words = bool(_pack_for(tested)) or isinstance(tested.get("product_words"), dict)   # 품목을 업종 팩·product_words 낱말로 정하는 입력이면 품목 이름을 묻지 않음(그 길은 모델 사실을 쓰지 않음)
     for c in candidates:
         rows = fact[c["name"]][0]
-        r1_by_words = bool(_pack_for(tested)) or isinstance(tested.get("product_words"), dict)   # 품목을 업종 팩·product_words 낱말로 정하는 입력이면 품목 이름을 묻지 않음(그 길은 모델 사실을 쓰지 않음)
-        want = [it for it, spec in FACT_ITEMS.items() if rows.get(spec["신호"], {}).get("판정") == "불명" and not (it == "주된 품목" and r1_by_words) and "값" not in (mfx.get(c["name"], {}).get(it) or {})]
+        want = []
+        for it, spec in FACT_ITEMS.items():
+            row = rows.get(spec["신호"]) or {}
+            if row.get("판정") != "불명":
+                continue
+            t_side = "분석대상 입력에" in str(row.get("이유", ""))          # 분석대상 쪽 서술이 없어 불명 — 후보가 아니라 분석대상 입력에서 뽑아야 풀림
+            if it in ("광고·마케팅 수행", "연구개발·자체 브랜드") and t_side:
+                if not have(FACT_TESTED, it) and it not in tw:
+                    tw.append(it)
+                continue
+            if it == "거래단계" and not have(FACT_TESTED, it) and it not in tw:   # 거래단계는 양쪽에 있어야 비교 — 후보 쪽을 이미 받았어도 분석대상 쪽이 없으면 물음
+                tw.append(it)
+            if have(c["name"], it) or (it == "주된 품목" and r1_by_words):
+                continue
+            if it == "직접 제조" and (row.get("사실") or {}).get("후보 제조") in ("직접 제조", "안 함"):   # 낱말 규칙·공시 숫자가 이미 정한 것은 다시 묻지 않음
+                continue
+            want.append(it)
         if want:
             per[c["name"]] = {it: _fact_sentences(_fact_parts(c), it) for it in want}
-    if any("거래단계" in v for v in per.values()) and "값" not in (mfx.get(FACT_TESTED, {}).get("거래단계") or {}):   # 거래단계는 양쪽에 있어야 비교 — 분석대상 입력에서도 뽑게 함
-        per = {FACT_TESTED: {"거래단계": _fact_sentences(_tested_text(tested), "거래단계")}, **per}
+    if tw:
+        per = {FACT_TESTED: {it: _fact_sentences(_tested_text(tested), it) for it in tw}, **per}
     if not per:
         return None
     return {"항목": {it: {"묻는 것": spec["묻는 것"], "값": "|".join(spec["값"]) if spec["값"] else "인용문 안의 품목 이름"} for it, spec in FACT_ITEMS.items()},
@@ -1098,11 +1124,15 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         clash.append({"항목": item, "값들": [{"값": word_val, "출처": "도구 낱말 규칙: " + str(word_src)[:140]}, {"값": model_val, "출처": "모델 인용문: " + " / ".join(q for _, q in pairs)[:140]}],
                       "처리": "낱말 규칙과 모델이 읽은 사실이 다름 — 어느 쪽도 쓰지 않고 불명으로 둠. 두 문장을 보고 사람이 확인"})
 
+    def tdiffer(item, word_val, model_val, pairs):       # 분석대상 쪽 — 입력(limited_risk·서술)을 따르고 모델 사실은 쓰지 않되 엇갈림을 알림
+        clash.append({"대상": FACT_TESTED, "항목": item, "값들": [{"값": word_val, "출처": "분석대상 입력"}, {"값": model_val, "출처": "모델 인용문: " + " / ".join(q for _, q in pairs)[:140]}],
+                      "처리": "분석대상 입력과 모델이 읽은 사실이 다름 — 입력을 따르고 모델 사실은 쓰지 않음. 분석대상 입력을 확인"})
+
     for who_, src_ in ((c.get("name"), mf), (FACT_TESTED, tmf)):
         for item, e in src_.items():
             if "갈림" in e:
                 clash.append({"종류": "사실 갈림", "대상": who_, "항목": item, "값들": [{"값": x["값"], "출처": "모델 인용문: " + x["인용문"][:160]} for x in e["갈림"]],
-                              "처리": "모델이 읽은 사실이 받을 때마다 다름 — 이 사실은 쓰지 않음. 인용문을 보고 사람이 확인"})
+                              "처리": "모델이 읽은 사실이 받을 때마다 다름 — 이 사실은 쓰지 않음. 인용문을 보고 사람이 확인한 뒤, 맞는 사실만 facts에 넣고 '저장분 바꿈': true를 함께 주면 그 후보의 저장분이 그것으로 바뀜"})
             elif src_ is mf:
                 for v, q in e["쌍"][:4]:
                     fact(item, v, "인용문: " + q, FACT_WHO)
@@ -1158,7 +1188,7 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         mv, mp = got(mf, "직접 제조")
         if mv:
             m_cm = "직접 제조" if mv == ["함"] else "안 함"
-            if cm == "불명":
+            if cm in ("불명", "언급 없음"):                 # 낱말 규칙이 정하지 못한 곳(제조 말이 없거나 사업 목적 문구뿐)만 모델 사실로 채움
                 cm, ev = m_cm, FACT_WHO + ": " + mp[0][1]
                 used.add("R2")
             elif cm != m_cm:
@@ -1184,7 +1214,7 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
                 "한쪽이라도 없으면 불명으로 두고 관련 문장을 보여 줌 · " + BASIS_STAGE + " · " + WORDS_BASIS)
         if tm != "불명" and cm_eff in ("직접 제조", "안 함") and cm_eff != tm:
             rows["R2"] = {**_rule_row("다름", f"제조 {cm_eff} vs 분석대상 {tm}", ev, rule, facts=f2), "원문 확인": "원문 낱말로 도구가 판정", "판정 주체": "도구(원문 낱말)"}
-        elif cm_eff == "불명" and tm != "불명":
+        elif cm_eff == "불명":
             rows["R2"] = {**_rule_row("불명", "후보가 실제로 제조하는지 원문으로 알 수 없음(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음) — 생산설비·판매경로 자료로 2차 확인", ev, rule, facts=f2),
                           "원문 확인": "원문 낱말로 도구가 판정", "판정 주체": "도구(원문 낱말)"}
         elif cs and ts:
@@ -1195,7 +1225,7 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
             if tk != ck:
                 rows["R2"] = _rule_row("다름", f"거래단계 다름 — 후보 {sorted(cs)}, 분석대상 {sorted(ts)}: 한쪽에만 있는 것 {sorted(tk ^ ck)}", quote, rule, facts=f3)
             else:
-                rows["R2"] = _rule_row("가까움", ("거래단계가 같음(분석대상 제조 여부는 role이 없어 비교하지 않음)" if tm == "불명" else "제조 여부와 거래단계가 같음") + f" — 후보 {sorted(cs)}, 분석대상 {sorted(ts)}", quote, rule, facts=f3)
+                rows["R2"] = _rule_row("가까움", same + f", 거래단계가 같음 — 후보 {sorted(cs)}, 분석대상 {sorted(ts)}", quote, rule, facts=f3)
         else:
             lack = "·".join(x for x, d in (("후보", cs), ("분석대상", ts)) if not d)
             rows["R2"] = _rule_row("불명", same + f" — 거래단계(판매 상대가 사업자인지 소비자인지, 판매 방식)는 도구가 문장으로 정하지 않음. {lack} 쪽 거래단계 사실(facts)이 없음. "
@@ -1217,6 +1247,8 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         tv, _tp = got(tmf, "광고·마케팅 수행")
         if tv and not t_own and not t_none:
             t_own, t_none = tv == ["함"], tv == ["안 함"]
+        elif tv and (tv == ["함"]) != bool(t_own):
+            tdiffer("광고·마케팅 수행", "함" if t_own else "안 함(limited_risk 또는 본사가 정함)", tv[0], _tp)
         rule = "후보 원문에 자체 광고·마케팅 집행 서술이 있고 분석대상은 제한적 역할(limited_risk 또는 본사가 마케팅을 정함)이면 다름, 양쪽 다 자체 집행이면 가까움 · " + BASIS_FUNC + " · " + WORDS_BASIS
         if cm_:
             fact("자체 광고·마케팅 서술", "있음", _snip(t, cm_), "원문 낱말")
@@ -1248,6 +1280,8 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         tv, _tp = got(tmf, "연구개발·자체 브랜드")
         if tv and not t_own and not t_none:
             t_own, t_none = tv == ["있음"], tv == ["없음"]
+        elif tv and (tv == ["있음"]) != bool(t_own):
+            tdiffer("연구개발·자체 브랜드", "있음" if t_own else "없음(limited_risk 또는 '없음' 서술)", tv[0], _tp)
         rule = "후보 원문에 연구소·자체 개발·자체 브랜드·특허 서술이 있고 분석대상은 없으면(limited_risk 또는 '없음' 서술) 다름, 양쪽 다 있으면 가까움. 남의 브랜드 상품을 판다는 서술은 세지 않음 · " + BASIS_FUNC + " · " + WORDS_BASIS
         if cm_:
             fact("연구개발·자체 브랜드 서술", "있음", _snip(ct, cm_), "원문 낱말")
@@ -1297,7 +1331,7 @@ def _recommend(rows, pre=None):
         why.append(f"핵심 신호 {len(core_here)}개 중 불명 {len(unk)}개({', '.join(unk)}) — 자료를 더 확보해 판정")
     elif not why and "R1" in unk and "R2" in unk:            # 품목·거래단계를 둘 다 모르면 포함하지 않음(2026-11-19 측정: 둘 다 불명인 후보가 '포함'으로 나옴)
         why.append("품목(R1)과 거래단계(R2)가 모두 불명 — 자료를 더 확보해 판정")
-    if not why and rows.get("R1", {}).get("판정") == "불명" and rows["R1"].get("판정 주체") == "도구(사실 규칙)":   # 품목을 못 정한 채 포함하지 않음(2026-12-25) — 모델이 품목을 판정하지 않으므로 낱말 기준이 없으면 사람이 봄
+    if not why and rows.get("R1", {}).get("판정") == "불명" and str(rows["R1"].get("판정 주체") or "").startswith("도구(사실 규칙)"):   # 품목을 못 정한 채 포함하지 않음(2026-12-25) — 모델이 품목을 판정하지 않으므로 낱말 기준이 없으면 사람이 봄
         why.append("품목(R1)을 도구 규칙으로 정하지 못함 — 후보 품목 문장을 보고 같은 제품군인지 사람이 확인(product_words를 넣으면 도구가 같은 잣대로 판정)")
     if not why and rows.get("R2", {}).get("판정") == "불명" and str(rows["R2"].get("판정 주체", "")).startswith("도구"):   # 거래단계도 같음 — 누구에게 파는지 모른 채 포함하지 않음
         why.append("거래단계(R2)를 도구 규칙으로 정하지 못함 — 실제 제조 여부, 판매 상대(사업자·소비자)와 판매 방식을 사람이 확인")
