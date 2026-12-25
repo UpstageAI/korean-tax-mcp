@@ -616,6 +616,103 @@ def test_model_extraction_is_stored_once_and_reused_1225(monkeypatch):
     assert T._facts_path().exists() and "tp-facts" in str(T._facts_path())      # 시험은 임시 폴더에만 씀
 
 
+# ---------- 2026-12-25(2): 계산 MCP 프로필 그대로 받기, 반복 판정과 판정 갈림 ----------
+def _pv(v, status="확보"):
+    return {"value": v, "status": status, "evidence": {}, "note": ""}
+
+
+PROFILE = {"company_id": "X1", "company_name": "가상기계상사", "industry_code": "46539", "business_desc": _pv("산업용 기계를 수입해 국내 제조업체에 도매로 판매한다."),
+           "mix_product": _pv(0.05), "mix_merchandise": _pv(0.9), "mix_service": _pv(0.05), "mix_sw_license": _pv(None, "불명-못찾음"), "mix_platform_fee": _pv(None, "불명-못찾음"),
+           "mix_coverage": _pv(1.0), "goods_merch_ratio": _pv(0.95), "inv_to_sales": _pv(0.2), "rnd_ratio": _pv(None, "불명-없음"), "advert_ratio": _pv(0.004),
+           "related_sales_ratio": _pv(0.01), "related_purchase_ratio": _pv(None, "불명-못찾음"), "sales_channel": _pv(None, "불명-못찾음"), "production": _pv(None, "불명-못찾음")}
+
+
+def test_profile_is_read_by_rule_not_retyped_1225():
+    c = T.from_profile(PROFILE)
+    assert c["name"] == "가상기계상사" and c["description"].startswith("산업용 기계") and c["industry_code"] == "46539"
+    assert c["rnd"] == 0.0 and c["advert"] == 0.004 and c["inv"] == 0.2 and c["related_sales"] == 0.01 and "related_purchase" not in c   # 계정 없음은 0, 못 찾음은 모름
+    assert c["mix"] == {"product": 0.05, "merchandise": 0.9, "service": 0.05, "coverage": 1.0} and c["goods_merch_ratio"] == 0.95
+    assert "sales_channel" not in c and "production" not in c
+    same = {"name": "이미 후보 꼴", "description": "x"}
+    assert T.from_profile(same) is same
+    none = T.from_profile({**PROFILE, "mix_coverage": _pv(None, "불명-못찾음"), "goods_merch_ratio": _pv(None, "불명-못찾음")})
+    assert "mix" not in none and none["goods_merch_ratio"] is None
+
+
+def test_review_accepts_profiles_and_numbers_cut_model_targets_1225(monkeypatch):
+    monkeypatch.setattr(solar, "mode", lambda: "host_ai")
+    tested = {"role": "판매", "products": "산업용 기계", "channel": "수입 도매", "advert": 0.005, "rnd": 0.0, "inv": 0.15}
+    step1 = T.review(tested, [PROFILE])
+    assert step1["판정할 신호"]["가상기계상사"] and "R3" not in step1["판정할 신호"]["가상기계상사"] and "R4" not in step1["판정할 신호"]["가상기계상사"]   # 광고·연구개발은 숫자로
+    assert step1["숫자 판정(도구)"]["가상기계상사"]["R4"]["판정"] == "가까움" and step1["못 한 검사"] == []
+    hand = {"name": "가상기계상사", "description": PROFILE["business_desc"]["value"]}                      # 숫자를 빼고 손으로 옮기면 모델 몫이 늘어남
+    assert {"R3", "R4"} <= set(T.review(tested, [hand])["판정할 신호"]["가상기계상사"])
+
+
+def test_repeat_marks_split_recommendation_1225(monkeypatch):
+    """세 번 따로 판정해 제외와 그 밖이 갈리면 '판정 갈림' — 다수결로 정하지 않는다. 회차별 저장분은 다시 돌려도 그대로."""
+    monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
+    monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
+    t = {"role": "판매", "products": "화장품", "channel": "도매"}
+    cands = [{"name": "갈림", "description": "화장품 도매와 온라인 소매를 함께 한다. 자체 브랜드 연구개발을 한다."}, {"name": "한결", "description": "화장품 도매업을 한다."}]
+    calls = {"n": 0}
+
+    def fake(prompt, max_tokens=0, timeout=0):
+        calls["n"] += 1
+        run = T._RUN["n"]
+        out = []
+        for c in cands:
+            if f"[{c['name']}]" not in prompt:
+                continue
+            for k in ("R1", "R2", "R3", "R4"):
+                bad = c["name"] == "갈림" and run >= 1 and k in ("R2", "R4")          # 2·3번째 판정에서만 핵심 신호 둘이 다름
+                out.append({"후보": c["name"], "신호": k, "판정": "다름" if bad else "가까움", "확신도": "높음",
+                            "근거 문장": "화장품 도매와 온라인 소매를 함께 한다. 자체 브랜드 연구개발을 한다." if c["name"] == "갈림" else "화장품 도매업을 한다."})
+        return {"판정": out}
+
+    monkeypatch.setattr(solar, "chat_json", fake)
+    r = T.review_repeat(t, cands, repeat=3)
+    by = {x["후보"]: x for x in r["후보별 권고"]}
+    assert by["갈림"]["권고"] == "판정 갈림" and by["갈림"]["회차별 권고"].count("제외 후보") == 2 and by["갈림"]["선별에 넘길 값"].count("|") == 2
+    assert {d["신호"] for d in by["갈림"]["갈린 신호"]} == {"R2", "R4"} and by["갈림"]["물을 것"] and "자동으로 넣지도 빼지도 않음" in by["갈림"]["이유"]
+    assert by["한결"]["권고"] != "판정 갈림" and len(set(by["한결"]["회차별 권고"])) == 1
+    assert r["판정 반복"]["횟수"] == 3 and r["판정 반복"]["판정 갈림 후보"] == ["갈림"] and r["집계"]["판정 갈림"] == 1 and "다수결로 정하지 않음" in r["판정 반복"]["안내"]
+    n1 = calls["n"]
+    again = T.review_repeat(t, cands, repeat=3)
+    assert calls["n"] == n1 and {x["후보"]: x["회차별 권고"] for x in again["후보별 권고"]} == {x["후보"]: x["회차별 권고"] for x in r["후보별 권고"]}   # 회차별 저장분 재사용
+    assert T._RUN["n"] == 0
+    one = T.review(t, cands)                                                         # 한 번만 부르면 종전대로(0회차 저장분)
+    assert calls["n"] == n1 and "판정 반복" not in one and "회차별 권고" not in one["후보별 권고"][0]
+    from korean_tax_mcp import server as S
+    assert S.tp_comparability_review(t, cands, repeat=2)["판정 반복"]["횟수"] == 2
+
+
+def test_repeat_failed_run_is_not_a_split_1225(monkeypatch):
+    """한 회차의 모델 호출이 실패한 것은 판정이 흔들린 것이 아니다 — 갈림으로 세지 않고, 묶음 검사는 합친 권고로 다시 센다."""
+    monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
+    monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
+    t = {"role": "판매", "products": "화장품", "channel": "도매"}
+    monkeypatch.setattr(T, "SOLAR_CHUNK", 1)
+    cands = [{"name": "한결", "description": "화장품 도매업을 한다."}, {"name": "다른곳", "description": "화장품 도매업을 한다."}]
+
+    def fake(prompt, max_tokens=0, timeout=0):
+        if T._RUN["n"] == 1 and "[한결]" in prompt:
+            raise RuntimeError("연결 실패")
+        return {"판정": [{"후보": "한결" if "[한결]" in prompt else "다른곳", "신호": k, "판정": "가까움", "확신도": "높음", "근거 문장": "화장품 도매업을 한다."} for k in ("R1", "R2", "R3", "R4")]}
+
+    monkeypatch.setattr(solar, "chat_json", fake)
+    r = T.review_repeat(t, cands, repeat=3)
+    x = {y["후보"]: y for y in r["후보별 권고"]}["한결"]
+    assert x["회차별 권고"][1] == "판정 실패" and x["권고"] != "판정 갈림" and x["권고"] != "포함" and "받지 못해" in x["이유"]
+    o = {y["후보"]: y for y in r["후보별 권고"]}["다른곳"]
+    assert "판정 실패" not in x["선별에 넘길 값"] and r["판정 반복"]["권고가 한 번이라도 달랐던 후보 수"] == 0
+    assert o["권고"] == "포함" and o["선별에 넘길 값"] == "포함|포함|포함"
+    assert x["권고"] == "사람 확인" and x["선별에 넘길 값"] == "사람 확인" and x["물을 것"]   # 받은 회차가 모두 포함이어도 넘길 값은 통과로 굳지 않음
+    assert r["판정 실패 후보"]["회차"] == {"한결": [2]} and r["판정 반복"]["판정 갈림 후보"] == []
+    n_inc = sum(y["권고"] == "포함" for y in r["후보별 권고"])
+    assert any(f"포함 권고 {n_inc}개" in c["결과"] for c in r["묶음 검사"] if c["검사"] == "표본 수")
+
+
 def test_missed_check_wording_differs_when_data_was_given_1225(monkeypatch):
     """자료를 넘겼는데 가르지 못한 후보에게 '자료를 넘기라'고 안내하지 않는다."""
     monkeypatch.setattr(solar, "mode", lambda: "host_ai")

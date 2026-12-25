@@ -382,9 +382,12 @@ def _facts_save(d):
         pass                                             # 저장을 못 해도 판정은 그대로 — 다음에 다시 뽑을 뿐
 
 
+_RUN = {"n": 0}      # 판정을 여러 번 받을 때(repeat)의 회차 — 회차마다 저장분을 따로 둠(0회차는 종전 열쇠 그대로)
+
+
 def _fact_key(tested, c, sigs, group):
     import hashlib
-    blob = json.dumps([FACTS_VERSION, solar.config()[2], {k: tested.get(k) for k in ("role", "limited_risk", "products", "channel", "description")},
+    blob = json.dumps([FACTS_VERSION, solar.config()[2], *([f"run{_RUN['n']}"] if _RUN["n"] else []), {k: tested.get(k) for k in ("role", "limited_risk", "products", "channel", "description")},
                        c["name"], str(c.get("description", ""))[:1500], c.get("sales_lines", []), _channel_text(c), sorted(sigs), list(group),
                        _instruction(), _schema()],        # 지시문·판정 형식이 바뀌면 예전 저장분을 쓰지 않음
                       ensure_ascii=False, sort_keys=True, default=str)
@@ -718,7 +721,122 @@ def _group_checks(tested, cands, results, decisions):
     return out
 
 
+# 계산 MCP kr_comparable_candidates의 후보_프로필을 그대로 받음(2026-12-25) — 사용자 AI가 손으로 옮기다 숫자가 빠지면 그 신호가 모델 판정으로 넘어가 흔들린다.
+# 공시 숫자로 판정할 수 있는 신호(1층 매출 구성, 광고·연구개발·재고 비율, 특수관계 거래 비중, 등록 업종코드)는 프로필에서 규칙으로 읽는다.
+_PROFILE_RATIOS = (("advert_ratio", "advert"), ("rnd_ratio", "rnd"), ("inv_to_sales", "inv"), ("related_sales_ratio", "related_sales"), ("related_purchase_ratio", "related_purchase"))
+_PROFILE_NONE = "불명-없음"       # 계정·행이 원문에 없음을 확인한 상태 — 비율은 0으로 읽음(판관비 내역에 연구개발비·광고선전비 계정 없음 등)
+
+
+def _pv(p, k):
+    x = p.get(k)
+    if not isinstance(x, dict):
+        return None, None
+    return x.get("value"), x.get("status")
+
+
+def from_profile(p):
+    """계산 MCP 후보 프로필 한 건 → 이 도구의 후보 입력. 프로필 꼴이 아니면 그대로 돌려줌."""
+    if not isinstance(p, dict) or "company_name" not in p or "name" in p:
+        return p
+    desc, _ = _pv(p, "business_desc")
+    c = {"name": str(p["company_name"]), "description": str(desc or "")[:1500]}
+    for src, dst in _PROFILE_RATIOS:
+        v, st = _pv(p, src)
+        if v is None and st == _PROFILE_NONE and dst in ("advert", "rnd"):
+            v = 0.0
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            c[dst] = v
+    cov, _ = _pv(p, "mix_coverage")
+    mix = {dst: _pv(p, "mix_" + dst)[0] for dst in ("product", "merchandise", "service", "sw_license", "platform_fee")}
+    if cov is not None and any(v is not None for v in mix.values()):
+        c["mix"] = {**{k: v for k, v in mix.items() if v is not None}, "coverage": cov}
+    g, _ = _pv(p, "goods_merch_ratio")
+    if g is not None:
+        c["goods_merch_ratio"] = g
+    elif "mix" not in c:
+        c["goods_merch_ratio"] = None                      # 자료를 넘겼지만 못 읽음 — 1층은 '판단불가'(못 한 검사에 적힘)
+    if p.get("industry_code"):
+        c["industry_code"] = str(p["industry_code"])
+    for k in ("sales_channel", "production"):
+        v, st = _pv(p, k)
+        if v:
+            c[k] = v if k == "production" else p[k]
+    return c
+
+
+REC_SPLIT = "판정 갈림"
+
+
+def review_repeat(tested, candidates, rules=None, decisions=None, repeat=3):
+    """같은 후보를 repeat번 따로 판정해(회차마다 저장) 권고가 '제외 후보'와 그 밖으로 갈리는 후보를 '판정 갈림'으로 따로 둔다 — 자동으로 넣지도 빼지도 않음.
+    다수결은 쓰지 않는다. 모델 판정이 필요 없는 후보(숫자·낱말 규칙으로 끝난 후보)는 회차가 달라도 같으므로 갈리지 않는다."""
+    runs = []
+    repeat = max(1, int(repeat))
+    try:
+        for i in range(repeat):
+            _RUN["n"] = i
+            r = review(tested, candidates, None, rules, decisions)
+            if "error" in r or r.get("mode") == "host_ai" and "후보별 권고" not in r:
+                return r if i == 0 else {**runs[0], "판정 반복": {"횟수": i, "안내": f"{i + 1}번째 판정을 받지 못함 — {r.get('error', '사용자 AI 판정 방식에서는 반복하지 않음')}"}}
+            runs.append(r)
+    finally:
+        _RUN["n"] = 0
+    by = [{x["후보"]: x for x in r["후보별 권고"]} for r in runs]
+    bad = [set((r.get("판정 실패 후보") or {}).get("후보", [])) for r in runs]     # 모델 호출이 실패한 회차 — 판정이 흔들린 것이 아니므로 갈림으로 세지 않음
+    out = dict(runs[0])
+    split, rows, lost = [], [], {}
+    for x in runs[0]["후보별 권고"]:
+        n = x["후보"]
+        ok = [i for i in range(len(runs)) if n not in bad[i]]
+        if len(ok) < len(runs):
+            lost[n] = [i + 1 for i in range(len(runs)) if i not in ok]
+        use = ok or [0]
+        recs = [by[i][n]["권고"] for i in use]
+        sig = [{s["신호"]: s for s in by[i][n]["신호"]} for i in use]
+        diff = [{"신호": k, "이름": SIGNALS[k]["이름"], "판정들": [s.get(k, {}).get("판정") for s in sig],
+                 "이유들": [str(s.get(k, {}).get("이유", ""))[:160] for s in sig], "근거 문장들": [str(s.get(k, {}).get("근거 문장", ""))[:160] for s in sig]}
+                for k in sorted({k for s in sig for k in s}, key=lambda z: int(z[1:])) if len({s.get(k, {}).get("판정") for s in sig}) > 1]
+        outs = [r for r in recs if r == "제외 후보"]
+        y = dict(by[use[0]][n])
+        y["회차별 권고"] = [by[i][n]["권고"] if i in ok else "판정 실패" for i in range(len(runs))]
+        y["선별에 넘길 값"] = "|".join(recs)              # 계산 MCP tp_comparable_screen의 qualitative_review 칸에 그대로
+        if outs and len(outs) < len(recs):
+            y["권고"] = REC_SPLIT
+            y["이유"] = (f"{len(recs)}번 판정 가운데 {len(outs)}번은 제외 후보, {len(recs) - len(outs)}번은 그 밖 — 자동으로 넣지도 빼지도 않음. 갈린 신호: "
+                        + (", ".join(f"{d['신호']} {d['이름']}({'/'.join(map(str, d['판정들']))})" for d in diff) or "신호 판정은 같고 근거 대조 결과가 달라짐"))
+            y["갈린 신호"] = diff
+            y["물을 것"] = [f"{d['신호']} {d['이름']}: {SIGNALS[d['신호']]['묻는 것']} — 회차별 근거 문장을 원문에서 확인" for d in diff] or ["회차별 근거 문장을 원문에서 확인"]
+            split.append(n)
+        elif len(set(recs)) > 1:
+            y["권고"] = "사람 확인"                         # 포함과 사람 확인이 섞임 — 빼는 쪽이 없으므로 사람 확인
+            y["이유"] = (f"{len(recs)}번 판정 가운데 포함 {recs.count('포함')}번, 사람 확인 {recs.count('사람 확인')}번 — 빼는 쪽은 없어 사람 확인으로 둠. 갈린 신호: "
+                        + (", ".join(f"{d['신호']} {d['이름']}({'/'.join(map(str, d['판정들']))})" for d in diff) or "신호 판정은 같고 근거 대조 결과가 달라짐"))
+            y["갈린 신호"] = diff
+        if n in lost:
+            if y["권고"] == "포함":
+                y["권고"] = "사람 확인"                     # 받지 못한 회차가 있으면 포함으로 굳히지 않음
+                y["선별에 넘길 값"] = "사람 확인"            # 선별에서도 통과로 굳지 않게 같은 값을 넘김
+            y["이유"] = (f"{', '.join(map(str, lost[n]))}번째 회차는 모델 판정을 받지 못해 비교에서 뺌("
+                        + (f"남은 {len(ok)}회로 판정" if ok else "받은 회차가 없어 문장 신호는 불명") + ") — " + str(y.get("이유", "")))
+            y.setdefault("물을 것", []).append("판정을 받지 못한 회차가 있음 — 같은 후보를 다시 판정하거나 사업 설명 원문을 사람이 확인")
+        rows.append(y)
+    order = {"제외 후보": 0, REC_SPLIT: 1, "사람 확인": 2, "포함": 3}
+    rows.sort(key=lambda r: order[r["권고"]])
+    out["후보별 권고"] = rows
+    out["집계"] = {k: sum(r["권고"] == k for r in rows) for k in order if k != REC_SPLIT or split}
+    out["묶음 검사"] = _group_checks(tested, [from_profile(c) for c in candidates], rows, decisions)   # 회차를 합친 권고로 다시 셈
+    out.pop("판정 실패 후보", None)
+    if lost:
+        out["판정 실패 후보"] = {"후보": list(lost), "회차": lost, "안내": "이 회차들은 모델 호출이 실패해 저장되지 않았고 판정 갈림으로 세지 않음 — 다시 돌리면 그 회차만 새로 판정해 결과가 달라질 수 있음"}
+    out["판정 반복"] = {"횟수": len(runs), "판정 갈림 후보": split, "권고가 한 번이라도 달랐던 후보 수": sum(len(set(r["회차별 권고"]) - {"판정 실패"}) > 1 for r in rows),
+                     "안내": "같은 입력을 회차마다 따로 판정해 저장함(다시 돌리면 회차별 저장분을 그대로 씀). 다수결로 정하지 않음 — 제외와 그 밖이 갈린 후보는 '판정 갈림'으로 두고 "
+                           "갈린 신호의 근거 문장을 사람이 원문에서 확인. 선별(계산 MCP tp_comparable_screen)에는 후보별 '선별에 넘길 값'을 qualitative_review 칸에 넣으면 판정 갈림 칸으로 따로 나옴"}
+    return out
+
+
 def review(tested, candidates, judgments=None, rules=None, decisions=None):
+    if isinstance(candidates, list):
+        candidates = [from_profile(c) for c in candidates]
     err = _validate(tested, candidates, rules)
     if err:
         return {"error": err}
