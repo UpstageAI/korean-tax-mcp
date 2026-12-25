@@ -132,3 +132,15 @@ def test_treaty_filing_deadline_exception_and_presumption():
     assert "제3조제1항" in next(j for j in r["판정"] if j["항목"] == "실질귀속자")["근거"]
     r = tb.guide("2019-03-02", recipient="외국법인", beneficial_owner=False, application_received=True)
     assert "제2조의2제1항" in next(j for j in r["판정"] if j["항목"] == "실질귀속자")["근거"]
+
+
+def test_timing_table_rows_follow_the_decree_text():
+    from korean_tax_mcp import timing_rules as T
+    rows = {r["항목"]: r for r in T._DATA["규칙"]}
+    assert any(r["근거"] == "소득세법 시행령 제162조제1항제10호" and "100분의 50 이상이 양도되는 날" in r["시기"] for r in rows.values())
+    assert "취득시기만" in rows["상속·증여로 취득한 자산"]["여기서 기산"] and "순서 규칙" in rows["양도한 자산의 취득시기가 분명하지 않은 경우"]["여기서 기산"]
+    assert "과세표준이 되는 금액이 발생한 달" in rows["원칙"]["여기서 기산"]
+    late = rows["가산세(납부지연·원천징수 등 납부지연, 법정납부기한 후 1일마다 경과분)"]
+    assert "제47조의5제1항제2호" in late["시기"] and "가산세(무신고·과소신고·초과환급신고)" in rows
+    assert any("증여할 목적으로" in k for k in rows) and any("지하수" in r["시기"] for r in rows.values())
+    assert all("환급·공제·감면" in r["여기서 기산"] for r in rows.values() if r["세목"] == "지방" and r["구분"] == "부과제척기간 기산일" and "10년" in r.get("여기서 기산", ""))
