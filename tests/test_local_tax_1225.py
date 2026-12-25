@@ -39,8 +39,17 @@ def test_multi_home_rates():
     assert r["결론"].startswith("중과 대상 아님") and r["추징"] and any("제28조의5" in c for c in r["확인 필요"])
     assert g(house_count=2, adjusted_area=True)["결론"].startswith("확인 필요") and g(house_count=3)["결론"].startswith("확인 필요") and g()["결론"].startswith("확인 필요")
     # 계산 MCP 안내는 2025년 이후 개인 주택 매매만
-    c = g(house_count=2, adjusted_area=True, temporary_two_home=False)["계산 다음 단계"][0]
+    c = g(house_count=2, adjusted_area=True, temporary_two_home=False, official_price=500_000_000)["계산 다음 단계"][0]
     assert c["인자"] == {"acquisition_date": "2025-05-01", "acquisition_type": "개인 주택 매매", "house_count": 2, "adjusted_area": True, "surcharge_exception": False}
+    # 저가주택 예외 여부를 모르면 중과 제외 여부를 False로 넘기지 않는다
+    c = g(house_count=2, adjusted_area=True, temporary_two_home=False)["계산 다음 단계"][0]
+    assert "surcharge_exception" not in c["인자"] and "surcharge_exception" in c["채울 인자"]
+    c = g(house_count=2, adjusted_area=True, temporary_two_home=False, official_price=150_000_000, in_capital_area=False)["계산 다음 단계"][0]
+    assert "surcharge_exception" not in c["인자"]
+    assert g(house_count=2, adjusted_area=True, temporary_two_home=True)["계산 다음 단계"][0]["인자"]["surcharge_exception"] is True
+    # 일시적 2주택이면서 저가주택이면 처분 조건 없이 중과 제외
+    r = g(house_count=2, adjusted_area=True, temporary_two_home=True, official_price=90_000_000)
+    assert r["결론"].startswith("중과 제외 주택") and r["추징"] == [] and any("정비구역" in c for c in r["확인 필요"])
     assert A.guide("2024-05-01", "다주택", house_count=3, adjusted_area=True)["계산 다음 단계"] == []
 
 
@@ -61,7 +70,8 @@ def test_low_price_exception_by_version():
     # 수도권 밖 1억 초과 2억 이하는 시행본에 따라 갈려 확인 필요
     r = g(official_price=150_000_000, in_capital_area=False)
     assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and "8%" in r["결론"]
-    assert g(official_price=150_000_000)["결론"].startswith("확인 필요")
+    r = g(official_price=150_000_000)
+    assert r["결론"].startswith("확인 필요") and "수도권 여부와" in r["결론"] and any("in_capital_area" in c for c in r["확인 필요"])
     assert g(official_price=150_000_000, in_capital_area=True)["세율"]["값"] == "8%"
     assert g(official_price=200_000_001, in_capital_area=False)["세율"]["값"] == "8%"
 
@@ -90,7 +100,10 @@ def test_metro_corporation_and_overlaps():
     assert r["결론"].startswith("대도시 법인 중과 대상 아님") and any("제13조제3항" in x for x in r["추징"])
     assert A.guide("2025-05-01", "대도시 법인")["결론"].startswith("확인 필요")
     # 제13조제6항: 제1항+제2항 → 표준세율의 300%, 제7항: 제2항+제5항 → 표준세율의 300% + 중과기준세율의 200%
-    assert A.guide("2025-05-01", "본점·공장 신증설+대도시 법인", standard_rate=2.8, **kw)["세율"]["값"] == "8.4%"
+    r = A.guide("2025-05-01", "본점·공장 신증설+대도시 법인", standard_rate=2.8, **kw)
+    assert r["세율"]["값"] == "8.4%" and "본점·공장 신증설" in J(r) and any("제16조제1항제1호" in x for x in r["추징"])
+    r = A.guide("2025-05-01", "본점·공장 신증설+대도시 법인", standard_rate=2.8, corp_event="설립", years_since_event=6)
+    assert r["세율"]["값"] == "6.8%" and J(r)["본점·공장 신증설"]["판정"] == "해당"
     assert A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="골프장", **kw)["세율"]["값"] == "16%"
     assert "2%×6" in A.guide("2025-05-01", "대도시 법인+사치성재산", is_housing=True, luxury_kind="고급주택", **kw)["세율"]["식"]
     # 사치성재산 종류를 넣지 않으면 세율을 확정하지 않는다. 삭제된 별장이면 대도시 법인 중과만 남는다

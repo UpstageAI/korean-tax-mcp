@@ -109,7 +109,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
     sr = standard_rate
     std = _pct(sr) if sr is not None else "표준세율"
 
-    def housing_calc(excluded=False):
+    def housing_calc(excluded=False, ruled_out=False):
         """계산 MCP calc_acquisition_house는 2025년 이후 개인 주택 매매만 계산한다(법인·증여 제외)."""
         if d.year < 2025:
             return
@@ -120,11 +120,19 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             args["adjusted_area"] = adjusted_area
         if excluded:
             args["surcharge_exception"] = True          # 저가주택 등 중과 제외 주택
-        elif temporary_two_home is not None and house_count == 2 and adjusted_area:
-            args["surcharge_exception"] = bool(temporary_two_home)
+        elif temporary_two_home and house_count == 2 and adjusted_area:
+            args["surcharge_exception"] = True          # 일시적 2주택
+        elif ruled_out:
+            args["surcharge_exception"] = False         # 저가주택 예외도 일시적 2주택도 아니라고 입력된 경우에만
         calc.append({"도구": "계산 MCP calc_acquisition_house", "용도": "개인 주택 매매의 취득세·지방교육세·농어촌특별세 세액",
                      "인자": args, "채울 인자": [k for k in ("acquisition_price", "house_count", "adjusted_area", "over_85sqm", "surcharge_exception") if k not in args],
                      "안내": None if "surcharge_exception" in args else "surcharge_exception(일시적 2주택·저가주택 등 중과 제외 여부)은 확인되면 넣음 — 넣지 않으면 계산 도구가 조건별로 계산"})
+
+    def head_office():
+        J.append(_j("본점·공장 신증설", "해당", "과밀억제권역에서 본점·주사무소 사업용 건축물을 신축·증축하거나(그 부속토지 포함) 공장을 신설·증설하려고 사업용 과세물건을 취득한다고 보고 판정 — "
+                    "공장은 산업단지·유치지역·공업지역이면 제외", "지방세법 제13조제1항"))
+        check.append("부동산이 과밀억제권역 안인지, 본점·주사무소 사업용 신축·증축 또는 공장 신설·증설인지(범위는 시행령·시행규칙)")
+        recapture.append("취득 후 5년 이내에 본점·주사무소 사업용 부동산(신축·증축과 그 부속토지)이나 공장 신설·증설용 부동산이 되면 그 세율로 추징(제16조제1항제1호·제2호)")
 
     def luxury():
         """사치성재산(제13조제5항) 해당 여부 — '해당'·'확인'(종류 미입력)·'삭제'(2023.3.14. 뒤 별장)·'삭제전'(그 전 별장, 부칙 미대조)."""
@@ -160,6 +168,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         else:
             check.append("주택 전체의 시가표준액(official_price)과 수도권 여부 — 저가주택 등 시행령 제28조의2의 중과 제외 주택인지")
         if low == "확인 필요":
+            if in_capital_area is None:
+                check.append("주택이 수도권에 있는지(in_capital_area) — 수도권이면 1억원 초과는 저가주택 예외가 아님")
             check.append("취득일에 시행 중이던 지방세법 시행령 제28조의2제1호(law_article as_of=취득일)")
         normal = "제11조제1항제8호의 표준세율(취득당시가액 6억원 이하 1%, 6억원 초과 9억원 이하 계산식, 9억원 초과 3%)"
         if case == "법인 주택":
@@ -200,7 +210,9 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             if d >= date(2024, 1, 10) and house_count and house_count >= 2:
                 check.append("취득하는 주택이 소형 신축·기축 주택 또는 수도권 밖 준공 후 미분양 아파트 특례(시행령 제28조의4제2항, 2024.1.10. 이후 취득)에 해당하면 주택 수를 그 주택을 빼고 셈")
         pending = any(x["판정"] == "확인 필요" for x in J if x["항목"] == "주택 수")
-        if case == "다주택" and heavy is None and not pending:      # 주택 수로 이미 대상이 아니면 저가주택 예외를 따질 필요가 없다
+        temp_case = case == "다주택" and house_count == 2 and bool(adjusted_area) and bool(temporary_two_home)
+        # 주택 수로 이미 대상이 아니면 저가주택 예외를 따질 필요가 없다 — 일시적 2주택은 처분 조건이 붙으므로 저가주택 예외가 먼저
+        if case == "다주택" and heavy is None and not pending and not (low == "예외" and temp_case):
             concl, formula = f"중과 대상 아님(입력 사실 기준) — {normal}", normal
             check = [c for c in check if "일시적 2주택" in c]     # 결론을 바꾸지 못하는 질문은 뺀다(일시적 2주택은 추징과 이어져 남김)
         elif low == "예외":
@@ -209,11 +221,11 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         elif pending:
             concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
         elif low == "확인 필요":
-            concl, formula = f"확인 필요 — 저가주택 예외가 취득일 시행본에 따라 갈림. 예외가 아니면 {heavy}", heavy
+            concl, formula = (f"확인 필요 — 저가주택 예외가 {'수도권 여부와 ' if in_capital_area is None else ''}취득일 시행본에 따라 갈림. 예외가 아니면 {heavy}"), heavy
         else:
             concl, formula, rate = f"중과 대상(입력 사실 기준) — {heavy}" + ("" if low else ". 저가주택 등 중과 제외 주택(시행령 제28조의2)이 아닌 것을 전제"), heavy, hv
         if case == "다주택":
-            housing_calc(low == "예외" and not (heavy is None and not pending))
+            housing_calc(concl.startswith("중과 제외 주택"), ruled_out=low == "아님" and rate is not None)
         if case == "다주택" and rate is not None:
             check.append("생애최초 주택 구입 감면(지방세특례제한법 제36조의3) 대상이면 제13조의2 세율을 적용하지 않음 — local_tax_relief_guide")
     elif case == "주택 무상취득":
@@ -245,6 +257,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         b2 = "지방세법 제13조제2항, 시행령 제27조제3항"
         applies = None
         lux = luxury() if case == "대도시 법인+사치성재산" else None
+        if case == "본점·공장 신증설+대도시 법인":
+            head_office()
         eff = "대도시 법인" if lux == "삭제" else case     # 삭제된 별장이면 대도시 법인 중과만 남는다
         if years_since_event is not None and years_since_event > 5:
             J.append(_j("5년 이내 취득", "해당 없음", f"설립·설치·전입 뒤 {years_since_event:g}년째 취득 — 5년이 지난 뒤의 취득은 대상이 아님", b2))
@@ -314,13 +328,10 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             concl += " (별장 중과는 2023.3.14. 삭제 — 사치성재산 가산 없음)"
         recapture.append("취득한 부동산이 대통령령으로 정하는 기간에 제13조제2항의 과세대상이 되면 그 세율로 추징(제16조제4항)")
     elif case == "본점·공장 신증설":
-        J.append(_j("본점·공장 신증설", "해당", "과밀억제권역에서 본점·주사무소 사업용 건축물을 신축·증축하거나(그 부속토지 포함) 공장을 신설·증설하려고 사업용 과세물건을 취득한다고 보고 판정 — "
-                    "공장은 산업단지·유치지역·공업지역이면 제외", "지방세법 제13조제1항"))
+        head_office()
         formula = f"{std} + 2%×2" + (f" = {_pct(sr + 4)}" if sr is not None else "")
         rate = sr + 4 if sr is not None else None
         concl = f"중과 대상(입력한 유형 기준) — {formula}"
-        check.append("부동산이 과밀억제권역 안인지, 본점·주사무소 사업용 신축·증축 또는 공장 신설·증설인지(범위는 시행령·시행규칙)")
-        recapture.append("취득 후 5년 이내에 본점·주사무소 사업용 부동산(신축·증축과 그 부속토지)이나 공장 신설·증설용 부동산이 되면 그 세율로 추징(제16조제1항제1호·제2호)")
     else:       # 사치성재산, 주택 중과+사치성재산
         lux = luxury()
         both = case == "주택 중과+사치성재산"
