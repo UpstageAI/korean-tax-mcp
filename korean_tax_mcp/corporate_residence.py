@@ -33,7 +33,7 @@ LIMITS = [
     "영리·비영리는 판정하지 않는다 — 비영리법인이면 과세 범위가 수익사업 소득으로 좁아진다는 것만 효과에 적는다. 2018년까지의 미환류소득(제3조제1항제4호)은 과세 범위 요약에서 다루지 않는다",
     "시행령 제3호(독립한 권리·의무 주체) 삭제(2019.2.12.)의 부칙 적용례는 확인하지 않았다 — 2019년은 '확인 필요'로 돌려준다",
     "조세조약의 거주자 조항(이중거주 법인의 판정 기준)은 판정하지 않는다 — tax_treaty로 확인",
-    "외국단체가 법인이 아닌 경우의 과세(구성원 과세 등)는 다루지 않는다",
+    "실질적 관리장소가 국내여도 그 단체가 법인인지는 입력(foreign_entity_criteria)으로만 보고 따로 판정하지 않는다. 외국단체가 법인이 아닌 경우의 과세(구성원 과세 등)는 다루지 않는다",
 ]
 APPLICATION = ("year는 판정하려는 사업연도 — 2018년까지는 법인세법 제1조, 2019년부터는 제2조(2019.1.1. 시행 전부개정으로 조 번호 이동). "
                "지난 사업연도는 그 사업연도에 시행 중이던 조문으로 본다")
@@ -70,6 +70,16 @@ def _scope(year):
     return "법인세법 제3조제1항제1호, 제4조제1항·제3항", "법인세법 제3조제1항제2호, 제4조제4항·제5항"
 
 
+def _exempt(year):
+    """국가·지방자치단체 — 2018년까지 제2조제3항(법인세를 부과하지 아니한다), 2019년부터 제3조제2항(납부할 의무가 없다)."""
+    return "법인세법 제2조제3항" if year <= 2018 else "법인세법 제3조제2항"
+
+
+def _withholder(year):
+    """원천징수하는 자의 납부의무 — 2018년까지 제2조제5항, 2019년부터 제3조제4항."""
+    return "법인세법 제2조제5항" if year <= 2018 else "법인세법 제3조제4항"
+
+
 def _elements(year):
     dom, frn, dec = _basis(year)
     s_dom, s_frn = _scope(year)
@@ -83,7 +93,8 @@ def _elements(year):
         "실질적 관리장소": "법에 정의 없음 — 판결은 '사업 수행에 필요한 중요한 관리 및 상업적 결정이 실제로 이루어지는 장소'로 보고 "
                      + ", ".join(f[2] for f in FACTORS) + " 등을 종합해 판단(해석·판례 참조)",
         "과세 범위": f"내국법인은 각 사업연도의 소득·청산소득·토지등 양도소득 — 비영리내국법인은 수익사업에서 생기는 소득과 토지등 양도소득만({s_dom}), "
-                  f"외국법인은 각 사업연도의 국내원천소득과 토지등 양도소득 — 비영리외국법인은 국내원천소득 중 수익사업에서 생기는 소득만({s_frn})",
+                  f"외국법인은 각 사업연도의 국내원천소득과 토지등 양도소득 — 비영리외국법인은 국내원천소득을 수익사업에서 생기는 소득으로 한정하고 토지등 양도소득은 그대로 과세({s_frn}). "
+                  f"내국법인 중 국가·지방자치단체(지방자치단체조합 포함)는 법인세 납부의무 없음({_exempt(year)})",
     }
 
 
@@ -171,7 +182,23 @@ def guide(year=None, head_office_in_korea=None, main_office_in_korea=None, board
             J.append(_j("외국법인 기준", "해당 없음", "'독립한 권리·의무 주체'(구 제3호)만으로는 2019.2.12. 삭제 뒤 기준에 해당하지 않음 — 제1호·제2호·제4호 해당 여부 확인", f"{frn}, {dec}"))
             check.append("설립지 법상 법인격이 있는지, 구성원이 유한책임사원만인지, 동종 국내 단체가 법인인지")
 
-    if formal or poem is True:
+    if formal is not True and poem is True:
+        # 내국법인은 '…실질적 관리장소가 국내에 있는 법인' — 본점·주사무소가 국외인 단체는 법인인지부터 봐야 한다
+        usable = [c for c in criteria or [] if year <= 2018 or c != "독립한 권리·의무 주체"]
+        if criteria is not None and not usable:
+            entity = False
+            J.append(_j("법인 여부", "확인 필요", "실질적 관리장소는 국내이나, 외국법인 기준(설립지 법상 법인격 등)의 어느 것에도 해당하지 않는다고 입력 — "
+                        "내국법인은 '법인'이어야 하므로 그 단체가 법인인지(법인으로 보는 단체인지 포함)를 먼저 확인", f"{dom}, {dec}"))
+            check.append("그 단체가 법인인지 — 설립지 법상 법인격, 구성원의 책임 범위, 같은 종류의 국내 단체가 법인인지, 국세기본법상 법인으로 보는 단체인지")
+        else:
+            entity = True
+            J.append(_j("법인 여부", "전제", "내국법인은 '법인'이어야 함 — 그 단체가 법인임을 전제로 판정"
+                        + (f"({', '.join(usable)}라고 입력)" if usable else "(foreign_entity_criteria로 법인격 등을 넣으면 함께 봄)"), dom))
+    else:
+        entity = True
+    if (formal or poem is True) and not entity:
+        concl = "확인 필요 — 실질적 관리장소는 국내(입력 사실 기준)이나 그 단체가 법인인지 확인해야 내국법인으로 판정"
+    elif formal or poem is True:
         concl = "내국법인(입력 사실 기준)"
     elif formal is False and poem is False and foreign_ok is True:
         concl = "외국법인(입력 사실 기준)"
@@ -188,20 +215,22 @@ def guide(year=None, head_office_in_korea=None, main_office_in_korea=None, board
     s_dom, s_frn = _scope(year)
     if concl.startswith("내국법인"):
         effect = (f"영리법인이면 각 사업연도의 소득 전부(국내·국외 구분 없이)와 청산소득·토지등 양도소득에 법인세, "
-                  f"비영리법인이면 수익사업에서 생기는 소득과 토지등 양도소득에만 법인세(청산소득은 과세하지 않음) — {s_dom}")
+                  f"비영리법인이면 수익사업에서 생기는 소득과 토지등 양도소득에만 법인세(청산소득은 과세하지 않음) — {s_dom}. "
+                  f"국가·지방자치단체(지방자치단체조합 포함)는 내국법인이어도 법인세 납부의무 없음({_exempt(year)})")
         steps = [f"law_article(law_name='법인세법', article='{dom.split()[1][:3]}', as_of='{year}1231')로 원문 확인",
                  f"설립지국도 거주자로 보면 이중거주 — tax_treaty(country='{country}', keyword='거주자')로 조약의 판정 기준 확인"]
         calc = [{"도구": "계산 MCP corporate_tax", "용도": "내국법인으로서 각 사업연도 소득의 법인세"},
                 {"도구": "계산 MCP foreign_tax_credit", "용도": "외국에서 낸 법인세의 외국납부세액공제"}]
     elif concl.startswith("외국법인"):
-        effect = f"국내원천소득과 토지등 양도소득에만 법인세 — 비영리외국법인은 국내원천소득 중 수익사업에서 생기는 소득만({s_frn})"
+        effect = f"국내원천소득과 토지등 양도소득에만 법인세 — 비영리외국법인은 국내원천소득을 수익사업에서 생기는 소득으로 한정하고 토지등 양도소득은 그대로 과세({s_frn})"
         steps = ["domestic_source_income_guide(recipient='외국법인')로 소득이 국내원천소득인지 구분",
                  "permanent_establishment_guide(taxpayer='외국법인')로 국내사업장이 있는지 판정",
                  f"tax_treaty(country='{country}')로 조약의 과세권 배분 확인"]
         calc = [{"도구": "계산 MCP nonresident_withholding", "용도": "국내사업장이 없으면 국내원천소득 지급 때 원천징수"},
                 {"도구": "계산 MCP cfc_deemed_dividend", "용도": "내국인이 출자한 저세율국 법인이면 특정외국법인 유보소득 배당간주"}]
     elif concl.startswith("법인세법상 외국법인 기준 미충족"):
-        effect = "법인세법의 내국법인·외국법인 어느 쪽도 아님 — 법인세 납세의무자가 아니고, 그 단체의 소득을 구성원에게 과세하는지는 따로 확인"
+        effect = (f"법인세법의 내국법인·외국법인 어느 쪽도 아님 — 그 단체에 각 사업연도 소득의 법인세 납세의무({s_frn.split(',')[0]})는 없음. "
+                  f"다만 법인세를 원천징수하는 자의 납부의무({_withholder(year)})는 이와 별개이고, 그 단체의 소득을 구성원에게 과세하는지는 따로 확인")
         steps = [f"law_article(law_name='법인세법 시행령', article='{dec.split()[-1][:3]}', as_of='{year}1231')로 외국법인 기준 원문 확인",
                  "설립지 법상 법인격, 구성원의 책임 범위, 같은 종류의 국내 단체가 법인인지를 다시 확인",
                  "search_tax_rulings(query='외국단체 외국법인 해당 여부 구성원 과세')로 단체 분류 해석례 확인"]

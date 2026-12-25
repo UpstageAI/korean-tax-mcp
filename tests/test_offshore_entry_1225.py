@@ -142,8 +142,8 @@ def test_source_withholding_items_by_year():
     assert basis(2019, "외국법인", "사용료", used_in_korea=True) == "법인세법 제98조제1항제6호, 제91조제2항(국내원천 부동산소득이 있는 외국법인이면 제3항)"
     assert basis(2016, "외국법인", "이자", payer_in_korea=True).startswith("법인세법 제98조제1항제3호")
     assert basis(2018, "외국법인", "선박등임대", payer_in_korea=True).startswith("법인세법 제98조제1항제1호")
-    assert basis(2018, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항, 제156조제1항제2호"
-    assert basis(2019, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항, 제156조제1항제4호"
+    assert basis(2018, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항·제5항, 제156조제1항제2호"
+    assert basis(2019, "비거주자", "인적용역", performed_in_korea=True) == "소득세법 제121조제3항·제4항·제5항, 제156조제1항제4호"
     assert "제156조제1항제4호" in basis(2018, "비거주자", "부동산등양도", asset_in_korea=True, payer_is_individual=False)
     assert "제98조제1항제5호" in basis(2018, "외국법인", "유가증권양도", asset_in_korea=True)
     assert "제98조제1항제7호" in basis(2024, "외국법인", "유가증권양도", asset_in_korea=True)
