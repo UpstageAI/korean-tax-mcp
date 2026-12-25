@@ -33,6 +33,9 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 | What are the national tax appeal routes and litigation prerequisites, or the filing authority and deadline for a local tax objection? | `tax_appeal_path` |
 | Is this person a Korean tax resident? Treaty tie-breaker? | `residency_check` (rules, no key), `residency_report` (written review) |
 | Does a foreign company / nonresident have a permanent establishment (PE) in Korea under domestic law? | `permanent_establishment_guide` (then `tax_treaty` for the treaty PE article) |
+| Is a foreign-incorporated company a Korean corporation (head office, main office, place of effective management)? | `corporate_residence_guide` |
+| Is a payment to a foreign corporation / nonresident Korean-source income, and is it taxed by return or withholding? | `domestic_source_income_guide` (then `treaty_withholding_rates`) |
+| Nominee assets, a business under another's name, base or conduit companies, roundabout transactions — who is the taxpayer? | `substance_attribution_guide` |
 | What does the Korea–X tax treaty say? | `tax_treaty` |
 | Treaty cap on dividends, interest, royalties to country X | `treaty_withholding_rates` |
 | Withholding on royalties (patent, know-how, trademark, copyright, software) paid from Korea to a foreign company: source, rate, procedure, gross-up | `royalty_withholding_guide` (then `treaty_withholding_rates`, `tax_treaty`) |
@@ -58,6 +61,8 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 - Cross-border royalty withholding (requirements, decision path, 2025 en banc decision on unregistered patents): `royalty_withholding_guide`
 - Cross-border interest withholding (requirements, decision path, application validity, timing, gross-up): `interest_withholding_guide`
 - Permanent establishment under domestic law: `permanent_establishment_guide`, then `tax_treaty` for the treaty PE article
+- Offshore case from scratch: `offshore_case_guide` lays out the four links (person, income, attribution, disclosure) and the tool for each
+- Offshore entry points: `corporate_residence_guide` (is the entity a Korean corporation), `domestic_source_income_guide` (is the income Korean-source), `substance_attribution_guide` (who the income is attributed to)
 - Intercompany pricing: `transfer_pricing_guide`, `transfer_pricing_far`, `transfer_pricing_report`
 - NTS guides for foreign corporations and companies expanding overseas: `search_nts_publications`
 - Cross-border rulings: `search_tax_rulings` with `tax="국조"` (international tax)

@@ -39,6 +39,10 @@ KEYS = {
     # timing_rules
     "규칙": "rules", "시기": "timing", "예외": "exception", "예외 적용": "exception_applies_from", "관련 세목": "related_taxes", "여기서 기산": "counted_from_here", "정의": "definition",
     "확인 시행본": "verified_versions", "세목별 건수": "rules_per_tax", "구분 목록": "available_types", "기준일 주의": "as_of_warning",
+    # corporate_residence_guide · domestic_source_income_guide · substance_attribution_guide
+    "효과": "effect", "시나리오": "scenario", "국제거래": "cross_border", "함께 걸리는 규정": "linked_rules", "규정": "rule_name", "수취인": "recipient",
+    "추가로 넣을 인자": "more_args", "고리": "links", "부를 도구": "tools_to_call", "확인할 사실": "facts_to_check", "신고·자료 제출 판정": "reporting_verdicts", "신고·자료 제출": "reporting_duties",
+    "드러날 가능성": "exposure", "드러날 가능성 안내": "exposure_note", "등급": "grade", "대상": "subject", "의무": "duty", "미이행": "non_compliance", "자료 경로": "information_channel", "적용 시기": "applies_from",
     # law_article · find_article
     "원문(한국어)": "original_korean", "목차": "toc", "개요": "outline", "이 조가 속한 곳": "located_in", "같은 곳 조문": "sibling_articles",
     "연결": "links", "상위": "upper", "하위": "lower", "참고(공식표만)": "reference_official_table_only", "항": "paragraph", "구절": "phrase",
