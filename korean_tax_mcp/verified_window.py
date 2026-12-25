@@ -213,6 +213,22 @@ for _number, _promulgated, _day, _articles in (
     _also("조세특례제한법", _number, _promulgated, _day, {"개정 조문": _articles, "영향 없음": ("부가세면세영세",)})
 
 
+# 국외 지급 이자 원천징수 도구("국외이자")는 사용료 도구와 같은 법령·절차 조문을 쓰고, 더 쓰는 조문(법인세법 제73조·제93조제1호·
+# 제98조제1항제1호, 소득세법 제119조제1호, 국제조세조정에 관한 법률 제22조~제26조와 시행령)은 2026-12-25에 따로 견주어 그대로임을 확인했다.
+# 그래서 사용료에 건 대조 기록을 그대로 쓴다. 부가가치세법·관세법은 이 도구가 쓰지 않는다.
+def _share(source: str, scope: str) -> None:
+    for editions in REVIEWED.values():
+        for record in editions.values():
+            for part in record["시행"].values():
+                if source in part.get("영향 없음", ()) and scope not in part["영향 없음"]:
+                    part["영향 없음"] = (*part["영향 없음"], scope)
+                if source in part.get("반영", {}):
+                    part["반영"].setdefault(scope, part["반영"][source])
+
+
+_share("사용료", "국외이자")
+
+
 def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | None = None) -> dict | None:
     """확인 기준일 뒤 as_of까지 laws에 새로 시행되거나 공포된 시행본이 없으면 재확인 기록을, 아니면 None을 돌려준다.
 

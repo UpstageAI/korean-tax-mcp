@@ -7247,7 +7247,7 @@
                 }
               ],
               "default": null,
-              "description": "이자 지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 미지급이면 지급 예정일. 생략하면 요소 목록·지급일별 변화·결정 트리",
+              "description": "이자 지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 미지급이면 지급 예정일. 생략하면 요소 목록·지급일별 변화·결정 트리",
               "title": "Payment Date"
             },
             "recipient_country": {
@@ -7845,7 +7845,7 @@
   ],
   "sha256": {
     "initialize": "40a7188c91e7c31b1dc6754916d4ba8ef90deffa243da48e380f812d6a7e24b7",
-    "tools_list": "ad2a49cb63e10f9378c6985181245401ddb4836d794c08a41c425e7f99980b41",
+    "tools_list": "60135436243d32b5b313446c21ccfa465389d63d5a5ca490b6fd4c70df0c9775",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

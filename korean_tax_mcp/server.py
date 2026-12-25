@@ -2517,7 +2517,7 @@ def royalty_withholding_guide(
 @mcp.tool(annotations=RO)
 @bilingual
 def interest_withholding_guide(
-    payment_date: Annotated[str | None, Field(description="이자 지급일 YYYY-MM-DD(2016-01-01~2026-12-31). 미지급이면 지급 예정일. 생략하면 요소 목록·지급일별 변화·결정 트리")] = None,
+    payment_date: Annotated[str | None, Field(description="이자 지급일 YYYY-MM-DD(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 새 개정이 없을 때만). 미지급이면 지급 예정일. 생략하면 요소 목록·지급일별 변화·결정 트리")] = None,
     recipient_country: Annotated[str | None, Field(description="수취인 거주지국(한글). 예: '미국', '싱가포르'. 조세조약 이자 조문을 조회해 세율·요건에 씀")] = None,
     recipient_type: Annotated[Literal["법인", "개인", "corporation", "individual"], Field(description="수취인이 외국법인인지 비거주자 개인인지. 개인은 소득세법(제119조제1호·제156조·제156조의6·제156조의8)으로 안내")] = "법인",
     payment_kind: Annotated[Literal["차입금 이자", "채권 이자", "지급보증수수료", "loan_interest", "bond_interest", "guarantee_fee"] | None,

@@ -22,10 +22,18 @@ from __future__ import annotations
 import datetime as _dt
 
 from . import royalty_withholding as R
+from . import verified_window
 
 OK, INFER, UNKNOWN, NOBASIS, NEED = R.OK, R.INFER, R.UNKNOWN, R.NOBASIS, R.NEED
 AUTO = "자동 추출(조문 확인 필요)"
-DATE_MIN, DATE_MAX = R.DATE_MIN, R.DATE_MAX
+DATE_MIN, DATE_MAX = R.DATE_MIN, R.DATE_MAX   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+# 2026-12-25에 2026-12-24 시행본과 2027-01-01 시행본의 전문을 견준 결과 — 이 도구가 쓰는 조문은 바뀌지 않았다.
+# 법인세법 제73조·제93조제1호·제98조제1항제1호·제98조의6·제98조의7(제98조는 제1항제7호·제8호만), 시행령 제137조(제3항에 원천징수영수증 발급이 더해지고
+# 가상자산 절차가 들어옴 — 지급시기 특례는 그대로)·제138조의7, 소득세법 제119조·제156조·제156조의6·제156조의8, 시행령 제45조·제207조의8,
+# 국제조세조정에 관한 법률 제22조~제26조(제27조·제80조·제87조·제91조만 바뀜), 같은 법 시행령(바뀐 조 없음).
+LAWS = ("법인세법", "법인세법 시행령", "소득세법", "소득세법 시행령", "국세기본법", "국세기본법 시행령", "지방세법", "지방세기본법",
+        "국제조세조정에 관한 법률", "국제조세조정에 관한 법률 시행령")
+CHECKED, SCOPE = _dt.date(2026, 11, 14), "국외이자"
 HO_RENUMBER_FROM = R.HO_RENUMBER_FROM      # 제98조제1항 이자: 2018.12.31.까지 제3호(단서 채권 이자 14%) → 2019.1.1.부터 제1호 가목·나목(법률 제16008호) — 세율 같음
 FILING_DUTY_FROM = R.FILING_DUTY_FROM      # 제98조의6제4항 세무서 제출: 2026.1.1. 이후 제한세율 적용을 신청하는 경우부터(부칙 <제21217호> 제13조)
 RATE_SPECIAL_FROM = R.RATE_SPECIAL_FROM    # 법인세법 제98조의7·소득세법 제156조의8(2021.1.1.) — 그 전 구 국제조세조정에 관한 법률 제29조
@@ -336,7 +344,7 @@ def _overview():
             ],
             "입력": {"payment_kind": list(KINDS), "payer_type": list(PAYERS), "recipient_type": ["법인", "개인"], "net_of_tax": ["없음", "법인세", "법인세+지방소득세"]},
             "결정 트리": DECISION_TREE,
-            "안내": "payment_date(2016-01-01~2026-12-31)와 사실을 넣으면 요소별 판정과 결정 경로를 돌려줍니다. 모르는 사실은 비워 두면 그 요소가 '확인 필요'로 나옵니다.",
+            "안내": "payment_date(2016-01-01~2026-12-31, 그 뒤는 법제처 연혁에 대조하지 않은 개정이 없을 때만)와 사실을 넣으면 요소별 판정과 결정 경로를 돌려줍니다. 모르는 사실은 비워 두면 그 요소가 '확인 필요'로 나옵니다.",
             "근거 없음": _no_basis(), "미확인": UNVERIFIED, "한계": LIMITS, "확인 시행본": _verified()}
 
 
@@ -386,8 +394,11 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
         d = R._date(payment_date)
     except (ValueError, TypeError):
         return {"error": "payment_date는 YYYY-MM-DD"}
-    if not DATE_MIN <= d <= DATE_MAX:
-        return {"error": "payment_date는 2016-01-01~2026-12-31(2027.1.1. 시행 예정 개정은 반영하지 않음)"}
+    if d < DATE_MIN:
+        return {"error": "payment_date는 2016-01-01부터"}
+    rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
+    if blocked:
+        return {"error": f"payment_date {d} — {blocked}"}
     if recipient_type not in _TYPE:
         return {"error": "recipient_type은 법인 | 개인"}
     ind = _TYPE[recipient_type] == "개인"
@@ -710,7 +721,7 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
             calc.append({"도구": "계산 MCP arm_length_range", "용도": "특수관계 차입 이자율이 비교 이자율 범위 안인지(정상이자율)", "채울 인자": {"comparables": "비교 대상 이자율 목록(소수, 둘 이상)", "tested_value": "이 차입의 이자율(소수)", "base_amount": "이자율을 곱하는 원금(원, 선택 — 주면 조정액까지)",
                                       **({} if payer == PAYERS[0] else {"tested_is_resident": "이자를 지급하는 쪽이 거주자(내국법인 포함)인지 true | false"})},
                          # 이자를 지급하는 쪽이 분석대상 — 이자율이 높을수록 그 쪽 소득이 줄어든다
-                         "인자": {**({"tested_is_resident": True} if payer == PAYERS[0] else {}), "higher_is_more_income": False, **({"year": d.year} if d.year <= 2026 else {})}})
+                         "인자": {**({"tested_is_resident": True} if payer == PAYERS[0] else {}), "higher_is_more_income": False, "year": d.year}})
         nxt.append(f"treaty_withholding_rates(country='{cname}', income='이자')로 세율별 근거 문장과 요건(고정사업장·특수관계·원천 규칙·혜택 배제) 확인")
         nxt.append(f"tax_treaty(country='{cname}', article='{T.get('조문') or '이자 조문'}')로 조문 전체와 개정 의정서 확인")
         if related_party is not False:
@@ -721,6 +732,8 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
     out = {"지급일": d.isoformat(), "수취인": {"거주지국": T.get("국가") or NEED, "구분": who}, "지급 대상": kind or NEED, "지급자": payer or NEED,
            "결정": dec, "판정": J, "확인할 사실": list(dict.fromkeys(check)), "결정 트리": DECISION_TREE,
            "다음에 부를 도구": nxt, "계산 다음 단계": calc, "근거 없음": _no_basis(), "미확인": UNVERIFIED, "한계": LIMITS, "확인 시행본": _verified()}
+    if rechecked:
+        out["연혁 재확인"] = rechecked
     if kind == "지급보증수수료":
         out["지급보증수수료 회신"] = GUARANTEE_RULINGS
     if pass_through_obligation or remitted_to_third_party or beneficial_owner_confirmed is False:
