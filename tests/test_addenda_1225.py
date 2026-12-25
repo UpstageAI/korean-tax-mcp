@@ -18,7 +18,7 @@ def test_account_exemption_follows_the_year():
 
 def test_trust_penalty_cap_transition():
     cap = oc._duties(2026)["해외신탁"]["미이행"]
-    assert "부칙 제22146호 제4조" in cap and "종전 한도 1억원" in cap and "찾지 못" not in cap
+    assert "부칙 제22146호 제4조" in cap and "한도 1억원" in cap and "거짓 제출" in cap and "찾지 못" not in cap
     assert not any("찾지 못" in x for x in oc.LIMITS)
 
 
@@ -26,3 +26,9 @@ def test_information_request_rule_has_its_start():
     r = oc.guide(2024, "법인", status="거주자·내국법인", holdings=["해외현지법인"], fraud=True, today=TODAY)
     e = next(x for x in r["고리"] if x["고리"].startswith("4"))["효과"]
     assert "부칙 제16097호 제4조제1항" in e and "부칙 제20611호 제4조" in e
+
+
+def test_comprehensive_real_estate_tax_claim_transition():
+    from korean_tax_mcp import correction_claim as cc
+    r = cc.assess("종합부동산세", date(2024, 12, 16), "기한 내", "과다 신고", as_of=date(2025, 6, 1), increased_assessment=False, additional_holidays=[])
+    assert any("부칙 제5조제3항제1호·제2호" in c and "2023.1.1. 이후 그 사유가 발생" in c for c in r["확인 필요"])
