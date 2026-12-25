@@ -45,7 +45,10 @@ def _matrix():
     rows += [{"받는_사람": "국내과세사업자", "금액": 1_100_000, "게시_의무": True}, {"받는_사람": "국내과세사업자"},
              {"받는_사람": "국내개인", "형태": "제품", "게시_의무": True}, {"받는_사람": "국내개인", "형태": "제품", "게시_의무": False},
              {"받는_사람": "국내개인", "형태": "판매연동수수료"}, {"받는_사람": "해외개인", "형태": "제품", "국가": "미국"},
-             {"받는_사람": "국내개인", "금액": 50_000, "게시_의무": False}, {"받는_사람": "해외법인", "금액": 10_000}]
+             {"받는_사람": "국내개인", "금액": 50_000, "게시_의무": False}, {"받는_사람": "해외법인", "금액": 10_000},
+             {"받는_사람": "국내면세사업자", "금액": 800_000, "게시_의무": True}, {"받는_사람": "국내면세사업자", "금액": 800_000, "물적시설_고용": False},
+             {"받는_사람": "국내면세사업자", "금액": 800_000, "게시_의무": True, "물적시설_고용": True},
+             {"받는_사람": "해외개인", "국가": "미국", "금액": 20_000_000, "미화_금액": 15_000, "게시_의무": True}]
     return [{"이름": f"r{n}", **r} for n, r in enumerate(rows, 1)]
 
 
@@ -171,12 +174,22 @@ def test_grades_by_row_kind():
     assert todo["라"] == "낮음 · 일부는 등급 없음" and todo["가"] == "높음"                                # 등급을 못 붙인 항목을 대표용에서도 숨기지 않는다
     assert kinds("바") == [("반복 지급", "중간")]                                                          # 뗄 세액이 없는 행
     assert "마" not in by                                                                                  # 해석 미확보 행에는 등급 없음
-    assert "고시를 대조하지 않았습니다" in by["라"]["항목"][0]["등급을 붙이지 않은 까닭"]
+    assert "외국환거래규정 제4-8조제1항제4호" in by["라"]["항목"][0]["등급을 붙이지 않은 까닭"]
 
 
-def test_overseas_rows_never_get_a_grade_from_the_payment_records():
-    """해외 행은 사실을 다 알아도 해외 지급 쪽 등급이 없고, 행 등급은 질문·조사로 확인하는 사실(낮음)에서만 온다."""
-    rows = [r for r in MATRIX if r["받는_사람"].startswith("해외") and r.get("형태") is None]
+@pytest.mark.parametrize("usd, grade", [(None, None), (10_000, None), (10_000.01, "높음"), (15_000, "높음")])
+def test_overseas_grade_follows_the_bank_report_threshold(usd, grade):
+    """외국환거래규정 제4-8조제1항제4호 — 한 건에 미화 1만불을 '초과'할 때만 통보 대상(1만불 이하·모름은 등급 없음)."""
+    row = {"이름": "해외", "받는_사람": "해외법인", "국가": "미국", "금액": 20_000_000, "게시_의무": True, "용역_제공_장소": "국외", "콘텐츠_이용허락": False}
+    r = _two([{**row, **({"미화_금액": usd} if usd is not None else {})}])
+    pay = r["세무사용"]["4. 드러날 가능성"]["행"][0]["항목"][0]
+    assert pay.get("등급") == grade and ("외국환거래규정 제4-8조" in pay["근거"]) == (grade is not None)
+    assert r["대조"]["일치"] and (r["대표용"]["지금 할 일"][0]["드러날 가능성"] == "높음") == (grade is not None)
+
+
+def test_overseas_rows_without_the_usd_amount_get_no_grade_from_the_payment_records():
+    """미화 금액을 모르는 해외 행은 해외 지급 쪽 등급이 없고, 행 등급은 질문·조사로 확인하는 사실(낮음)에서만 온다."""
+    rows = [r for r in MATRIX if r["받는_사람"].startswith("해외") and r.get("형태") is None and "미화_금액" not in r]
     assert len(rows) >= 18
     got = _two(rows)
     by = {x["행"]: x for x in got["세무사용"]["4. 드러날 가능성"]["행"]}
@@ -284,9 +297,43 @@ def test_adviser_only_and_unknown_audience(tmp_path):
     assert "audience" in r["error"] and len(list(tmp_path.rglob("*.docx"))) == 1
 
 
-def test_long_owner_version_is_flagged():
-    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": MATRIX[:50]}, check_only=True)
-    assert not r["ok"] and any("한 장을 넘습니다" in w for w in r["warnings"]) and r["대조"]["일치"]
+def test_owner_version_keeps_everything_when_it_fits_one_page():
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE}, check_only=True)
+    assert r["ok"] and r["대표용 분량"]["세무사용으로 넘긴 것"] == [] and r["대표용 분량"]["어림 쪽수"] <= payment_memo.OWNER_PAGES
+    assert "넘긴 것" not in r["대표용 글"] and all(q["답에 따라 달라지는 것"] in r["대표용 글"] for q in r["대표용"]["답해 주실 질문"])
+
+
+def test_owner_version_says_what_it_moved_to_the_adviser_version(monkeypatch):
+    """한 장을 넘으면 뺀 것과 그것이 세무사용의 어느 절에 있는지 문서에 적는다. 할 일·등급·질문·판단하지 않은 것은 빼지 않는다."""
+    o = _two()["대표용"]
+    for level in (1, 2):
+        text = payment_memo.as_text("x", payment_memo.owner_sections(o, level))
+        for t in o["지금 할 일"]: assert t["할 일"] in text and t["드러날 가능성"] in text
+        for q in o["답해 주실 질문"]: assert q["질문"] in text
+        for t in o["판단하지 않은 것"]: assert t["까닭"] in text
+        assert "세무사용 메모로 넘긴 것" in text and all(m in text for m in payment_memo.MOVES[1:level + 1])
+    monkeypatch.setattr(payment_memo, "OWNER_PAGES", 0.85)
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE}, check_only=True)
+    assert r["ok"] and r["대표용 분량"]["세무사용으로 넘긴 것"] == list(payment_memo.MOVES[1:]) and "세무사용 메모로 넘긴 것" in r["대표용 글"]
+
+
+def test_owner_version_that_cannot_fit_is_flagged(monkeypatch):
+    monkeypatch.setattr(payment_memo, "OWNER_PAGES", 0.3)
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE}, check_only=True)
+    assert not r["ok"] and any("한 장을 넘을 수 있습니다" in w for w in r["warnings"]) and r["대조"]["일치"]
+
+
+def test_owner_line_height_does_not_depend_on_the_font():
+    """줄 높이를 고정해 글꼴이 바뀌어도 쪽수가 같다 — 모든 문단이 exact이고 글자 크기의 1.33배보다 크다(맑은 고딕이 잘리지 않음)."""
+    r = tax_memo.build(HEAD, payment_review={"payment_date": D, "rows": SAMPLE}, audience="owner")
+    xml = zipfile.ZipFile(r["path"]).read("word/document.xml").decode("utf-8")
+    paras = re.findall(r"<w:p>.*?</w:p>", xml, re.S)
+    assert paras
+    for p in paras:
+        m = re.search(r'w:line="(\d+)" w:lineRule="exact"', p)
+        assert m, p[:200]
+        sizes = [int(x) for x in re.findall(r'<w:sz w:val="(\d+)"/>', p)]
+        assert not sizes or int(m.group(1)) >= max(sizes) * 10 * 1.33
 
 
 @pytest.mark.parametrize("structure, review, word", [

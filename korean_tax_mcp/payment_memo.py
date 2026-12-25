@@ -7,11 +7,12 @@ build_tax_memo(payment_review=...)가 부른다. 판정은 새로 하지 않는�
 - 높음: 제출되는 자료끼리 맞춰 보면 보임
 - 중간: 한 건으로는 안 보이고 제출 자료가 쌓여 횟수·추세로 보임
 - 낮음: 제출되는 자료가 아니라 계약서·게시물 등 질문·조사로 확인하는 사실
-등급마다 맞춰 보는 자료와 그 자료가 제출·확인되는 근거 조문을 붙인다. 근거를 대지 못하면 등급을 붙이지 않는다(해외 지급 자료의 통보 범위).
+등급마다 맞춰 보는 자료와 그 자료가 제출·확인되는 근거 조문을 붙인다. 근거를 대지 못하면 등급을 붙이지 않는다(통보 기준 금액을 넘는지 모르는 해외 지급).
 추징·처벌 여부는 말하지 않는다 — 등급은 드러날 가능성일 뿐이다.
 
 등급 근거 조문(법제처 2026.12.24. 시행본 대조, 2026-12-24): 소득세법 제70조제1항, 제164조제1항제3호·제6호, 제164조의2제1항, 제170조제1항,
 소득세법 시행령 제185조제1항, 법인세법 제120조의2제1항, 제122조, 부가가치세법 제32조제3항, 제54조제1항, 외국환거래법 제21조제1항, 외국환거래법 시행령 제36조제2항.
+외국환거래규정(고시) 제4-8조제1항은 2026.1.1.과 2026.12.24. 기준 시행본이 같다(2026-12-25 대조).
 지급일 시행본과 견주지 않았으므로 결과에 대조일을 붙인다.
 """
 import re
@@ -28,6 +29,7 @@ GRADE_NOTE = ("등급은 세액 크기가 아니라 드러날 가능성입니다
               "근거 조문은 법제처 2026.12.24. 시행본으로 대조했고 지급일 시행본과는 견주지 않았습니다.")
 AUDIENCES = ("adviser", "owner", "both")
 
+USD_REPORTED = 10_000          # 외국환거래규정 제4-8조제1항제4호 — 한 건에 미화 1만불을 '초과'하는 금액
 _ASK = "소득세법 제170조제1항, 법인세법 제122조(질문·조사 — 제출 자료가 아님)"
 # 어긋날 수 있는 경우 → 등급·맞춰 보는 자료·근거 조문
 EXPOSURE = {
@@ -54,20 +56,29 @@ EXPOSURE = {
     "해외 사실": {
         "등급": "낮음", "어긋나는 경우": "일을 한 곳(국내·국외), 결과물 이용허락 대가가 섞였는지가 실제와 다른 경우",
         "맞춰 보는 자료": "계약서·촬영 기록·게시물(제출되는 자료가 아님)", "근거": _ASK},
-    "해외 지급": {
+    "해외 지급": {          # 미화 1만불을 넘는지 모르거나 넘지 않는 행 — 넘으면 아래 '해외 지급(1만불 초과)'
         "등급": None, "어긋나는 경우": "해외로 보낸 대가에서 세금을 떼지 않았거나 지급 내역 신고를 빠뜨린 경우",
         "맞춰 보는 자료": "해외 지급 자료 ↔ 지급자의 지급명세서·원천징수 신고",
         "근거": "소득세법 제164조의2제1항, 법인세법 제120조의2제1항(비거주자·외국법인 국내원천소득 지급명세서 제출)",
-        "등급을 붙이지 않은 까닭": ("해외 지급 자료가 국세청장에게 통보되는 근거는 외국환거래법 제21조제1항이지만, 통보 대상 거래는 고시로 정하게 되어 있고"
-                           "(외국환거래법 시행령 제36조제2항) 그 고시를 대조하지 않았습니다.")},
+        "등급을 붙이지 않은 까닭": ("외국환은행이 지급 내용을 국세청장에게 통보하는 것은 한 건에 미화 1만불을 넘는 지급 등으로 정해져 있습니다(외국환거래규정 제4-8조제1항제4호). "
+                           "이 행은 한 건의 미화 금액을 모르거나 1만불 이하라 붙이지 않았습니다. 1만불 이하라도 증빙서류를 내지 않고 보낸 지급은 같은 받는 사람에게 연간 1만불을 넘으면 통보 대상입니다(같은 항 제1호).")},
+    "해외 지급(1만불 초과)": {
+        "등급": "높음", "어긋나는 경우": "해외로 보낸 대가에서 세금을 떼야 하는데 떼지 않았거나 지급 내역 신고를 빠뜨린 경우",
+        "맞춰 보는 자료": "외국환은행이 국세청장에게 통보하는 지급 내용 ↔ 지급자의 지급명세서·원천징수 신고",
+        "근거": ("외국환거래규정 제4-8조제1항제4호(한 건에 미화 1만불을 넘는 금액을 외국환은행을 통해 지급하는 경우 매월 통보), 외국환거래법 제21조제1항, 외국환거래법 시행령 제36조제2항, "
+               "소득세법 제164조의2제1항, 법인세법 제120조의2제1항(비거주자·외국법인 국내원천소득 지급명세서 제출)"),
+        "주의": "외국환은행을 통하지 않은 지급은 이 조항에 없습니다. 통보된다는 사실이 세금을 떼야 한다는 뜻은 아닙니다 — 떼는지는 행의 판정을 봅니다."},
 }
 
 # 대표용 — 질문의 '답에 따라 달라지는 것'을 쉬운 말로. 세율·숫자는 원문(sponsorship의 문구)과 같아야 한다(시험이 숫자를 대조).
 PLAIN_CHANGES = {
     sponsorship.Q_RECURRING[0]: {
-        False: "계속하는 일이면 줄 때마다 지급액의 {rate}%를 세금으로 떼고, 한 번뿐이면 경비를 뺀 금액의 20%를 뗍니다. 떼는 세금과 신고 서류가 달라집니다.",
-        True: "계속하는 일이면 세금을 떼지 않고 세금계산서를 받습니다. 한 번뿐이면 경비를 뺀 금액의 20%를 세금으로 뗍니다."},
-    sponsorship.Q_FACILITY[0]: "갖추었으면 세금을 떼지 않고 세금계산서를 받아야 합니다. 아니면 지급액의 {rate}%를 세금으로 뗍니다.",
+        "% 원천징수": "계속하는 일이면 줄 때마다 지급액의 {rate}%를 세금으로 떼고, 한 번뿐이면 경비를 뺀 금액의 20%를 뗍니다. 떼는 세금과 신고 서류가 달라집니다.",
+        "원천징수 대상이 아니고": "계속하는 일이면 세금을 떼지 않고 세금계산서를 받습니다. 한 번뿐이면 경비를 뺀 금액의 20%를 세금으로 뗍니다."},
+    sponsorship.Q_FACILITY[0]: {
+        "면세사업자 등록": "갖추었으면 세금을 떼지 않지만, 상대방의 사업자등록 종류가 맞는지부터 확인해야 합니다. 아니면 지급액의 {rate}%를 세금으로 뗍니다.",
+        "세금계산서를 받아야": "갖추었으면 세금을 떼지 않고 세금계산서를 받아야 합니다. 아니면 지급액의 {rate}%를 세금으로 뗍니다."},
+    sponsorship.Q_EXEMPT_REGISTRATION[0]: "광고 일이 부가가치세가 붙는 일이면 세금계산서를 받아야 합니다. 다른 증빙을 받았다면 다시 받아야 합니다.",
     sponsorship.Q_PLACE[0]: "한국에서 했으면 지급액의 20%를 세금으로 떼는 대상이고(그 나라와 맺은 조약에 따라 달라짐), 외국에서 했으면 한국 세법으로는 떼는 대상이 아닙니다.",
     sponsorship.Q_LICENSE[0]: "들어 있으면 그 부분은 따로 따져야 해서, 대가를 일한 몫과 이용허락 몫으로 나눠야 합니다.",
     sponsorship.Q_OBLIGATION[0]: "약속했으면 일의 대가로 보고 처리합니다. 약속이 없었으면 이번 검토에서는 판단하지 않습니다.",
@@ -87,8 +98,8 @@ def _exposure_keys(row, entry):
     if who == "국내과세사업자":
         return ["세금계산서"]
     if who in ("해외개인", "해외법인"):
-        return ["해외 지급", "해외 사실"]
-    recurring, facility = row.get("계속_반복"), row.get("물적시설_고용")
+        return ["해외 지급(1만불 초과)" if (row.get("미화_금액") or 0) > USD_REPORTED else "해외 지급", "해외 사실"]
+    recurring, facility = True if who == "국내면세사업자" else row.get("계속_반복"), row.get("물적시설_고용")
     if recurring is False:
         # 과세최저한으로 뗄 세액이 없는 행 — 지급명세서 제출 예외를 대조하지 않았으므로 신고 누락 쪽 등급은 붙이지 않는다
         return ["반복 지급"] if "원천징수할 세액 없음" in entry.get("결론", "") else ["기타소득 신고", "반복 지급"]
@@ -145,6 +156,8 @@ def _plain_action(row, entry, rate):
         return "세금은 떼지 않습니다. 상대방에게서 세금계산서를 받아 보관합니다."
     if who in ("해외개인", "해외법인"):
         return "해외로 보내는 대가입니다. 세금을 떼는지와 얼마를 떼는지는 일한 곳과 그 나라와 맺은 조약에 따라 달라지므로, 세무사용 메모의 이 행 결론대로 처리합니다."
+    if who == "국내면세사업자" and row.get("물적시설_고용"):
+        return "세금은 떼지 않습니다. 상대방의 사업자등록 종류와 받은 증빙이 맞는지 확인합니다."
     if "확인 필요" in conclusion:
         return "아래 질문에 답을 주시면 처리 방법이 정해집니다."
     if row.get("계속_반복") is False:
@@ -160,7 +173,7 @@ def _plain_action(row, entry, rate):
 def _plain_change(question, original, rate):
     p = PLAIN_CHANGES.get(question)
     if isinstance(p, dict):
-        p = p["원천징수 대상이 아니고" in original]
+        p = p[next(k for k in p if k in original)]
     return p.format(rate=rate) if p else original
 
 
@@ -240,7 +253,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
         "답해 주실 질문": ask,
         "판단하지 않은 것": not_judged,
         "안내": ("'드러날 가능성'은 세금 크기가 아니라, 세무서에 내는 자료끼리 맞춰 보면 어긋남이 보이는지를 뜻합니다(높음·중간·낮음). "
-               "'일부는 등급 없음'은 근거를 확인하지 못해 등급을 매기지 않은 부분이 있다는 뜻입니다. 근거 조문과 계산은 세무사용 메모의 같은 번호 행에 있습니다."),
+               "'일부는 등급 없음'은 근거를 확인하지 못해 등급을 매기지 않은 부분이 있다는 뜻입니다. 뗄 소득세는 판정 확인용 금액이고, 근거 조문과 계산은 세무사용 메모의 같은 번호 행에 있습니다."),
     }
     return {"세무사용": adviser, "대표용": owner, "대조": cross_check(adviser, owner)}
 
@@ -333,7 +346,32 @@ def _won_int(text):
     return int(re.sub(r"[^0-9]", "", text) or 0)
 
 
-def owner_sections(o):
+OWNER_MONEY = {"떼어 둘 소득세": "뗄 소득세", "세금계산서를 받지 않았을 때 가산세": "세금계산서를 안 받으면 가산세"}   # 대표용 표에서만 줄여 적는 말
+
+
+def _owner_money(items):
+    """대표용 금액 칸 — '(판정 확인용)'은 표 아래 안내에 한 번만 적고 칸마다 되풀이하지 않는다. 금액은 그대로."""
+    out = []
+    for a in items:
+        name = a["항목"].replace("(판정 확인용)", "")
+        for k, v in OWNER_MONEY.items(): name = name.replace(k, v)
+        out.append(f"{name} {a['금액']}")
+    return " / ".join(out) or "—"
+
+
+def _row_names(ts, short):
+    """대상 칸 — '1. 가, 3. 다'. short면 번호만('1·3행')."""
+    nums = [t["세무사용 행"] for t in ts]
+    return "·".join(map(str, nums)) + "행" if short else ", ".join(f"{t['세무사용 행']}. {t['대상']}" for t in ts)
+
+
+# 한 장을 넘으면 차례로 줄이는 것 — 지우지 않고 세무사용의 어느 절에 있는지 적는다
+MOVES = ("", "대상 이름과 행별 금액(번호와 합계만 남김 — 세무사용 1절·3절)", "질문마다 답에 따라 달라지는 것(세무사용 6절)")
+
+
+def owner_sections(o, level=0):
+    """대표용 구획. level은 세무사용으로 넘긴 정도(MOVES의 앞에서부터 level개) — 0이면 넘긴 것이 없다."""
+    short, no_change = level >= 1, level >= 2
     out = [{"h": "한 줄 결론", "paras": ["**" + o["한 줄 결론"] + "**"]}]
     if o["지금 할 일"]:
         groups = {}          # 할 일과 등급이 같은 행은 한 줄로 묶는다(한 장에 들어가게) — 자료(o)는 행별 그대로
@@ -341,21 +379,30 @@ def owner_sections(o):
             groups.setdefault((t["할 일"], t["드러날 가능성"]), []).append(t)
         rows = []
         for (action, grade), ts in groups.items():
-            who = ", ".join(f"{t['세무사용 행']}. {t['대상']}" for t in ts)
-            if len(ts) == 1:
-                money = _money_text(ts[0]["금액"])
+            paid = [_won_int(a["금액"]) for t in ts for a in t["금액"] if a["항목"] == "지급액"]
+            if len(ts) == 1 and not short:
+                money = _owner_money(ts[0]["금액"])
+            elif paid:
+                money = f"지급액 합계 {sum(paid):,}원({len(paid)}건)" + ("" if short else " — 행별 금액은 세무사용 3절")
             else:
-                paid = [_won_int(a["금액"]) for t in ts for a in t["금액"] if a["항목"] == "지급액"]
-                money = (f"지급액 합계 {sum(paid):,}원({len(paid)}건) — " if paid else "") + "행별 금액은 세무사용 3절"
-            rows.append(_cells(who, action, money, grade))
+                money = "—"
+            rows.append(_cells(_row_names(ts, short), action, money, grade))
         out.append({"h": "지금 할 일", "table": {"title": "", "note": o["안내"], "recommended": "",
-                    "columns": ["대상(세무사용 행)", "할 일", "금액", "드러날 가능성"], "rows": rows, "weights": [17, 38, 29, 16]}})
+                    "columns": ["대상(세무사용 행)", "할 일", "금액", "드러날 가능성"], "rows": rows, "weights": [16, 42, 28, 14]}})
     if o["답해 주실 질문"]:
-        out.append({"h": "답해 주실 질문", "table": {"title": "", "note": "", "recommended": "", "columns": ["질문", "답에 따라 달라지는 것", "대상"], "weights": [40, 46, 14],
-                    "rows": [_cells(q["질문"], q["답에 따라 달라지는 것"], ", ".join(q["대상"])) for q in o["답해 주실 질문"]]}})
+        def who(q):
+            return "·".join(map(str, q["세무사용 행"])) + "행" if short else ", ".join(q["대상"])
+        if no_change:
+            out.append({"h": "답해 주실 질문", "bullets": [f"{q['질문']} ({who(q)})" for q in o["답해 주실 질문"]]})
+        else:
+            out.append({"h": "답해 주실 질문", "table": {"title": "", "note": "", "recommended": "", "columns": ["질문", "답에 따라 달라지는 것", "대상"], "weights": [41, 47, 12],
+                        "rows": [_cells(q["질문"], q["답에 따라 달라지는 것"], who(q)) for q in o["답해 주실 질문"]]}})
     if o["판단하지 않은 것"]:
-        out.append({"h": f"판단하지 않은 것({len(o['판단하지 않은 것'])}건)",
-                    "bullets": [f"{t['대상']}(세무사용 {t['세무사용 행']}행): {t['까닭']}" for t in o["판단하지 않은 것"]]})
+        why = {}
+        for t in o["판단하지 않은 것"]: why.setdefault(t["까닭"], []).append(t)
+        out.append({"h": f"판단하지 않은 것({len(o['판단하지 않은 것'])}건)", "bullets": [f"{_row_names(ts, short)}: {text}" for text, ts in why.items()]})
+    if level:
+        out.append({"h": "세무사용 메모로 넘긴 것", "paras": ["한 장에 맞추려고 뺐습니다: " + ", ".join(MOVES[1:level + 1]) + "."]})
     return out
 
 
@@ -431,11 +478,11 @@ def as_text(title, sections):
 # ── 만들기(build_tax_memo가 부른다) ──
 TITLES = {"adviser": ("세무사용", "지급 검토 메모 — 세무사용(근거 상세)"), "owner": ("대표용", "지급 검토 메모 — 대표용(한 장)")}
 NOTICE = "AI 도구(Korean Tax MCP)로 작성했습니다. 세무 자문이 아니며, 법령 원문과 전문가 확인이 필요합니다."
-OWNER_PAGE_FACTOR = 1.35
+OWNER_PAGES = 1.07          # 어림 높이의 문턱 — 실제 높이는 어림의 0.83~0.93배(LibreOffice, 행 종류를 고루 섞은 40개 문서, 2026-12-25)라 이 아래면 한 장
 REVIEW_KEYS = ("payment_date", "rows", "payer_vat_exempt_business")
 
 
-def _write(doc, dst):
+def _write(doc, dst, kind):
     from . import memo_docx
     for n in range(1, 1001):
         candidate = dst if n == 1 else dst.with_stem(f"{dst.stem} ({n})")
@@ -445,7 +492,7 @@ def _write(doc, dst):
             continue
         try:
             with stream:
-                memo_docx.build(doc, stream, memo_docx.Sheet)
+                memo_docx.build(doc, stream, kind)
         except BaseException:
             candidate.unlink()
             raise
@@ -490,20 +537,24 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
     if "error" in r:
         return r
     out.update(r)
-    out["대표용 글"] = as_text(TITLES["owner"][1], owner_sections(r["대표용"]))
     if not r["대조"]["일치"]:
         out["errors"] = ["두 벌이 어긋남: " + x for x in r["대조"]["어긋남"]]
         out["next"] = "두 벌이 어긋나 파일을 만들지 않았음 — 서버 쪽 문제이니 입력과 함께 알림"
         return out
     from . import memo_docx
-    sections = {"adviser": adviser_sections(r["세무사용"]), "owner": owner_sections(r["대표용"])}
-    docs = {key: {"lang": "ko", "head": s["head"], "footnotes": [], "notice": M._s(structure.get("notice")) or NOTICE, "english": None,
-                  "title": TITLES[key][1], "sections": sections[key]} for key in sections}
-    # 표가 대부분인 문서는 높이 어림이 실제보다 작게 나온다(6행·질문 4개 문서: 어림 0.9쪽, LibreOffice 1.25쪽) — 그 비율로 올려 잡는다
-    pages = round(memo_docx.Sheet(docs["owner"]).build().length()["pages"] * OWNER_PAGE_FACTOR, 1)
-    out["대표용 분량"] = {"어림 쪽수": pages}
-    if pages > 1.1:
-        out["warnings"].append(f"대표용이 한 장을 넘습니다(어림 {pages}쪽) — 행을 나눠 따로 만들거나 처리 방법이 같은 행끼리 이름을 맞춥니다")
+    def doc(key, sections):
+        return {"lang": "ko", "head": s["head"], "footnotes": [], "notice": M._s(structure.get("notice")) or NOTICE, "english": None,
+                "title": TITLES[key][1], "sections": sections}
+    for level in range(len(MOVES)):          # 한 장에 들어갈 때까지 덜 중요한 것부터 세무사용으로 넘긴다
+        owner = doc("owner", owner_sections(r["대표용"], level))
+        drawn = memo_docx.OnePage(owner).build()
+        pages = round(sum(drawn.height.values()) / (memo_docx.PAGE_H - 2 * memo_docx.MARGIN_TB), 2)
+        if pages <= OWNER_PAGES: break
+    docs = {"adviser": doc("adviser", adviser_sections(r["세무사용"])), "owner": owner}
+    out["대표용 글"] = as_text(TITLES["owner"][1], owner["sections"])
+    out["대표용 분량"] = {"어림 쪽수": pages, "세무사용으로 넘긴 것": list(MOVES[1:level + 1])}
+    if pages > OWNER_PAGES:
+        out["warnings"].append(f"대표용이 한 장을 넘을 수 있습니다(어림 {pages}쪽) — 행을 나눠 따로 만듭니다")
     out["ok"] = not out["warnings"]
     if check_only:
         out["next"] = "check_only 없이 호출해 파일 생성"
@@ -511,7 +562,8 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
     base = M._target(s, output_dir, filename)
     out["paths"] = {}
     for key in (("adviser", "owner") if audience == "both" else (audience,)):
-        out["paths"][TITLES[key][0]] = str(_write(docs[key], base.with_stem(f"{base.stem}_{TITLES[key][0]}")))
+        out["paths"][TITLES[key][0]] = str(_write(docs[key], base.with_stem(f"{base.stem}_{TITLES[key][0]}"),
+                                                memo_docx.OnePage if key == "owner" else memo_docx.Sheet))
     out["path"] = next(iter(out["paths"].values()))
     out["next"] = ("paths의 .docx를 그대로 전달(직접 다시 만들지 않음). 두 벌은 같은 판정에서 나왔고 대표용의 번호는 세무사용 행 번호입니다. "
                    "신고·납부할 세액은 세무사용 3절 '넘길 값'의 계산 MCP 도구로 계산, 조문·해석 번호는 verify_citations로 확인")

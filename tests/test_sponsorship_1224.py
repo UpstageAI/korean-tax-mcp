@@ -30,6 +30,8 @@ ROWS = {
     "부가가치세법": _rows([("20260102", "20260102", "21296"), ("20270101", "20261222", "22149")]),
     "부가가치세법 시행령": _rows([("20260401", "20260331", "36230")]),
     "법인세법": _rows([("20260701", "20251223", "21217"), ("20270101", "20201222", "17652"), ("20270101", "20261222", "22148")]),
+    "법인세법 시행령": _rows([("20261001", "20260930", "36738"), ("20261203", "20261201", "36878"), ("20270101", "20220308", "32517"),
+                       ("20270101", "20250228", "35350"), ("20270101", "20260227", "36130")]),
 }
 
 
@@ -219,7 +221,7 @@ def test_rate_changes_for_payments_from_2027(history):
     assert "법률 제22151호 부칙 제16조" in _basis(out, "원천징수")["근거"]
     assert out["넘길 값"]["인자"] == {"kind": "사업", "year": 2027, "paid_date": "2027-01-01", "continuous_personal_service": True, "amount": 500_000}
     applied = {e["법령"]: e["판단"] for e in first["연혁 재확인"]["반영한 개정"]}
-    assert "100분의 2" in applied["소득세법"] and set(applied) == {"소득세법", "소득세법 시행령", "부가가치세법", "법인세법"}
+    assert "100분의 2" in applied["소득세법"] and set(applied) == {"소득세법", "소득세법 시행령", "부가가치세법", "법인세법", "법인세법 시행령"}
     assert "error" in sponsorship.guide("2028-01-01", row)                                      # 대조를 마치지 않은 해
 
 
@@ -234,7 +236,7 @@ def test_unreviewed_amendment_blocks(history, monkeypatch):
 
 
 def test_scope_is_recorded_for_every_reviewed_amendment_it_passes():
-    for name in ("소득세법", "소득세법 시행령", "부가가치세법", "법인세법"):
+    for name in ("소득세법", "소득세법 시행령", "부가가치세법", "법인세법", "법인세법 시행령"):
         parts = [p for rec in verified_window.REVIEWED[name].values() for day, p in rec["시행"].items() if day == "20270101"]
         assert parts and all("협찬" in p["영향 없음"] or "협찬" in p.get("반영", {}) for p in parts), name
 
@@ -285,3 +287,40 @@ def test_mixed_license_fee_is_not_passed_as_a_service_amount():
     r, row = _one(받는_사람="해외법인", 국가="미국", 금액=1_000_000, 게시_의무=True, 용역_제공_장소="국외", 콘텐츠_이용허락=True)
     assert row["결론"].startswith("용역과 콘텐츠 이용허락이 섞인 대가: ") and "amount" not in row["넘길 값"]["인자"]
     assert "나눈 뒤" in row["넘길 값"]["주의"] and "이용허락 부분은 사용료" in row["전제"][-1]
+
+
+# ── 국내 면세사업자(2026-12-25) — 소득세법 제163조·제144조, 시행령 제211조제5항, 법인세법 시행령 제158조제2항제3호 ──
+def test_exempt_business_is_withheld_and_the_receipt_replaces_the_invoice():
+    r, row = _one(받는_사람="국내면세사업자", 금액=1_000_000, 게시_의무=True, 물적시설_고용=False)
+    assert row["상태"] == "판정함" and row["결론"] == "사업소득 — 지급액의 3% 원천징수" and row["원천징수세액(소득세)"]["금액"] == "30,000원"
+    bill = _basis(row, "계산서")
+    assert "시행령 제211조제5항" in bill["근거"] and "법인세법 시행령 제158조제2항제3호" in bill["근거"] and "원천징수를 하지 않았으면" in bill["사유"]
+    assert row["넘길 값"]["인자"]["kind"] == "사업" and any("면세 인적용역으로 사업자등록" in x for x in row["전제"]) and row["쓴 도구"] == []
+    same = _one(받는_사람="국내개인", 금액=1_000_000, 게시_의무=True, 계속_반복=True, 물적시설_고용=False)[1]
+    assert _basis(row, "원천징수") == _basis(same, "원천징수")                                   # 원천징수 판정은 등록하지 않은 계속·반복 개인과 같다
+
+
+def test_exempt_business_with_facility_or_unknown():
+    r, row = _one(받는_사람="국내면세사업자", 금액=1_000_000, 게시_의무=True, 물적시설_고용=True)
+    assert row["상태"] == "확인 필요" and row["결론"].startswith("원천징수 대상 아님") and row["넘길 값"] is None
+    assert [q["질문"] for q in row["확인할 사실"]] == [sponsorship.Q_EXEMPT_REGISTRATION[0]] and "원천징수세액(소득세)" not in row
+    assert not [p for p in row["판정"] if p["항목"] == "계산서"]                                 # 원천징수하지 않는 행에는 '영수증으로 갈음'이 없다
+    r, row = _one(받는_사람="국내면세사업자", 게시_의무=True)
+    assert row["상태"] == "확인 필요" and "면세사업자 등록" in row["확인할 사실"][0]["답에 따라 바뀌는 것"]
+    assert "계속_반복을 받지 않습니다" in sponsorship.guide(D, [{"받는_사람": "국내면세사업자", "계속_반복": True}])["error"]
+
+
+def test_exempt_business_rate_from_2027(history):
+    out = sponsorship.guide("2027-01-05", [{"받는_사람": "국내면세사업자", "금액": 1_000_000, "게시_의무": True, "물적시설_고용": False}])["행"][0]
+    assert out["결론"] == "사업소득 — 지급액의 2% 원천징수" and out["원천징수세액(소득세)"]["금액"] == "20,000원"
+
+
+@pytest.mark.parametrize("row", [{"받는_사람": "국내개인", "미화_금액": 100}, {"받는_사람": "해외개인", "국가": "미국", "미화_금액": -1},
+                                 {"받는_사람": "해외개인", "국가": "미국", "미화_금액": True}])
+def test_usd_amount_is_checked(row):
+    assert "미화_금액" in sponsorship.guide(D, [row])["error"]
+
+
+def test_usd_amount_does_not_change_the_verdict():
+    base = dict(받는_사람="해외법인", 국가="미국", 금액=20_000_000, 게시_의무=True, 용역_제공_장소="국외", 콘텐츠_이용허락=False)
+    assert _one(**base)[1] == _one(**base, 미화_금액=15_000)[1]
