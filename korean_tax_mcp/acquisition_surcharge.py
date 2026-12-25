@@ -78,6 +78,16 @@ def _low_price(price, capital, d):
     return "아님", f"시가표준액 {_won(price)} — 저가주택 예외(수도권 1억원·수도권 밖 2억원 이하)에 해당하지 않음"
 
 
+FAMILY_2026 = date(2026, 1, 1)  # 시행령 제28조의6제2항제1호 가·나·다목 — 2025.12.31. 개정, 부칙 제1조(2026.1.1. 시행)·제6조(시행 이후 납세의무 성립분부터)
+
+
+def _family_scope(d):
+    if d >= FAMILY_2026:
+        return " — 사실혼 배우자는 아님. 직계존속과 혼인 중인 배우자, 주택소유자와 혼인 중인 배우자의 직계비속은 포함(2026.1.1. 이후 납세의무 성립분)"
+    return (" — 2026.1.1. 전에 납세의무가 성립한 취득은 개정 전 문언 '배우자 또는 직계존비속'이 적용됨(사실혼 제외, 직계존속의 배우자·배우자의 직계비속 포함을 적은 가·나·다목은 2026.1.1. 이후 성립분부터). "
+            "개정 전 문언에서 그 범위를 어떻게 보는지와 2020.12.31. 개정 전 시행령 문언(2020.8.12.~12.30. 취득분)은 이 도구가 대조하지 않음")
+
+
 def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None, adjusted_area=None, temporary_two_home=None,
           official_price=None, in_capital_area=None, donor_one_home_family=None, corp_event=None, years_since_event=None,
           excluded_industry=None, is_housing=None, luxury_kind=None, city_factory=None):
@@ -283,7 +293,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         elif official_price is not None and official_price < GIFT_MIN:
             J.append(_j("시가표준액", "해당 없음", f"시가표준액 {_won(official_price)} — 3억원 미만", basis))
         elif donor_one_home_family:
-            J.append(_j("1세대 1주택자의 가족", "해당 없음", "1세대 1주택자가 가진 주택을 배우자·직계존속·직계비속이 무상취득한다고 입력 — 중과에서 제외(사실혼 배우자는 아님. 직계존속과 혼인 중인 배우자, 주택소유자와 혼인 중인 배우자의 직계비속은 포함)", "지방세법 제13조의2제2항 단서, 시행령 제28조의6제2항제1호"))
+            J.append(_j("1세대 1주택자의 가족", "해당 없음", "1세대 1주택자가 가진 주택을 배우자·직계존속·직계비속이 무상취득한다고 입력 — 중과에서 제외" + _family_scope(d), "지방세법 제13조의2제2항 단서, 시행령 제28조의6제2항제1호" + ("" if d >= FAMILY_2026 else ", 대통령령 2025.12.31. 개정 부칙 제1조·제6조")))
         if J:
             concl, formula = "중과 대상 아님(입력 사실 기준) — 제11조제1항제2호의 표준세율(3.5%, 비영리사업자 2.8%)", "3.5%(제11조제1항제2호)"
         else:
@@ -293,7 +303,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             if official_price is None:
                 miss.append("취득 당시 주택 전체의 시가표준액(official_price) — 3억원 이상인지")
             if donor_one_home_family is None:
-                miss.append("1세대 1주택자가 가진 주택을 그 배우자(사실혼 제외)·직계존속(그와 혼인 중인 배우자 포함)·직계비속(주택소유자와 혼인 중인 배우자의 직계비속 포함)이 받는 것인지(donor_one_home_family, 시행령 제28조의6제2항제1호 — 현행 문언이라 가족 범위는 취득일의 시행령으로 확인: law_article as_of=취득일)")
+                miss.append(("1세대 1주택자가 가진 주택을 그 배우자(사실혼 제외)·직계존속(그와 혼인 중인 배우자 포함)·직계비속(주택소유자와 혼인 중인 배우자의 직계비속 포함)이 받는 것인지" if d >= FAMILY_2026 else "1세대 1주택자가 가진 주택을 그 배우자 또는 직계존비속이 받는 것인지")
+                            + "(donor_one_home_family, 시행령 제28조의6제2항제1호)" + _family_scope(d))
             if miss:
                 check += miss
                 J.append(_j("무상취득 중과", "확인 필요", "조정대상지역, 시가표준액 3억원 이상, 제외 사유 없음이 모두 채워져야 판정", basis))
@@ -305,7 +316,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             check.append("상속으로 취득한 것이 아닌지 — 중과 대상은 제11조제1항제2호의 무상취득(증여 등)이고 상속(제1호)은 대상이 아님")
             check.append("지방세법 제15조제1항제6호의 세율 특례 적용대상이 아닌지 — 대상이면 중과 제외(시행령 제28조의6제2항제2호)")
             if d < date(2025, 1, 1):
-                check.append("2024.12.31. 개정으로 삭제된 시행령 제28조의6제2항제3호의 제외 사유는 이 도구가 대조하지 않음 — 취득일의 시행령(law_article as_of=취득일)으로 확인")
+                check.append("2024.12.31. 개정 전 시행령 제28조의6제2항은 제2호가 '법 제15조제1항제3호 및 제6호'의 세율 특례 적용대상이었고, 제3호(적격분할로 분할신설법인이 분할법인에게서 취득하는 미분양 주택)가 있었음 — 그 개정의 시행일·적용례는 대조하지 않았으니 취득일의 시행령(law_article as_of=취득일)으로 확인")
     elif case in ("대도시 법인", "본점·공장 신증설+대도시 법인", "대도시 법인+사치성재산"):
         b2 = "지방세법 제13조제2항, 시행령 제27조제3항"
         applies = None
