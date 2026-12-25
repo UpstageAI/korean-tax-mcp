@@ -96,6 +96,8 @@ SCHEMA = {
     "notice": "str(optional footer line; a default is used when empty)",
     "prepared_how": "str(required: tools used, date, which text governs)",
     "target_pages": "int(optional, default 5) — the length the memo should fit in (A4 pages); build_tax_memo estimates the length and warns when it is over, naming the longest blocks",
+    "plain": "str(optional, Korean memos with audience) — add to short_answer or to any item of summary, next_steps, action_list, risks: one plain sentence used only in the owner version (대표용). "
+             "No statute numbers or tax terms; amounts and percentages must appear in the same item",
     "inline": "**bold** and [^footnote-id] may be used inside any text field",
 }
 
@@ -178,7 +180,8 @@ GUIDE["ko"] = """[세무 메모 — 따지는 순서] 따지는 순서는 서버
 - 숫자에는 단위와 통화를 붙인다(1,000,000원, 3%).
 - 사실·숫자·인용을 지어내지 않는다. 군말을 쓰지 않는다("~것으로 보입니다", "일반적으로 말하면").
 - 사용자의 언어로 쓴다(lang="ko" 또는 "en"). 메모 제목·소제목은 lang을 따른다.
-- 영문 메모는 철자를 한 가지(미국식 또는 영국식)로 — 읽는 쪽 자료의 철자를 따른다. english="US" 또는 "GB"를 주면(비우면 메모 글의 철자로 판단) Word 교정 언어가 그에 맞춰진다."""
+- 영문 메모는 철자를 한 가지(미국식 또는 영국식)로 — 읽는 쪽 자료의 철자를 따른다. english="US" 또는 "GB"를 주면(비우면 메모 글의 철자로 판단) Word 교정 언어가 그에 맞춰진다.
+- 대표처럼 세무를 모르는 사람도 읽으면 build_tax_memo(audience="both")로 세무사용과 대표용 한 장을 함께 만든다. 조문이나 세무 용어가 든 항목에는 plain에 쉬운 말 한 문장을 적는다(대표용에만 쓰이고, 숫자는 그 항목에 있는 값만)."""
 
 
 EXAMPLE_NOTE = {"en": "Illustrative shape only — do not reuse its content. The example uses a made-up act, made-up rates and made-up amounts to show the form (3-item summary, rule → application → conclusion, calculation rows, risk priorities, footnote style).",
@@ -1072,8 +1075,11 @@ def _target(s, output_dir, filename):
 def build(structure, output_dir=".", filename=None, lang="", check_only=False, target_pages=0, english="", audience="", payment_review=None):
     """구조를 점검하고 Word 파일을 쓴다. {path, ok, lang, errors, warnings, length?, footnotes?, next}.
     errors가 있으면 파일을 만들지 않는다. warnings만 있으면 파일을 만들고, 고쳐서 다시 만들라고 돌려준다.
-    audience나 payment_review를 주면 지급 검토 메모 두 벌(세무사용·대표용)을 만든다(payment_memo) — 주지 않으면 아래 길 그대로다."""
-    if audience or payment_review is not None:
+    payment_review를 주면 지급 검토 메모 두 벌(payment_memo), audience만 주면 이 구조로 세무사용·대표용 두 벌(owner_memo)을 만든다 — 둘 다 없으면 아래 길 그대로다."""
+    if audience and payment_review is None:
+        from . import owner_memo
+        return owner_memo.build(structure, output_dir, filename, lang, check_only, target_pages, audience)
+    if payment_review is not None:
         from . import payment_memo
         return payment_memo.build(structure, payment_review, audience, output_dir, filename, check_only, lang)
     structure = _as_structure(structure)

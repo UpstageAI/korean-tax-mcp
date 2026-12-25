@@ -94,9 +94,10 @@ def test_new_arguments_default_to_the_ordinary_memo():
     assert tool.input_schema["required"] == ["structure"]
 
 
-def test_audience_alone_is_refused():
+def test_audience_alone_checks_the_ordinary_memo():
+    """지급 검토 입력 없이 audience만 주면 일반 메모의 두 벌(test_owner_memo_1225) — 구조가 모자라면 파일을 만들지 않는다."""
     r = tax_memo.build(HEAD, audience="owner")
-    assert "payment_review" in r["error"]
+    assert r["errors"] and "paths" not in r
 
 
 # ── 두 벌이 같은 판정에서 나온다 ──
