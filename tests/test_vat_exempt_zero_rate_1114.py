@@ -52,9 +52,9 @@ def test_housing_land_limit():         # 시행령 제41조 — 연면적과 정
     assert "100㎡" in [p for p in r["판정"] if p["항목"] == "부수토지"][0]["사유"]
     assert P(V.guide("2020-05-01", "주택 임대", {"residential": True, "house_floor_area": 120, "building_footprint": 60, "land_area": 400, "outside_urban": True}))["부수토지"] == "면세"
     j = P(V.guide("2020-05-01", "주택 임대", {"residential": True, "house_floor_area": 100, "business_floor_area": 150, "building_footprint": 60, "land_area": 800}))
-    assert j["겸용주택"] == "과세(사업용 건물 부분)" and j["부수토지"] == "일부 과세"   # 800 × 0.4 = 320 > 300
+    assert j["겸용주택"] == "과세(사업용 건물 부분)" and j["부수토지"] == "일부 과세"   # 800 × 0.4 = 320 > 120
     j = P(V.guide("2020-05-01", "주택 임대", {"residential": True, "house_floor_area": 100, "business_floor_area": 150, "building_footprint": 60, "land_area": 700}))
-    assert j["부수토지"] == "확인 필요"     # 700 × 0.4 = 280 — 전체 정착면적 한도 300 안, 비율 정착면적 한도 120 밖
+    assert j["부수토지"] == "일부 과세"     # 700 × 0.4 = 280 > 60 × 0.4 × 5 = 120(서삼46015-10546)
     assert P(V.guide("2020-05-01", "주택 임대", {"residential": True, "house_floor_area": 160, "business_floor_area": 150}))["겸용주택"] == "면세"
     assert P(V.guide("2020-05-01", "주택 임대", {"residential": False}))["주택 임대"] == "과세"
 

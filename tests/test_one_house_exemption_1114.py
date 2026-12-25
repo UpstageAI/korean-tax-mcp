@@ -21,9 +21,9 @@ def test_overview_and_input_errors():
 
 
 def test_holding_two_years_boundary():
-    # 초일불산입 — 2020-03-01 취득이면 2022-03-01 양도부터 2년
-    assert J(G.guide("2022-03-01", acquisition_date="2020-03-01"))["보유기간 2년"]["판정"] == "충족"
-    assert J(G.guide("2022-02-28", acquisition_date="2020-03-01"))["보유기간 2년"]["판정"] == "미충족"
+    # 초일 산입(사전-2020-법령해석재산-0604) — 2020-03-01 취득이면 2022-02-28 양도부터 2년
+    assert J(G.guide("2022-02-28", acquisition_date="2020-03-01"))["보유기간 2년"]["판정"] == "충족"
+    assert J(G.guide("2022-02-27", acquisition_date="2020-03-01"))["보유기간 2년"]["판정"] == "미충족"
 
 
 def test_residence_requirement_2017_08_03_acquisition():
@@ -32,8 +32,8 @@ def test_residence_requirement_2017_08_03_acquisition():
     after = J(G.guide("2020-01-10", acquisition_date="2017-08-03", adjusted_area_at_acquisition=True))
     assert before["거주기간 2년"]["판정"] == "해당 없음"
     assert after["거주기간 2년"]["판정"] == "확인 필요"
-    lived = J(G.guide("2020-01-10", acquisition_date="2017-08-03", adjusted_area_at_acquisition=True, residence_periods=[{"from": "2017-08-03", "to": "2019-08-03"}]))
-    short = J(G.guide("2020-01-10", acquisition_date="2017-08-03", adjusted_area_at_acquisition=True, residence_periods=[{"from": "2017-08-03", "to": "2019-08-02"}]))
+    lived = J(G.guide("2020-01-10", acquisition_date="2017-08-03", adjusted_area_at_acquisition=True, residence_periods=[{"from": "2017-08-03", "to": "2019-08-02"}]))
+    short = J(G.guide("2020-01-10", acquisition_date="2017-08-03", adjusted_area_at_acquisition=True, residence_periods=[{"from": "2017-08-03", "to": "2019-08-01"}]))
     assert lived["거주기간 2년"]["판정"] == "충족" and short["거주기간 2년"]["판정"] == "미충족"
 
 
@@ -97,16 +97,18 @@ def test_temporary_two_house_deadline_by_period():
 def test_temporary_two_house_judgment():
     base = dict(acquisition_date="2019-01-01", new_house_acquisition_date="2023-03-01", both_adjusted_at_new_acquisition=True)
     assert J(G.guide("2026-03-01", **base))["일시적 2주택 — 처분기한"]["판정"] == "충족"
-    assert J(G.guide("2026-03-02", **base))["일시적 2주택 — 처분기한"]["판정"] == "미충족"
+    # 말일 2026.3.1.은 일요일·삼일절, 3.2.는 대체공휴일 → 3.3.까지(민법 제161조)
+    assert J(G.guide("2026-03-03", **base))["일시적 2주택 — 처분기한"]["판정"] == "충족"
+    assert J(G.guide("2026-03-04", **base))["일시적 2주택 — 처분기한"]["판정"] == "미충족"
     r = J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01", both_adjusted_at_new_acquisition=True))
     assert r["일시적 2주택 — 신규 주택 전입"]["판정"] == "확인 필요"
-    r = J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01", both_adjusted_at_new_acquisition=True, moved_in_date="2021-03-02"))
+    r = J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01", both_adjusted_at_new_acquisition=True, moved_in_date="2021-03-15"))
     assert r["일시적 2주택 — 신규 주택 전입"]["판정"] == "미충족"
     # 종전 주택 취득 후 1년이 지나지 않고 신규 취득
     r = J(G.guide("2024-06-01", acquisition_date="2022-01-01", new_house_acquisition_date="2022-12-31", both_adjusted_at_new_acquisition=False))
     assert r["일시적 2주택 — 종전 주택 취득 후 1년"]["판정"] == "미충족"
     r = J(G.guide("2024-06-01", acquisition_date="2022-01-01", new_house_acquisition_date="2023-01-01", both_adjusted_at_new_acquisition=False))
-    assert r["일시적 2주택 — 종전 주택 취득 후 1년"]["판정"] == "확인 필요"
+    assert r["일시적 2주택 — 종전 주택 취득 후 1년"]["판정"] == "미충족"     # 1년이 되는 날 — 다음 날부터(기준-2017-법령해석재산-0273)
     # 조정대상지역 여부를 안 주면 단축 기간이 걸리는 구간은 확인 필요
     assert J(G.guide("2021-02-01", acquisition_date="2016-01-01", new_house_acquisition_date="2020-03-01"))["일시적 2주택 — 처분기한"]["판정"] == "확인 필요"
 

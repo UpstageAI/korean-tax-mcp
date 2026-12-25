@@ -16,7 +16,7 @@
     "serverInfo": {
       "name": "korean-tax-mcp",
       "title": "Korea Tax Law (한국 세법 근거)",
-      "version": "0.29.0",
+      "version": "0.36.0",
       "description": "Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing."
     },
     "instructions": "목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. 한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, 조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. 특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, 해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. 귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. 여러 보기의 판단이 필요한 질문은 judge_options 원문 모드로 보기별 근거를 받은 뒤, 답변 직전에 응답 끝 확인 목록을 따르세요. 계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. 도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. 세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. 사용자가 메모·보고서·의견서·Word(.docx) 파일을 원하면: 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 부른다. build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려주므로, docx를 직접 만들거나 일반 문서 도구로 대신하지 않는다. 세무 메모·의견서·검토 보고(Word)를 원하면 tax_memo_guide로 따지는 순서와 구조를 받고 → 이 서버의 요건·조약·조문 도구로 근거를, korean-tax-calc-mcp 계산기로 숫자를 받아 구조를 채운 뒤 → build_tax_memo로 만들고 경고를 고쳐 다시 만든다. Excel을 함께 내면 메모를 쓰기 전에 엑셀을 먼저 끝낸다 — 계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 금액은 korean-tax-calc-mcp 계산 도구로 얻고, 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. 도구 결과나 사용자가 준 사실에 없는 내용은 단정하지 않는다. 도구 결과는 한국어로 나오지만, 답변은 사용자가 질문한 언어로 작성한다(국문 용어는 괄호로 병기). Tool results are mostly in Korean; always answer in the language the user asked in, keeping key Korean terms in parentheses. If the user wants a memo, report, opinion or Word (.docx) file: requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo. build_tax_memo writes the finished .docx and returns its path — do not build the docx yourself or with a generic document tool. If an Excel file goes with the memo, build the workings workbook yourself (the layout is yours — only the lines the reader's questions need), take the amounts from the korean-tax-calc-mcp calculators, save it and run verify_workbook (korean-tax-calc-mcp) on the saved file to check the amount cells, then record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file."
@@ -5024,7 +5024,7 @@
                 }
               ],
               "default": null,
-              "description": "재산의 내력(선택): 최초 | 매도대금_재취득 | 합병신주 | 유상증자신주 | 신탁자사망_상속 | 기존수탁주식_양수 | 수탁자사망_상속인명의",
+              "description": "재산의 내력(선택): 최초 | 매도대금_재취득 | 합병신주 | 유상증자신주 | 무상주 | 신탁자사망_상속 | 기존수탁주식_양수 | 수탁자사망_상속인명의",
               "title": "Origin"
             },
             "nominee_kind": {
@@ -7578,7 +7578,7 @@
                 }
               ],
               "default": null,
-              "description": "사실관계(선택) — corp_tax_paid: 지급 법인의 해당 소득(감자 재원 등)에 법인세가 과세되었는지(true/false) / reduced_corp: '전액감면'(법인세법 제51조의2, 조세특례제한법 제100조의16·제104조의31 적용 법인) 또는 '일부감면'(조세특례제한법 제63조의2·제121조의2·제121조의4·제121조의8·제121조의9 적용 법인) / capitalization_source: 자본전입 재원 '이익잉여금'·'자본준비금'·'자기주식소각이익'·'재평가적립금_토지'·'재평가적립금_토지외' / reserve_reduction: 감액 배당 재원 '자본준비금'·'재평가적립금'·'재평가적립금_토지외'(토지 재평가차액 상당액이 아닌 부분)·'재평가적립금_토지' / institutional_pef: 기관전용 사모집합투자기구 배당인지(true/false) / total_financial_income: 그 해 이자·배당 합계(원, 배당가산액 제외) / withheld: 원천징수되었는지(true/false) / real_name_unverified: 실지명의 미확인인지(true/false)",
+              "description": "사실관계(선택) — corp_tax_paid: 지급 법인의 해당 소득(감자 재원 등)에 법인세가 과세되었는지(true/false) / reduced_corp: '전액감면'(법인세법 제51조의2, 조세특례제한법 제100조의16·제104조의31 적용 법인) 또는 '일부감면'(조세특례제한법 제63조의2·제121조의2·제121조의4·제121조의8·제121조의9 적용 법인) / capitalization_source: 자본전입 재원 '이익잉여금'·'자본준비금'·'자기주식소각이익'·'재평가적립금_토지'·'재평가적립금_토지외' / reserve_reduction: 감액 배당 재원 '주식발행초과금'·'자본준비금'(종류 모름)·'재평가적립금'·'재평가적립금_토지외'(토지 재평가차액 상당액이 아닌 부분)·'재평가적립금_토지' / shareholder: 2026년 이후 감액 배당을 받은 주주 '상장법인 대주주'·'상장법인 소액주주'·'비상장법인 주주'·'비상장법인 소액주주(장외매매)' / reserve_dividend: 받은 감액 배당금(원) / stock_book_value: 보유 주식의 장부가액(원) / institutional_pef: 기관전용 사모집합투자기구 배당인지(true/false) / total_financial_income: 그 해 이자·배당 합계(원, 배당가산액 제외) / withheld: 원천징수되었는지(true/false) / real_name_unverified: 실지명의 미확인인지(true/false)",
               "title": "Facts"
             },
             "accrual_date": {
@@ -7844,8 +7844,8 @@
     "wage_income_guide"
   ],
   "sha256": {
-    "initialize": "768ba69051d86b0d77b9978cd453f1aab82af1ef635d2ce96826d50dd7a3f1ca",
-    "tools_list": "f3765b49b68587498729257d7e03c908f150e29a4e4ca319b173ee494d14815b",
+    "initialize": "40a7188c91e7c31b1dc6754916d4ba8ef90deffa243da48e380f812d6a7e24b7",
+    "tools_list": "ad2a49cb63e10f9378c6985181245401ddb4836d794c08a41c425e7f99980b41",
     "wire": "5cc8f26ab8257b9a80e2dd1eb1aa94742e1b9a0defb7094401520cdbdba2fd1b",
     "evaluator_tools": "5116e00090559a2321f9904701c85a7d10ad99942bb707ab99fa27f89707790b",
     "direct": "03e6791135db9416b5e8514f585795004bc38a6ba0931b347f04eca1fb7cdaf3",

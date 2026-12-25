@@ -16,7 +16,7 @@ def J(r):
 
 def test_overview_and_input_errors():
     r = G.guide()
-    assert len(r["지급일별 변화"]) == 5 and "의제배당_감자" in r["배당 유형"]
+    assert len(r["지급일별 변화"]) == 6 and "의제배당_감자" in r["배당 유형"]
     assert "error" in G.guide("2015-12-31", "이익배당")
     assert "error" in G.guide("2027-01-01", "이익배당")
     assert "error" in G.guide("2024/01/01")

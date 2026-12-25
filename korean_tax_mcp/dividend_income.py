@@ -15,6 +15,7 @@
   · 가산 제외: 2025.1.1. 이후 자본의 감소(법인세가 과세되지 않은 부분)·토지 재평가차액 상당액이 아닌 재평가적립금의 감액(자산재평가법 제28조제2항 위반)·자본준비금 감액(법인세법 제18조제8호나목·다목)으로 받는 배당 추가(법률 제20615호 부칙 제5조)
   · 배당소득 범위: 파생결합증권·파생결합사채 이익 2018.1.1. 이후 지급분(법률 제15225호 부칙 제3조), 법인과세 신탁재산 배당 2021.1.1. 이후 신탁계약분(법률 제17757호 부칙 제3조), 비금전신탁 수익증권·투자계약증권 이익 2025.7.1. 이후 지급분(법률 제20615호 부칙 제2조)
   · 실지명의 미확인 배당 원천징수세율: 100분의 38 → 2018.1.1. 이후 지급분 100분의 40 → 2019.1.1. 이후 100분의 42 → 2023.1.1. 이후 100분의 45(각 개정 부칙)
+  · 자본준비금 감액 배당: 2026.1.1. 이후 지급분은 상장법인 대주주와 비상장법인 주주에게 보유 주식의 장부가액까지만 배당소득에서 빠짐(대통령령 제36000호 부칙 제1조·제2조)
   · 고배당기업 배당 특례(조세특례제한법 제104조의27): 2015~2017 사업연도 결산기 배당(원천징수 9%·분리과세 신청 25%), 2026.1.1. 이후 받는 배당(신설 특례 — 합산배제)"""
 
 import datetime as _dt
@@ -36,6 +37,8 @@ HIGH_DIV_RATES = [{"특례배당소득": "2천만원 이하", "세율": "총 금
                   {"특례배당소득": "2천만원 초과 3억원 이하", "세율": "280만원 + (2천만원을 초과하는 금액의 100분의 20)"},
                   {"특례배당소득": "3억원 초과 50억원 이하", "세율": "5,880만원 + (3억원을 초과하는 금액의 100분의 25)"},
                   {"특례배당소득": "50억원 초과", "세율": "123,380만원 + (50억원을 초과하는 금액의 100분의 30)"}]
+RESERVE_BOOK_CAP = D(2026, 1, 1)   # 대통령령 제36000호(2025.12.31.) — 시행령 제26조의3제6항 후단(장부가액 한도), 부칙 제2조(시행 전 지급분은 종전)
+SHAREHOLDERS = ("상장법인 대주주", "상장법인 소액주주", "비상장법인 주주", "비상장법인 소액주주(장외매매)")
 RESERVE_DECREE = D(2025, 2, 28)   # 대통령령 제35349호 — 시행령 제26조의3제6항 개정, 부칙 제21조(시행 전 지급분은 종전)
 UNNAMED = ((D(2023, 1, 1), 45, "법률 제19196호 부칙 제20조"), (D(2019, 1, 1), 42, "법률 제16104호 부칙 제14조제2항"),
            (D(2018, 1, 1), 40, "법률 제15225호 부칙 제10조제2항"), (DATE_MIN, 38, "2016.1.1. 시행본"))
@@ -63,7 +66,7 @@ GU_TYPES = {"이익배당", "법인으로보는단체", "의제배당_감자", "
 SOURCES = ("이익잉여금", "자본준비금", "자기주식소각이익", "재평가적립금_토지", "재평가적립금_토지외")
 REDUCED = ("전액감면", "일부감면")
 # 재평가적립금_토지외·재평가적립금_토지 — 제17조제3항제6호는 "이 조 제2항제2호나목에 따른 재평가적립금"(토지의 재평가차액에 상당하는 금액 제외)만 가리킴
-RESERVE_CUTS = ("자본준비금", "재평가적립금", "재평가적립금_토지외", "재평가적립금_토지")
+RESERVE_CUTS = ("자본준비금", "주식발행초과금", "재평가적립금", "재평가적립금_토지외", "재평가적립금_토지")
 _CUT_LABEL = {"재평가적립금_토지외": "재평가적립금(토지 재평가차액 상당액 제외)", "재평가적립금_토지": "재평가적립금(토지 재평가차액 상당액)"}
 # 자산재평가법 제28조제2항(2020.8.28. 시행본, 법률 제16568호) — 재평가적립금은 각 호의 경우를 제외하고는 처분하지 못함
 REVAL_28_2 = "자산재평가법 제28조제2항은 재평가적립금을 재평가세의 납부, 자본에의 전입, 재평가일 이후 발생한 대차대조표상의 이월결손금의 보전, 환율조정계정상의 금액과의 상계 외에는 처분하지 못하게 함"
@@ -115,7 +118,9 @@ _RULINGS = [
     {"문서번호": "소득세과-477(2014.8.28.)", "주제": "준비금 감액 배당",
      "내용": "재평가적립금을 재원으로 한 금전배당 — 시행령 제26조의3제6항(법 제17조제2항제2호 각 목에 해당하지 않는 자본준비금 감액 배당은 제외)에 따라 판단(요지 확인)"},
     {"문서번호": "기획재정부 금융세제과-549(2024.10.23.)·서면-2023-법규소득-1318(2024.11.4.)", "주제": "준비금 감액 배당",
-     "내용": "거주자가 받은 자본준비금 감액 배당금이 주식의 장부가액을 넘어도 그 초과금액은 배당소득 과세대상에서 제외(요지 확인, 2025.2.28. 시행령 개정 전)"},
+     "내용": "거주자가 받은 자본준비금 감액 배당금이 주식의 장부가액을 넘어도 그 초과금액은 배당소득 과세대상에서 제외(요지 확인, 2025.2.28. 시행령 개정 전). 2026.1.1. 이후 지급분에는 상장법인 대주주·비상장법인 주주에게 장부가액 한도가 생겨 이 회신과 다름"},
+    {"문서번호": "사전-2026-법규소득-0804(2026.10.28.)·사전-2026-법규소득-0698(2026.9.7.)", "주제": "준비금 감액 배당",
+     "내용": "법인세법 제18조제8호 각 목에 해당하지 않는 자본준비금(주식발행초과금)을 감액한 배당은 배당소득에 포함하지 않되, 대주주는 보유 주식의 장부가액을 한도로 함(회신 전문 확인)"},
     {"문서번호": "조심-2025-부-3531", "주제": "인정배당",
      "내용": "조합이 대납한 조합원 이주비 대출이자 등은 출자자에 대한 배당으로 소득처분하고, 그 수입시기는 대납일이 속한 사업연도의 결산확정일(결정 전문 확인)"},
 ]
@@ -217,17 +222,21 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
     if not isinstance(facts, dict):
         문제.append("facts — {키: 값} 형식")
         facts = {}
-    known = {"corp_tax_paid", "reduced_corp", "capitalization_source", "reserve_reduction", "institutional_pef", "total_financial_income", "withheld", "real_name_unverified"}
+    known = {"corp_tax_paid", "reduced_corp", "capitalization_source", "reserve_reduction", "institutional_pef", "total_financial_income", "withheld", "real_name_unverified",
+             "shareholder", "reserve_dividend", "stock_book_value"}
     for k in facts:
         if k not in known:
             문제.append(f"facts.{k} — 알 수 없는 키({', '.join(sorted(known))})")
     for k in ("corp_tax_paid", "institutional_pef", "withheld", "real_name_unverified"):
         if k in facts and facts[k] is not None and not isinstance(facts[k], bool):
             문제.append(f"facts.{k}={facts[k]!r} — true | false")
-    for k, allowed in (("reduced_corp", REDUCED), ("capitalization_source", SOURCES), ("reserve_reduction", RESERVE_CUTS)):
+    for k, allowed in (("reduced_corp", REDUCED), ("capitalization_source", SOURCES), ("reserve_reduction", RESERVE_CUTS), ("shareholder", SHAREHOLDERS)):
         if facts.get(k) is not None and facts[k] not in allowed:
             문제.append(f"facts.{k}={facts[k]!r} — {' | '.join(allowed)}")
     tfi = facts.get("total_financial_income")
+    for k in ("reserve_dividend", "stock_book_value"):
+        if facts.get(k) is not None and (not _num(facts[k]) or facts[k] < 0):
+            문제.append(f"facts.{k}={facts[k]!r} — 0 이상의 금액(원)")
     if tfi is not None and (not _num(tfi) or tfi < 0):
         문제.append(f"facts.total_financial_income={tfi!r} — 0 이상의 금액(원)")
     if 문제:
@@ -242,7 +251,8 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
     판정 = []
     if dividend_type:
         판정.extend(_judge(paid, acc, dividend_type, facts))
-    판정.extend(_judge_tax(paid, dividend_type, facts))
+    if not (판정 and 판정[0]["항목"] == "배당소득 해당" and 판정[0]["판정"] == "해당 없음"):   # 배당소득이 아니면 원천징수·종합과세 줄을 내지 않는다
+        판정.extend(_judge_tax(paid, dividend_type, facts))
     if 판정:
         out["판정"] = 판정
     out["한계"] = [
@@ -251,7 +261,7 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
         "검색: 국세법령정보시스템 해석·판례·심판(검색어 '합병 의제배당 그 밖의 재산가액 2025년 개정', 2026-11-15) — 직접 답한 것 없음. 근거 없음 — 확정하려면 서면질의 또는 전문가 의견 필요. "
         "이 도구는 시행일(2025.1.1.) 이후 수입시기(합병등기일 등)가 오는 분에 개정 문언을 적용하고, 수입시기가 2024.12.31. 이전이면 개정 전 문언(합병대가는 주식·출자의 가액과 금전의 합계액)으로 봄",
         "준비금 감액 배당: 2025.2.27.까지 지급분은 상법 제461조의2에 따라 감액한 준비금이 법 제17조제2항제2호 각 목(가목 자본준비금·나목 재평가적립금[토지 재평가차액 제외])에 해당하면 배당소득에 포함하지 않음(시행령 제26조의3제6항, 2014.2.21. 신설). "
-        "2025.2.28. 이후 지급분은 법인세법 제18조제8호 각 목의 자본준비금 감액 배당이 배당소득(대통령령 제35349호 부칙 제21조 — 시행 전 지급분은 종전). 감액한 준비금이 어느 목에 해당하는지는 사실 판단",
+        "2025.2.28. 이후 지급분은 법인세법 제18조제8호 각 목의 자본준비금 감액 배당이 배당소득(대통령령 제35349호 부칙 제21조 — 시행 전 지급분은 종전). 2026.1.1. 이후 지급분은 상장법인 대주주·비상장법인 주주에게 장부가액 한도가 있음(대통령령 제36000호). 감액한 준비금이 어느 목에 해당하는지는 사실 판단",
         "일부감면 법인의 가산 제외 비율(시행령 제27조의3제2항제2호 산식: 직전 2개 사업연도 감면대상소득금액 합계 × 감면비율 ÷ 총소득금액 합계, 100% 한도)과 감면 조문 해당 여부는 계산·판정하지 않음",
         "조세특례제한법 제104조의27 — 2026.1.1. 이후 받는 고배당기업 배당은 요건 해당 여부를 판정하지 않고 요건과 세율표(100분의 14·20·25·30 누진)만 안내. 2015~2017 사업연도 결산기 배당 특례는 결산 사업연도에 따라 문언이 다름"
         "(2015.12.31.이 속하는 사업연도까지: 원천징수 9%·분리과세 신청 25% / 2016.12.31.·2017.12.31.이 속하는 사업연도: 원천징수 9%·종합과세기준금액 초과분 5% 세액공제)",
@@ -263,6 +273,32 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
                     "수입시기: timing_rules(tax='소득', kind='배당소득 수입시기') · 해석: search_tax_rulings('배당가산 대상') · 세액: 계산 MCP financial_income_aggregate → dividend_tax_credit")
     out["확인 시행본"] = VERIFIED
     return out
+
+
+_BOOK_CAP = ("2026.1.1. 이후 지급분은 상장법인 대주주와 비상장법인 주주(장외매매하는 소액주주 제외)에게 보유 주식의 장부가액까지만 배당소득에서 빠지고, "
+             "장부가액을 넘는 금액은 배당소득(facts.shareholder·reserve_dividend·stock_book_value)")
+_BOOK_CAP_BASIS = f"{_D} 제26조의3제6항 후단(2025.12.31. 개정, 대통령령 제36000호 부칙 제1조·제2조), 사전-2026-법규소득-0804"
+_PREMIUM = "주식발행초과금(채무의 출자전환으로 시가를 넘겨 발행한 금액 제외) 감액 배당"
+
+
+def _share_premium(paid, f):
+    """자본전입해도 의제배당이 아닌 주식발행초과금을 상법 제461조의2에 따라 감액한 배당."""
+    row = {"항목": "배당소득 해당"}
+    if paid < RESERVE_BOOK_CAP:
+        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당소득에 포함하지 않음. 배당금이 주식의 장부가액을 넘어도 같음(2025.12.31.까지 지급분)",
+                "근거": f"{_D} 제26조의3제6항, 기획재정부 금융세제과-549, 사전-2021-법령해석소득-1205"}
+    who, amt, book = f.get("shareholder"), f.get("reserve_dividend"), f.get("stock_book_value")
+    if who in ("상장법인 소액주주", "비상장법인 소액주주(장외매매)"):
+        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — {who}가 받은 분은 장부가액 한도 없이 배당소득에 포함하지 않음", "근거": _BOOK_CAP_BASIS}
+    if who is None:
+        if amt is not None and book is not None and amt <= book:
+            return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당금 {amt:,.0f}원이 장부가액 {book:,.0f}원 이하라 주주 구분과 관계없이 배당소득에 포함하지 않음", "근거": _BOOK_CAP_BASIS}
+        return {**row, "판정": "확인 필요", "사유": f"{_PREMIUM} — {_BOOK_CAP}. 주주 구분 확인", "근거": _BOOK_CAP_BASIS}
+    if amt is None or book is None:
+        return {**row, "판정": "확인 필요", "사유": f"{_PREMIUM} — {who}는 장부가액을 한도로 배당소득에서 빠짐. 받은 금액(facts.reserve_dividend)과 보유 주식의 장부가액(facts.stock_book_value) 확인", "근거": _BOOK_CAP_BASIS}
+    if amt <= book:
+        return {**row, "판정": "해당 없음", "사유": f"{_PREMIUM} — 배당금 {amt:,.0f}원 ≤ 장부가액 {book:,.0f}원", "근거": _BOOK_CAP_BASIS}
+    return {**row, "판정": "일부 해당", "사유": f"{_PREMIUM} — {who}: 배당금 {amt:,.0f}원 중 장부가액 {book:,.0f}원을 넘는 {amt - book:,.0f}원이 배당소득", "배당소득(원)": amt - book, "근거": _BOOK_CAP_BASIS}
 
 
 def _judge(paid, acc, t, f):
@@ -300,7 +336,11 @@ def _judge(paid, acc, t, f):
             why = (f"{cut} 감액 배당(2025.2.27.까지 지급분) — 상법 제461조의2에 따라 감액한 준비금이 법 제17조제2항제2호 각 목(가목 자본준비금·나목 재평가적립금[토지 재평가차액 제외])에 해당하면 배당소득에 포함하지 않고, "
                    "각 목에 해당하지 않는 준비금(자본전입하면 의제배당이 되는 금액 — 자기주식소각이익·토지 재평가차액 등)을 감액한 배당은 배당소득. 감액한 준비금이 어느 쪽인지 확인")
             b = f"{_D} 제26조의3제6항(2014.2.21. 신설, 2016.12.5.~2024.11.12. 시행본), 대통령령 제35349호 부칙 제21조, 원천세과-336, 소득세과-477"
-        r.append({"항목": "배당소득 해당", "판정": "확인 필요", "사유": why, "근거": b})
+        if paid >= RESERVE_BOOK_CAP and not f["reserve_reduction"].startswith("재평가적립금"):
+            why += ". " + _BOOK_CAP
+            b += f", {_BOOK_CAP_BASIS}"
+        r.append(_share_premium(paid, f) if f["reserve_reduction"] == "주식발행초과금"
+                 else {"항목": "배당소득 해당", "판정": "확인 필요", "사유": why, "근거": b})
     else:
         r.append({"항목": "배당소득 해당", "판정": "해당", "사유": desc, "근거": basis})
     if r[-1]["판정"] == "해당 없음":
@@ -353,6 +393,10 @@ def _gross_up(paid, t, f):
             return {"항목": item, "판정": "확인 필요", "사유": "2025.1.1. 이후 자본감소 의제배당 — 감자 재원이 법인세가 과세되지 않은 것(facts.corp_tax_paid=false)이면 가산 제외, 과세된 것이면 가산 대상",
                     "근거": f"{_L} 제17조제3항제1호, 법률 제20615호 부칙 제5조"}
     cut = f.get("reserve_reduction")
+    if cut == "주식발행초과금" and t == "이익배당":
+        return {"항목": item, "판정": "확인 필요",
+                "사유": "장부가액을 넘어 배당소득이 되는 부분 — 제17조제3항 각 호의 가산 제외에 이 경우를 직접 적은 호가 없고(제7호는 법인세법 제18조제8호나목·다목만), 직접 답한 해석을 찾지 못함. 신고 전 해석 확인",
+                "가산율(%)": rate, "근거": f"{_L} 제17조제3항, {_BOOK_CAP_BASIS}"}
     if cut and t == "이익배당":
         if paid >= EXCL2025 and cut.startswith("재평가적립금"):
             # 제6호 문언: "「자산재평가법」 제28조제2항을 위반하여 이 조 제2항제2호나목에 따른 재평가적립금을 감액하여 받은 배당"(소득세법 2025.1.1.·2026.7.1. 시행본)

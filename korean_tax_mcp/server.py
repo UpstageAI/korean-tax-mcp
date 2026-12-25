@@ -1555,7 +1555,7 @@ def nominee_trust_guide(
     acquisition_date: Annotated[str | None, Field(description="실제소유자의 소유권취득일 YYYY-MM-DD(명의개서해태 유형 — 다음 해 말일의 다음 날이 증여의제일, 평가기준일)")] = None,
     agreement: Annotated[str | None, Field(description="명의신탁 합의 여부(선택): 합의 | 명의도용 | 모름")] = None,
     exception: Annotated[str | None, Field(description="적용 제외·추정 배제 사유(선택): 신탁재산 | 비거주자_법정대리인 | 양도세신고_변경신고 | 상속세신고_포함 | 양도담보")] = None,
-    origin: Annotated[str | None, Field(description="재산의 내력(선택): 최초 | 매도대금_재취득 | 합병신주 | 유상증자신주 | 신탁자사망_상속 | 기존수탁주식_양수 | 수탁자사망_상속인명의")] = None,
+    origin: Annotated[str | None, Field(description="재산의 내력(선택): 최초 | 매도대금_재취득 | 합병신주 | 유상증자신주 | 무상주 | 신탁자사망_상속 | 기존수탁주식_양수 | 수탁자사망_상속인명의")] = None,
     nominee_kind: Annotated[str | None, Field(description="명의자: 개인 | 영리법인 | 비영리법인(선택)")] = None,
     avoided_taxes: Annotated[list | None, Field(description="명의신탁으로 회피될 수 있던 조세 목록(선택) — 예: 배당 종합과세, 과점주주 간주취득세, 과점주주 제2차 납세의무, 양도소득세 대주주")] = None,
     non_tax_purposes: Annotated[list | None, Field(description="조세 외 목적 목록(선택) — 예: 발기인 수 충족, 대주주 공시요건 회피, 체류자격")] = None,
@@ -2569,7 +2569,7 @@ def dividend_income_guide(
     facts: Annotated[dict | None, Field(description="사실관계(선택) — corp_tax_paid: 지급 법인의 해당 소득(감자 재원 등)에 법인세가 과세되었는지(true/false) / "
                                                     "reduced_corp: '전액감면'(법인세법 제51조의2, 조세특례제한법 제100조의16·제104조의31 적용 법인) 또는 '일부감면'(조세특례제한법 제63조의2·제121조의2·제121조의4·제121조의8·제121조의9 적용 법인) / "
                                                     "capitalization_source: 자본전입 재원 '이익잉여금'·'자본준비금'·'자기주식소각이익'·'재평가적립금_토지'·'재평가적립금_토지외' / "
-                                                    "reserve_reduction: 감액 배당 재원 '자본준비금'·'재평가적립금'·'재평가적립금_토지외'(토지 재평가차액 상당액이 아닌 부분)·'재평가적립금_토지' / institutional_pef: 기관전용 사모집합투자기구 배당인지(true/false) / "
+                                                    "reserve_reduction: 감액 배당 재원 '주식발행초과금'·'자본준비금'(종류 모름)·'재평가적립금'·'재평가적립금_토지외'(토지 재평가차액 상당액이 아닌 부분)·'재평가적립금_토지' / shareholder: 2026년 이후 감액 배당을 받은 주주 '상장법인 대주주'·'상장법인 소액주주'·'비상장법인 주주'·'비상장법인 소액주주(장외매매)' / reserve_dividend: 받은 감액 배당금(원) / stock_book_value: 보유 주식의 장부가액(원) / institutional_pef: 기관전용 사모집합투자기구 배당인지(true/false) / "
                                                     "total_financial_income: 그 해 이자·배당 합계(원, 배당가산액 제외) / withheld: 원천징수되었는지(true/false) / real_name_unverified: 실지명의 미확인인지(true/false)")] = None,
     accrual_date: Annotated[str | None, Field(description="수입시기 YYYY-MM-DD(선택) — 잉여금 처분결의일·감자 결정일·결산확정일 등. 주면 귀속연도를 표시")] = None,
 ) -> dict:
