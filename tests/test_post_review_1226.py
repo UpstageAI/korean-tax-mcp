@@ -41,3 +41,21 @@ def test_audit_result_notice_deadline_rolls_over_public_holidays():
         "public_service_case": False, "result_deadline_nonbusiness_days": []})
     # 20일째 2026-10-09(한글날, 금) → 토·일을 지나 10-12(월)까지 — 입력한 휴일이 없어도 공휴일표로 넘긴다
     assert tax_audit_procedure.check(["결과통지"], facts, date(2026, 12, 3))["판정"][0]["판정"] == "요건 충족"
+
+
+def test_offshore_account_due_date_rolls_over_a_weekend():
+    from korean_tax_mcp import offshore_case as O
+    judged = lambda r: {p["항목"]: p for p in r["신고·자료 제출 판정"]}
+    crime = lambda r: [t for t in r["고리"][3]["부를 도구"] if t["도구"] == "tax_crime_guide"]
+    kw = dict(unreported_account_amount=6_000_000_000)
+    # 2023년분: 2024.6.30.이 일요일 → 기한 2024.7.1., 지난 날은 7.2.
+    r = O.guide(2023, "개인", "거주자·내국법인", today=date(2024, 7, 1), **kw)
+    assert judged(r)["해외금융계좌"]["판정"] == "확인 필요" and "2024.7.1.까지" in judged(r)["해외금융계좌"]["사유"] and not crime(r)
+    r = O.guide(2023, "개인", "거주자·내국법인", today=date(2024, 7, 2), **kw)
+    assert judged(r)["해외금융계좌"]["판정"] == "미이행" and crime(r)[0]["인자"]["act_date"] == "2024-07-02"
+    # 2017년분: 2018.6.30.이 토요일 → 기한 2018.7.2., 지난 날은 7.3.
+    r = O.guide(2017, "개인", "거주자·내국법인", today=date(2026, 12, 26), **kw)
+    assert crime(r)[0]["인자"]["act_date"] == "2018-07-03"
+    # 평일이면 그대로
+    r = O.guide(2024, "개인", "거주자·내국법인", today=date(2026, 12, 26), **kw)
+    assert crime(r)[0]["인자"]["act_date"] == "2025-07-01"
