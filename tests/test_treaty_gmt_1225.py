@@ -1,6 +1,7 @@
 """조약 혜택 적용 판정·글로벌최저한세 대상 판정 — 조문 문언 대조 시험(2026-12-25). 외부 호출 없음.
 대조: 법인세법 제93조의2·제98조의4·제98조의6, 소득세법 제119조의2·제156조의2·제156조의6,
 국제조세조정에 관한 법률 제61조~제64조·제72조·제73조·제73조의7·제83조와 부칙 제19191호·제19928호·제21215호."""
+from datetime import date
 import asyncio
 import datetime as dt
 
@@ -49,9 +50,20 @@ def test_treaty_unknowns_stay_open():
 def test_treaty_application_missing_and_claim_by_date():
     r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False))
     assert r["결론"].startswith("지급 때는 제한세율 적용 안 됨") and "실체 요건은 입력 사실 기준 충족" in r["결론"] and "다음 달 11일부터 5년" in r["결론"]
-    assert J(r)["신청 절차"]["근거"] == "법인세법 제98조의6제3항, 법인세법 제98조의6제4항"
+    # 근거 항은 청구하는 때의 현행 제5항 — 지급 당시 번호(제4항)는 괄호로만
+    assert J(r)["신청 절차"]["근거"] == "법인세법 제98조의6제3항, 법인세법 제98조의6제5항(지금 청구하면 현행 제5항 — 지급 당시 시행본에서는 제4항)"
     r = T.guide("2026-01-02", "외국법인", **dict(OK, application_received=False))          # 2026.1.1.부터 경정청구는 제5항
     assert J(r)["신청 절차"]["근거"].endswith("제98조의6제5항") and "다음 연도 2월 말일" in r["절차"][0]
+    # 우회거래 여부를 넣지 않았으면 '실체 요건 충족'이라고 하지 않는다
+    r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, treaty_shopping_suspected=None))
+    assert "확인할 것이 남아" in r["결론"] and r["확인 필요"]
+    # 기간이 이미 지난 지급분은 '경정청구 가능'이라고 하지 않는다(2019.6. 원천징수분 → 2024.7.11.에 끝남)
+    r = T.guide("2019-06-20", "외국법인", today=date(2026, 12, 25), **dict(OK, application_received=False))
+    assert "2024-07-11" in r["결론"] and "경정청구 가능" not in r["결론"]
+    assert "경정청구 가능" in T.guide("2025-03-10", "외국법인", today=date(2026, 12, 25), **dict(OK, application_received=False))["결론"]
+    # 혜택이 막힌 결론이면 경정청구로 돌려받는다는 안내를 붙이지 않는다
+    r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, treaty_in_force=False))
+    assert "경정청구" not in J(r)["신청 절차"]["사유"] and not any("경정청구" in s for s in r["절차"])
     assert "2026.1.1. 이후 신청분부터" in T.guide("2025-12-31", "외국법인", **OK)["절차"][0]
     r = T.guide("2018-12-31", "외국법인", **dict(OK, application_received=False))          # 2018.12. 이전 원천징수분은 '말일부터 5년'
     assert "말일부터 5년" in r["결론"] and "모두 끝남" in r["결론"]
@@ -78,7 +90,10 @@ def test_treaty_fund_cases():
     assert J(T.guide("2025-03-10", "외국법인", through_fund=True, **kw))["실질귀속자"]["판정"] == "확인 필요"
     # 2020.1.1. 전에는 특례가 없고, 2020~2021은 문언이 달라 확인 필요
     r = T.guide("2019-12-31", "외국법인", fund_case="투자자 미입증", **kw)
-    assert J(r)["실질귀속자"]["판정"] == "확인 필요" and J(r)["실질귀속자"]["근거"] == "국세기본법 제14조제1항" and not any("국외투자기구 신고서" in s for s in r["절차"])
+    assert J(r)["실질귀속자"]["판정"] == "확인 필요" and J(r)["실질귀속자"]["근거"] == "국세기본법 제14조제1항"
+    # 국외투자기구 신고서 절차(제98조의6제2항)는 2019.1.1. 시행본에도 있다 — 특례(2020.1.1.)와 경계가 다름
+    assert any("국외투자기구 신고서" in s and "대조하지 않음" not in s for s in r["절차"])
+    assert any("대조하지 않음" in s for s in T.guide("2018-06-30", "외국법인", through_fund=True, **kw)["절차"])
     assert J(T.guide("2021-06-30", "외국법인", fund_case="조약상 납세의무자", **kw))["실질귀속자"]["판정"] == "확인 필요"
     assert J(T.guide("2021-06-30", "외국법인", fund_case="투자자 미입증", **kw))["실질귀속자"]["판정"] == "미충족"
 
@@ -86,12 +101,13 @@ def test_treaty_fund_cases():
 def test_treaty_exemption_procedure_scope():
     r = T.guide("2025-03-10", "외국법인", "비과세·면제", "사업", **OK)
     assert r["결론"].startswith("비과세·면제 신청 절차의 대상 소득이 아님") and "신청 절차" not in J(r) and r["계산 다음 단계"] == []
+    assert len(r["절차"]) == 1 and "대상이 아님" in r["절차"][0]
     assert T.guide("2025-12-31", "외국법인", "비과세·면제", "인적용역", **OK)["결론"].startswith("비과세·면제 신청 절차의 대상 소득이 아님")
     r = T.guide("2026-01-01", "외국법인", "비과세·면제", "인적용역", **OK)
     assert r["결론"] == "비과세·면제 적용 가능(입력 사실 기준)" and J(r)["신청 절차 대상 소득"]["판정"] == "충족"
-    # 경정청구 항: 2022년까지 제4항, 2023년부터 제5항(세무서장 징수 규정이 제4항으로 신설)
+    # 경정청구 항: 지금 청구하면 제5항(2022년까지 지급 당시 번호는 제4항 — 2023년 세무서장 징수 규정이 제4항으로 신설)
     r = T.guide("2022-12-31", "외국법인", "비과세·면제", "유가증권양도", **dict(OK, application_received=False))
-    assert J(r)["신청 절차"]["근거"].endswith("법인세법 제98조의4제4항") and not any("세무서장이 요건" in s for s in r["절차"])
+    assert "법인세법 제98조의4제5항(지금 청구하면 현행 제5항" in J(r)["신청 절차"]["근거"] and not any("세무서장이 요건" in s for s in r["절차"])
     r = T.guide("2023-01-01", "비거주자", "비과세·면제", "유가증권양도", **dict(OK, application_received=False))
     assert J(r)["신청 절차"]["근거"].endswith("소득세법 제156조의2제5항") and any("세무서장이 요건" in s for s in r["절차"])
     assert T.guide("2025-03-10", "외국법인", "비과세·면제", "유가증권양도", **dict(OK, treaty_in_force=False))["결론"].startswith("조약 혜택 적용 안 됨")
@@ -184,3 +200,19 @@ def test_registered():
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     for n in ("treaty_benefit_guide", "global_minimum_tax_scope"):
         assert n in names and n in GROUPS["international"][1]
+
+
+def test_gmt_review_fixes():
+    # 결론이 '대상 아님'이면 확인 필요를 남기지 않는다
+    for kw in (dict(multinational=False), dict(located_in_korea=False), dict(multinational=True, excluded_entity="연금펀드")):
+        r = G.guide("2025-01-01", **kw)
+        assert ("아님" in r["결론"]) and r["확인 필요"] == [], kw
+    # 그 밖의 구성기업: 2024 개시분은 배분받을 규칙이 아직 없음, 2025는 소득산입보완규칙만, 2026은 둘 다
+    n = lambda y: G.guide(f"{y}-01-01", BIG, role="그 밖의 구성기업", **IN)["역할별 과세"][0]
+    assert "아직 적용되지 않아" in n(2024) and "제83조" in n(2024)
+    assert "소득산입보완규칙(제73조" in n(2025) and "내국추가세액은 2026.1.1. 이후 개시분부터라 아직" in n(2025)
+    assert "내국추가세액(제73조의7" in n(2026) and "아직" not in n(2026)
+    assert "소득산입규칙" in G.guide("2024-01-01", BIG, **IN)["결론"] and "소득산입보완규칙" not in G.guide("2024-01-01", BIG, **IN)["결론"]
+    # 15개월·18개월이 되는 날이 2026.6.30.과 같은 날이면 '늦어'라고 쓰지 않는다
+    r = G.guide("2024-01-01", BIG, fiscal_year_end="2024-12-31", first_year=True, **IN)
+    assert r["신고"]["기한"] == "2026-06-30" and "같은 날" in r["신고"]["계산"]

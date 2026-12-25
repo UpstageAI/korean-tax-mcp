@@ -111,7 +111,7 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
         check.append("최종모기업과 그 소재지국, 다른 나라에 있는 자회사·고정사업장 목록(multinational)")
 
     # 2. 연결매출액
-    adj = " — 2025.1.1. 이후 개시 사업연도는 매출액에 대통령령으로 정하는 조정사항을 반영한 금액" if start >= REVENUE_ADJ_FROM else ""
+    adj = " — 2025.1.1. 시행본부터는 매출액에 대통령령으로 정하는 조정사항을 반영한 금액(어느 사업연도부터인지 적용례 부칙은 대조하지 않음)" if start >= REVENUE_ADJ_FROM else ""
     basis2 = "국제조세조정에 관한 법률 제62조제1항"
     if revs is None:
         revenue = None
@@ -149,7 +149,7 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
 
     # 4. 국내구성기업
     if located_in_korea is True:
-        J.append(_j("국내구성기업", "충족", "이 기업이 국내에 소재한다고 입력 — 추가세액배분액 등을 법인세로 납부할 의무", "국제조세조정에 관한 법률 제63조, 제64조"))
+        J.append(_j("국내구성기업", "충족", "이 기업이 국내에 소재한다고 입력 — 그 사업연도에 시행 중인 규칙(아래 '적용 규칙')에 따라 추가세액배분액 등을 법인세로 납부", "국제조세조정에 관한 법률 제63조, 제64조"))
     elif located_in_korea is False:
         J.append(_j("국내구성기업", "미충족", "이 기업이 국내에 소재하지 않는다고 입력 — 한국의 납세의무자가 아님(같은 그룹의 국내구성기업은 따로 판정)", "국제조세조정에 관한 법률 제63조, 제64조"))
     else:
@@ -167,12 +167,16 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
         concl = ("그룹은 적용 대상이나 " if in_scope_group else "") + "이 기업은 한국의 납세의무자가 아님(입력 사실 기준) — 국내에 소재하는 구성기업만 납부 의무"
         state = False
     elif in_scope_group and excluded is False and located_in_korea is True:
-        concl = "적용 대상(입력 사실 기준) — 국내구성기업으로서 추가세액배분액 등을 법인세로 납부할 의무"
+        on = [r["규칙"] for r in rules if r["적용"]]
+        concl = (f"적용 대상(입력 사실 기준) — 이 사업연도에 시행 중인 규칙은 {'·'.join(on)}. 역할에 따라 추가세액배분액 납부 여부가 갈리고(아래 '역할별 과세'), "
+                 "글로벌최저한세정보신고서 제출 의무(제83조)가 있음")
         state = True
     else:
         concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
         state = None
 
+    if state is False:
+        check = []      # 결론이 '대상 아님'으로 정해지면 남은 질문은 결론을 바꾸지 못한다
     # 역할별 과세 규칙
     role_note = []
     if state is not False:
@@ -188,7 +192,11 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
                     check.append("소유지분을 보유한 구성기업 가운데 국가별 실효세율이 15%에 못 미치는 곳이 있는지(holds_low_taxed_entity)")
             role_note.append("국내 저율과세구성기업에는 소득산입규칙(제72조제3항~제6항)을 적용하지 않음(제72조제7항)")
         elif role == "그 밖의 구성기업":
-            role_note.append("모기업이 아닌 국내구성기업 — 소득산입규칙의 납부 주체는 아니고, 소득산입보완규칙·내국추가세액의 배분 대상이 될 수 있음(국제조세조정에 관한 법률 제73조·제73조의7)")
+            later = [x for x, on in (("소득산입보완규칙(제73조, 2025.1.1. 이후 개시분부터)", start >= UTPR_FROM), ("내국추가세액(제73조의7, 2026.1.1. 이후 개시분부터)", start >= DMTT_FROM)) if on]
+            role_note.append("모기업이 아닌 국내구성기업 — 소득산입규칙의 납부 주체는 아님. "
+                             + (f"이 사업연도에는 {'·'.join(later)}의 배분 대상이 될 수 있음" if later
+                                else "이 사업연도에는 소득산입보완규칙(2025.1.1. 이후 개시분부터)·내국추가세액(2026.1.1. 이후 개시분부터)이 아직 적용되지 않아 배분받을 추가세액이 없고, 글로벌최저한세정보신고서 제출 의무(제83조)가 남음")
+                             + (" — 내국추가세액은 2026.1.1. 이후 개시분부터라 아직 적용되지 않음" if later and start < DMTT_FROM else ""))
         else:
             check.append("이 기업이 그룹 안에서 최종모기업·중간모기업·부분소유모기업 가운데 무엇인지(role)")
 
@@ -207,7 +215,7 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
             raw = _add_months(end, months)
             due = max(raw, RETURN_FLOOR)
             filing = {"기한": due.isoformat(), "근거": "국제조세조정에 관한 법률 제83조제1항",
-                      "계산": f"종료일 {end.isoformat()}부터 {months}개월이 되는 날 {raw.isoformat()}" + (" — 2026.6.30.보다 빨라 2026.6.30." if raw < RETURN_FLOOR else " — 2026.6.30.보다 늦어 이 날"),
+                      "계산": f"종료일 {end.isoformat()}부터 {months}개월이 되는 날 {raw.isoformat()}" + (" — 2026.6.30.보다 빨라 2026.6.30." if raw < RETURN_FLOOR else " — 2026.6.30.과 같은 날" if raw == RETURN_FLOOR else " — 2026.6.30.보다 늦어 이 날"),
                       "안내": "글로벌최저한세정보신고서 — 지정국내기업이 대신 내거나, 국외 구성기업이 소재지국에 내는 경우 제출하지 않을 수 있음(제2항·제3항). 공휴일 순연은 반영하지 않음"}
 
     nxt = ["law_article(law_name='국제조세조정에 관한 법률', article='제62조', as_of=사업연도 개시일)로 그 사업연도의 적용대상 문언 확인"]

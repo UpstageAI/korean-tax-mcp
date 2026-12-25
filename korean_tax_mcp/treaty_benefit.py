@@ -33,10 +33,11 @@ VERIFIED = (
 LIMITS = (
     "사실 판단(거주자인지, 실질귀속자인지, 조약 남용인지)은 하지 않고 입력값을 요건에 대어 봄 — 모르는 사실은 '확인 필요'",
     "조약별 혜택 배제 조항(주요 목적 기준, 혜택 제한 조항 등)과 조문별 요건(지분율·보유기간)은 tax_treaty·treaty_withholding_rates로 따로 확인",
-    "국외투자기구 특례의 제1호·제2호 문언이 바뀐 시행일과 2020년 적용례(부칙)는 대조하지 않음 — 2020~2022 지급분은 law_article(as_of)로 확인",
+    "국외투자기구 특례의 제1호·제2호 문언이 바뀐 시행일과 2020년 적용례(부칙)는 대조하지 않음 — 2020~2021 지급분에서 기구가 실질귀속자가 되는 경우는 law_article(as_of)로 확인. 국외투자기구 신고서 절차는 제한세율 2019.1.1. 시행본, 비과세·면제 2022.2.18. 시행본부터 대조",
     "신청서 제출 기한·서식·보관 의무는 시행령·시행규칙 사항이라 여기서 다루지 않음(사용료·이자는 royalty_withholding_guide·interest_withholding_guide)",
     "비거주자의 제한세율 절차(소득세법 제156조의6)는 2026.7.1. 시행본만 직접 대조 — 항 번호 경계는 법인세법 제98조의6과 같은 날로 봄(사용료 안내의 연도별 대조를 따름)",
-    "비과세·면제 경정청구의 항 번호 경계(2023.1.1.)는 2022년 시행본과 현행본의 차이로 정함 — 개정 부칙 적용례는 대조하지 않음",
+    "경정청구 근거 항은 청구하는 때의 현행 조문(제5항)으로 적음 — 지급 당시 번호(제한세율 2025년까지, 비과세·면제 2022년까지 제4항)는 괄호로 덧붙임",
+    "경정청구 기간이 지났는지는 지급일에 원천징수했다고 보고 기준일(today, 기본 오늘)과 견줌 — 실제 원천징수일·후발적 사유는 따로 확인",
 )
 APPLICATION = "payment_date는 소득을 지급하는 날(원천징수 시점). 신청서 관련 경계(2023.1.1.·2026.1.1.)는 법문상 '신청하는 경우부터'라 지급 전에 신청서를 받는 통상의 경우를 전제로 지급일로 가른다."
 
@@ -48,13 +49,14 @@ def _arts(recipient):
 
 
 def _claim(d, benefit, A):
-    """미적용분 경정청구 — (조·항, 기간)."""
+    """미적용분 경정청구 — (조·항, 기간). 항 번호는 청구하는 때의 현행 조문(제5항)으로 적고 지급 당시 번호를 괄호로 덧붙인다."""
     if benefit == "제한세율":
-        para = "제5항" if d >= _rw.FILING_DUTY_FROM else "제4항"
+        old = d < _rw.FILING_DUTY_FROM
         art = A["제한세율"]
     else:
-        para = "제5항" if d >= EXEMPT_PARA_FROM else "제4항"
+        old = d < EXEMPT_PARA_FROM
         art = A["면제"]
+    para = "제5항" + ("(지금 청구하면 현행 제5항 — 지급 당시 시행본에서는 제4항)" if old else "")
     if d >= _rw.CLAIM_11TH_FROM:
         period = "세액이 원천징수된 날이 속하는 달의 다음 달 11일부터 5년 이내"
     else:
@@ -71,8 +73,15 @@ def _parse(s):
         return None
 
 
+def _claim_deadline(d):
+    """원천징수된 날이 속하는 달의 다음 달 11일부터 5년이 되는 날(2019.1. 이후 원천징수분)."""
+    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return _dt.date(y + 5, m, 11)
+
+
 def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind=None, treaty_in_force=None, resident_of_treaty_country=None,
-          beneficial_owner=None, through_fund=None, fund_case=None, application_received=None, treaty_shopping_suspected=None, treaty_country=None):
+          beneficial_owner=None, through_fund=None, fund_case=None, application_received=None, treaty_shopping_suspected=None, treaty_country=None,
+          today=None):
     if payment_date is None or recipient is None:
         return {"순서": ["1. 조세조약이 있고 그 소득 조문이 혜택(제한세율·비과세·면제)을 주는가 — tax_treaty, treaty_withholding_rates",
                        "2. 받는 자가 상대국 거주자인가 — 거주자증명서",
@@ -182,33 +191,42 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
     docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
     claim_basis, claim_period = _claim(d, benefit, A)
+    today = today or _dt.date.today()
+    expired = d < _rw.CLAIM_11TH_FROM or today > _claim_deadline(d)
+    if expired and d >= _rw.CLAIM_11TH_FROM:
+        claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남(후발적 사유가 있으면 따로 확인)"
+    full_block = any("입증하지 못한 부분" not in b for b in blocked)
     if out_of_procedure:
         pass
     elif application_received is True:
         J.append(_j("신청 절차", "충족", f"지급 전에 {docs}를 받았다고 입력" + (" — 소득지급자는 받은 신청서를 납세지 관할 세무서장에게 제출" if benefit == "비과세·면제" else ""), f"{L} {proc_art}제1항"))
     elif application_received is False:
-        J.append(_j("신청 절차", "미충족", f"지급 전에 {docs}를 받지 못함 — {benefit}을(를) 적용하지 않고 국내세율로 원천징수. {claim_period} 경정청구로 돌려받을 수 있음", f"{L} {proc_art}제3항, {claim_basis}"))
+        J.append(_j("신청 절차", "미충족", f"지급 전에 {docs}를 받지 못함 — {benefit}을(를) 적용하지 않고 국내세율로 원천징수"
+                    + ("" if full_block else f". 경정청구 기간: {claim_period}"), f"{L} {proc_art}제3항" + ("" if full_block else f", {claim_basis}")))
     else:
         J.append(_j("신청 절차", "확인 필요", f"지급 전에 {docs}를 받아야 {benefit} 적용 — 못 받거나 서류로 실질귀속자를 파악할 수 없으면 국내세율로 원천징수", f"{L} {proc_art}제1항·제3항"))
         check.append(f"{'제한세율 적용신청서' if benefit == '제한세율' else '비과세·면제신청서'}" + ("와 실질귀속자 증명서류" if d >= _rw.PROOF_DOC_FROM else "") + "를 지급 전에 받았는지(application_received)")
 
     pending = any(x["판정"] == "확인 필요" for x in J)
     domestic = f"{L} {A['원천']} 각 호의 국내세율로 원천징수"
-    if any("입증하지 못한 부분" not in b for b in blocked):
+    if full_block:
         check = []      # 혜택 전체를 막는 사유가 정해지면 남은 질문은 결론을 바꾸지 못한다(투자자 미입증은 그 부분만 막으므로 남김)
     if blocked:
         concl = f"조약 혜택 적용 안 됨(입력 사실 기준) — {'; '.join(blocked)}. {domestic}"
     elif out_of_procedure:
         concl = f"{benefit} 신청 절차의 대상 소득이 아님 — {out_of_procedure}"
     elif application_received is False:
-        concl = (f"지급 때는 {benefit} 적용 안 됨 — 신청서 미수령으로 {domestic}. " + ("실체 요건에 확인할 것이 남아 있고, 갖추면 " if pending else "실체 요건은 입력 사실 기준 충족이라 ") + f"{claim_period} 경정청구 가능")
+        concl = (f"지급 때는 {benefit} 적용 안 됨 — 신청서 미수령으로 {domestic}. " + ("실체 요건에 확인할 것이 남아 있고, 갖추면 " if pending or treaty_shopping_suspected is None else "실체 요건은 입력 사실 기준 충족이라 ")
+                 + ("경정청구 대상이나 기간 확인 — " if expired else "경정청구 가능 — ") + claim_period)
     elif pending or treaty_shopping_suspected is None:
         concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
     else:
-        concl = f"{benefit} 적용 가능(입력 사실 기준)"
+        concl = f"{benefit} 적용 가능(입력 사실 기준)" + (" — 조약·거주자 요건은 투자자별로 확인" if fund_case == "투자자 입증" else "")
 
     duties = []
-    if benefit == "제한세율":
+    if out_of_procedure:
+        duties.append(f"{L} {proc_art}의 비과세·면제 신청 절차(신청서 제출, 세무서장의 징수, 경정청구) 대상이 아님")
+    elif benefit == "제한세율":
         if d >= _rw.FILING_DUTY_FROM:
             duties.append(f"원천징수의무자는 받은 신청서 등을 지급일이 속하는 연도의 다음 연도 2월 말일까지 납세지 관할 세무서장에게 제출({L} {proc_art}제4항, 2026.1.1. 이후 신청분부터)")
         else:
@@ -217,9 +235,12 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
         duties.append(f"소득지급자는 받은 신청서를 납세지 관할 세무서장에게 제출({L} {proc_art}제1항) — 기한은 시행령으로 확인")
         if d >= EXEMPT_PARA_FROM:
             duties.append(f"세무서장이 요건 미충족·사실과 다르다고 보면 소득지급자에게서 세액을 징수({L} {proc_art}제4항)")
-    if through_fund and d >= FUND_RULE_FROM:
-        duties.append(f"국외투자기구를 통해 지급되면 기구가 실질귀속자의 신청서를 모아 국외투자기구 신고서와 함께 제출({L} {proc_art}제2항)" + ("; 기구가 조약상 납세의무자로 실질귀속자가 되는 경우에는 투자자의 국가별 현황이 든 국외투자기구 신고서를 함께 제출(제1항 후단)" if fund_case == "조약상 납세의무자" and recipient == "외국법인" else ""))
-    duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})")
+    fund_unchecked = d < (_dt.date(2019, 1, 1) if benefit == "제한세율" else _dt.date(2022, 2, 18))
+    if through_fund and not out_of_procedure:
+        duties.append(f"국외투자기구를 통해 지급되면 기구가 실질귀속자의 신청서를 모아 국외투자기구 신고서와 함께 제출({L} {proc_art}제2항)" + ("; 기구가 조약상 납세의무자로 실질귀속자가 되는 경우에는 투자자의 국가별 현황이 든 국외투자기구 신고서를 함께 제출(제1항 후단)" if fund_case == "조약상 납세의무자" and recipient == "외국법인" and d >= FUND_RULE_FROM else "")
+                      + (f" — 이 지급일의 시행본은 대조하지 않음(law_article as_of={d:%Y%m%d}로 확인)" if fund_unchecked else ""))
+    if not out_of_procedure and not full_block:
+        duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})")
 
     calc = []
     if income_kind in CALC_KIND and not out_of_procedure:
