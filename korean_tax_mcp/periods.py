@@ -16,6 +16,82 @@ HOLIDAYS = {
 }
 
 
+# ── 기한 말일이 쉬는 날일 때의 달력 — 판정 도구가 모두 여기 한 곳에서 읽는다 ──
+# 표(data/kr_holidays.json, 2016~2027)는 계산 MCP(korean-tax-calc-mcp)의 공휴일표와 같은 파일이다.
+_KR = json.loads((Path(__file__).with_name("data") / "kr_holidays.json").read_text(encoding="utf-8"))
+KR_TABLE_RANGE = tuple(_KR["범위"])
+KR_HOLIDAYS = {_dt.date.fromisoformat(e["날짜"]): f"{e['이름']}({e['구분']})" for rows in _KR["공휴일"].values() for e in rows}
+_FIXED = {(1, 1): "1월 1일", (3, 1): "3·1절", (5, 5): "어린이날", (6, 6): "현충일", (8, 15): "광복절", (10, 3): "개천절", (12, 25): "기독탄신일"}
+# 토·일요일과 겹치면 대체공휴일이 생기는 날짜 고정 공휴일(관공서의 공휴일에 관한 규정 제3조제1항제1호 — 국경일, 노동절, 어린이날, 기독탄신일)
+_SUBSTITUTED = {(3, 1), (5, 1), (5, 5), (7, 17), (8, 15), (10, 3), (10, 9), (12, 25)}
+
+
+def in_holiday_table(d):
+    return KR_TABLE_RANGE[0] <= d.year <= KR_TABLE_RANGE[1]
+
+
+def _fixed_holidays(year):
+    """표 밖의 해 — 날짜가 고정된 공휴일만. 한글날은 2013년부터, 노동절·제헌절은 2026년부터 공휴일이다."""
+    fixed = dict(_FIXED)
+    if year >= 2013:
+        fixed[(10, 9)] = "한글날"
+    if year >= 2026:
+        fixed[(5, 1)] = "노동절"
+        fixed[(7, 17)] = "제헌절"
+    return fixed
+
+
+def _outside_table_holidays(year):
+    """표 밖의 해의 공휴일 — 날짜 고정 공휴일과, 표 뒤의 해(2028년~)는 그 공휴일이 토·일요일과 겹칠 때의 대체공휴일.
+    설·추석·부처님 오신 날과 그 대체공휴일, 선거일, 임시공휴일은 알 수 없어 넣지 않는다."""
+    days = {_dt.date(year, m, d): name + "(공휴일)" for (m, d), name in _fixed_holidays(year).items()}
+    if year > KR_TABLE_RANGE[1]:
+        for (m, d) in sorted(_SUBSTITUTED):
+            day = _dt.date(year, m, d)
+            if day in days and day.weekday() >= 5:
+                sub = day + _dt.timedelta(days=1)
+                while sub.weekday() >= 5 or sub in days:      # 다음의 첫 번째 비공휴일(토요일이면 그다음 — 제3조제3항)
+                    sub += _dt.timedelta(days=1)
+                days[sub] = days[day].replace("(공휴일)", "") + " 대체공휴일(대체공휴일)"
+    return days
+
+
+def closed_reason(d, labor_day=True, extra=()):
+    """d가 기한을 다음 날로 넘기는 날이면 그 사유, 아니면 None.
+    labor_day=True: 국세기본법 제5조제1항(토·일요일, 공휴일·대체공휴일, 노동절 — 노동절은 모든 해).
+    labor_day=False: 민법 제161조(토요일·공휴일 — 노동절은 공휴일이 된 2026년부터)."""
+    if d.weekday() == 5:
+        return "토요일"
+    if d.weekday() == 6:
+        return "일요일"
+    if d in extra:
+        return "입력한 공휴일"
+    name = KR_HOLIDAYS.get(d) if in_holiday_table(d) else _outside_table_holidays(d.year).get(d)
+    if name:
+        return name
+    if labor_day and (d.month, d.day) == (5, 1):
+        return "노동절" if d >= _dt.date(2025, 11, 11) else "근로자의 날"
+    return None
+
+
+def roll_deadline(d, labor_day=True, extra=()):
+    """기한이 쉬는 날이면 그 다음 날(반복). (넘긴 날, 건너뛴 날과 사유 목록, 공휴일표 밖이라 다 확인하지 못한 연도 목록)."""
+    extra = set(extra)
+    skipped, outside, day = [], set(), d
+    while True:
+        if not in_holiday_table(day):
+            outside.add(day.year)
+        why = closed_reason(day, labor_day, extra)
+        if not why:
+            return day, skipped, sorted(outside)
+        skipped.append((day, why))
+        day += _dt.timedelta(days=1)
+
+
+HOLIDAY_TABLE_NOTE = ("공휴일표({}~{}년) 밖의 해 — 토·일요일, 날짜가 고정된 공휴일과 그 대체공휴일만 반영했고 설·추석·부처님 오신 날과 그 대체공휴일, "
+                      "선거일, 임시공휴일은 확인하지 못했습니다.").format(*KR_TABLE_RANGE)
+
+
 def add_years(d, n):
     """d의 n년 뒤 같은 날(2월 29일이고 그해에 없으면 2월 28일).
     '~한 날부터 n년'처럼 첫날을 빼고 세는 기간(초일 불산입)의 말일이다."""

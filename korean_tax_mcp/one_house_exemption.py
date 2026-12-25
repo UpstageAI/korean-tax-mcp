@@ -18,14 +18,13 @@
 
 import datetime as _dt
 
-from .periods import HOLIDAYS as _HOLIDAYS   # 2026년부터의 공휴일표(관공서의 공휴일에 관한 규정)
-from .periods import add_years as _add_years, last_day_counting_first_day, next_open_day, reached_counting_first_day
+from .periods import in_holiday_table, roll_deadline
+from .periods import add_years as _add_years, last_day_counting_first_day, reached_counting_first_day
 from .periods import iso_date_or_problem as _date
 
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
 _ROLL_BASIS = "민법 제161조, 사전-2021-법령해석재산-1190"
-_FIXED = {(1, 1), (3, 1), (5, 5), (6, 6), (8, 15), (10, 3), (10, 9), (12, 25)}   # 표가 없는 해에 쓰는 양력 공휴일
 DATE_MIN = D(2016, 1, 1)
 SPECIALS = ("상속주택", "동거봉양", "혼인", "농어촌주택")
 VERIFIED = ("소득세법 시행령 2026.10.1. 시행본(대통령령 제36737호 반영) 제152조의3·제154조·제155조·제156조 전문과 개정 연혁 표시, 같은 시행본의 2016~2026년 개정 부칙 — "
@@ -79,8 +78,8 @@ _RULINGS = [
 
 
 def _roll(until):
-    """기간의 말일이 토요일·공휴일이면 그 다음 날로 만료(민법 제161조). 공휴일표가 없는 해는 주말과 양력 공휴일만 반영한다."""
-    return next_open_day(until, lambda d: d.weekday() >= 5 or (d in _HOLIDAYS[d.year] if d.year in _HOLIDAYS else (d.month, d.day) in _FIXED))
+    """기간의 말일이 토요일·공휴일이면 그 다음 날로 만료(민법 제161조 — 노동절은 공휴일이 된 2026년부터). 달력은 periods 한 곳에서 읽는다."""
+    return roll_deadline(until, labor_day=False)[0]
 
 
 def _by_deadline(day, until):
@@ -91,13 +90,13 @@ def _by_deadline(day, until):
     why = f" — 기한의 말일이 토요일·공휴일이라 {rolled}까지({_ROLL_BASIS})" if rolled != until else ""
     if day <= rolled:
         return "충족", why
-    if until.year in _HOLIDAYS or (day - rolled).days > 7:
+    if in_holiday_table(until) or (day - rolled).days > 7:
         return "미충족", why
     # 공휴일표가 없는 해 — 설·추석 연휴, 대체·임시공휴일이 이어졌는지는 정하지 못한다
     more = " 이 해의 설·추석 연휴, 대체공휴일, 임시공휴일은 반영하지 않았으니 이어지는 휴일이 있었는지 확인"
     if rolled != until:
         return "확인 필요", why + "." + more
-    return "미충족", f" — 말일이 설·추석 연휴, 대체공휴일, 임시공휴일이었으면 그 다음 날까지로 늘어남({_ROLL_BASIS})." + more
+    return "확인 필요", f" — 말일이 설·추석 연휴, 대체공휴일, 임시공휴일이었으면 그 다음 날까지로 늘어남({_ROLL_BASIS})." + more
 
 
 def deadline_years(transfer, new_acq, both_adjusted, new_contract=None):
@@ -358,14 +357,25 @@ def _rental_why(t):
 
 
 def _residence(spans, acq, t, basis):
-    if len(spans) == 1:
-        a, b = spans[0]
-        ok = reached_counting_first_day(a, min(b, t), 2)
-        return {"항목": "거주기간 2년", "판정": "충족" if ok else "미충족", "사유": f"전입 {a} ~ 전출 {b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}(전입일을 넣어 셈 — 서면인터넷방문상담4팀-82)", "근거": basis}
-    low = sum((min(b, t) - a).days for a, b in spans)            # 전입일을 넣지 않은 날수
-    days = sum((min(b, t) - a).days + 1 for a, b in spans)        # 전입일을 넣은 날수
+    """거주기간은 '그 보유기간 중'의 거주만 센다(시행령 제154조제1항) — 취득일 전·양도일 뒤의 거주는 잘라 낸다."""
+    held = [(max(a, acq) if acq else a, min(b, t)) for a, b in spans]
+    held = [(a, b) for a, b in held if a <= b]
+    cut = held != list(spans)
+    note = (f" — 취득일({acq}) 전·양도일({t}) 뒤의 거주는 보유기간 중의 거주가 아니라 뺌(시행령 제154조제1항). "
+            "재건축한 주택·같은 세대로 상속받은 주택처럼 기간을 통산하는 경우(제154조제8항)에 해당하면 따로 확인") if cut else ""
+    if not held:
+        return {"항목": "거주기간 2년", "판정": "미충족", "사유": "보유기간 중 거주한 기간이 없음" + note, "근거": basis}
+    if len(held) == 1:
+        a, b = held[0]
+        ok = reached_counting_first_day(a, b, 2)
+        return {"항목": "거주기간 2년", "판정": "충족" if ok else "미충족",
+                "사유": f"전입 {a} ~ 전출 {b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}(전입일을 넣어 셈 — 서면인터넷방문상담4팀-82)" + note, "근거": basis}
+    low = sum((b - a).days for a, b in held)            # 전입일을 넣지 않은 날수
+    days = sum((b - a).days + 1 for a, b in held)        # 전입일을 넣은 날수
     res = "충족" if low >= 731 else "미충족" if days < 730 else "확인 필요"
-    return {"항목": "거주기간 2년", "판정": res, "사유": f"거주 {len(spans)}회 합산 {days}일(기간마다 전입일을 넣음, 빼면 {low}일) — 2년(730~731일) 기준" + (" — 경계라 날짜 계산 확인" if res == "확인 필요" else ""), "근거": basis}
+    return {"항목": "거주기간 2년", "판정": res,
+            "사유": f"거주 {len(held)}회 합산 {days}일(기간마다 전입일을 넣음, 빼면 {low}일) — 2년(730~731일) 기준" + (" — 경계라 날짜 계산 확인" if res == "확인 필요" else "") + note,
+            "근거": basis}
 
 
 def _temporary(t, acq, na, nc, both, mi, tle=None):
