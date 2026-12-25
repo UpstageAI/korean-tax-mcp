@@ -679,10 +679,13 @@ WORDS_BASIS = "낱말 목록: 근거 못 찾음(법령·지침에 낱말 기준 
 BASIS_STAGE = "보는 것의 근거: 시행규칙 제6조①6호(도매ㆍ소매 등 거래단계)·제6조①2호(제조 등 핵심 기능)·OECD 지침 1.130(the level of the market, e.g. retail or wholesale)"
 BASIS_FUNC = "보는 것의 근거: 시행규칙 제6조①2호(연구ㆍ개발, 마케팅, 광고 등 수행하고 있는 핵심 기능)"
 _STAGE = (("다단계", re.compile(r"다단계|방문\s*판매")),
-          ("소매", re.compile(r"소매(?!\s*(?:점|업체|업자|상)\s*(?:에|로))|직영점|직영\s*매장|소비자에게\s*(?:직접\s*)?(?:판매|판다|팔|공급)|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
+          ("소매", re.compile(r"직영점|직영\s*매장|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
           ("2차 도매", re.compile(r"2차\s*도매|국내\s*(?:1차\s*)?도매\s*업체(?:에서|로부터)")),
-          # 공급·납품은 판매 상대가 붙은 꼴('…에 공급')만 셈 — '공급받아'·'공급업체로부터'처럼 사들이는 말은 세지 않음. 소매업체에 넘기는 것은 도매
-          ("도매", re.compile(r"도매|소매\s*(?:점|업체|업자|상)\s*(?:에|로)|대리점|총판|딜러|유통\s*업체|제조\s*업체에|수요처|병원에|면세점|백화점(?:과|에\s|,)|(?<!소비자)(?:에게|에)\s*(?:직접\s*)?(?:공급|납품)(?!\s*(?:받|되|업))|B2B", re.I)))
+          ("도매", re.compile(r"도매|대리점|총판|딜러|유통\s*업체|제조\s*업체에|수요처|병원에|면세점|백화점(?:과|에\s|,)|B2B", re.I)))
+# '소매'는 뒤에 붙는 말로 가름 — '소매업체에·소매상으로 (공급)'은 파는 상대라 도매, '소매업체로부터'는 사들이는 곳이라 세지 않음, 그 밖('소매점에서 판매', '소매상으로서', '소매 판매')은 소매
+_RETAILER = re.compile(r"소매\s*(점|업체|업자|상)?\s*(으로부터|로부터|으로서|로서|에서|에게|에|으로|로)?")
+# 공급·납품은 판매 상대가 붙은 꼴('…에 공급')만 셈 — '공급받아'·'공급업체로부터'처럼 사들이는 말은 세지 않음. 상대가 소비자면 소매
+_SUPPLY_TO = re.compile(r"([가-힣A-Za-z]+)(?:에게|에)\s*(?:직접\s*)?(?:공급|납품|판매|판다|팔)(?!\s*(?:받|되|업|망))")
 _STAGE_BOTH = re.compile(r"도\s*[·ㆍ・/,]?\s*소매|도매\s*(?:및|와|과|[·ㆍ・/,])\s*소매")     # '도소매업'·'도매 및 소매업' 같은 사업 목적 문구는 도매인지 소매인지 가르지 못함 — 어느 쪽으로도 세지 않음
 _STAGE_NEG = re.compile(r"^[^.。\n]{0,15}(?:없|않|아니|안\s*(?:함|한다|합니다))")   # '소매는 하지 않음'처럼 부정이 뒤따르면 세지 않음
 _STAGE_NOTNEG = re.compile(r"뿐\s*(?:만\s*)?아니(?:라|고)|(?:크|많|높)지\s*않")           # 부정이 아닌 말 — '직영점뿐 아니라', '비중은 크지 않다'
@@ -863,12 +866,25 @@ def _stage(text):
     """거래단계 낱말 — 반환 {단계: 걸린 문장 조각}."""
     out = {}
     masked = _STAGE_BOTH.sub(lambda m: "○" * len(m.group(0)), text)    # 찾는 데만 씀(길이를 지켜 자리가 같음) — 걸린 문장은 원문에서 자름
+
+    def put(name, m):
+        tail = _STAGE_NOTNEG.sub(lambda x: " " * len(x.group(0)), masked[m.end():m.end() + 30])[:20]
+        if name not in out and not _STAGE_NEG.search(tail):
+            out[name] = _snip(text, m)
+
+    for m in _RETAILER.finditer(masked):
+        kind, suf = m.group(1), m.group(2) or ""
+        if suf.endswith("부터"):
+            continue
+        put("도매" if kind and suf in ("에게", "에", "으로", "로") else "소매", m)
+    for m in _SUPPLY_TO.finditer(masked):
+        if "소비자" in m.group(1):
+            put("소매", m)
+        elif not m.group(0).rstrip().endswith(("판매", "판다", "팔")):     # '…에 판매'는 상대가 소비자일 때만 봄(그 밖은 아래 낱말 목록)
+            put("도매", m)
     for name, pat in _STAGE:
         for m in pat.finditer(masked):
-            tail = _STAGE_NOTNEG.sub(lambda x: " " * len(x.group(0)), masked[m.end():m.end() + 30])[:20]
-            if not _STAGE_NEG.search(tail):
-                out[name] = _snip(text, m)
-                break
+            put(name, m)
     return out
 
 
