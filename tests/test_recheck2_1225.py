@@ -29,3 +29,33 @@ def test_local_tax_returns_the_ninety_day_rule():
     r = cc.assess("취득세", date(2024, 5, 31), "기한 내", "판결 등 확정", date(2025, 1, 10), as_of=date(2025, 6, 1))
     assert "90일 이내" in r["기간 규칙"]["후발적 사유(제2항)"] and "90일 이내(법정신고기한이 지난 후 5년 이내로 한정)" in r["기간 규칙"]["통상 청구(제1항)"]
     assert any("3개월이 아니라 90일" in x for x in r["국세와 다른 점"]) and "청구 마감일" not in r
+
+
+from korean_tax_mcp import substance_attribution as sa
+
+
+def _linked(r, name):
+    return next(x for x in r["함께 걸리는 규정"] if x["규정"] == name)
+
+
+def _limit(r):
+    return next(x["용도"] for x in r["계산 다음 단계"] if x["도구"].endswith("assessment_limitation"))
+
+
+def test_substance_limitation_period_follows_scenario():
+    r = sa.guide(2024, "명의위장 사업자", cross_border=False, nominee_lacks_control=True, real_controller_exists=True, avoidance_purpose=True)
+    assert "국내 거래는 5년" in _limit(r) and "15년" not in _limit(r)
+    assert "제60조제3항제3호·제4호" in _linked(r, "타인 명의 세금계산서 가산세")["근거"] and "제2항제3호다목" in _linked(r, "부과제척기간")["내용"]
+    r = sa.guide(2024, "차명재산", cross_border=False)
+    assert "10년·15년" in _limit(r) and "제5호" in _linked(r, "부과제척기간 특례")["근거"] and "사망한 경우" in _linked(r, "부과제척기간 특례")["내용"]
+    r = sa.guide(2024, "기지회사", cross_border=True)
+    assert "역외거래는 7년" in _limit(r) and "60%" in _linked(r, "역외거래 부정행위 가산세")["내용"]
+
+
+def test_conduit_links_beneficial_owner_rule_and_purpose_only_wording():
+    r = sa.guide(2022, "도관회사", cross_border=True, nominee_lacks_control=True, real_controller_exists=True, avoidance_purpose=False)
+    assert "제93조의2제1항" in _linked(r, "실질귀속자와 제한세율 절차")["근거"]
+    assert "괴리는 있으나 조세회피 목적이 없다고 입력" in r["결론"]
+    assert "제93조의2" not in _linked(sa.guide(2019, "도관회사", cross_border=True), "실질귀속자와 제한세율 절차")["근거"].split(",")[0]
+    r = sa.guide(2022, "도관회사", cross_border=True, nominee_lacks_control=False)
+    assert "괴리가 인정되지 않음" in r["결론"]
