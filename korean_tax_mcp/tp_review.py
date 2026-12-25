@@ -793,6 +793,18 @@ def _r1_general(tested, c):
     words["후보 품목 서술"] = [f"{src}: {ph}" for src, ph in phrases[:4]]
     q = lambda hits: " / ".join(dict.fromkeys(f"{src} '{ph}'" for _, src, ph in hits))[:300]
     names = lambda hits: sorted({h[0] for h in hits})
+    # 매출 구성에 품목 이름이 둘 이상 있고 금액이 있으면, 같은 제품군 낱말이 걸린 품목의 매출 비중을 봄 — 절반 미만이면 가까움을 주지 않음(다른 제품군이 섞인 회사)
+    keys = spec + [x for _, x in broad]
+    named = [(str(r.get("label")), float(r["amount"])) for r in c.get("product_rows") or []
+             if isinstance(r, dict) and isinstance(r.get("amount"), (int, float)) and r["amount"] > 0 and _ptokens(r.get("label"))]
+    share = None
+    if len(named) >= 2:
+        tot = sum(a for _, a in named)
+        share = sum(a for lab, a in named if any(k in w for _, w in _ptokens(lab) for k in keys)) / tot
+        words["같은 제품군 품목의 매출 비중"] = f"{share:.0%}(품목 이름이 있는 매출 구성 {len(named)}줄 기준)"
+    if (hit_spec or hit_use or hit_broad) and share is not None and 0 < share < 0.5 and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
+        return ("불명", f"같은 제품군 낱말이 걸린 품목의 매출 비중이 {share:.0%}로 절반 미만 — 다른 제품군이 섞인 회사인지 확인", q(hit_spec + hit_use + hit_broad),
+                {**words, "일치 수준": "같은 제품군 비중 절반 미만"}, True, "낮음")
     if hit_spec:
         return "가까움", f"분석대상 제품군 낱말 {names(hit_spec)}이(가) 후보 품목 서술에 있음", q(hit_spec), {**words, "일치 수준": "구체 낱말"}, False, "보통"
     if hit_use:
@@ -804,11 +816,17 @@ def _r1_general(tested, c):
         return "불명", f"제품군 낱말은 같으나 용도가 다름 {names(hit_conf)} — 같은 제품군으로 볼지 확인", q(hit_conf), {**words, "일치 수준": "용도 다름"}, True, "낮음"
     if hit_fam:
         return "불명", f"분석대상 낱말과 같은 묶음의 다른 낱말 {names(hit_fam)}만 있음 — 표현만 다른지 품목이 다른지 낱말로는 가르지 못함. 주요 취급 품목을 확인", q(hit_fam), {**words, "일치 수준": "같은 묶음의 다른 낱말"}, True, "낮음"
+    whole = re.sub(r"\s+", "", _cand_text(c))
+    else_ = [k for k in keys if k in whole]                # 품목 서술로 읽은 곳 밖에 낱말이 있으면 다름으로 굳히지 않음 — 서술을 잘못 골랐을 수 있음
+    if else_:
+        m_ = _find_word(else_[0], _cand_text(c))
+        return ("불명", f"제품군 낱말 {else_}이(가) 품목 서술로 읽은 곳에는 없고 다른 문장에 있음 — 주요 취급 품목인지 확인", _snip(_cand_text(c), m_) if m_ else "",
+                {**words, "일치 수준": "품목 서술 밖에만 낱말"}, True, "낮음")
     return "다름", f"후보 품목 서술에 분석대상 제품군 낱말 {words['분석대상 제품군 낱말']}이(가) 없음", " / ".join(words["후보 품목 서술"])[:300], {**words, "일치 수준": "낱말 없음"}, False, "보통"
 
 
 R1_GENERAL_RULE = ("분석대상 products의 제품군 낱말을 후보 공시의 품목 서술(매출 구성 품목 이름·사업 목적 문장)과 대조 — 구체 낱말이 있으면 가까움, 넓은 낱말(기계·장비 등)만 같으면 가까움(확신도 낮음, 용도가 다르면 불명), "
-                   "같은 묶음의 다른 낱말뿐이면 불명, 어느 낱말도 없으면 다름 · 보는 것의 근거: 시행규칙 제6조①1호가목·OECD 지침 1.128·1.129 · 낱말을 뽑는 목록(조사·형식어·넓은 낱말): 근거 못 찾음(도구가 정한 목록)")
+                   "같은 묶음의 다른 낱말뿐이거나 낱말이 품목 서술 밖에만 있거나 같은 제품군 품목의 매출 비중이 절반 미만이면 불명, 어느 낱말도 없으면 다름 · 보는 것의 근거: 시행규칙 제6조①1호가목·OECD 지침 1.128·1.129 · 낱말을 뽑는 목록(조사·형식어·넓은 낱말): 근거 못 찾음(도구가 정한 목록)")
 
 
 def _truthy(x):
