@@ -31,7 +31,7 @@ SOLAR_CHUNK = 3            # Solar 한 번에 판정할 후보 수 — 10개(문
 SOLAR_MAX_TOKENS = 6000
 SIGNAL_GROUPS = (("R1", "R2", "R3", "R4"), ("R8", "R12", "R15", "R16", "R17"))   # Solar에 따로 물을 신호 묶음(핵심 / 나머지)
 _TESTED_KEYS = ("role", "function", "limited_risk", "products", "channel", "description", "product_words", "advert", "rnd", "related", "sales", "export", "inv")
-_CAND_KEYS = ("name", "sources", "product_rows", "description", "sales_lines", "advert", "rnd", "related_sales", "related_purchase", "sales", "export", "inv", "calc", "production", "mix", "goods_merch_ratio", "industry_code", "sales_channel",
+_CAND_KEYS = ("name", "sources", "related_note", "product_rows", "description", "sales_lines", "advert", "rnd", "related_sales", "related_purchase", "sales", "export", "inv", "calc", "production", "mix", "goods_merch_ratio", "industry_code", "sales_channel",
               "company_size")
 _RATIO_KEYS = ("advert", "rnd", "related", "related_sales", "related_purchase", "sales", "export", "inv")
 
@@ -957,6 +957,8 @@ def _verify_facts(facts, tested, cand_by):
         def drop(why):
             dropped.append({"후보": str(name)[:60], "항목": str(item)[:30], "값": val[:40], "인용문": quote[:160], "버린 까닭": why})
 
+        if isinstance(item, str) and item in (*REL_ITEMS, REL_OTHER):    # 특수관계 금액은 따로 대조(_related_facts)
+            continue
         if name != FACT_TESTED and name not in cand_by:
             drop("입력에 없는 후보")
             continue
@@ -989,6 +991,218 @@ def _verify_facts(facts, tested, cand_by):
         if [val, quote[:300]] not in got:
             got.append([val, quote[:300]])
     return ok, dropped
+
+
+# 특수관계 매출·매입 금액 — 도구가 주석 표에서 금액을 읽지 못한 후보는 그 주석 원문(related_note)을 사실 요청에 싣고, 모델(사용자 AI)이 금액을 인용문과 함께 넣는다.
+# 도구는 인용문이 그 후보의 주석 원문에 글자 그대로 있는지, 금액 숫자가 인용문 안에 있는지, 단위 표기가 원문에 있는지만 대조한다. 금액 × 단위와 합은 코드가 내고,
+# 비율(÷ 매출·매출원가)과 기준 판정은 선별(계산 MCP tp_comparable_screen)이 한다. 표를 읽는 낱말·열 규칙은 여기 두지 않는다.
+REL_ITEMS = {"특수관계 매출 금액": ("related_party_revenue", "매출"), "특수관계 매입 금액": ("related_party_purchase", "매입")}
+REL_UNITS = {"원": 1, "천원": 1_000, "만원": 10_000, "백만원": 1_000_000, "억원": 100_000_000, "십억원": 1_000_000_000}
+REL_NOITEM = "항목 없음"
+REL_NONE_STATED = "거래 없음 명시"      # 원문이 문장으로 거래가 없다고 적음 — 모델이 인용문과 함께 넣으면 0으로 계산(뜻은 낱말로 판정하지 않고 인용문 대조만)
+REL_OTHER = "특수관계 그 밖의 거래"       # 매출·매입 줄이 아닌 거래(외주비·지급수수료 등) — 합치지 않고 이름·금액·인용문만 보여 줌
+REL_KEY, REL_ASK_KEY = "선별에 넘길 특수관계 값", "특수관계 사실 요청"
+_REL_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")              # 소수점까지 한 숫자로 — 소수 부분만 따로 맞추지 못하게
+_REL_UNIT_WORD = r"(?:[십백천만억조]+(?:\s*원)?|원)"        # 띄어 쓴 '백만 원', '원' 없이 '12억'도 숫자에 붙은 단위
+REL_PARTIAL = "일부 버림"
+
+
+def _rel_unit(u):
+    u = re.sub(r"\s", "", u)
+    return u if u.endswith("원") else u + "원"
+_REL_UNIT_DECL = re.compile(r"단위\s*[:：]?\s*([십백천만억조]*\s*원)")
+
+
+_NORM_DROP = re.compile(r"[\s\"'“”‘’·.,()\[\]*]")           # _norm이 지우는 글자
+
+
+def _rel_locate(quote, text):
+    """인용문이 주석 원문에 걸리는 첫 자리 — (원문 시작, 끝) 또는 None. 대조는 _norm 뒤 글자로 하되 자리는 원문 글자 위치로 돌려준다(숫자·부호·단위는 원문에서 읽기 위해)."""
+    keep = [i for i, ch in enumerate(text) if not _NORM_DROP.match(ch)]
+    nq = _norm(quote)
+    k = "".join(text[i] for i in keep).find(nq) if nq else -1
+    return (keep[k], keep[k + len(nq) - 1] + 1) if k >= 0 else None
+
+
+def _rel_lines(text, span):
+    """그 자리가 걸친 원문 줄 — (줄 시작, 줄 끝, 줄 번호 집합)."""
+    ls = text.rfind("\n", 0, span[0]) + 1
+    le = text.find("\n", span[1] - 1)
+    le = len(text) if le < 0 else le
+    first = text.count("\n", 0, ls)
+    return ls, le, set(range(first, first + text.count("\n", ls, le) + 1))
+
+
+def _rel_amount(val, unit, text, span, uquote):
+    """금액 사실 한 줄 대조 — 반환 (금액(원), 버린 까닭). 숫자·부호·단위는 모델이 준 인용문이 아니라 주석 원문의 그 자리에서 읽는다:
+    값은 인용문이 걸친 원문 숫자 하나와 통째로 같아야 하고(숫자 중간부터 인용하거나 소수점·괄호를 빼고 인용해도 원문 숫자로 견줌), 괄호·△·−가 붙은 음수와
+    여러 단위로 적힌 금액(1억 2,000만원)은 받지 않는다. 원문에서 숫자 바로 뒤에 단위가 붙어 있으면 그 단위만 인정하고, 없으면 단위 인용문의 '단위: ○원' 표기와 통째로 같아야 한다."""
+    from decimal import Decimal
+    digits = val.replace(",", "").replace(" ", "")
+    if not re.fullmatch(r"\d+(?:\.\d+)?", digits):
+        return None, f"값은 인용문에 적힌 금액 숫자(쉼표 허용) 또는 '{REL_NOITEM}'·'{REL_NONE_STATED}'"
+    ls, le, _ = _rel_lines(text, span)
+    hits = [m for m in _REL_NUM.finditer(text, ls, le) if m.start() < span[1] and m.end() > span[0] and m.group(0).replace(",", "") == digits]
+    if not hits:
+        return None, "금액 숫자가 인용문이 걸친 원문 숫자와 통째로 같지 않음(숫자의 일부만 맞는 것은 받지 않음)"
+    if any(re.search(r"[(△▲\-−–—]\s*$", text[ls:m.start()]) or re.match(r"\s*\(\s*[\-−–]\s*\)", text[m.end():le]) for m in hits):
+        return None, "괄호·△·−로 적힌 음수 금액 — 사람 확인"
+    if any(re.search(r"\d\s*[십백천만억조]+\s*$", text[ls:m.start()]) or re.match(r"\s*[십백천만억조]+\s*\d", text[m.end():le]) for m in hits):
+        return None, "여러 단위로 나눠 적힌 금액(예: 1억 2,000만원) — 사람 확인"
+    if any(re.match(r"\s*[%％]", text[m.end():le]) for m in hits):
+        return None, "퍼센트로 적힌 숫자 — 금액이 아님"
+    if unit not in REL_UNITS:
+        return None, "단위는 " + "|".join(REL_UNITS) + " 가운데 하나"
+    d = _REL_UNIT_DECL.search(uquote)
+    decl = bool(d and _rel_unit(d.group(1)) == unit and _norm(uquote) in _norm(text))
+    for m in hits:
+        u = re.match(r"\s*(" + _REL_UNIT_WORD + r")", text[m.end():le])
+        if (u and _rel_unit(u.group(1)) != unit) or (not u and not decl):
+            return None, ("단위 대조 실패 — 원문에서 숫자 바로 뒤에 단위가 붙어 있으면 그 단위여야 하고, 없으면 단위 인용문이 주석 원문의 '단위: ○원' 표기 그대로이며 "
+                          "그 단위가 넣은 단위와 통째로 같아야 함")
+    amt = Decimal(digits) * REL_UNITS[unit]
+    if amt != amt.to_integral_value():
+        return None, "금액 × 단위가 원 단위 정수가 아님"
+    return int(amt), ""
+
+
+def _rel_note(c):
+    n = c.get("related_note")
+    if isinstance(n, str):
+        n = {"text": n}
+    return n if isinstance(n, dict) and str(n.get("text") or "").strip() else None
+
+
+def _related_facts(facts, cand_by):
+    """모델이 읽은 특수관계 금액 대조 — 반환 ({후보: {항목: {'금액': 원|None, '상태': '금액'|'항목 없음', '근거': [...]}}}, 버린 사실 목록). 저장하지 않고 이번에 넣은 것만 쓴다."""
+    rows = facts.get("사실") if isinstance(facts, dict) else facts
+    got, dropped, partial = {}, [], set()                       # partial: 넣은 사실 가운데 버려진 것이 있는 (후보, 항목) — 남은 줄만 더해 합계처럼 내지 않음
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict) or r.get("항목") not in (*REL_ITEMS, REL_OTHER):
+            continue
+        name, item = str(r.get("후보")), r["항목"]
+        val, unit = str(r.get("값") or "").strip(), str(r.get("단위") or "").strip().replace(" ", "")
+        quote, uquote = str(r.get("인용문") or "").strip(), str(r.get("단위 인용문") or "").strip()
+
+        def drop(why):
+            dropped.append({"후보": name[:60], "항목": item, "값": val[:40], "인용문": quote[:160], "버린 까닭": why})
+            if "이미 읽은" not in why:
+                partial.add((name, item))
+
+        note = _rel_note(cand_by[name]) if name in cand_by else None
+        if name not in cand_by:
+            drop("입력에 없는 후보")
+        elif not note:
+            drop("이 후보는 특수관계 주석 원문(related_note)을 받지 않음 — 대조할 원문이 없음")
+        elif item in REL_ITEMS and isinstance(note.get("need"), list) and note["need"] and REL_ITEMS[item][1] not in note["need"]:
+            drop("도구가 이미 읽은 항목 — 모델 값으로 바꾸지 않음")
+        elif len(_norm(quote)) < FACT_QUOTE_MIN:
+            drop(f"인용문이 없거나 너무 짧음(글자 {FACT_QUOTE_MIN}개 미만) — 대조할 수 없음")
+        elif (span := _rel_locate(quote, str(note["text"]))) is None:
+            drop("인용문이 그 후보의 특수관계 주석 원문에 글자 그대로 없음")
+        elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
+            text = str(note["text"])
+            ls, le, _ = _rel_lines(text, span)
+            if val == REL_NONE_STATED and ("|" in text[ls:le] or re.search(r"\d|[십백천만억조]\s*원", text[span[0]:span[1]] + quote)):
+                drop("'거래 없음 명시'는 숫자(아라비아 숫자, 억·만·천원 같은 금액 단위)가 하나도 없는 문장만 받음 — 표의 줄이나 숫자가 섞인 문장은 사람 판단")
+                continue
+            e = {"값": val, "인용문": quote[:300]}
+            if e not in got.setdefault(name, {}).setdefault(item, []):
+                got[name][item].append(e)
+        else:
+            text = str(note["text"])
+            amt, why = _rel_amount(val, unit, text, span, uquote)
+            label = str(r.get("이름") or "").strip()
+            if why:
+                drop(why)
+            elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote)):
+                drop("그 밖의 거래는 '이름'(인용문에 적힌 거래 이름 그대로)이 있어야 함")
+            else:
+                e = {**({"이름": label[:40]} if item == REL_OTHER else {}), "값": val, "단위": unit, "금액(원)": amt, "인용문": quote[:300], **({"단위 인용문": uquote[:80]} if uquote else {}),
+                     "_줄": _rel_lines(text, span)[2]}
+                got.setdefault(name, {}).setdefault(item, []).append(e)
+    for name, items in got.items():                              # 같은 원문 줄에서 온 금액: 같은 금액이면 한 번만, 금액이 엇갈리면 그 줄에서 온 것을 모두 버림
+        for item, lst in items.items():
+            amts = [e for e in lst if "_줄" in e]
+            same = lambda x, y: x["_줄"] & y["_줄"] and x.get("이름") == y.get("이름")
+            bad = [e for e in amts if any(o is not e and same(e, o) and o["금액(원)"] != e["금액(원)"] for o in amts)]
+            kept = []
+            for e in amts:
+                if any(e is x for x in bad):
+                    dropped.append({"후보": name[:60], "항목": item, "값": e["값"], "인용문": e["인용문"][:160], "버린 까닭": "같은 원문 줄에서 서로 다른 금액이 같은 항목으로 들어옴 — 어느 쪽도 쓰지 않음(사람 확인)"})
+                    partial.add((name, item))
+                elif not any(same(e, o) for o in kept):
+                    kept.append(e)
+            items[item] = [e for e in lst if "_줄" not in e] + [{k: v for k, v in e.items() if k != "_줄"} for e in kept]
+    out = {}
+    for name, items in got.items():
+        for item, lst in items.items():
+            if not lst:
+                continue
+            if item == REL_OTHER:
+                out.setdefault(name, {})[item] = {"상태": "그 밖", "근거": lst}
+                continue
+            kinds = {e["값"] if e["값"] in (REL_NOITEM, REL_NONE_STATED) else "금액" for e in lst}
+            if len(kinds) > 1:                                # 같은 항목에 금액·'항목 없음'·'거래 없음 명시'가 섞임 — 어느 쪽도 쓰지 않음
+                for e in lst:
+                    dropped.append({"후보": name[:60], "항목": item, "값": e["값"], "인용문": e["인용문"][:160], "버린 까닭": "같은 항목에 서로 다른 종류의 값(금액·항목 없음·거래 없음 명시)이 함께 들어옴 — 어느 쪽도 쓰지 않음"})
+                continue
+            kind = kinds.pop()
+            if (name, item) in partial:                       # 일부가 버려짐 — 금액도 0도 내지 않고 다시 묻는다
+                out.setdefault(name, {})[item] = {"금액": None, "상태": REL_PARTIAL, "근거": lst}
+                continue
+            out.setdefault(name, {})[item] = ({"금액": None, "상태": REL_NOITEM, "근거": lst} if kind == REL_NOITEM else {"금액": 0, "상태": REL_NONE_STATED, "근거": lst} if kind == REL_NONE_STATED
+                                              else {"금액": sum(e["금액(원)"] for e in lst), "상태": "금액", "근거": lst})
+    return out, dropped
+
+
+def _related_out(c, rf):
+    """후보 한 곳의 '선별에 넘길 특수관계 값' — 대조를 통과한 금액(원)과 원문이 거래 없음을 명시한 0은 선별 후보 행의 그 열에, '항목 없음'은 data_gaps에(0으로 보지 않음).
+    매출·매입 줄이 아닌 거래는 합치지 않고 이름·금액·인용문만 보여 준다(비율도 내지 않음)."""
+    if not rf:
+        return None
+    out, gaps, ev = {}, {}, []
+    for item, e in rf.items():
+        if item == REL_OTHER:
+            continue
+        col, word = REL_ITEMS[item]
+        if e["상태"] == REL_PARTIAL:
+            gaps[col] = f"모델이 읽은 특수관계 {word} 사실 가운데 대조에서 버려진 것이 있어 합계를 내지 않음 — 사람 확인(버린 까닭은 '버린 특수관계 사실')"
+            ev.append({"항목": item, "상태": "넣은 사실 일부가 버려짐 — 합계를 내지 않음", "대조를 통과한 것": e["근거"]})
+        elif e["상태"] == REL_NOITEM:
+            gaps[col] = f"모델이 읽음 — 특수관계 주석 표에 {word} {REL_NOITEM}(0으로 보지 않음)"
+            ev.append({"항목": item, "상태": REL_NOITEM, "근거": e["근거"]})
+        else:
+            out[col] = e["금액"]
+            ev.append({"항목": item, "금액(원)": e["금액"], **({"상태": "원문이 거래 없음을 명시 — 0으로 계산"} if e["상태"] == REL_NONE_STATED else {}), "근거": e["근거"]})
+    other = (rf.get(REL_OTHER) or {}).get("근거") or []
+    return {**out, **({"data_gaps": gaps} if gaps else {}), **({"근거": ev} if ev else {}),
+            **({"매출·매입에 합치지 않은 거래(사람 판단 필요)": [{"이름": e["이름"], "금액(원)": e["금액(원)"], "인용문": e["인용문"]} for e in other]} if other else {}),
+            "안내": "금액은 모델이 읽은 값 × 단위를 도구가 더한 것(인용문·금액 숫자·단위 표기를 주석 원문과 대조). 선별 후보 행 가운데 그 주석의 사업연도(최근 사업연도) 행의 같은 이름 열에만 넣으면 비율(÷ 매출·매출원가)과 기준 판정은 선별이 함. "
+                  "여러 줄을 넣었으면 합계와 거래 상대별 금액이 겹치지 않았는지 근거의 인용문으로 사람이 확인. 합치지 않은 거래(외주비·수수료 등)를 매입·매출에 넣을지는 사람이 정함 — 도구는 금액만 보여 주고 더하지 않음"}
+
+
+def _related_ask(candidates, relf):
+    """특수관계 금액을 도구가 못 읽은 후보의 주석 원문 — 아직 사실을 받지 않은 항목만."""
+    per = {}
+    for c in candidates:
+        note = _rel_note(c)
+        if not note:
+            continue
+        need = [w for w in (note["need"] if isinstance(note.get("need"), list) else []) if w in ("매출", "매입")] or ["매출", "매입"]
+        want = [it for it, (_col, w) in REL_ITEMS.items() if w in need and ((relf.get(c["name"]) or {}).get(it) or {}).get("상태") in (None, REL_PARTIAL)]
+        if want:
+            per[c["name"]] = {"뽑을 항목": want, "주석 원문": str(note["text"]), "잘림": bool(note.get("truncated")),
+                              **({"안내": f"원문 전체 {note['chars']}자 가운데 앞부분만 실음 — 잘린 뒤에 표가 있으면 공시 원문에서 확인"} if note.get("truncated") and note.get("chars") else {})}
+    if not per:
+        return None
+    return {"후보별": per,
+            "형식": {"사실": [{"후보": "후보 name 그대로", "항목": "|".join((*REL_ITEMS, REL_OTHER)), "값": f"인용문에 적힌 금액 숫자 그대로(쉼표 허용) 또는 '{REL_NOITEM}' 또는 '{REL_NONE_STATED}'", "단위": "|".join(REL_UNITS),
+                             "인용문": "그 금액이 적힌 표의 줄(주석 원문에서 글자 그대로)", "단위 인용문": "단위가 적힌 곳(예: '(단위: 천원)') — 금액일 때", "이름": f"'{REL_OTHER}'일 때만 — 인용문에 적힌 거래 이름 그대로(예: 외주비)"}]},
+            "안내": ("주석 원문의 표는 줄마다 칸을 ' | '로 이은 글. 당기(이번 사업연도)의 특수관계자에 대한 매출 합계·매입 합계를 읽어 facts로 넣어 다시 부른다. 합계 줄이 있으면 그 한 줄만, 없으면 거래 상대별로 한 줄씩 넣으면 도구가 더한다(합계와 낱줄을 함께 넣지 않음). "
+                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다 — 도구는 이를 0으로 보지 않고 따로 표시한다. 원문이 문장으로 특수관계자와의 매출·매입 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다(숫자가 없는 문장만 인용 — 숫자나 억·만·천원 같은 금액 단위가 섞인 인용문은 받지 않고 사람 판단으로 남김, 문장 앞의 항목 번호·날짜는 빼고 인용) — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
+                   f"매출·매입 줄은 없는데 외주비·지급수수료 같은 다른 거래가 있으면 항목 '{REL_OTHER}'로 이름·금액을 넣는다 — 도구는 매입·매출에 합치지 않고 그대로 보여 준다. 전기 금액·채권·채무 잔액·자금 거래는 넣지 않는다. "
+                   "도구는 인용문과 금액 숫자·단위 표기가 주석 원문에 글자 그대로 있는지만 대조하고, 그 줄이 매출·매입이 맞는지와 단위 표기가 그 표의 것인지는 근거의 인용문으로 사람이 확인한다. 추정해서 채우지 않는다")}
 
 
 def _mf_key(name, text):
@@ -1535,6 +1749,9 @@ def from_profile(p):
         v, st = _pv(p, k)
         if v:
             c[k] = v if k == "production" else p[k]
+    rn, _ = _pv(p, "related_note")
+    if isinstance(rn, dict) and str(rn.get("text") or "").strip():      # 도구가 특수관계 매출·매입을 못 읽은 후보의 주석 원문
+        c["related_note"] = {k: rn[k] for k in ("text", "truncated", "chars", "need") if k in rn}
     return c
 
 
@@ -1642,6 +1859,8 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
     mfx, fdropped, freused, fgot = _model_facts(facts, tested, cand_by)   # 모델이 읽은 사실 — 이번에 받은 것(인용문 대조 통과분)과 같은 원문으로 전에 받아 둔 것
     fact = {c["name"]: (_fact_rules(tested, c, role, numeric[c["name"]], mfx.get(c["name"]), mfx.get(FACT_TESTED)) if pre[c["name"]]["결과"] != "제외" else ({}, [], [])) for c in candidates}
     ask = _fact_request(tested, [c for c in candidates if pre[c["name"]]["결과"] != "제외"], fact, mfx)
+    relf, rel_dropped = _related_facts(facts, cand_by) if facts is not None else ({}, [])
+    rel_ask = _related_ask([c for c in candidates if pre[c["name"]]["결과"] != "제외"], relf)     # 앞 층에서 제외된 후보에는 묻지 않음
     open_ = {n: [k for k, r in f[0].items() if r.get("미결")] for n, f in fact.items()}       # 규칙이 정하지 못한 신호 — 사용자 쪽 판정이 있으면 받음
     allow = {n: targets[n] + open_[n] for n in targets}
     base["판정 방식"] = ("권고를 정하는 신호(품목·거래단계·마케팅·연구개발)와 사업부문 혼재는 도구가 원문 낱말·공시 숫자에서 뽑은 사실에 규칙을 적용해 정함 — 모델은 이 신호를 판정하지 않으므로 같은 입력이면 결과가 같음. "
@@ -1653,7 +1872,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
     mode = solar.mode()
     if judgments is None and facts is None and mode == "host_ai" and any(allow.values()):
         return {**base, "mode": "host_ai", "단계": "1/2 — 사용자 AI가 사실을 뽑아 facts로, 참고 신호 판정을 judgments로 넣어 다시 부르기",
-                **({"사실 요청": ask} if ask else {}),
+                **({"사실 요청": ask} if ask else {}), **({REL_ASK_KEY: rel_ask} if rel_ask else {}),
                 "판정할 신호": allow, "숫자 판정(도구)": {n: v for n, v in numeric.items() if v},
                 "사실 규칙 판정(도구)": {n: {k: {x: r[x] for x in ("판정", "이유", "근거 문장") if r.get(x)} for k, r in f[0].items() if not r.get("미결")} for n, f in fact.items() if f[0]},
                 **({"도구가 못 정한 핵심 신호": {"후보별": {n: v for n, v in open_.items() if v},
@@ -1756,6 +1975,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                         **({"사실": facts_} if facts_ else {}), **({"사실 엇갈림": [x for x in clash if x.get("종류") != "사실 갈림"]} if any(x.get("종류") != "사실 갈림" for x in clash) else {}),
                         **({"사실 갈림": [{k_: v_ for k_, v_ in x.items() if k_ != "종류"} for x in clash if x.get("종류") == "사실 갈림"]} if any(x.get("종류") == "사실 갈림" for x in clash) else {}),
                         "특수관계 거래 비중": rel,
+                        **({REL_KEY: _related_out(c, relf.get(n))} if relf.get(n) else {}),
                         **({"추가 정보 확인 필요": more} if more else {}),
                         **({BLOCK_KEY: _blockers(rows, pre[n], c, tested)} if rec == "사람 확인" else {}),
                         "사람이 볼 것": [f"{s['신호']} {s['이름']}: {s['볼 포인트']}" for s in sig_rows if s["판정"] != "가까움"][:5]})
@@ -1768,7 +1988,8 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                      else "없음 — 분석대상 품목에 맞는 업종 팩이 없음. tested.product_words(같은·다른 제품군 낱말)를 넣으면 도구가 품목(R1)을 정하고, 없으면 불명(사람 확인)(지금 팩: " + ", ".join(p["제품군"] for p in PACKS) + ")"),
            "승인 안내": "권고·판정마다 근거 문장과 판례가 붙어 있다 — 사람은 승인하거나 판정·권고를 고쳐 사유를 남긴다. 제외로 확정한 후보와 사유는 decisions로 넘기면 남긴 후보와 같은 잣대인지 대조한다.",
            "계산 다음 단계": ("확정한 후보로 계산 MCP tp_comparable_screen → arm_length_range(정상가격 범위). 선별의 후보 행에 권고는 qualitative_review 칸에, "
-                         "사람 확인 후보의 '선별에 넘길 막는 사유'는 review_blockers 칸에 그대로 넣으면 선별이 회사마다 막는 사유 전부와 받으면 풀리는 자료를 보여 줌"),
+                         "사람 확인 후보의 '선별에 넘길 막는 사유'는 review_blockers 칸에 그대로 넣으면 선별이 회사마다 막는 사유 전부와 받으면 풀리는 자료를 보여 줌. "
+                         "'선별에 넘길 특수관계 값'의 금액은 후보 행의 related_party_revenue·related_party_purchase 열에, data_gaps는 data_gaps 칸에 합쳐 넣음"),
            "주의": "AI 판정과 도구 권고는 검토 보조 — 정상가격이나 비교가능성을 확정하지 않는다. 판례는 tp_cases.json 본문 대조분, 인용 전에 get_tax_ruling으로 본문 확인"}
     if reused:
         out["판정 재사용"] = {"후보 수": len(reused), "안내": "같은 입력(분석대상 글·후보 원문·판정할 신호·모델)으로 전에 뽑아 둔 모델 추출(판정 초안·이유·근거 문장)을 다시 씀 — 다시 돌려도 결과가 같음. "
@@ -1781,6 +2002,10 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                                    "받은 사실은 같은 원문에 다시 씀. 새로 받으려면 환경변수 KOREAN_TAX_MCP_TP_FACTS=0"}
     if ask:
         out["사실 요청"] = ask
+    if rel_ask:
+        out[REL_ASK_KEY] = rel_ask
+    if rel_dropped:
+        out.setdefault("모델이 읽은 사실", {})["버린 특수관계 사실"] = rel_dropped[:30]
     if failed:
         out["판정 실패 후보"] = {"후보": list(failed), "안내": "이 후보들은 문장 신호가 불명으로 남음 — 같은 후보만 다시 부르거나 사용자 AI로 판정(judgments)"}
     if judged:
