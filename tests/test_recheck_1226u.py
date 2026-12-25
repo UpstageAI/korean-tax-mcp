@@ -52,3 +52,41 @@ def test_gmt_return_due_rolls_over_weekend():
     assert r["기한"] == "2027-03-31" and "그 다음 날" not in r["계산"]
     r = G.guide("2024-11-01", BIG, fiscal_year_end="2025-10-31", **IN)["신고"]
     assert "2027-02-01" in r["기한"]
+
+
+def test_basis_only_when_actually_rolled():
+    r = t.guide(decision_date="2029-06-10", notice_served_date="2029-05-07")       # 5.22.(화) — 넘기지 않음, 표 밖 안내만
+    row = _row(r, "통고 불이행 고발")
+    assert "공휴일표" in row["사유"] and "국세기본법" not in row["근거"]
+
+
+def test_long_holiday_and_labor_day():
+    # 2025-09-20 송달 → 15일째 10.5.(일, 추석 연휴) → 10.10.(금)
+    row = _row(t.guide(decision_date="2025-10-20", notice_served_date="2025-09-20"), "통고 불이행 고발")
+    assert "2025-10-10" in row["사유"] and "그 다음 날" not in row["사유"]
+    # 2025-04-16 송달 → 15일째 5.1.(근로자의 날) → 5.2. — 민법 제161조는 적지 않는다
+    row = _row(t.guide(decision_date="2025-05-20", notice_served_date="2025-04-16"), "통고 불이행 고발")
+    assert "2025-05-02" in row["사유"] and row["근거"].endswith("국세기본법 제5조①") and "민법" not in row["근거"]
+    # 통고 기한(시행령)은 민법 제161조만 — 2025.5.1.은 넘기지 않는다
+    row = _row(t.guide(decision_date="2025-05-20", investigation_end_date="2025-04-21"), "통고 기한")
+    assert row["판정"] == "2025-05-01까지" and "민법" not in row["근거"]
+
+
+def test_notice_on_rolled_last_day_is_not_late():
+    r = t.guide(decision_date="2026-06-10", investigation_end_date="2026-05-20", notice_date="2026-06-01")
+    assert not [x for x in r["판정"] if x["항목"] == "통고 기한 경과"]
+    assert _row(r, "통고 기한")["근거"].endswith("민법 제161조")
+    r = t.guide(decision_date="2026-06-10", investigation_end_date="2026-05-20", notice_date="2026-06-02")
+    assert _row(r, "통고 기한 경과")["판정"] == "확인 필요"
+
+
+def test_same_day_pay_and_accuse_after_rolled_deadline():
+    r = t.guide(decision_date="2026-06-10", notice_served_date="2026-05-15", paid_date="2026-06-02", accused_date="2026-06-02")
+    assert _row(r, "통고 불이행 고발")["판정"] == "확인 필요"
+
+
+def test_gmt_floor_day_itself():
+    from korean_tax_mcp import global_minimum_tax as G
+    from tests.test_treaty_gmt_1225 import BIG, IN
+    r = G.guide("2024-04-01", BIG, fiscal_year_end="2025-03-31", first_year=False, **IN)["신고"]
+    assert r["기한"] == "2026-06-30" and "같은 날" in r["계산"]
