@@ -879,3 +879,26 @@ def test_r1_general_rule_levels_1225():
     pk = T.review({"role": "판매", "products": "화장품"}, [{"name": "가", "description": "화장품과 건강기능식품을 대리점에 공급한다."}], judgments={"판정": []})["후보별 권고"][0]
     assert next(s for s in pk["신호"] if s["신호"] == "R1")["판정"] == "불명"            # 업종 팩이 있는 품목은 팩이 앞섬 — 섞이면 정하지 않음
     assert T.from_profile({"company_name": "가상", "mix_coverage": {"value": 1.0, "evidence": {"rcept_no": "1", "rows": [{"label": "공작기계", "amount": 5, "category": "goods"}]}}})["product_rows"] == [{"label": "공작기계", "amount": 5}]
+
+
+def test_stage_words_second_review_1225():
+    """재검토 반영: '뿐 아니라'·'크지 않다'는 부정이 아님, '도ㆍ소매'·'도매 및 소매업' 문구는 가르지 않음, 사들이는 말은 도매가 아님, 소매업체에 넘기는 것은 도매, 걸린 문장은 원문 그대로."""
+    tw = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매", "advert": 0.01, "rnd": 0.0}
+    def r2(desc, t=tw):
+        x = T.review(t, [{"name": "가", "description": desc, "advert": 0.01, "rnd": 0.0}], judgments={"판정": []})["후보별 권고"][0]
+        return next(s for s in x["신호"] if s["신호"] == "R2"), x["권고"]
+    assert r2("화장품을 직영점뿐 아니라 대리점을 통해서도 판매한다.")[0]["판정"] == "다름"
+    assert r2("화장품을 대리점에 공급한다. 온라인몰 소매 비중은 크지 않다.")[0]["판정"] == "다름"
+    for d in ("화장품 도ㆍ소매업을 영위하고 있다. 자체 브랜드를 보유하고 있다.", "화장품 도매 및 소매업을 영위하고 있다. 자체 브랜드를 보유하고 있다."):
+        s, rec = r2(d)
+        assert s["판정"] == "불명" and rec != "제외 후보"
+    s, _ = r2("화장품 도소매업을 영위하며 대리점에 공급한다.")
+    assert s["판정"] == "가까움" and "○" not in s["근거 문장"]
+    for d in ("화장품을 해외 제조사로부터 공급을 받아 판매한다.", "모회사로부터 공급되는 화장품을 판매한다.", "화장품을 해외 공급업체로부터 수입해 판매한다.", "화장품을 해외 납품업체로부터 매입해 판매한다."):
+        s, rec = r2(d)
+        assert s["판정"] == "불명" and rec != "포함", d
+    assert r2("화장품을 소비자에게 직접 공급한다.")[0]["판정"] == "다름"
+    s, rec = r2("화장품을 국내 소매업체에 공급한다. 자체 브랜드를 보유하고 있다.")
+    assert s["판정"] == "가까움" and rec != "제외 후보"
+    s, rec = r2("화장품 제조 및 판매업을 영위하며 대리점에 공급한다.", {**tw, "channel": "대리점 도매"})   # 실제 제조 여부를 모르면 포함하지 않음
+    assert s["판정"] == "불명" and rec == "사람 확인"
