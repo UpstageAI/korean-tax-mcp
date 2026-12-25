@@ -1,0 +1,230 @@
+"""역외 입구 세 도구 — 조문 문언 대조 시험(2026-12-25). 외부 호출 없음.
+대조 시행본: 법인세법 제1조(2018.11.1.)·제2조(2019.1.1.·2026.7.1.), 시행령 제1조제2항(2018)·제2조제2항(2026.12.3.),
+법인세법 제93조·소득세법 제119조(2016·2018·2019·2020·2022·2024 연말·2026.7.1.), 법인세법 제91조·제98조, 소득세법 제121조·제156조(2026.7.1.),
+국세기본법 제14조(2016.7.1.·2026.10.2.), 국제조세조정에 관한 법률 제2조의2(2020.6.9.)·제3조(2021.1.1.·2026.1.2.), 시행령 제3조(2021.2.17.·2026.2.27.)."""
+import asyncio
+
+from korean_tax_mcp import corporate_residence as C
+from korean_tax_mcp import domestic_source_income as D
+from korean_tax_mcp import substance_attribution as S
+from korean_tax_mcp.server import mcp
+from korean_tax_mcp.tool_groups import GROUPS
+
+# 계산 MCP에 실제로 있는 도구 이름(korean-tax-calc-mcp 0.82.x)
+CALC_TOOLS = {"corporate_tax", "income_tax", "foreign_tax_credit", "nonresident_withholding", "nonresident_capital_gains_withholding",
+              "cfc_deemed_dividend", "assessment_limitation", "nominee_gift_tax"}
+ABROAD = dict(head_office_in_korea=False, main_office_in_korea=False)
+ALL_IN = dict(board_meeting_place="국내", executive_work_place="국내", senior_management_place="국내", accounting_records_place="국내")
+ALL_OUT = {k: "국외" for k in ALL_IN}
+
+
+def J(r):
+    return {p["항목"]: p for p in r["판정"]}
+
+
+def _calc_names(r):
+    names = [s["도구"].removeprefix("계산 MCP ") for s in r["계산 다음 단계"]]
+    assert all(s["도구"].startswith("계산 MCP ") and s["용도"] for s in r["계산 다음 단계"])
+    assert set(names) <= CALC_TOOLS, set(names) - CALC_TOOLS
+    return names
+
+
+# ── 내국법인 판정 ──
+def test_residence_overview_and_errors():
+    r = C.guide()
+    assert "실질적 관리장소" in r["요소"] and len(r["연도별로 달라지는 것"]) == 2
+    assert "error" in C.guide(2015) and "error" in C.guide(2027) and "error" in C.guide("x")
+    assert "error" in C.guide(2024, board_meeting_place="서울") and "error" in C.guide(2024, foreign_entity_criteria=["주식회사"])
+
+
+def test_residence_head_office_decides():
+    r = C.guide(2024, head_office_in_korea=True)
+    assert r["결론"].startswith("내국법인") and J(r)["본점·주사무소"]["근거"] == "법인세법 제2조제1호"
+    assert "실질적 관리장소" not in J(r) and _calc_names(r) == ["corporate_tax", "foreign_tax_credit"]
+    assert C.guide(2024, main_office_in_korea=True)["결론"].startswith("내국법인")
+
+
+def test_residence_article_moves_in_2019():
+    assert J(C.guide(2018, head_office_in_korea=True))["본점·주사무소"]["근거"] == "법인세법 제1조제1호"
+    assert J(C.guide(2019, head_office_in_korea=True))["본점·주사무소"]["근거"] == "법인세법 제2조제1호"
+    assert "제1조제2항" in C.guide(2018)["요소"]["외국법인 기준"] and "제2조제2항" in C.guide(2019)["요소"]["외국법인 기준"]
+
+
+def test_residence_effective_management():
+    r = C.guide(2024, **ABROAD, **ALL_IN)
+    assert r["결론"].startswith("내국법인") and J(r)["실질적 관리장소"]["판정"] == "국내(입력 사실 기준)" and "전부" in r["효과"]
+    r = C.guide(2024, **ABROAD, **ALL_OUT, foreign_entity_criteria=["설립지 법상 법인격"])
+    assert r["결론"].startswith("외국법인") and "국내원천소득" in r["효과"]
+    assert any("domestic_source_income_guide" in s for s in r["다음 단계"]) and "cfc_deemed_dividend" in _calc_names(r)
+    mixed = dict(ALL_OUT, executive_work_place="국내")
+    r = C.guide(2024, **ABROAD, **mixed, foreign_entity_criteria=["설립지 법상 법인격"])
+    assert r["결론"].startswith("확인 필요") and J(r)["실질적 관리장소"]["판정"] == "확인 필요" and "국내 1·국외 3" in J(r)["실질적 관리장소"]["사유"]
+    r = C.guide(2024, **ABROAD, board_meeting_place="국외")
+    assert r["결론"].startswith("확인 필요") and any("executive_work_place" in c for c in r["확인 필요"])
+
+
+def test_residence_unknown_formal_seat():
+    r = C.guide(2024)
+    assert r["결론"].startswith("확인 필요") and J(r)["본점·주사무소"]["판정"] == "확인 필요"
+
+
+def test_residence_foreign_entity_criteria_by_year():
+    kw = dict(**ABROAD, **ALL_OUT, foreign_entity_criteria=["독립한 권리·의무 주체"])
+    assert C.guide(2018, **kw)["결론"].startswith("외국법인")              # 2018 시행령 제1조제2항제3호
+    assert J(C.guide(2019, **kw))["외국법인 기준"]["판정"] == "확인 필요"      # 2019.2.12. 삭제 — 부칙 미확인
+    r = C.guide(2020, **kw)
+    assert J(r)["외국법인 기준"]["판정"] == "해당 없음" and "외국법인 기준 미충족" in r["결론"]
+    r = C.guide(2020, **dict(kw, foreign_entity_criteria=["독립한 권리·의무 주체", "유한책임사원만으로 구성"]))
+    assert r["결론"].startswith("외국법인") and "독립한" not in J(r)["외국법인 기준"]["사유"]
+    assert "외국법인 기준 미충족" in C.guide(2024, **dict(kw, foreign_entity_criteria=[]))["결론"]
+    assert any("foreign_entity_criteria" in c for c in C.guide(2024, **ABROAD, **ALL_OUT)["확인 필요"])
+
+
+# ── 국내원천소득 구분 ──
+def test_source_table():
+    corp, person = D.guide(), D.guide(recipient="비거주자")
+    assert [x["소득"] for x in corp["구분"]] == ["이자", "배당", "부동산소득", "선박등임대", "사업", "인적용역", "부동산등양도", "사용료", "유가증권양도", "기타"]
+    assert len(person["구분"]) == 13 and {x["소득"]: x["근거"] for x in person["구분"]}["연금"] == "소득세법 제119조제8호의2"
+    by = {x["소득"]: x["근거"] for x in corp["구분"]}
+    assert by["사용료"] == "법인세법 제93조제8호" and by["기타"] == "법인세법 제93조제10호"
+    assert {x["소득"]: x["근거"] for x in person["구분"]}["사용료"] == "소득세법 제119조제10호"
+
+
+def test_source_errors():
+    assert "error" in D.guide(2015, income_kind="이자") and "error" in D.guide(2024, income_kind="임대") and "error" in D.guide(2024, recipient="법인", income_kind="이자")
+    assert "비거주자" in D.guide(2024, "외국법인", "근로")["error"]
+
+
+def test_source_royalty_withholding():
+    r = D.guide(2025, "외국법인", "사용료", used_in_korea=True, has_pe=False, treaty_country="일본")
+    j = J(r)
+    assert j["국내원천 해당"]["판정"] == "국내원천소득" and j["과세방식"]["판정"] == "원천징수" and "20%" in j["과세방식"]["사유"]
+    assert j["과세방식"]["근거"] == "법인세법 제98조제1항제6호, 제91조제2항"
+    step = r["계산 다음 단계"][0]
+    assert step["인자"] == {"income_kind": "사용료", "recipient_type": "법인", "year": 2025} and _calc_names(r) == ["nonresident_withholding"]
+    assert r["다음 단계"][0].startswith("royalty_withholding_guide") and any("일본" in s for s in r["다음 단계"])
+    assert "다목" in D.guide(2020, "외국법인", "사용료", used_in_korea=True)["확인 필요"][0]
+    assert "단서" in D.guide(2019, "외국법인", "사용료", used_in_korea=True)["확인 필요"][0]
+    assert J(D.guide(2024, "외국법인", "사용료", used_in_korea=False, paid_in_korea=True))["국내원천 해당"]["판정"] == "국내원천소득"
+    assert J(D.guide(2024, "외국법인", "사용료", used_in_korea=False, paid_in_korea=False))["국내원천 해당"]["판정"] == "해당 없음"
+
+
+def test_source_pe_attribution_switches_method():
+    kw = dict(income_kind="이자", payer_in_korea=True)
+    assert J(D.guide(2024, "외국법인", has_pe=True, attributable_to_pe=True, **kw))["과세방식"]["판정"] == "신고납부"
+    assert J(D.guide(2024, "외국법인", has_pe=True, attributable_to_pe=False, **kw))["과세방식"]["판정"] == "원천징수"
+    assert J(D.guide(2024, "외국법인", **kw))["과세방식"]["판정"] == "확인 필요"
+    r = D.guide(2024, "비거주자", has_pe=True, attributable_to_pe=True, **kw)
+    assert J(r)["과세방식"]["판정"] == "종합과세" and "income_tax" in _calc_names(r)
+    assert J(D.guide(2024, "비거주자", has_pe=False, **kw))["과세방식"]["근거"] == "소득세법 제121조제3항·제4항, 제156조제1항제1호"
+
+
+def test_source_interest_from_foreign_payer():
+    assert J(D.guide(2024, "외국법인", "이자", payer_in_korea=False))["국내원천 해당"]["판정"] == "확인 필요"
+    assert J(D.guide(2024, "외국법인", "배당", payer_in_korea=False))["국내원천 해당"]["판정"] == "해당 없음"
+
+
+def test_source_personal_services_by_year():
+    assert J(D.guide(2016, "외국법인", "인적용역", performed_in_korea=False))["국내원천 해당"]["판정"] == "해당 없음"
+    r = D.guide(2018, "외국법인", "인적용역", performed_in_korea=False)
+    assert J(r)["국내원천 해당"]["판정"] == "확인 필요" and "조세조약" in J(r)["국내원천 해당"]["사유"]
+    r = D.guide(2024, "비거주자", "인적용역", performed_in_korea=True, has_pe=False)
+    assert J(r)["과세방식"]["판정"] == "분리과세(원천징수)" and r["계산 다음 단계"][0]["인자"]["recipient_type"] == "개인"
+
+
+def test_source_real_estate():
+    assert J(D.guide(2024, "외국법인", "부동산소득", asset_in_korea=True))["과세방식"]["판정"] == "신고납부"
+    assert J(D.guide(2024, "비거주자", "부동산소득", asset_in_korea=True))["과세방식"]["판정"] == "종합과세"
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False)
+    assert J(r)["과세방식"]["판정"] == "거주자와 같은 방법으로 분류과세" and "제156조제1항제5호" in J(r)["과세방식"]["근거"]
+    assert r["계산 다음 단계"][0]["인자"]["asset_kind"] == "부동산등" and any("payer_is_individual" in c for c in r["확인 필요"])
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=True)
+    assert J(r)["과세방식"]["근거"] == "소득세법 제121조제2항"
+    r = D.guide(2025, "외국법인", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=True)
+    assert J(r)["과세방식"]["판정"] == "원천징수 제외"
+    assert D.guide(2024, "외국법인", "부동산등양도", asset_in_korea=False)["계산 다음 단계"] == []
+
+
+def test_source_employment_only_for_individuals():
+    r = D.guide(2024, "비거주자", "근로", performed_in_korea=True, has_pe=False)
+    assert J(r)["국내원천 해당"]["근거"] == "소득세법 제119조제7호" and J(r)["과세방식"]["판정"] == "분리과세"
+    assert J(D.guide(2024, "비거주자", "퇴직", performed_in_korea=False))["국내원천 해당"]["판정"] == "해당 없음"
+    assert J(D.guide(2024, "비거주자", "근로", performed_in_korea=False))["국내원천 해당"]["판정"] == "확인 필요"
+    assert J(D.guide(2024, "비거주자", "연금", paid_in_korea=True))["국내원천 해당"]["판정"] == "국내원천소득"
+
+
+def test_source_decree_scoped_items_stay_open():
+    for kind in ("사업", "기타"):
+        assert J(D.guide(2024, "외국법인", kind))["국내원천 해당"]["판정"] == "확인 필요"
+    assert J(D.guide(2024, "외국법인", "유가증권양도", asset_in_korea=True))["국내원천 해당"]["판정"] == "확인 필요"
+    assert any("permanent_establishment_guide" in s for s in D.guide(2024, "외국법인", "사업")["다음 단계"])
+
+
+# ── 실질과세·명의 귀속 ──
+ALL3 = dict(nominee_lacks_control=True, real_controller_exists=True, avoidance_purpose=True)
+
+
+def test_substance_overview_and_errors():
+    r = S.guide()
+    assert r["시나리오"] == list(S.SCENARIOS) and "50%" in r["요소"]["우회거래 추정(제4항)"]
+    assert "error" in S.guide(2015, "기지회사") and "error" in S.guide(2024, "페이퍼컴퍼니")
+    assert "error" in S.guide(2024, "우회거래", tax_burden_ratio=-0.1) and "error" in S.guide(2024, "우회거래", transaction_amount=-1)
+
+
+def test_substance_three_prongs():
+    r = S.guide(2024, "기지회사", **ALL3)
+    assert r["결론"].startswith("실질 지배·관리자에게 귀속") and r["국제거래"] is True and "조세조약" in r["결론"]
+    assert J(r)["귀속"]["근거"] == "국세기본법 제14조제1항, 국제조세조정에 관한 법률 제3조제1항"
+    assert _calc_names(r) == ["cfc_deemed_dividend", "assessment_limitation"]
+    r = S.guide(2024, "기지회사", **dict(ALL3, avoidance_purpose=False))
+    assert r["결론"].startswith("명의자에게 귀속") and J(r)["조세회피 목적"]["판정"] == "미충족"
+    r = S.guide(2024, "차명재산", nominee_lacks_control=True)
+    assert r["결론"].startswith("확인 필요") and len(r["확인 필요"]) == 2 and r["국제거래"] is False
+    assert J(r)["귀속"]["근거"] == "국세기본법 제14조제1항"
+
+
+def test_substance_international_article_by_year():
+    assert "제2조의2제1항" in J(S.guide(2020, "도관회사", **ALL3))["귀속"]["근거"]
+    assert "제3조제1항" in J(S.guide(2021, "도관회사", **ALL3))["귀속"]["근거"]
+    assert "2019년까지 없음" in S.guide(2019, "우회거래")["요소"]["우회거래 추정(제4항)"]
+
+
+def test_substance_bypass_presumption():
+    kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000)
+    r = S.guide(2024, "우회거래", business_purpose_proven=False, **kw)
+    assert J(r)["우회거래 추정"]["판정"] == "추정됨" and J(r)["정당한 사업 목적"]["판정"] == "미입증" and r["결론"].startswith("우회거래로 추정")
+    r = S.guide(2024, "우회거래", business_purpose_proven=True, **kw)
+    assert J(r)["정당한 사업 목적"]["판정"] == "추정 번복" and r["결론"].startswith("우회거래 추정 번복")
+    assert J(S.guide(2024, "우회거래", **kw))["정당한 사업 목적"]["판정"] == "확인 필요"
+    # 경계: 정확히 50%는 추정 대상, 50% 초과는 아님
+    assert J(S.guide(2024, "우회거래", **dict(kw, tax_burden_ratio=0.5)))["우회거래 추정"]["판정"] == "추정됨"
+    assert J(S.guide(2024, "우회거래", **dict(kw, tax_burden_ratio=0.51)))["우회거래 추정"]["판정"] == "해당 없음"
+    # 소액 제외: 10억원 이하이고 1억원 이하 — 둘 다여야 제외
+    assert J(S.guide(2024, "우회거래", **dict(kw, transaction_amount=1_000_000_000, tax_reduction=100_000_000)))["우회거래 추정"]["판정"] == "해당 없음"
+    assert J(S.guide(2024, "우회거래", **dict(kw, transaction_amount=1_000_000_000, tax_reduction=100_000_001)))["우회거래 추정"]["판정"] == "추정됨"
+    assert J(S.guide(2024, "우회거래", **dict(kw, transaction_amount=1_000_000_001, tax_reduction=100_000_000)))["우회거래 추정"]["판정"] == "추정됨"
+    assert J(S.guide(2024, "우회거래", multi_step=True, tax_burden_ratio=0.3))["우회거래 추정"]["판정"] == "확인 필요"
+
+
+def test_substance_presumption_by_year():
+    kw = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000)
+    assert J(S.guide(2019, "우회거래", **kw))["우회거래 추정"]["판정"] == "해당 없음"
+    assert J(S.guide(2020, "우회거래", **kw))["우회거래 추정"]["판정"] == "확인 필요"
+    assert J(S.guide(2021, "우회거래", **kw))["우회거래 추정"]["판정"] == "추정됨"
+    assert J(S.guide(2024, "우회거래", multi_step=False))["우회·다단계 거래"]["판정"] == "해당 없음"
+
+
+def test_substance_linked_rules():
+    by = {s: [x["근거"] for x in S.guide(2024, s)["함께 걸리는 규정"]] for s in S.SCENARIOS}
+    assert "상속세 및 증여세법 제45조의2" in by["차명재산"] and "조세범 처벌법 제11조" in by["명의위장 사업자"]
+    assert "국제조세조정에 관한 법률 제27조" in by["기지회사"] and "법인세법 제2조제1호" in by["기지회사"]
+    assert by["도관회사"][0] == "국제조세조정에 관한 법률 제3조제1항"
+    for s in S.SCENARIOS:
+        _calc_names(S.guide(2024, s))
+
+
+# ── 등록 ──
+def test_tools_registered_in_international_group():
+    names = {t.name for t in asyncio.run(mcp.list_tools())}
+    new = {"corporate_residence_guide", "domestic_source_income_guide", "substance_attribution_guide"}
+    assert new <= names and new <= set(GROUPS["international"][1])

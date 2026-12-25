@@ -36,6 +36,9 @@ from . import employment_requirements as _employment_requirements
 from . import one_house_exemption as _one_house
 from . import tax_crime as _tax_crime
 from . import permanent_establishment as _pe
+from . import corporate_residence as _corp_res
+from . import domestic_source_income as _dsi
+from . import substance_attribution as _substance
 from . import tax_audit_procedure as _tax_audit_proc
 from . import tax_crime_procedure as _tax_crime_proc
 from . import nominee_trust as _nominee_trust
@@ -2073,6 +2076,7 @@ def permanent_establishment_guide(
                      preparatory_or_auxiliary, related_pe_complementary, combined_not_preparatory, agent_contract_authority, agent_principal_role, agent_types, treaty_country)
 
 
+
 @mcp.tool(annotations=RO)
 @bilingual
 def royalty_withholding_guide(
@@ -2219,6 +2223,93 @@ def correction_claim_deadline(
         tax_determined=tax_determined, increased_assessment=increased_assessment,
         additional_holidays=additional_holidays, jurisdiction=jurisdiction,
     )
+
+
+_PLACE = Literal["국내", "국외", "혼재"]
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def corporate_residence_guide(
+    year: Annotated[int | None, Field(description="판정하려는 사업연도의 연도(2016~2026) — 2018년까지 법인세법 제1조, 2019년부터 제2조. 생략하면 요소와 연도별 변화")] = None,
+    head_office_in_korea: Annotated[bool | None, Field(description="등기상 본점이 국내에 있는지(선택)")] = None,
+    main_office_in_korea: Annotated[bool | None, Field(description="주사무소가 국내에 있는지(선택) — 본점이 없는 비영리법인 등")] = None,
+    board_meeting_place: Annotated[_PLACE | None, Field(description="이사회나 그에 상당하는 의사결정기관 회의가 통상 열리는 곳(선택)")] = None,
+    executive_work_place: Annotated[_PLACE | None, Field(description="최고경영자와 중요 임원이 통상 업무를 하는 곳(선택)")] = None,
+    senior_management_place: Annotated[_PLACE | None, Field(description="고위 관리자의 일상적 관리가 이루어지는 곳(선택)")] = None,
+    accounting_records_place: Annotated[_PLACE | None, Field(description="회계서류를 일상적으로 기록·보관하는 곳(선택)")] = None,
+    foreign_entity_criteria: Annotated[list[Literal["설립지 법상 법인격", "유한책임사원만으로 구성", "독립한 권리·의무 주체", "국내 동종 단체가 법인"]] | None, Field(description="외국단체가 해당하는 시행령 기준(선택, 여러 개) — 해당하는 것이 없으면 빈 목록. '독립한 권리·의무 주체'는 2019.2.12. 삭제")] = None,
+    treaty_country: Annotated[str | None, Field(description="설립지국(한글, 선택) — 이중거주 때 조약 조회 안내에 씀")] = None,
+) -> dict:
+    """Is a company a Korean (domestic) corporation or a foreign corporation — head office, main office, or place of effective management in Korea — for a given business year, with the facts courts weigh for effective management and the decree test for foreign entities.
+
+    내국법인·외국법인 판정 안내 — 법인세법의 정의(본점·주사무소·사업의 실질적 관리장소)에 사실을 대어 '내국법인·외국법인·확인 필요'를 돌려준다.
+    언제: 외국에 세운 법인이 국내에서 관리되고 있을 때 내국법인으로 전 소득이 과세되는지, 해외 페이퍼컴퍼니·특수목적법인의 법인세법상 지위를 볼 때. 역외 사안의 첫 고리(법인이 국내법에 닿는가).
+    입력: year(2016~2026), 본점·주사무소(head_office_in_korea, main_office_in_korea), 실질적 관리장소 사정 네 가지(board_meeting_place, executive_work_place, senior_management_place, accounting_records_place — 국내·국외·혼재), foreign_entity_criteria, treaty_country.
+    반환: {기준 연도, 적용 기준, 결론, 판정: [{항목, 판정, 사유, 근거}], 효과(과세 범위), 확인 필요(사실 확인 질문), 요소(그 연도 조문 요지), 다음 단계, 계산 다음 단계, 해석·판례: [{문서번호, 구분, 일자, id, 쟁점, 요지, 읽은 범위}], 한계, 확인 시행본}.
+    연도에 따라 다름: 2018년까지 정의는 제1조·외국법인 기준 4개, 2019년부터 제2조·외국법인 기준 3개(제3호 2019.2.12. 삭제).
+    실질적 관리장소는 제반 사정을 종합하는 사실 판단이라 네 사정이 모두 한쪽일 때만 '입력 사실 기준'으로 답하고 나머지는 확인 필요로 둠. 조약의 이중거주 판정은 tax_treaty. 읽기 전용, 외부 호출 없음. 원문은 law_article(as_of).
+    """
+    return _corp_res.guide(year, head_office_in_korea, main_office_in_korea, board_meeting_place, executive_work_place, senior_management_place,
+                           accounting_records_place, foreign_entity_criteria, treaty_country)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def domestic_source_income_guide(
+    year: Annotated[int | None, Field(description="소득을 지급한 날이 속하는 연도(2016~2026). 생략하면 호별 구분표와 연도별 변화")] = None,
+    recipient: Annotated[Literal["외국법인", "비거주자"], Field(description="받는 자 — 외국법인(법인세법 제93조) 또는 비거주자(소득세법 제119조)")] = "외국법인",
+    income_kind: Annotated[Literal["이자", "배당", "부동산소득", "선박등임대", "사업", "인적용역", "근로", "퇴직", "연금", "부동산등양도", "사용료", "유가증권양도", "기타"] | None, Field(description="소득 종류 — 근로·퇴직·연금은 비거주자만. 생략하면 구분표")] = None,
+    payer_in_korea: Annotated[bool | None, Field(description="지급자가 국가·지방자치단체·거주자·내국법인 또는 외국법인·비거주자의 국내사업장인지(선택) — 이자·배당·선박등임대")] = None,
+    performed_in_korea: Annotated[bool | None, Field(description="용역·근로를 국내에서 제공했는지(선택) — 인적용역·근로·퇴직")] = None,
+    asset_in_korea: Annotated[bool | None, Field(description="자산이 국내에 있는지, 유가증권이면 내국법인 발행분·국내 상장분인지(선택) — 부동산소득·부동산등양도·유가증권양도")] = None,
+    used_in_korea: Annotated[bool | None, Field(description="권리·자산·정보를 국내에서 사용하는지(선택) — 사용료")] = None,
+    paid_in_korea: Annotated[bool | None, Field(description="대가를 국내에서 지급하는지(선택) — 사용료·연금")] = None,
+    has_pe: Annotated[bool | None, Field(description="받는 자에게 국내사업장이 있는지(선택) — permanent_establishment_guide 결과")] = None,
+    attributable_to_pe: Annotated[bool | None, Field(description="소득이 그 국내사업장과 실질적으로 관련되거나 귀속되는지(선택)")] = None,
+    payer_is_individual: Annotated[bool | None, Field(description="부동산등양도소득의 양수자(지급자)가 개인인지(선택) — 개인이면 원천징수의무 없음")] = None,
+    treaty_country: Annotated[str | None, Field(description="받는 자의 거주지국(한글, 선택) — 조약 조회 안내에 씀")] = None,
+) -> dict:
+    """Classify a payment to a foreign corporation or nonresident as Korean-source income by item (interest, dividends, real estate, leasing, business, personal services, employment, retirement, pension, real-estate transfers, royalties, securities transfers, other) and tell whether it is taxed by return or by withholding.
+
+    국내원천소득 구분 안내 — 외국법인(법인세법 제93조 제1호~제10호)·비거주자(소득세법 제119조 제1호~제12호)가 받는 소득이 어느 호의 국내원천소득인지, 신고납부·종합과세인지 원천징수(분리과세)인지를 돌려준다.
+    언제: 해외로 나가는 지급이 한국에서 과세되는 소득인지, 어떤 호·세율로 원천징수하는지 볼 때. 역외 사안의 둘째 고리(소득이 국내법에 닿는가).
+    입력: year(2016~2026), recipient, income_kind, 원천 사실(payer_in_korea, performed_in_korea, asset_in_korea, used_in_korea, paid_in_korea), 과세방식 사실(has_pe, attributable_to_pe, payer_is_individual), treaty_country.
+    반환: {기준 연도, 적용 기준, 수취인, 소득, 결론, 판정: [{항목(국내원천 해당·과세방식), 판정, 사유, 근거}], 확인 필요, 기준(그 호의 원천 기준), 연도별로 달라지는 것, 다음 단계, 계산 다음 단계: [{도구, 용도, 인자, 채울 인자}], 한계, 확인 시행본}. income_kind 없이 부르면 {구분: [{소득, 근거, 기준}]}.
+    연도에 따라 다름: 2018 연말 시행본부터 조약상 국내 발생으로 간주되는 국외 제공 인적용역 포함, 2020 시행본부터 사용료 단서가 다목·특허 침해 손해배상금 목으로 바뀜, 2024.12.31. 배당 호 가·다·라목 삭제.
+    호 번호는 2016~2026 시행본에서 같고 목·세율은 2026.7.1. 시행본 기준 — 지난 지급분은 law_article(as_of=지급일). 시행령이 정하는 범위(사업·인적용역·근로·유가증권)는 확인 필요로 둠. 조약의 소득 구분·제한세율은 tax_treaty·treaty_withholding_rates. 읽기 전용, 외부 호출 없음.
+    """
+    return _dsi.guide(year, recipient, income_kind, payer_in_korea, performed_in_korea, asset_in_korea, used_in_korea, paid_in_korea,
+                      has_pe, attributable_to_pe, payer_is_individual, treaty_country)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def substance_attribution_guide(
+    year: Annotated[int | None, Field(description="소득·거래가 귀속되는 과세기간의 연도(2016~2026). 생략하면 요소와 연도별 변화")] = None,
+    scenario: Annotated[Literal["차명재산", "명의위장 사업자", "기지회사", "도관회사", "우회거래"] | None, Field(description="사안 유형 — 차명재산(타인 명의 주식·예금 등), 명의위장 사업자, 기지회사(조세피난처 등의 외형뿐인 회사에 소득 유보), 도관회사(조약 혜택을 위한 중간 법인), 우회거래(제3자·다단계 거래)")] = None,
+    cross_border: Annotated[bool | None, Field(description="국제거래인지(선택) — 생략하면 기지회사·도관회사는 국제거래로 봄")] = None,
+    nominee_lacks_control: Annotated[bool | None, Field(description="명의자에게 그 재산·사업을 지배·관리할 능력이 없는지(선택)")] = None,
+    real_controller_exists: Annotated[bool | None, Field(description="명의자에 대한 지배권 등을 통해 실질적으로 지배·관리하는 자가 따로 있는지(선택)")] = None,
+    avoidance_purpose: Annotated[bool | None, Field(description="명의와 실질의 괴리가 조세회피 목적에서 비롯됐는지(선택)")] = None,
+    multi_step: Annotated[bool | None, Field(description="제3자를 통한 간접 거래이거나 둘 이상의 행위·거래를 거쳤는지(선택)")] = None,
+    tax_burden_ratio: Annotated[float | None, Field(description="우회거래로 낸 한국 조세부담 ÷ 경제적 실질에 따라 계산한 조세부담(소수, 0.4 = 40%, 선택) — 0.5 이하면 추정 대상", ge=0)] = None,
+    transaction_amount: Annotated[int | None, Field(description="우회거래 금액(원, 선택) — 10억원 이하이고 감소액 1억원 이하면 추정 제외", ge=0)] = None,
+    tax_reduction: Annotated[int | None, Field(description="우회거래를 통한 조세부담 감소액(원, 선택)", ge=0)] = None,
+    business_purpose_proven: Annotated[bool | None, Field(description="납세의무자가 정당한 사업 목적 등 조세회피 의도가 없음을 입증했는지(선택)")] = None,
+    treaty_country: Annotated[str | None, Field(description="명의상 수취인의 거주지국(한글, 선택) — 조약 조회 안내에 씀")] = None,
+) -> dict:
+    """Substance-over-form attribution test — when the named holder differs from the real one (nominee assets, a business run under another's name, a base company in a low-tax jurisdiction, a conduit used for treaty benefits, a roundabout transaction), who is the taxpayer and whether the treaty-shopping presumption applies.
+
+    실질과세·명의 위장 귀속 판정 틀 — 국세기본법 제14조와 국제조세조정에 관한 법률 제3조(2020년까지 제2조의2)에 사실을 대어, 귀속을 가르는 세 사정(명의자의 지배·관리 능력, 실질 지배·관리자, 조세회피 목적)과 우회거래 추정(조세부담 50% 이하, 10억원·1억원 소액 제외, 사업 목적 입증)을 요건별로 돌려준다.
+    언제: 차명 재산, 명의위장 사업자, 조세피난처의 페이퍼컴퍼니, 조약 혜택용 도관회사, 다단계 우회거래에서 누구를 납세의무자로 볼지 정리할 때. 역외 사안의 셋째 고리(귀속 바로잡기).
+    입력: year(2016~2026), scenario, cross_border, 귀속 사정(nominee_lacks_control, real_controller_exists, avoidance_purpose), 우회거래 사실(multi_step, tax_burden_ratio, transaction_amount, tax_reduction, business_purpose_proven), treaty_country.
+    반환: {기준 연도, 적용 기준, 시나리오, 국제거래, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·추정됨 등), 사유, 근거}], 확인 필요(사실 확인 질문), 요소, 함께 걸리는 규정: [{규정, 근거, 내용, 도구}], 다음 단계, 계산 다음 단계, 해석·판례: [{문서번호, 구분, 일자, id, 쟁점, 요지, 읽은 범위}], 한계, 확인 시행본}.
+    연도에 따라 다름: 2019년까지 우회거래 추정 없음, 2020년 추정 신설(시행령 기준은 대조하지 못해 확인 필요), 2021년부터 제3조·시행령 제3조.
+    사실 판단(지배·관리 능력, 조세회피 목적)은 하지 않고 넣은 답을 요건에 댐. 함께 걸리는 규정으로 명의신탁 증여의제(nominee_trust_guide), 명의대여 처벌(tax_crime_guide), 특정외국법인 유보소득(계산 MCP cfc_deemed_dividend), 실질적 관리장소(corporate_residence_guide), 역외거래 제척기간(계산 MCP assessment_limitation)을 가리킴. 읽기 전용, 외부 호출 없음.
+    """
+    return _substance.guide(year, scenario, cross_border, nominee_lacks_control, real_controller_exists, avoidance_purpose, multi_step,
+                            tax_burden_ratio, transaction_amount, tax_reduction, business_purpose_proven, treaty_country)
 
 
 def main():
