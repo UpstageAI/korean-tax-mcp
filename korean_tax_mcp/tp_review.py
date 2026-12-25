@@ -680,8 +680,9 @@ BASIS_STAGE = "보는 것의 근거: 시행규칙 제6조①6호(도매ㆍ소매
 BASIS_FUNC = "보는 것의 근거: 시행규칙 제6조①2호(연구ㆍ개발, 마케팅, 광고 등 수행하고 있는 핵심 기능)"
 # 거래단계 낱말은 분명한 문장만 사실로 읽는다 — 한 문장에 한 가지 단계 낱말만 있고 부정·사들이는 말이 없을 때. 그 밖(부정, '…로부터'·'공급받아', 여러 단계가 한 문장,
 # '소매점·소매업체'처럼 파는 상대인지 자기 매장인지 낱말로 알 수 없는 말, 소매 낱말과 공급·납품이 한 문장)은 낱말로 가르지 않고 그 문장을 보여 주며 불명으로 둔다.
+# 부정·사들이는 말은 문장 전체에서 본다(단계 낱말을 지운 나머지가 아님) — '도매업체로부터 사서'처럼 사들이는 곳을 적은 문장도 낱말로는 가르지 않는다. '2차 도매'는 그렇게 적힌 말만 읽는다.
 _STAGE = (("다단계", re.compile(r"다단계|방문\s*판매")),
-          ("2차 도매", re.compile(r"2차\s*도매|국내\s*(?:1차\s*)?도매\s*업체(?:에서|로부터)")),
+          ("2차 도매", re.compile(r"2차\s*도매")),
           ("소매", re.compile(r"소매|직영점|직영\s*매장|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
           ("도매", re.compile(r"도매|대리점|총판|딜러|유통\s*업체|제조\s*업체에|수요처|병원에|면세점|백화점(?:과|에\s|,)|B2B", re.I)))
 _STAGE_BOTH = re.compile(r"도\s*[·ㆍ・/,]?\s*소매|도매\s*(?:및|와|과|[·ㆍ・/,])\s*소매")     # '도소매업'·'도매 및 소매업' 같은 사업 목적 문구는 도매인지 소매인지 가르지 못함 — 어느 쪽으로도 세지 않음
@@ -861,20 +862,26 @@ def _truthy(x):
     return x is True or str(x).strip().lower() in ("true", "1", "yes", "y")
 
 
+_STAGE_SENT = re.compile(r"(?<!\d)\.(?=\s|$)|[。\n;]")     # 문장 끝 — 소수점('0.5%')·날짜('2023.12.31')·주소('www.a.kr') 안의 점에서는 자르지 않음
+
+
 def _stage_read(text):
-    """거래단계 낱말 — 반환 ({단계: 걸린 문장}, [낱말로 가르지 못한 문장]). 분명한 문장만 사실로 읽고, 소매·다단계·2차 도매 낱말이 있는데 가르지 못한 문장은 따로 돌려준다."""
+    """거래단계 낱말 — 반환 ({단계: 걸린 문장}, [낱말로 가르지 못한 문장]). 분명한 문장만 사실로 읽고, 소매·다단계·2차 도매 낱말이나 '소비자'가 있는데 가르지 못한 문장은 따로 돌려준다."""
     clear, unsure = {}, []
-    for sent in re.split(r"[.。\n;]", str(text or "")):
-        rest = _STAGE_BOTH.sub(" ", sent)
+    for sent in _STAGE_SENT.split(str(text or "")):
+        base = rest = _STAGE_BOTH.sub(" ", sent)
         kinds = []
         for name, pat in _STAGE:                          # 앞 단계 낱말에 걸린 자리는 지우고 다음 단계를 봄('2차 도매'의 '도매'를 다시 세지 않음)
             if pat.search(rest):
                 kinds.append(name)
                 rest = pat.sub(" ", rest)
-        if not kinds:
+        if "2차 도매" in kinds and "도매" in kinds:        # '도매업체에서 사서 다시 파는 2차 도매' — 2차 도매도 도매라 따로 세지 않음
+            kinds.remove("도매")
+        buyer = "소비자" in rest and "소매" not in kinds     # 소비자가 나오는데 소매 낱말이 없는 문장 — 소비자에게 파는지 낱말로는 알 수 없음
+        if not kinds and not buyer:
             continue
-        if len(kinds) > 1 or _STAGE_UNSURE.search(rest) or (kinds == ["소매"] and (_STAGE_SHOP.search(sent) or _STAGE_GIVE.search(sent))):
-            if set(kinds) & set(_STAGE_KEY):
+        if buyer or len(kinds) > 1 or _STAGE_UNSURE.search(base) or (kinds == ["소매"] and (_STAGE_SHOP.search(base) or _STAGE_GIVE.search(base))):
+            if buyer or set(kinds) & set(_STAGE_KEY):
                 unsure.append(sent.strip()[:160])
             continue
         clear.setdefault(kinds[0], sent.strip()[:160])
