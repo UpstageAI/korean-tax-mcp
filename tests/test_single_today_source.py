@@ -11,6 +11,14 @@ CLOCK = {"today", "now", "utcnow", "localtime", "gmtime", "ctime", "asctime"}   
 KOREAN = ("law", "_law", "drf")                                                      # 한국 날짜 함수가 있는 모듈의 별칭
 
 
+def _reads_clock(node):
+    """time.time()·time()·time.time_ns() 호출 — 지금 시각을 숫자로 읽는 것."""
+    if not isinstance(node, ast.Call):
+        return False
+    f = node.func
+    return (f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else "") in ("time", "time_ns")
+
+
 def _clock_calls(path):
     """소스에서 '오늘'을 만드는 곳 — 호출(date.today(), datetime.now(tz), now())뿐 아니라 함수를 넘기는 꼴(default_factory=date.today),
     time.strftime·time.asctime, fromtimestamp(time.time()), getattr(date, 'today')까지."""
@@ -43,8 +51,8 @@ def _clock_calls(path):
             elif isinstance(f, ast.Name) and f.id == "getattr" and len(node.args) > 1 \
                     and isinstance(node.args[1], ast.Constant) and node.args[1].value in CLOCK:
                 hit(node)
-            elif isinstance(f, ast.Attribute) and f.attr == "fromtimestamp" \
-                    and any(isinstance(n, ast.Attribute) and n.attr in ("time", "time_ns") for a in node.args for n in ast.walk(a)):
+            elif isinstance(f, (ast.Attribute, ast.Name)) and (f.attr if isinstance(f, ast.Attribute) else f.id) in ("fromtimestamp", "utcfromtimestamp") \
+                    and any(_reads_clock(n) for a in [*node.args, *(k.value for k in node.keywords)] for n in ast.walk(a)):
                 hit(node)
     return found
 
@@ -56,9 +64,10 @@ def test_no_other_source_of_today():
 
 def test_the_scanner_catches_the_shapes(tmp_path, monkeypatch):
     bad = ["a = date.today()", "b = datetime.now()", "c = datetime.now(tz)", "d = datetime.utcnow()", "e = time.localtime()", "f = now()",
-           "g = time.strftime('%Y%m%d')", "h = time.asctime()", "i = date.fromtimestamp(time.time())",
+           "g = time.strftime('%Y%m%d')", "h = time.asctime()", "i = date.fromtimestamp(time.time())", "i2 = datetime.utcfromtimestamp(time.time())", "i3 = date.fromtimestamp(time())",
+           "i4 = datetime.fromtimestamp(timestamp=time.time())",
            "j = field(default_factory=date.today)", "_now = datetime.now", "k = getattr(date, 'today')()", "m = today()"]
-    ok = ["ok = datetime.fromtimestamp(1.0)", "ok2 = time.time()", "ok3 = d.strftime('%Y%m%d')", "ok4 = _law.today()", "ok5 = law.today_date()"]
+    ok = ["ok = datetime.fromtimestamp(1.0)", "ok6 = datetime.fromtimestamp(obj.time)", "ok2 = time.time()", "ok3 = d.strftime('%Y%m%d')", "ok4 = _law.today()", "ok5 = law.today_date()"]
     monkeypatch.setattr(sys.modules[__name__], "PKG", tmp_path)
     p = tmp_path / "x.py"
     for line in bad:
@@ -81,7 +90,7 @@ def test_callers_follow_korean_date(monkeypatch):
     monkeypatch.setattr(law, "today", lambda: "20270101")       # 서버는 아직 2026.12.31.이어도 한국은 2027.1.1.
     assert judgment._today() == date(2027, 1, 1)
     r = cc.assess("종합소득세", date(2021, 12, 31), "기한 내", "과다 신고", increased_assessment=False, additional_holidays=[])
-    assert r["기한 경과"] is True          # 5년 말일 2026.12.31. — 한국 날짜 2027.1.1.이면 지남
+    assert r["기준일"] == "2027-01-01" and r["기한 경과"] is True          # 5년 말일 2026.12.31. — 한국 날짜 2027.1.1.이면 지남
     seen = []
     monkeypatch.setattr(ntis, "_latest", lambda *a: seen.append(list(a[3])[0]))
     getattr(ntis._standards, "__wrapped__", ntis._standards)("x")
