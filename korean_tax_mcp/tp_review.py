@@ -31,7 +31,7 @@ SOLAR_CHUNK = 3            # Solar 한 번에 판정할 후보 수 — 10개(문
 SOLAR_MAX_TOKENS = 6000
 SIGNAL_GROUPS = (("R1", "R2", "R3", "R4"), ("R8", "R12", "R15", "R16", "R17"))   # Solar에 따로 물을 신호 묶음(핵심 / 나머지)
 _TESTED_KEYS = ("role", "function", "limited_risk", "products", "channel", "description", "product_words", "advert", "rnd", "related", "sales", "export", "inv")
-_CAND_KEYS = ("name", "sources", "description", "sales_lines", "advert", "rnd", "related_sales", "related_purchase", "sales", "export", "inv", "calc", "production", "mix", "goods_merch_ratio", "industry_code", "sales_channel",
+_CAND_KEYS = ("name", "sources", "product_rows", "description", "sales_lines", "advert", "rnd", "related_sales", "related_purchase", "sales", "export", "inv", "calc", "production", "mix", "goods_merch_ratio", "industry_code", "sales_channel",
               "company_size")
 _RATIO_KEYS = ("advert", "rnd", "related", "related_sales", "related_purchase", "sales", "export", "inv")
 
@@ -675,6 +675,9 @@ def _verify(j, tested, cand_by, targets):
 # 낱말 목록은 법령·지침에 근거가 없는 도구의 목록이므로 걸린 문장을 늘 함께 보여 준다. 신호 자체의 근거(시행규칙 제6조·OECD 지침)는 신호 설명의 '근거 층'.
 FACT_SIGNALS = ("R1", "R2", "R3", "R4", "R12")
 WORDS_BASIS = "낱말 목록: 근거 못 찾음(법령·지침에 낱말 기준 없음 — 도구가 정한 목록이라 걸린 문장을 함께 보여 줌)"
+# 무엇을 보는지는 원문에 있음(2026-12-25 원문 확인) — 낱말 목록만 도구의 것
+BASIS_STAGE = "보는 것의 근거: 시행규칙 제6조①6호(도매ㆍ소매 등 거래단계)·제6조①2호(제조 등 핵심 기능)·OECD 지침 1.130(the level of the market, e.g. retail or wholesale)"
+BASIS_FUNC = "보는 것의 근거: 시행규칙 제6조①2호(연구ㆍ개발, 마케팅, 광고 등 수행하고 있는 핵심 기능)"
 _STAGE = (("다단계", re.compile(r"다단계|방문\s*판매")),
           ("소매", re.compile(r"소매|직영점|직영\s*매장|소비자에게\s*(?:직접\s*)?(?:판매|판다|팔)|가맹점|온라인몰|자사몰|쇼핑몰|홈쇼핑|B2C", re.I)),
           ("2차 도매", re.compile(r"2차\s*도매|국내\s*(?:1차\s*)?도매\s*업체(?:에서|로부터)")),
@@ -692,6 +695,120 @@ _R4_NONE = re.compile(r"(?:연구\s*개발|브랜드|무형자산)[^.,]{0,10}없
 def _find_word(w, text):
     """띄어쓰기를 무시하고 낱말이 걸린 자리."""
     return re.search(r"\s*".join(map(re.escape, re.sub(r"\s+", "", w))), text)
+
+
+# R1 일반 규칙(2026-12-25) — 업종 팩이 없는 품목. 분석대상 products에서 제품군 낱말을 뽑아 후보 공시의 품목 서술(매출 구성 품목 이름, 사업 목적 문장)과 대조한다.
+# 보는 것의 근거: 시행규칙 제6조①1호가목(재화의 물리적 특성 등), OECD 지침 1.128·1.129(이익 지표 방법은 제품 유사성보다 기능 유사성을 더 봄 — 사안에 따라).
+# 낱말을 뽑는 규칙(조사·형식어·넓은 낱말 목록)은 법령·지침에 없는 도구의 목록 — 걸린 낱말과 문장을 늘 함께 보여 주고, 못 가르면 불명으로 둔다.
+_P_FAMILY = (("기계", "기기", "장비", "설비", "장치", "기구"), ("소재", "재료", "자재", "원료", "원자재"))   # 넓은 낱말 — 혼자서는 제품군을 가르지 못함. 같은 묶음 안의 다른 낱말은 같은지 다른지 정하지 않음
+_P_BROAD = {w for f in _P_FAMILY for w in f}
+_P_STOP = set("해외 본사 국내 수입 수출 수출입 판매 판매업 제조 제조업 생산 유통 도매 소매 도소매 도매업 소매업 공급 무역 중개 사업 영업 관련 각종 기타 단일 품목 완제품 반제품 제품 상품 부품 만든 주요 주된 "
+              "전문 당사 회사 주식회사 이하 브랜드 자체 자사 그룹 글로벌 일체 전반 포함 대한 위한 통한 목적 설립 매출 매출액 내수 용역 서비스 수수료 수익 임대 임대료 렌탈 공사 수리 설치 보수 외 것 수 그 이".split())
+_P_ACT = re.compile(r"수출입|수입(?!금)|판매(?!처)|제조(?!사|업체|업자|원)|도\W?소매|도매|소매|유통|무역|공급|중개|수리|임대|생산|매입|제작|설계|보수")
+_P_PURPOSE = re.compile(r"목적|사업|영위|주업|주요\s*영업|전문|업체|기업입니다")
+_P_SUBJ = re.compile(r"(?:[가-힣\)\"”'’]\s?[은는]|설립되어|설립되었으며|설립되었고|설립하여|설립된\s*후|설립한)\s")
+_P_JOSA = re.compile(r"(?:으로|의|과|와|을|를|류|등)$")
+_P_NONOBJ = re.compile(r"(?:에게|에서|로부터|부터|까지|에)$")          # 파는 상대·장소를 가리키는 말('제조업체에')은 품목이 아님
+
+
+def _ptokens(text):
+    """품목 서술에서 (용도 낱말들, 제품 낱말) 목록을 뽑음 — '…용'은 바로 뒤 낱말의 용도로 붙임."""
+    out, mods = [], []
+    for tok in re.findall(r"[가-힣A-Za-z]+", str(text or "")):
+        if len(tok) > 2 and _P_NONOBJ.search(tok):
+            mods = []
+            continue
+        while len(tok) > 2:
+            m = _P_JOSA.search(tok)
+            if not m or len(tok) - len(m.group(0)) < 2:
+                break
+            tok = tok[:m.start()]
+        i = tok.find("용")
+        if len(tok) >= 3 and tok.endswith("용"):
+            mods.append(tok)
+            continue
+        if i >= 2 and len(tok) - i - 1 >= 2 and any(b in tok[i + 1:] for b in _P_BROAD):   # '산업용기계장치' → 산업용 + 기계장치
+            mods.append(tok[:i + 1])
+            tok = tok[i + 1:]
+        if len(tok) < 2 or tok in _P_STOP:
+            continue
+        out.append((tuple(mods), tok))
+        mods = []
+    return out
+
+
+def _cand_product_phrases(c):
+    """후보 공시의 품목 서술 — [(출처, 문장 조각)]. 매출 구성 품목 이름과, 사업 목적 문장에서 '…의 판매·제조' 앞부분."""
+    out = []
+    for r in c.get("product_rows") or []:
+        lab = str(r.get("label") if isinstance(r, dict) else r)
+        if _ptokens(lab):
+            out.append(("매출 구성 품목", lab[:80]))
+    sents = re.split(r"[.。\n]", str(c.get("description") or ""))
+    marked = any(_P_ACT.search(x) and _P_PURPOSE.search(x) for x in sents)      # 사업 목적을 밝힌 문장이 있으면 그 문장만, 없으면(짧은 설명) 사고파는 말이 있는 문장을 봄
+    for sent in sents:
+        m = _P_ACT.search(sent)
+        if not m or (marked and not _P_PURPOSE.search(sent)):
+            continue
+        clause = sent[:m.start()]
+        cut = [x.end() for x in _P_SUBJ.finditer(clause)]
+        clause = clause[cut[-1]:] if cut else clause
+        if _ptokens(clause):
+            out.append(("사업 목적 문장", clause.strip()[-120:]))
+    return out
+
+
+def _r1_general(tested, c):
+    """일반 품목 규칙 — 반환 (판정, 이유, 근거 문장, 사실, 미결 여부, 확신도) 또는 None(분석대상 products에 제품군 낱말이 없음)."""
+    tt = _ptokens(tested.get("products"))
+    spec = [w for _, w in tt if w not in _P_BROAD]
+    broad = [(tuple(x[:-1] for x in mods), w) for mods, w in tt if w in _P_BROAD]
+    if not spec and not broad:
+        return None
+    phrases = _cand_product_phrases(c)
+    words = {"분석대상 제품군 낱말": spec + [("·".join(m) + "용 " if m else "") + w for m, w in broad]}
+    if not phrases:
+        return "불명", "후보 공시에서 품목 서술(매출 구성 품목 이름·사업 목적 문장)을 찾지 못함 — 주요 제품·상품을 확인", "", words, True, "낮음"
+    hit_spec, hit_use, hit_broad, hit_conf, hit_fam = [], [], [], [], []
+    for src, ph in phrases:
+        for mods, w in _ptokens(ph):
+            cm = tuple(x[:-1] for x in mods)
+            s_ = next((x for x in spec if x in w), None)
+            if s_:
+                hit_spec.append((s_, src, ph)); continue
+            b_ = next(((tm, x) for tm, x in broad if x in w), None)
+            if b_:
+                tm, x = b_
+                if tm and cm and not set(tm) & set(cm):
+                    hit_conf.append((f"{'·'.join(cm)}용 {w} ↔ {'·'.join(tm)}용 {x}", src, ph))
+                elif tm and (set(tm) & set(cm) or any(t_ in w for t_ in tm)):
+                    hit_use.append((f"{'·'.join(tm)}용 {x}", src, ph))
+                else:
+                    hit_broad.append((x, src, ph))
+                continue
+            fam = next((f for f in _P_FAMILY if any(x in f for _, x in broad)), None)
+            f_ = next((x for x in (fam or ()) if x in w), None)
+            if f_:
+                hit_fam.append((f"{w}({f_})", src, ph))
+    words["후보 품목 서술"] = [f"{src}: {ph}" for src, ph in phrases[:4]]
+    q = lambda hits: " / ".join(dict.fromkeys(f"{src} '{ph}'" for _, src, ph in hits))[:300]
+    names = lambda hits: sorted({h[0] for h in hits})
+    if hit_spec:
+        return "가까움", f"분석대상 제품군 낱말 {names(hit_spec)}이(가) 후보 품목 서술에 있음", q(hit_spec), {**words, "일치 수준": "구체 낱말"}, False, "보통"
+    if hit_use:
+        return "가까움", f"용도와 제품군이 함께 일치 {names(hit_use)}", q(hit_use), {**words, "일치 수준": "용도·제품군"}, False, "보통"
+    if hit_broad:
+        return ("가까움", f"넓은 제품군 낱말 {names(hit_broad)}만 일치 — 이익 지표 방법은 제품보다 기능 유사성을 더 보지만(OECD 지침 1.129) 거래순이익률방법도 유사성 확보나 차이 조정이 필요(시행규칙 제6조②4호): "
+                "세부 품목 차이가 이익률에 주는 영향을 사람이 확인", q(hit_broad), {**words, "일치 수준": "넓은 제품군"}, False, "낮음")
+    if hit_conf:
+        return "불명", f"제품군 낱말은 같으나 용도가 다름 {names(hit_conf)} — 같은 제품군으로 볼지 확인", q(hit_conf), {**words, "일치 수준": "용도 다름"}, True, "낮음"
+    if hit_fam:
+        return "불명", f"분석대상 낱말과 같은 묶음의 다른 낱말 {names(hit_fam)}만 있음 — 표현만 다른지 품목이 다른지 낱말로는 가르지 못함. 주요 취급 품목을 확인", q(hit_fam), {**words, "일치 수준": "같은 묶음의 다른 낱말"}, True, "낮음"
+    return "다름", f"후보 품목 서술에 분석대상 제품군 낱말 {words['분석대상 제품군 낱말']}이(가) 없음", " / ".join(words["후보 품목 서술"])[:300], {**words, "일치 수준": "낱말 없음"}, False, "보통"
+
+
+R1_GENERAL_RULE = ("분석대상 products의 제품군 낱말을 후보 공시의 품목 서술(매출 구성 품목 이름·사업 목적 문장)과 대조 — 구체 낱말이 있으면 가까움, 넓은 낱말(기계·장비 등)만 같으면 가까움(확신도 낮음, 용도가 다르면 불명), "
+                   "같은 묶음의 다른 낱말뿐이면 불명, 어느 낱말도 없으면 다름 · 보는 것의 근거: 시행규칙 제6조①1호가목·OECD 지침 1.128·1.129 · 낱말을 뽑는 목록(조사·형식어·넓은 낱말): 근거 못 찾음(도구가 정한 목록)")
 
 
 def _truthy(x):
@@ -773,6 +890,11 @@ def _fact_rules(tested, c, role, numeric):
                 rows["R1"] = _rule_row("다름", f"후보 원문에 같은 제품군 낱말이 없고 다른 제품군 낱말 {other}", _snip(t, _find_word(other[0], t)), rule)
             else:
                 rows["R1"] = _rule_row("불명", ("같은 제품군 낱말과 다른 제품군 낱말이 함께 있음 — 비중을 확인" if same else "넣은 제품군 낱말이 후보 원문에 없음 — 표현이 다른지 품목이 다른지 확인") + f": {first[:120]}", first, rule, open_=True)
+        elif not _pack_for(tested) and _r1_general(tested, c):
+            v_, why_, quote_, f_, open__, conf_ = _r1_general(tested, c)
+            rows["R1"] = {**_rule_row(v_, why_, quote_, R1_GENERAL_RULE, open_=open__, facts=f_), "확신도": conf_}
+            for ph in f_.get("후보 품목 서술", [])[:3]:
+                fact("품목 서술", ph.split(": ", 1)[-1], ph.split(": ", 1)[0], "원문")
         else:
             rows["R1"] = _rule_row("불명", ("업종 팩의 같은 제품군 낱말과 다른 제품군 낱말이 함께 있거나 어느 쪽도 없어 정하지 못함 — 제품군별 매출 비중을 확인. " if _pack_for(tested) else
                                           "품목이 같은 제품군인지는 낱말 기준이 있어야 도구가 정함 — 이 품목에 맞는 업종 팩이 없고 product_words(같은·다른 제품군 낱말)도 넣지 않음. ")
@@ -801,7 +923,7 @@ def _fact_rules(tested, c, role, numeric):
         assumed = ""
         if not ts and role == "판매":
             ts, assumed = {"도매": ""}, " (분석대상 입력에 소매·다단계 서술이 없어 사업자 대상 판매(도매)로 봄)"
-        rule = "제조 여부(원문 낱말·생산설비·매출 구성)가 다르면 다름. 같으면 거래단계 낱말을 비교 — 소매·다단계·2차 도매 가운데 한쪽에만 있는 것이 있으면 다름, 없으면 가까움 · " + WORDS_BASIS
+        rule = "제조 여부(원문 낱말·생산설비·매출 구성)가 다르면 다름. 같으면 거래단계 낱말을 비교 — 소매·다단계·2차 도매 가운데 한쪽에만 있는 것이 있으면 다름, 없으면 가까움 · " + BASIS_STAGE + " · " + WORDS_BASIS
         if tm != "불명" and cm_eff in ("직접 제조", "안 함") and cm_eff != tm:
             rows["R2"] = {**_rule_row("다름", f"제조 {cm_eff} vs 분석대상 {tm}", ev, rule, facts=f2), "원문 확인": "원문 낱말로 도구가 판정", "판정 주체": "도구(원문 낱말)"}
         elif cm_eff == "불명" and tm != "불명":
@@ -821,7 +943,7 @@ def _fact_rules(tested, c, role, numeric):
     if "R3" in sigs:
         cm_ = _R3_OWN.search(t)
         t_own, t_none = _R3_OWN.search(tt), limited or bool(_R3_HQ.search(tt))
-        rule = "후보 원문에 자체 광고·마케팅 집행 서술이 있고 분석대상은 제한적 역할(limited_risk 또는 본사가 마케팅을 정함)이면 다름, 양쪽 다 자체 집행이면 가까움 · " + WORDS_BASIS
+        rule = "후보 원문에 자체 광고·마케팅 집행 서술이 있고 분석대상은 제한적 역할(limited_risk 또는 본사가 마케팅을 정함)이면 다름, 양쪽 다 자체 집행이면 가까움 · " + BASIS_FUNC + " · " + WORDS_BASIS
         if cm_:
             fact("자체 광고·마케팅 서술", "있음", _snip(t, cm_), "원문 낱말")
         if cm_ and t_none and not t_own:
@@ -836,7 +958,7 @@ def _fact_rules(tested, c, role, numeric):
         cm_ = _R4_OWN.search(ct)
         t_none = limited or bool(_R4_NONE.search(tt))
         t_own = bool(_R4_OWN.search(_R4_NONE.sub(" ", tt)))
-        rule = "후보 원문에 연구소·자체 개발·자체 브랜드·특허 서술이 있고 분석대상은 없으면(limited_risk 또는 '없음' 서술) 다름, 양쪽 다 있으면 가까움. 남의 브랜드 상품을 판다는 서술은 세지 않음 · " + WORDS_BASIS
+        rule = "후보 원문에 연구소·자체 개발·자체 브랜드·특허 서술이 있고 분석대상은 없으면(limited_risk 또는 '없음' 서술) 다름, 양쪽 다 있으면 가까움. 남의 브랜드 상품을 판다는 서술은 세지 않음 · " + BASIS_FUNC + " · " + WORDS_BASIS
         if cm_:
             fact("연구개발·자체 브랜드 서술", "있음", _snip(ct, cm_), "원문 낱말")
         if cm_ and t_none and not t_own:
@@ -972,6 +1094,9 @@ def from_profile(p):
     for k, dst in (("mix_coverage", "mix"), ("goods_merch_ratio", "goods_merch_ratio")):
         if isinstance(p.get(k), dict) and dst in c and p[k].get("evidence"):
             src[dst] = {"evidence": {x: v for x, v in p[k]["evidence"].items() if x != "rows"}, **({"note": p[k]["note"]} if p[k].get("note") else {})}
+    rows_ = ((p.get("mix_coverage") or {}).get("evidence") or {}).get("rows") if isinstance(p.get("mix_coverage"), dict) else None
+    if rows_:                                              # 매출 구성 품목 이름 — 품목(R1) 일반 규칙이 봄
+        c["product_rows"] = [{"label": str(r.get("label", ""))[:80], **({"amount": r["amount"]} if isinstance(r.get("amount"), (int, float)) else {})} for r in rows_ if isinstance(r, dict)][:30]
     if src:
         c["sources"] = src
     if p.get("industry_code"):
