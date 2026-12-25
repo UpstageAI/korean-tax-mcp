@@ -23,6 +23,7 @@
 import datetime as _dt
 
 from . import verified_window
+from .periods import iso_date_or_problem as _date
 
 _L, _D, _J = "소득세법", "소득세법 시행령", "조세특례제한법"
 D = _dt.date
@@ -133,16 +134,6 @@ _RULINGS = [
     {"문서번호": "조심-2025-부-3531", "주제": "인정배당",
      "내용": "조합이 대납한 조합원 이주비 대출이자 등은 출자자에 대한 배당으로 소득처분하고, 그 수입시기는 대납일이 속한 사업연도의 결산확정일(결정 전문 확인)"},
 ]
-
-
-def _date(v, name, 문제):
-    if v is None:
-        return None
-    try:
-        return D.fromisoformat(str(v))
-    except ValueError:
-        문제.append(f"{name}={v!r} — YYYY-MM-DD")
-        return None
 
 
 def gross_up_rate(paid):

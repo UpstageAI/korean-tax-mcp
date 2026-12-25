@@ -24,6 +24,7 @@ Claude 작성(2026-11-14).
 import datetime
 
 from . import verified_window
+from .periods import iso_text_or_problem as _d
 
 _L = "상속세 및 증여세법"
 VERIFIED = ("상속세 및 증여세법 2016.1.1.·2017.1.1.·2018.1.1.·2018.9.21.·2019.1.1.·2020.1.1.·2021.1.1.·2022.1.1.·2023.1.1.·2024.1.1.·2025.3.14.·2026.1.1. 시행본"
@@ -101,16 +102,6 @@ CASES = {
 
 def _c(key):
     return [{"사건": a, "일자": b, "요지": c} for a, b, c in CASES.get(key, [])]
-
-
-def _d(s, name, 문제):
-    if s is None:
-        return None
-    try:
-        return datetime.date.fromisoformat(s)
-    except (TypeError, ValueError):
-        문제.append(f"{name} — YYYY-MM-DD")
-        return None
 
 
 def deemed_date(trust_type, registration_date=None, acquisition_date=None):

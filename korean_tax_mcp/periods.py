@@ -35,3 +35,41 @@ def last_day_counting_first_day(start, n):
 def reached_counting_first_day(start, end, n):
     """start(취득일·전입일)를 넣어 세어 end에 n년이 찼는지."""
     return end >= last_day_counting_first_day(start, n)
+
+
+def next_open_day(day, closed):
+    """day가 쉬는 날이면 쉬지 않는 첫날까지 미룬다(기한의 말일이 휴일일 때 — 민법 제161조, 국세기본법 제5조).
+    어느 날이 쉬는 날인지는 규정마다 달라 closed(날짜) 함수로 받는다."""
+    while closed(day):
+        day += _dt.timedelta(days=1)
+    return day
+
+
+def iso_date_or_problem(v, name, problems):
+    """YYYY-MM-DD를 날짜로. 없으면(None) None, 형식이 틀리면 problems에 '이름=값 — YYYY-MM-DD'를 적고 None."""
+    if v is None:
+        return None
+    try:
+        return _dt.date.fromisoformat(str(v))
+    except ValueError:
+        problems.append(f"{name}={v!r} — YYYY-MM-DD")
+        return None
+
+
+def iso_text_or_problem(s, name, problems):
+    """YYYY-MM-DD 문자열을 날짜로. 없으면(None) None, 문자열이 아니거나 형식이 틀리면 problems에 '이름 — YYYY-MM-DD'를 적고 None."""
+    if s is None:
+        return None
+    try:
+        return _dt.date.fromisoformat(s)
+    except (TypeError, ValueError):
+        problems.append(f"{name} — YYYY-MM-DD")
+        return None
+
+
+def dotted_date(s):
+    """'2024-03-01'·'2024.3.1.' 꼴이나 날짜 객체를 날짜로(형식이 틀리면 ValueError)."""
+    if isinstance(s, _dt.date):
+        return s
+    y, m, d = (int(x) for x in str(s).strip().replace(".", "-").split("-")[:3])
+    return _dt.date(y, m, d)
