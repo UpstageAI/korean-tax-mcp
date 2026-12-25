@@ -303,7 +303,7 @@ def test_r2_manufacturing_decided_by_source_words():
     rec = {x["후보"]: {s["신호"]: s for s in x["신호"]} for x in T.review(tested, cands, judgments=j)["후보별 권고"]}
     assert rec["공장"]["R2"]["판정"] == "다름" and rec["공장"]["R2"]["판정 주체"] == "도구(원문 낱말)" and rec["공장"]["R2"]["AI 판정"] == "가까움"
     assert rec["목적"]["R2"]["판정"] == "불명" and rec["목적"]["R2"]["사실"]["후보 제조"] == "불명" and "2차" in rec["목적"]["R2"]["이유"]
-    assert rec["외주"]["R2"]["판정"] == "가까움" and rec["외주"]["R2"]["사실"]["후보 제조"] == "안 함" and rec["외주"]["R2"]["판정 주체"] == "도구(사실 규칙)"
+    assert rec["외주"]["R2"]["판정"] == "가까움" and rec["외주"]["R2"]["사실"]["후보 제조"] == "안 함" and rec["외주"]["R2"]["판정 주체"] == "AI(문장)"   # 부정이 섞인 문장의 거래단계 낱말은 읽지 않음 — 원문으로 확인되는 판정을 받음
     assert rec["유통"]["R2"]["판정"] == "가까움" and rec["유통"]["R2"]["사실"]["후보 제조"] == "언급 없음"
 
 
@@ -661,7 +661,7 @@ def test_repeat_does_not_move_recommendation_1225(monkeypatch):
     monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
     monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
     t = {"role": "판매", "products": "화장품", "channel": "도매", "limited_risk": True}
-    cands = [{"name": "갈림", "description": "화장품 도매와 온라인 소매를 함께 한다. 자체 브랜드 연구개발을 한다."}, {"name": "한결", "description": "화장품 도매업을 한다."}]
+    cands = [{"name": "갈림", "description": "화장품 도매업을 한다. 온라인 소매 판매도 한다. 자체 브랜드 연구개발을 한다."}, {"name": "한결", "description": "화장품 도매업을 한다."}]
     calls = {"n": 0}
 
     def fake(prompt, max_tokens=0, timeout=0):
@@ -674,7 +674,7 @@ def test_repeat_does_not_move_recommendation_1225(monkeypatch):
             for k in ("R1", "R2", "R3", "R4", "R16"):                                   # 핵심 신호를 물은 적이 없는데 답해도 쓰지 않음
                 bad = c["name"] == "갈림" and run >= 1
                 out.append({"후보": c["name"], "신호": k, "판정": "다름" if bad else "가까움", "확신도": "높음",
-                            "근거 문장": "화장품 도매와 온라인 소매를 함께 한다. 자체 브랜드 연구개발을 한다." if c["name"] == "갈림" else "화장품 도매업을 한다."})
+                            "근거 문장": "화장품 도매업을 한다. 온라인 소매 판매도 한다. 자체 브랜드 연구개발을 한다." if c["name"] == "갈림" else "화장품 도매업을 한다."})
         return {"판정": out}
 
     monkeypatch.setattr(solar, "chat_json", fake)
@@ -776,7 +776,7 @@ def test_core_signals_are_decided_by_fact_rules_not_by_model_1225(monkeypatch):
     monkeypatch.setattr(solar, "chat_json", fake)
     t = {"role": "판매", "limited_risk": True, "products": "산업용 기계", "channel": "수입해 국내 제조업체에 도매로 판매", "description": "연구개발 없음", "advert": 0.005, "rnd": 0.0}
     cands = [{"name": "도매", "description": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "industry_code": "46539", "advert": 0.004, "rnd": 0.0},
-             {"name": "소매겸업", "description": "공구를 대리점에 공급하고 직영점에서 소비자에게 직접 판다. 기업부설연구소에서 자체 개발한다."},
+             {"name": "소매겸업", "description": "공구를 대리점에 공급한다. 직영점에서도 판다. 기업부설연구소에서 자체 개발한다."},
              {"name": "말없음", "description": "기계 판매업을 영위하고 있습니다."},
              {"name": "코드만", "description": "기계 판매업을 영위하고 있습니다.", "industry_code": "47"}]
     r = T.review(t, cands)
@@ -815,7 +815,7 @@ def test_fact_clash_between_text_and_numbers_is_shown_1225():
 
 
 def test_review_fixes_stage_words_and_unknown_judgment_1225():
-    """검토 반영: 사용자 쪽 판정이 불명이면 규칙의 '못 정함'을 그대로 두고, 거래단계 낱말은 부정·'도소매' 문구·사들이는 말('공급받아')을 세지 않는다."""
+    """검토 반영: 사용자 쪽 판정이 불명이면 규칙의 '못 정함'을 그대로 두고, 거래단계 낱말은 '도소매' 문구·사들이는 말('공급받아')을 세지 않는다."""
     j0 = {"판정": []}
     rec = lambda t, c, j=j0: T.review(t, [c], judgments=j)["후보별 권고"][0]
     sig = lambda x, k: next(s for s in x["신호"] if s["신호"] == k)
@@ -829,9 +829,9 @@ def test_review_fixes_stage_words_and_unknown_judgment_1225():
         assert x["권고"] == "사람 확인" and sig(x, "R1")["판정"] == "불명" and sig(x, "R1")["판정 주체"] == "도구(사실 규칙)"
     ok = {"판정": [{"후보": "가", "신호": "R1", "판정": "가까움", "이유": "같음", "근거 문장": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "확신도": "높음"}]}
     assert sig(rec(t, c, ok), "R1")["판정"] == "가까움"                                  # 원문으로 확인되는 판정은 받음
-    t2 = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매. 소비자 대상 소매는 하지 않음"}
+    t2 = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매"}
     a = rec(t2, {"name": "나", "description": "화장품을 국내 대리점에 공급한다. 자체 브랜드를 보유하고 있다."})
-    assert sig(a, "R2")["판정"] == "가까움" and a["권고"] != "제외 후보"                    # 부정문의 '소매'는 세지 않음
+    assert sig(a, "R2")["판정"] == "가까움" and a["권고"] != "제외 후보"
     b = rec(t2, {"name": "다", "description": "화장품 도소매업을 영위하고 있다. 자체 브랜드를 보유하고 있다."})
     assert sig(b, "R2")["판정"] == "불명" and b["권고"] != "제외 후보"                      # '도소매업' 문구로는 단계를 가르지 않음
     t3 = {"role": "판매", "limited_risk": True, "products": "화장품", "advert": 0.01, "rnd": 0.0}
@@ -845,56 +845,34 @@ def test_review_fixes_stage_words_and_unknown_judgment_1225():
     assert sig(rec(pw, {"name": "바", "description": "산업용기계 및 부품을 대리점에 공급한다."}), "R1")["판정"] == "가까움"   # 띄어쓰기 차이는 같은 낱말
 
 
-def test_stage_words_second_review_1225():
-    """재검토 반영: '뿐 아니라'·'크지 않다'는 부정이 아님, '도ㆍ소매'·'도매 및 소매업' 문구는 가르지 않음, 사들이는 말은 도매가 아님, 소매업체에 넘기는 것은 도매, 걸린 문장은 원문 그대로."""
+def test_stage_words_clear_sentences_only_1225():
+    """거래단계 낱말은 분명한 문장만 읽는다 — 부정, 사들이는 말, 여러 단계가 한 문장, '소매점·소매업체'(파는 상대인지 자기 매장인지 모름)는 가르지 않고 불명으로 두며 그 문장을 보여 준다."""
+    st, un = lambda d: sorted(T._stage_read(d)[0]), lambda d: T._stage_read(d)[1]
+    assert st("화장품을 국내 대리점에 공급한다.") == ["도매"] and st("화장품을 국내 제조업체에 납품한다.") == ["도매"]
+    assert st("화장품을 직영점에서 판매한다.") == ["소매"] and st("소매 판매를 한다.") == ["소매"] and st("방문판매 조직으로 판다.") == ["다단계"]
+    assert st("화장품 도소매업을 영위하며 대리점에 공급한다.") == ["도매"] and not un("화장품 도ㆍ소매업을 영위하고 있다.")
+    for d in ("소매는 하지 않는다.", "화장품을 직영점뿐 아니라 대리점을 통해서도 판매한다.", "온라인몰 소매 비중은 크지 않다.", "화장품을 국내 소매업체에 공급한다.",
+              "화장품을 소매업체들로부터 매입한다.", "직영 소매점에서 판매한다.", "소매점으로 전환하였다.", "화장품을 대리점과 직영점을 통해 판매한다.", "홈쇼핑에 납품한다."):
+        assert st(d) == [] and un(d) == [d.rstrip(".")], d
+    for d in ("화장품을 해외 제조사로부터 공급받아 판매한다.", "모회사에서 당사에 공급되는 화장품을 판매한다.", "화장품을 관계회사에 공급한다.", "해외에 공급망을 두고 있다.",
+              "대리점으로부터 주문을 받는다."):
+        assert st(d) == [] and un(d) == [], d                                           # 단계 낱말이 없거나 도매 낱말뿐인 문장은 불명 사유로도 세지 않음
     tw = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매", "advert": 0.01, "rnd": 0.0}
     def r2(desc, t=tw):
         x = T.review(t, [{"name": "가", "description": desc, "advert": 0.01, "rnd": 0.0}], judgments={"판정": []})["후보별 권고"][0]
         return next(s for s in x["신호"] if s["신호"] == "R2"), x["권고"]
-    assert r2("화장품을 직영점뿐 아니라 대리점을 통해서도 판매한다.")[0]["판정"] == "다름"
-    assert r2("화장품을 대리점에 공급한다. 온라인몰 소매 비중은 크지 않다.")[0]["판정"] == "다름"
-    for d in ("화장품 도ㆍ소매업을 영위하고 있다. 자체 브랜드를 보유하고 있다.", "화장품 도매 및 소매업을 영위하고 있다. 자체 브랜드를 보유하고 있다."):
-        s, rec = r2(d)
-        assert s["판정"] == "불명" and rec != "제외 후보"
-    s, _ = r2("화장품 도소매업을 영위하며 대리점에 공급한다.")
-    assert s["판정"] == "가까움" and "○" not in s["근거 문장"]
-    for d in ("화장품을 해외 제조사로부터 공급을 받아 판매한다.", "모회사로부터 공급되는 화장품을 판매한다.", "화장품을 해외 공급업체로부터 수입해 판매한다.", "화장품을 해외 납품업체로부터 매입해 판매한다."):
+    assert r2("화장품을 직영점에서 판매한다.")[0]["판정"] == "다름" and r2("화장품을 대리점에 공급한다.")[0]["판정"] == "가까움"
+    s, rec = r2("화장품을 대리점에 공급한다. 온라인몰 소매 비중은 크지 않다.")                  # 분명한 도매 문장이 있어도 가르지 못한 소매 문장이 있으면 정하지 않음
+    assert s["판정"] == "불명" and rec != "포함" and "온라인몰 소매 비중은 크지 않다" in s["이유"]
+    s, rec = r2("화장품을 국내 소매업체에 공급한다. 자체 브랜드를 보유하고 있다.")
+    assert s["판정"] == "불명" and rec != "제외 후보"
+    s, rec = r2("화장품을 대리점에 공급한다.", {**tw, "channel": "국내 도매상에 1차 도매. 소비자 대상 소매는 하지 않음"})
+    assert s["판정"] == "불명" and "분석대상 입력" in s["이유"]                              # 분석대상 쪽 문장도 같은 기준
+    for d in ("화장품을 해외 제조사로부터 공급을 받아 판매한다.", "모회사로부터 공급되는 화장품을 판매한다.", "화장품을 판매하며 해외에 공급망을 두고 있다."):
         s, rec = r2(d)
         assert s["판정"] == "불명" and rec != "포함", d
-    assert r2("화장품을 소비자에게 직접 공급한다.")[0]["판정"] == "다름"
-    s, rec = r2("화장품을 국내 소매업체에 공급한다. 자체 브랜드를 보유하고 있다.")
-    assert s["판정"] == "가까움" and rec != "제외 후보"
     s, rec = r2("화장품 제조 및 판매업을 영위하며 대리점에 공급한다.", {**tw, "channel": "대리점 도매"})   # 실제 제조 여부를 모르면 포함하지 않음
     assert s["판정"] == "불명" and rec == "사람 확인"
-
-
-def test_stage_words_third_review_1225():
-    """3차 검토 반영: '소매점에서 판매'는 소매, '소매상으로 공급'은 도매, '소비자들에게 직접 공급'은 소매, '공급망'은 판매 상대가 아님."""
-    tw = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매", "advert": 0.01, "rnd": 0.0}
-    def r2(desc, t=tw, **k):
-        x = T.review(t, [{"name": "가", "description": desc, **({"advert": 0.01, "rnd": 0.0} if not k.get("bare") else {})}], judgments={"판정": []})["후보별 권고"][0]
-        return next(s for s in x["신호"] if s["신호"] == "R2"), x["권고"]
-    s, _ = r2("화장품을 직영 소매점에서 판매한다.")
-    assert s["판정"] == "다름" and s["사실"]["후보 거래단계"] == ["소매"]
-    assert r2("화장품을 직영점에서 판매한다.", {**tw, "channel": "직영 소매점에서 판매"})[0]["판정"] == "가까움"
-    s, rec = r2("화장품을 국내 소매상으로 공급한다. 자체 브랜드를 보유하고 있다.", bare=True)
-    assert rec != "제외 후보" and s["사실"]["후보 거래단계"] == ["도매"]
-    assert r2("화장품을 일반 소비자들에게 직접 공급한다.")[0]["판정"] == "다름"
-    assert r2("화장품을 판매하며 해외에 공급망을 두고 있다.")[0]["판정"] == "불명"
-
-
-def test_stage_retailer_particles_1225():
-    """'소매' 뒤에 붙는 말로 가름: 파는 상대(…에·…으로)는 도매, 사들이는 곳(…로부터)은 세지 않음, 자격(…으로서)·장소(…에서)는 소매. 소비자 뒤에 다른 말이 붙어도 소매."""
-    st = lambda d: sorted(T._stage(d))
-    assert st("화장품을 국내 소매업체에 공급한다.") == ["도매"] and st("화장품을 국내 소매상으로 공급한다.") == ["도매"]
-    assert st("화장품을 소매업체로부터 매입한다.") == [] and st("화장품을 소매상으로부터 공급받아 판다.") == []
-    assert st("당사는 소매상으로서 판매한다.") == ["소매"] and st("직영 소매점에서 판매한다.") == ["소매"] and st("소매 판매를 한다.") == ["소매"]
-    for d in ("화장품을 소비자층에게 직접 공급한다.", "화장품을 소비자분들에게 직접 공급한다.", "화장품을 일반 소비자들에게 직접 판매한다."):
-        assert st(d) == ["소매"], d
-    assert st("화장품을 국내 제조업체에 납품한다.") == ["도매"] and st("해외에 공급망을 두고 있다.") == [] and st("소매는 하지 않는다. 대리점에 공급한다.") == ["도매"]
-    for d in ("화장품이 소비자에게 판매되고 있다.", "소비자에게 직접 판매되는 화장품", "화장품이 소비자에게 공급되고 있다."):
-        assert st(d) == ["소매"], d
-    for d in ("화장품을 관계사(국내)에 공급한다.", "화장품을 GS25에 납품한다.", "화장품이 약국에 공급되고 있다."):
-        assert st(d) == ["도매"], d
-    assert st("직영 소매점 로드샵을 운영한다.") == ["소매", "직영점"][:1] and st("소매상에게서 매입한다.") == [] and st("소매상으로써 판매한다.") == ["소매"]
-    assert st("모회사에서 당사에 공급되는 화장품을 판매한다.") == []
+    ok = {"판정": [{"후보": "가", "신호": "R2", "판정": "가까움", "이유": "소매업체에 넘기는 도매", "근거 문장": "화장품을 국내 소매업체에 공급한다.", "확신도": "보통"}]}
+    x = T.review(tw, [{"name": "가", "description": "화장품을 국내 소매업체에 공급한다.", "advert": 0.01, "rnd": 0.0}], judgments=ok)["후보별 권고"][0]
+    assert next(s for s in x["신호"] if s["신호"] == "R2")["판정"] == "가까움"               # 가르지 못한 문장은 원문으로 확인되는 사용자 쪽 판정을 받음
