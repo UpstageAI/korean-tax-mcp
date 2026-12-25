@@ -56,3 +56,11 @@ def test_in_progress_and_limitation_period_are_answered():
     assert one("2018-12-31", 14) and not one("2018-12-31", 15) and one("2019-01-01", 15) and one("2019-01-01", 16) and one("2018-06-01")
     # 범칙행위 범위 밖이면 1호도 답하지 않는다(2018년의 제16조)
     assert "영장 없는 압수·수색(1호)" not in J(P.guide("2018-06-01", offense_article=16, in_progress=True))
+
+
+def test_added_statutory_details():
+    r = P.guide("2026-12-01", offense_article=10)
+    assert r["날짜별 규정"]["세무공무원 지명권자"].startswith("소속 지방국세청장의 제청으로 관할 지방공소청장")
+    assert P.guide("2026-06-01")["날짜별 규정"]["세무공무원 지명권자"].startswith("소속 지방국세청장의 제청으로 관할 지방검찰청의 검사장")
+    assert "제5조①5호" in J(r)["선정 심의"]["사유"]
+    assert "납부신청" in str(r["절차"]) and "보관증" in str(r["절차"])

@@ -17,8 +17,8 @@ def test_boundary_2026_10_02():
     assert "사법경찰관에게 인계" in step(new, "고발")["내용"] and "제21857호" in step(new, "고발")["근거"]
     assert old["날짜별 규정"]["고발 때 압수물건 인계처"].startswith("검사")
     assert new["날짜별 규정"]["고발 때 압수물건 인계처"].startswith("사법경찰관")
-    assert new["날짜별 규정"]["세무공무원 지명권자"].startswith("관할 지방공소청장")
-    assert P.guide("2019-05-01")["날짜별 규정"]["세무공무원 지명권자"].startswith("관할 지방검찰청의 검사장")
+    assert new["날짜별 규정"]["세무공무원 지명권자"].startswith("소속 지방국세청장의 제청으로 관할 지방공소청장")
+    assert P.guide("2019-05-01")["날짜별 규정"]["세무공무원 지명권자"].startswith("소속 지방국세청장의 제청으로 관할 지방검찰청의 검사장")
 
 
 def test_directive_limits_and_verified():
