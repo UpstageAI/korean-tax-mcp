@@ -937,3 +937,15 @@ def test_r1_general_rule_review_fixes_1225():
     assert r1("반도체 장비", "당사는 반도체 장비의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "가까움"
     assert r1("소재", "당사는 서울에 소재하며 식품의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "불명"
     assert r1("기계", "주식회사 가상기계는 식품 도매업을 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "불명"
+    # 재검토 반영
+    import subprocess, sys
+    code = ("from korean_tax_mcp import tp_review as T; x = T.review({'role': '판매', 'products': '원자재', 'channel': '도매'}, [{'name': '가', 'description': '회사는 원자재의 판매를 주요 사업으로 영위하고 있습니다.'}], "
+            "judgments={'판정': []})['후보별 권고'][0]; print(next(s['판정'] for s in x['신호'] if s['신호'] == 'R1'))")
+    got = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": str(k)}).stdout.strip() for k in range(4)}
+    assert got == {"가까움"}, got                                                           # 실행마다 같은 결과
+    for d in ("당사는 산업용 기계제품의 판매를 주요 사업으로 영위하고 있습니다.", "당사는 기계부품의 판매를 주요 사업으로 영위하고 있습니다."):
+        assert r1("산업용 기계", d)[0]["판정"] == "가까움", d
+    s, _ = r1("반도체 장비", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "반도체 소재", "amount": 60}, {"label": "반도체 장비", "amount": 40}])
+    assert s["판정"] == "불명" and s["사실"]["같은 제품군 품목의 매출 비중"].startswith("40%")
+    assert T._drop_josa("디스플레이 트레이 공작기계가 제품이 장비는 부품은") == "디스플레이 트레이 공작기계 제품 장비 부품"
+    assert r1("공작기계", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "공작기계", "amount": 10 ** 400}])[0]["판정"] in ("가까움", "불명")
