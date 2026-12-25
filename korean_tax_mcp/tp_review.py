@@ -1383,7 +1383,7 @@ def _more_info(rows, pre, rec):
 # 선별(계산 MCP tp_comparable_screen)에 넘길 막는 사유 — 사람 확인으로 남은 까닭을 전부, 사유마다 무엇을 받으면 풀리는지와 받은 공시 자료에 서술이 있는지를 적는다.
 # 판매 상대 낱말은 '서술이 있는지'를 표시하는 데만 쓰고 판정에는 쓰지 않는다. '도매업·소매업'은 업종 표현이라 세지 않고 '도매업체·소매업자·소매점'은 판매 상대로 센다.
 _BUYER_CUE = re.compile(r"도매|소매|대리점|총판|딜러|고객|소비자|거래처|매출처|납품|직영|가맹|채널|경로|업체에|에게")
-_TRADE_NAME = re.compile(r"(?:도매|소매|상품\s*중개|무역|중개)(?:\s*(?:및|[ㆍ·・,./])\s*(?:도매|소매|상품\s*중개|무역|중개))*\s*업(?![체자])")     # 업종 이름('도매 및 소매업', '도매 및 상품중개업', '도매업')
+_TRADE_NAME = re.compile(r"(?:도매|소매|상품\s*중개|무역|중개)(?:\s*(?:및|와|과|[ㆍ·・,./])\s*(?:도매|소매|상품\s*중개|무역|중개))*\s*(?:유통)?\s*업(?![체자])")     # 업종 이름('도매 및 소매업', '도매 및 상품중개업', '도매업')
 BLOCK_KEY = "선별에 넘길 막는 사유"
 BLOCK_NONE, BLOCK_UNREAD, BLOCK_JUDGE, BLOCK_TESTED = "공개 자료에 없음", "공개 자료에 있으나 불명", "자료는 있음 — 사람 판단 필요", "분석대상 입력에 없음"
 BLOCK_NEED = {"R1": ("품목", "제품별 매출 구성(주요 제품·상품 이름과 매출 비중)"), "R2": ("거래단계", "주요 매출처 유형(누구에게 파는지 — 제조업체·대리점·소매업체·소비자)과 판매 방식"),
@@ -1391,7 +1391,7 @@ BLOCK_NEED = {"R1": ("품목", "제품별 매출 구성(주요 제품·상품 �
               "R12": ("다른 사업 비중", "부문별 매출 비중")}
 
 
-def _blockers(rows, pre, c):
+def _blockers(rows, pre, c, tested=None):
     """사람 확인으로 남긴 까닭 전부 — [{사유, 상태, 까닭, 받으면_풀리는_것}]. 불명인 핵심 신호·R12, 하나만 다른 핵심 신호, 앞 층(기능 대분류·공시 숫자)의 사람 확인 사유."""
     out = []
 
@@ -1441,16 +1441,20 @@ def _blockers(rows, pre, c):
             add(name, f"{BLOCK_UNREAD}(도구가 정하지 못함)", why, need)
         else:                                               # 광고·연구개발 — 후보 쪽과 분석대상 쪽을 따로 적음(한쪽만 풀어서는 풀리지 않으므로)
             amt, word = {"R3": ("advert", "광고선전비"), "R4": ("rnd", "연구개발비")}[k]
+            ca, ta = c.get(amt) is not None, (tested or {}).get(amt) is not None      # 숫자 판정은 양쪽 금액이 다 있어야 함 — 이미 넣은 쪽 금액을 다시 받으라고 적지 않음
+            num = f"분석대상의 {word}/매출" if ca else f"후보의 {word}/매출" if ta else f"양쪽의 {word}/매출"
             if f.get("후보 엇갈림"):
-                add(name, f"{BLOCK_JUDGE}(후보 원문 낱말과 모델이 읽은 사실이 엇갈림)", "후보 원문 낱말로는 직접 수행·보유인데 모델이 읽은 사실은 반대라 엇갈림", "후보 원문의 해당 문장을 사람이 확인 — 또는 " + need.split(" 또는 ")[0])
-            elif f.get("후보 쪽 서술") == "없음" and c.get(amt) is not None:
+                add(name, f"{BLOCK_JUDGE}(후보 원문 낱말과 모델이 읽은 사실이 엇갈림)", "후보 원문 낱말로는 직접 수행·보유인데 모델이 읽은 사실은 반대라 엇갈림", "후보 원문의 해당 문장을 사람이 확인 — 또는 " + num)
+            elif f.get("후보 쪽 서술") == "없음" and ca:
                 add(name, f"{BLOCK_UNREAD}(후보 {word} 금액은 있으나 후보 원문에 서술이 없고 분석대상 금액이 없어 숫자로 비교하지 못함)", why, f"분석대상의 {word}/매출 — 또는 후보가 직접 하는지 서술")
             elif f.get("후보 쪽 서술") == "없음":
-                add(name, f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)", why, need)
+                add(name, f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)", why, (f"후보의 {word}/매출(분석대상 금액은 이미 있음) — 또는 " + need.split(" 또는 ")[-1]) if ta else need)
             if f.get("분석대상 엇갈림"):
                 add("분석대상 " + name, f"{BLOCK_JUDGE}(분석대상 입력이 엇갈림)", "분석대상 입력에 제한적 역할(또는 없음) 표시와 직접 수행·보유 서술이 함께 있음", "분석대상 입력 정리(제한적 역할 표시와 직접 수행 서술 가운데 맞는 쪽)")
+            elif f.get("분석대상 쪽 서술") == "없음" and ta:
+                add("분석대상 " + name, f"{BLOCK_TESTED}(분석대상 {word} 금액은 있으나 서술이 없고 후보 금액이 없어 숫자로 비교하지 못함)", "분석대상 입력에 이 기능을 직접 하는지 서술이 없음", f"후보의 {word}/매출 — 또는 분석대상이 이 기능을 직접 하는지(tested 입력의 서술)")
             elif f.get("분석대상 쪽 서술") == "없음":
-                add("분석대상 " + name, f"{BLOCK_TESTED}(분석대상 입력에 서술이 없음)", "분석대상 입력에 이 기능을 직접 하는지 서술이 없음", f"분석대상이 이 기능을 직접 하는지(tested 입력의 서술) 또는 분석대상의 {word}/매출")
+                add("분석대상 " + name, f"{BLOCK_TESTED}(분석대상 입력에 서술이 없음)", "분석대상 입력에 이 기능을 직접 하는지 서술이 없음", f"분석대상이 이 기능을 직접 하는지(tested 입력의 서술) — 또는 {num}")
     return out
 
 
@@ -1753,7 +1757,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                         **({"사실 갈림": [{k_: v_ for k_, v_ in x.items() if k_ != "종류"} for x in clash if x.get("종류") == "사실 갈림"]} if any(x.get("종류") == "사실 갈림" for x in clash) else {}),
                         "특수관계 거래 비중": rel,
                         **({"추가 정보 확인 필요": more} if more else {}),
-                        **({BLOCK_KEY: _blockers(rows, pre[n], c)} if rec == "사람 확인" else {}),
+                        **({BLOCK_KEY: _blockers(rows, pre[n], c, tested)} if rec == "사람 확인" else {}),
                         "사람이 볼 것": [f"{s['신호']} {s['이름']}: {s['볼 포인트']}" for s in sig_rows if s["판정"] != "가까움"][:5]})
     order = {"제외 후보": 0, "사람 확인": 1, "포함": 2}
     results.sort(key=lambda r: order[r["권고"]])
