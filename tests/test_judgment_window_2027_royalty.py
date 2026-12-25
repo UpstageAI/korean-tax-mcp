@@ -87,9 +87,10 @@ def test_penalty_period_follows_statutory_due_date(history):
 
 
 def test_unreviewed_effective_dates_block(history):
-    # 소득세법·지방세법 타법개정(법률 제21901호, 2027-09-09 시행)은 대조하지 않았다
-    assert "연혁 재확인" in ask("2027-09-08")
-    result = ask("2027-09-09")
+    # 소득세법·지방세법 타법개정(법률 제21901호, 2027-09-09 시행)은 이 도구가 쓰지 않는 조문이다(2026-12-25 대조). 2028-01-01 시행분은 대조하지 않았다
+    for day in ("2027-09-08", "2027-09-09", "2027-12-31"):
+        assert "연혁 재확인" in ask(day)
+    result = ask("2028-01-01")
     assert set(result) == {"error"} and "확인되지 않았습니다" in result["error"]
 
 
