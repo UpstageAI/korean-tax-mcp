@@ -540,3 +540,77 @@ def test_recommend_not_include_when_product_and_trade_level_both_unknown():
     assert rec == "사람 확인" and "모두 불명" in why
     rec, _ = T._recommend({**rows, "R2": {"판정": "가까움"}})
     assert rec == "포함"
+
+
+# ---------- 2026-12-25: 못 한 검사를 맨 위에, 업종 코드 점검, 모델 추출 저장·재사용 ----------
+def test_missed_checks_on_top_not_silently_skipped_1225(monkeypatch):
+    monkeypatch.setattr(solar, "mode", lambda: "host_ai")
+    tested = {"role": "판매", "products": "산업용 기계", "channel": "수입 도매"}
+    cands = [{"name": "가", "description": "산업용 기계 도매업", "industry_code": "46539", "mix": {"merchandise": 0.9, "product": 0.1, "coverage": 1.0}, "related_sales": 0.0, "related_purchase": 0.1},
+             {"name": "나", "description": "공작기계 제조업", "industry_code": "2922"},
+             {"name": "다", "description": "기계 도매업", "industry_code": "4653", "goods_merch_ratio": 0.9}]
+    j = {"판정": [{"후보": n, "신호": k, "판정": "가까움", "근거 문장": d, "확신도": "높음"}
+                 for n, d in (("가", "산업용 기계 도매업"), ("나", "공작기계 제조업"), ("다", "기계 도매업")) for k in ("R1", "R2", "R3", "R4")]}
+    r = T.review(tested, cands, judgments=j)
+    assert list(r)[0] == "못 한 검사"                                         # 결과 맨 위
+    top = r["못 한 검사"]
+    assert any(t.startswith("제조·유통 가르기(1층)를 못 한 후보 1곳(전체 3곳)") and "나" in t for t in top)
+    assert any(t.startswith("특수관계 거래 비중(0층)을 못 본 후보 2곳(전체 3곳)") for t in top)
+    by = {x["후보"]: x for x in r["후보별 권고"]}
+    assert "1층 기능 대분류(제조·유통)를 못 함" in by["나"]["이유"] and "선별에서 미확인으로 남음" in by["나"]["이유"]
+    assert "못 함" not in by["가"]["이유"] and "못 함" not in by["가"]["깔때기"]
+    chk = r["업종 코드 점검"]
+    assert chk["다른 업종 후보 수"] == 1 and chk["후보"] == ["나"] and "45~47" in chk["안내"] and "등록 코드만으로 빼지는 않고" in chk["안내"]
+    full = T.review(tested, cands[:1], judgments=j)
+    assert full["못 한 검사"] == [] and "업종 코드 점검" not in full
+    step1 = T.review(tested, cands)                                           # 1/2 단계(사용자 AI에게 넘기는 답)에도 맨 위에
+    assert list(step1)[0] == "못 한 검사" and step1["못 한 검사"] == top
+    assert any("분석대상 기능이 없음" in t for t in T.review({"products": "기계"}, cands[:1], judgments=j)["못 한 검사"])
+
+
+def test_related_50_stays_human_check_with_screen_note_1225(monkeypatch):
+    """판례 정답(2009두24122: 매입 53% 의존만으로 특수관계 아님)대로 권고는 사람 확인 — 선별에서 기본으로 빠지고 되살릴 수 있다는 것을 신호에 적는다."""
+    monkeypatch.setattr(solar, "mode", lambda: "host_ai")
+    c = {"name": "가", "description": "화장품 도매업", "related_purchase": 0.6}
+    j = {"판정": [{"후보": "가", "신호": k, "판정": "가까움", "근거 문장": "화장품 도매업", "확신도": "높음"} for k in ("R1", "R2", "R3", "R4")]}
+    rec = T.review({"role": "판매", "products": "화장품"}, [c], judgments=j)["후보별 권고"][0]
+    r5 = next(s for s in rec["신호"] if s["신호"] == "R5")
+    assert rec["권고"] == "사람 확인" and r5["판정"] == "다름"
+    assert "기본으로 빠짐" in r5["선별에서"] and "빌린 기준" in r5["선별에서"] and "accept" in r5["선별에서"] and "빌린 기준" in r5["기준"]
+    assert "처리" in r5["특수관계 거래 비중"]["의존 신호"]
+    low = T.review({"role": "판매", "products": "화장품"}, [{**c, "related_purchase": 0.2}], judgments=j)["후보별 권고"][0]
+    assert "선별에서" not in next(s for s in low["신호"] if s["신호"] == "R5")
+
+
+def test_model_extraction_is_stored_once_and_reused_1225(monkeypatch):
+    """같은 입력이면 모델을 다시 부르지 않고 저장분을 씀 — 다시 돌려도 결과가 같다. 입력이 바뀐 후보만 새로 부른다."""
+    monkeypatch.setattr(solar, "mode", lambda: "solar_cloud")
+    monkeypatch.setattr(solar, "where", lambda *a: "Solar(테스트)")
+    t = {"role": "판매", "products": "화장품", "channel": "도매"}
+    cands = [{"name": f"c{i}", "description": f"화장품 도매 {i}"} for i in range(4)]
+    calls = []
+    flip = {"v": "가까움"}
+
+    def fake(prompt, max_tokens=0, timeout=0):
+        names = [c["name"] for c in cands if f"[{c['name']}]" in prompt]
+        calls.append(names)
+        return {"판정": [{"후보": n, "신호": "R3", "판정": flip["v"], "근거 문장": "화장품 도매", "확신도": "높음"} for n in names]}
+
+    monkeypatch.setattr(solar, "chat_json", fake)
+    a = T.review(t, cands)
+    n1 = len(calls)
+    assert n1 == 2 * len(T.SIGNAL_GROUPS) and "판정 재사용" not in a
+    flip["v"] = "다름"                                                         # 모델이 이번에는 다르게 답하더라도
+    b = T.review(t, cands)
+    assert len(calls) == n1 and b["판정 재사용"]["후보 수"] == 4                 # 다시 부르지 않음
+    assert [x["권고"] for x in a["후보별 권고"]] == [x["권고"] for x in b["후보별 권고"]]
+    sig = lambda r: {x["후보"]: {s["신호"]: (s["판정"], s.get("원문 확인")) for s in x["신호"]} for x in r["후보별 권고"]}
+    assert sig(a) == sig(b)
+    cands[1] = {"name": "c1", "description": "화장품 도매 1 (설명이 바뀜)"}       # 원문이 바뀐 후보만 새로
+    c = T.review(t, cands)
+    assert calls[n1:] == [["c1"]] * len(T.SIGNAL_GROUPS) and c["판정 재사용"]["후보 수"] == 3
+    monkeypatch.setenv("KOREAN_TAX_MCP_TP_FACTS", "0")                          # 끄면 늘 새로
+    k = len(calls)
+    T.review(t, cands)
+    assert len(calls) == k + 2 * len(T.SIGNAL_GROUPS)
+    assert T._facts_path().exists() and "tp-facts" in str(T._facts_path())      # 시험은 임시 폴더에만 씀

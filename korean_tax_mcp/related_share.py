@@ -1,8 +1,8 @@
 """비교대상 후보의 특수관계 거래 비중 신호 — 숫자는 data/related_share.json 한 곳. Claude 작성(2026-11-23).
 
 transfer_pricing_guide(계산 MCP로 넘길 control_dependence)와 tp_comparability_review(R5)가 같은 값을 읽는다.
-비중은 늘 숫자로 보여 주고, 의존 신호(국조법 시행령 제2조②3호 다목, 50% 이상 → 사람 확인)와
-참고선(상증법 정상거래비율 — 목적이 다른 증여의제 규정)만 붙인다. 자동 제외 기준이 아니다.
+비중은 늘 숫자로 보여 준다. 의존 신호(국조법 시행령 제2조②3호 다목을 빌린 50%) 이상이면 검토 도구는 사람 확인, 선별(계산 MCP)은 기본 제외
+(2026-12-25 결정 — 빌린 기준임을 적고 사유와 함께 되살릴 수 있게), 참고선(상증법 정상거래비율 — 목적이 다른 증여의제 규정)은 표시만.
 """
 import json
 import os
@@ -40,6 +40,8 @@ def assess(sales=None, purchase=None, size=None, review=None):
     dep = {"기준": line, "해당": None if hi is None else hi >= line}
     if review is None:
         dep.update({"성격": DATA["의존 신호"]["성격"], "출처": DATA["의존 신호"]["출처"]})
+        if dep["해당"]:
+            dep["처리"] = "검토 도구는 사람 확인 · 선별(계산 MCP tp_comparable_screen)은 기본 제외 — 빌린 기준(비교대상에 정해진 숫자 기준 아님), 사유와 함께 되살릴 수 있음"
     else:
         dep.update({"성격": "사용자 입력", "출처": f"사용자 검토선 {review:g} — {DATA['숫자 기준 없음']}", "법정 준용 기준(참고)": DEPENDENCE})
     ref, size_note = reference_line(size)
