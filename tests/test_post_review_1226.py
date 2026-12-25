@@ -118,3 +118,8 @@ def test_acquisition_surcharge_review_followups():
     assert any("겸용" in x and "제1호 단서" in x for x in r["추징"])
     r = A.guide(acquisition_date="2026-03-02", case="주택 무상취득", adjusted_area=True, official_price=400_000_000)
     assert any("사실혼 제외" in c and "as_of=취득일" in c for c in r["확인 필요"])
+    # 대도시 법인+사치성재산도 공장 신설·증설 여부를 모르면 세율을 단정하지 않는다
+    kw = dict(acquisition_date="2026-03-02", case="대도시 법인+사치성재산", luxury_kind="골프장", standard_rate=4, is_housing=False, corp_event="설립", years_since_event=6)
+    r = A.guide(**kw)
+    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None
+    assert A.guide(city_factory=False, **kw)["세율"]["값"] == "12%"

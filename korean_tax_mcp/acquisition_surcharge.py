@@ -381,6 +381,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 formula = f"{std} + 2%×4" + (f" = {_pct(sr + 8)}" if sr is not None else "")
                 rate = sr + 8 if sr is not None and is_housing is False else None
                 concl = f"대도시 법인 중과는 아니고 사치성재산 중과(제13조제5항)만 — {formula}" + ("" if is_housing is False else ". 유상거래로 취득하는 주택이면 제13조의2제3항의 20%(is_housing)")
+                if factory_open:        # 공장 신설·증설이면 제13조제7항(대도시 법인+사치성재산)이라 세율이 달라진다
+                    concl, rate = factory_ask + concl, None
                 if is_housing is None:
                     check.append("취득 부동산이 유상거래로 취득하는 주택(제11조제1항제8호)인지(is_housing) — 주택이면 법인 주택 중과와 함께 20%")
         elif applies is None:
