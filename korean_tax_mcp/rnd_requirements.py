@@ -14,6 +14,10 @@
 import re
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
+AMEND_2027 = ("2027.1.1. 이후 개시하는 과세연도에 발생한 연구·인력개발비부터 기업유형별 공제율에 발생 지역별 비율(지방우대권역 1권역 100%, 2권역 110%, 3권역 130%, 4권역 150%)을 곱하고"
+              "(신성장·원천기술과 국가전략기술은 그 뒤에 수입금액 대비 추가 비율을 더함) "
+              "신성장·원천기술, 국가전략기술, 일반 연구·인력개발비(증가분·당기분 방식) 모두 그렇게 계산한 비율의 한도가 50%로 정해짐(조세특례제한법 제10조제1항, 법률 제22152호 2026.12.22. 개정, 부칙 제1조·제41조 — 그 전에 개시한 과세연도 발생분은 종전 규정). "
+              "이 도구는 2027 과세연도 요건을 대조하지 않음")
 _STOP = {"활동", "등을", "위한", "하는", "또는", "이미", "등과", "기존", "기존에", "이를", "범위에서", "관리", "일반적인"}
 _J = "조세특례제한법"
 _EXCLUDED_BASE = ["일반적인 관리 및 지원활동", "시장조사, 판촉활동 및 일상적인 품질시험", "반복적인 정보수집 활동", "경영이나 사업의 효율성을 조사·분석하는 활동",
@@ -86,9 +90,10 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
     문제 = []
     if year is None:
         return {"연도별 변화": __doc__.split("연도별로 달라진 것:")[1].strip().split("\n"), "입력": "year(2016~2026)를 주면 그 과세연도 요건과 사실관계 판정",
-                "직원 구분": list(ROLES), "위탁 기관 구분": list(ORGS), "비용 구분": list(COSTS), "확인 시행본": "2016~2025 각 연말과 2026.11.12. 시행본"}
+                "직원 구분": list(ROLES), "위탁 기관 구분": list(ORGS), "비용 구분": list(COSTS), "확인 시행본": "2016~2025 각 연말과 2026.11.12. 시행본",
+                "2027.1.1. 시행 개정": AMEND_2027}
     if not isinstance(year, int) or isinstance(year, bool) or not YEAR_MIN <= year <= YEAR_MAX:
-        문제.append(f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도")
+        문제.append(f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도" + (f". {AMEND_2027}" if isinstance(year, int) and not isinstance(year, bool) and year > YEAR_MAX else ""))
     for i, s in enumerate(staff or []):
         if not isinstance(s, dict) or s.get("role") not in ROLES:
             문제.append(f"staff[{i}].role — {' | '.join(ROLES)}")
@@ -177,4 +182,6 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
                  "세액은 계산하지 않음 — 요건을 갖춘 금액으로 계산 MCP의 rnd_tax_credit"]
     out["다음 단계"] = "원문: law_article(law_name='조세특례제한법 시행령', article='별표 6', as_of=과세연도 말) · 시행규칙 제7조 · 해석: search_tax_rulings('연구인력개발비 세액공제 전담부서')"
     out["확인 시행본"] = "2016~2025 각 연말과 2026.11.12. 시행본(별표 6, 시행규칙 제7조①③, 시행령 제8조·제9조·제1조의2)"
+    if year == YEAR_MAX:
+        out["2027.1.1. 시행 개정"] = AMEND_2027
     return out
