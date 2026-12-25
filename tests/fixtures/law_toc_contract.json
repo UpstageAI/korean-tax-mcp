@@ -8546,6 +8546,366 @@
           "idempotentHint": true,
           "openWorldHint": true
         }
+      },
+      {
+        "name": "treaty_benefit_guide",
+        "description": "Check whether a tax-treaty benefit (reduced rate, exemption) applies to a payment to a foreign corporation or non-resident — treaty in force, treaty residence, beneficial ownership including overseas investment vehicles, treaty abuse, and the application procedure — with the refund-claim window when it was not applied.\n\n조세조약 혜택 적용 판정 — 외국법인·비거주자에게 지급하는 소득에 조약의 제한세율·비과세·면제를 적용할 수 있는지를 조약 발효, 상대국 거주자, 실질귀속자(국외투자기구 특례 포함), 조약 남용(우회거래), 신청 절차 순서로 대어 본다.\n언제: 원천징수의무자가 지급 전에 제한세율을 써도 되는지 확인할 때, 펀드를 거쳐 지급하는 배당·이자의 실질귀속자를 따질 때, 신청서를 못 받아 국내세율로 뗀 뒤 돌려받을 길을 볼 때.\n입력: payment_date, recipient, benefit, income_kind, treaty_in_force, resident_of_treaty_country, beneficial_owner, through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country.\n반환: {기준일, 적용 기준, 수취인, 혜택, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당 없음), 사유, 근거}], 확인 필요, 절차(세무서 제출·경정청구 기간과 조항), 계산 다음 단계, 다음 단계, 한계, 확인 시행본}.\n지급일에 따라 다름: 국외투자기구 실질귀속자 특례는 2020.1.1. 시행, 실질귀속자 증명서류는 2023.1.1. 이후 신청분, 원천징수의무자의 신청서 세무서 제출은 2026.1.1. 이후 신청분, 경정청구는 2019.1. 이후 원천징수분이 '다음 달 11일부터 5년', 인적용역소득의 비과세·면제 신청은 2026.1.1. 이후 발생분부터.\n판정은 입력한 사실을 요건에 대어 본 것 — 거주자·실질귀속자·조약 남용의 사실 판단과 조약별 혜택 배제 조항은 tax_treaty·substance_attribution_guide로 따로 확인. 읽기 전용, 외부 호출 없음.",
+        "inputSchema": {
+          "properties": {
+            "payment_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "소득을 지급하는 날(YYYY-MM-DD, 2016-01-01~2026-12-31). 생략하면 판정 순서 요지",
+              "title": "Payment Date"
+            },
+            "recipient": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "외국법인",
+                    "비거주자"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "소득을 받는 자 — 외국법인 또는 비거주자(개인). 생략하면 요지",
+              "title": "Recipient"
+            },
+            "benefit": {
+              "default": "제한세율",
+              "description": "적용받으려는 조약 혜택",
+              "enum": [
+                "제한세율",
+                "비과세·면제"
+              ],
+              "title": "Benefit",
+              "type": "string"
+            },
+            "income_kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "이자",
+                    "배당",
+                    "사용료",
+                    "인적용역",
+                    "사업",
+                    "유가증권양도",
+                    "기타"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "소득 종류(선택) — 비과세·면제 신청 대상 소득인지와 계산 도구 안내에 씀",
+              "title": "Income Kind"
+            },
+            "treaty_in_force": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급일에 상대국과의 조세조약이 발효 중이고 그 소득 조문이 혜택을 주는지(선택)",
+              "title": "Treaty In Force"
+            },
+            "resident_of_treaty_country": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "받는 자가 조약상 상대국 거주자인지 — 거주자증명서(선택)",
+              "title": "Resident Of Treaty Country"
+            },
+            "beneficial_owner": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "받는 자가 그 소득의 실질귀속자인지(선택) — 국외투자기구를 거치면 fund_case로 판정",
+              "title": "Beneficial Owner"
+            },
+            "through_fund": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외투자기구를 통해 지급받는지(선택)",
+              "title": "Through Fund"
+            },
+            "fund_case": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "조약상 납세의무자",
+                    "조약상 수익적 소유자",
+                    "투자자 입증",
+                    "투자자 미입증"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외투자기구의 경우(선택) — 기구가 설립지국에서 조약상 납세의무자, 조약이 기구를 수익적 소유자로 취급, 기구가 투자자를 입증, 투자자를 입증하지 못함",
+              "title": "Fund Case"
+            },
+            "application_received": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급 전에 제한세율 적용신청서(또는 비과세·면제신청서)를 받았는지(선택)",
+              "title": "Application Received"
+            },
+            "treaty_shopping_suspected": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "받는 자와 최종 수익자 사이에 중간 법인·거래 단계를 둔 구조인지(선택)",
+              "title": "Treaty Shopping Suspected"
+            },
+            "treaty_country": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "상대국(한글, 선택) — 조약 조회 안내에 씀",
+              "title": "Treaty Country"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "treaty_benefit_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "global_minimum_tax_scope",
+        "description": "Check whether a group and an entity fall within Korea's global minimum tax (Pillar Two) — multinational group, EUR 750 million revenue in two of the four preceding years, excluded entities, domestic constituent entity — with which charging rules apply by fiscal-year start and the information-return deadline.\n\n글로벌최저한세 적용 대상 판정 — 그룹과 기업이 국제조세조정에 관한 법률 제5장의 적용 대상인지를 다국적기업그룹, 연결매출액(직전 4개 사업연도 중 2개 이상 7억5천만유로 이상), 제외기업, 국내구성기업 순서로 대어 본다.\n언제: 그룹이 글로벌최저한세 대상인지 처음 가를 때, 어느 과세 규칙이 그 사업연도에 시행 중인지 볼 때, 정보신고서 제출기한을 잡을 때.\n입력: fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year.\n반환: {기준일, 적용 기준, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당·해당 없음), 사유, 근거}], 확인 필요, 적용 규칙: [{규칙, 적용, 내용, 근거, 적용 시기}], 역할별 과세?, 신고?: {기한, 근거, 계산?, 안내}(2024.1.1. 전 개시분에는 두 칸이 없고, 대상이 아니면 신고는 null), 최저한세율, 다음 단계, 한계, 확인 시행본}.\n사업연도 개시일에 따라 다름: 소득산입규칙은 2024.1.1. 이후, 소득산입보완규칙은 2025.1.1. 이후, 내국추가세액은 2026.1.1. 이후 개시하는 사업연도분부터. 연결매출액의 조정사항 반영은 2025.1.1. 시행본부터(적용례 부칙은 대조하지 않음).\n적용 대상인지만 판정 — 실효세율·추가세액·배분액은 계산하지 않음. 신고기한은 종료일부터 15개월(최초적용연도 18개월)이 되는 날과 2026.6.30. 중 늦은 날이며 공휴일 순연은 반영하지 않음. 읽기 전용, 외부 호출 없음.",
+        "inputSchema": {
+          "properties": {
+            "fiscal_year_start": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "최종모기업이 연결재무제표를 작성하는 사업연도의 개시일(YYYY-MM-DD, 2026-12-31까지). 생략하면 요건 요지",
+              "title": "Fiscal Year Start"
+            },
+            "prior_revenues_eur": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "직전 4개 사업연도의 최종모기업 연결매출액(유로, 12개월 환산) — 최대 4개(선택)",
+              "title": "Prior Revenues Eur"
+            },
+            "multinational": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "최종모기업 소재지국 밖에 기업 또는 고정사업장이 있는 그룹인지(선택)",
+              "title": "Multinational"
+            },
+            "located_in_korea": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "판정하려는 기업이 국내에 소재하는지(선택)",
+              "title": "Located In Korea"
+            },
+            "excluded_entity": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "정부기업",
+                    "국제기구",
+                    "비영리기구",
+                    "연금펀드",
+                    "최종모기업인 투자펀드",
+                    "최종모기업인 부동산투자기구",
+                    "제외기업이 소유한 기업",
+                    "해당 없음"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "제외기업 해당 여부(선택)",
+              "title": "Excluded Entity"
+            },
+            "role": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "최종모기업",
+                    "중간모기업",
+                    "부분소유모기업",
+                    "그 밖의 구성기업"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그룹 안에서의 지위(선택)",
+              "title": "Role"
+            },
+            "holds_low_taxed_entity": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "실효세율 15% 미만 국가의 구성기업 소유지분을 보유하는지(선택)",
+              "title": "Holds Low Taxed Entity"
+            },
+            "fiscal_year_end": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 사업연도의 종료일(YYYY-MM-DD, 선택) — 신고기한 계산에 씀",
+              "title": "Fiscal Year End"
+            },
+            "first_year": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그룹이 글로벌최저한세를 처음 적용받는 사업연도인지(선택) — 신고기한이 18개월",
+              "title": "First Year"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "global_minimum_tax_scopeArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
       }
     ]
   },
@@ -8567,6 +8927,7 @@
     "find_article",
     "get_tax_ruling",
     "get_tribunal_decision",
+    "global_minimum_tax_scope",
     "interest_income_guide",
     "interest_withholding_guide",
     "judge_options",
@@ -8604,6 +8965,7 @@
     "transfer_pricing_far",
     "transfer_pricing_guide",
     "transfer_pricing_report",
+    "treaty_benefit_guide",
     "treaty_withholding_rates",
     "vat_exempt_zero_rate_guide",
     "verify_citations",
@@ -8612,9 +8974,9 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "a11bed634fbc3e895a3fe5e1705083847a29e20dfa58430e952b896bfbcc8235",
+    "tools_list": "f6a8b4f8edb9a7648814c9482a11c30ad841b962a5bc907795f03f47096cf6e5",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
-    "evaluator_tools": "7b044c20c9e9bd521c59313d27328815cc15db6040eb1e9ade6e66976b4975bf",
+    "evaluator_tools": "8a7552bdfb71d50f986cdc823164e60388f2a1551d3a0246bff42f19f01960fc",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },

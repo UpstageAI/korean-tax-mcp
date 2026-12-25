@@ -40,6 +40,8 @@ from . import corporate_residence as _corp_res
 from . import domestic_source_income as _dsi
 from . import substance_attribution as _substance
 from . import offshore_case as _offshore
+from . import treaty_benefit as _treaty_benefit
+from . import global_minimum_tax as _gmt
 from . import tax_audit_procedure as _tax_audit_proc
 from . import tax_crime_procedure as _tax_crime_proc
 from . import nominee_trust as _nominee_trust
@@ -2340,6 +2342,60 @@ def offshore_case_guide(
     판정은 하지 않음 — 고리별 판정은 residency_check·corporate_residence_guide·domestic_source_income_guide·substance_attribution_guide와 계산 MCP가 맡음. '드러날 가능성'은 법정 기준이 아니라 과세당국이 자료를 받는 법정 경로(정기 금융정보 교환, 외국환 신고, 명세 제출)가 있는지로 나눈 분류. 읽기 전용, 외부 호출 없음.
     """
     return _offshore.guide(year, actor, status, structures, holdings, unreported, unreported_account_amount, no_return, fraud, treaty_country)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def treaty_benefit_guide(
+    payment_date: Annotated[str | None, Field(description="소득을 지급하는 날(YYYY-MM-DD, 2016-01-01~2026-12-31). 생략하면 판정 순서 요지")] = None,
+    recipient: Annotated[Literal["외국법인", "비거주자"] | None, Field(description="소득을 받는 자 — 외국법인 또는 비거주자(개인). 생략하면 요지")] = None,
+    benefit: Annotated[Literal["제한세율", "비과세·면제"], Field(description="적용받으려는 조약 혜택")] = "제한세율",
+    income_kind: Annotated[Literal["이자", "배당", "사용료", "인적용역", "사업", "유가증권양도", "기타"] | None, Field(description="소득 종류(선택) — 비과세·면제 신청 대상 소득인지와 계산 도구 안내에 씀")] = None,
+    treaty_in_force: Annotated[bool | None, Field(description="지급일에 상대국과의 조세조약이 발효 중이고 그 소득 조문이 혜택을 주는지(선택)")] = None,
+    resident_of_treaty_country: Annotated[bool | None, Field(description="받는 자가 조약상 상대국 거주자인지 — 거주자증명서(선택)")] = None,
+    beneficial_owner: Annotated[bool | None, Field(description="받는 자가 그 소득의 실질귀속자인지(선택) — 국외투자기구를 거치면 fund_case로 판정")] = None,
+    through_fund: Annotated[bool | None, Field(description="국외투자기구를 통해 지급받는지(선택)")] = None,
+    fund_case: Annotated[Literal["조약상 납세의무자", "조약상 수익적 소유자", "투자자 입증", "투자자 미입증"] | None, Field(description="국외투자기구의 경우(선택) — 기구가 설립지국에서 조약상 납세의무자, 조약이 기구를 수익적 소유자로 취급, 기구가 투자자를 입증, 투자자를 입증하지 못함")] = None,
+    application_received: Annotated[bool | None, Field(description="지급 전에 제한세율 적용신청서(또는 비과세·면제신청서)를 받았는지(선택)")] = None,
+    treaty_shopping_suspected: Annotated[bool | None, Field(description="받는 자와 최종 수익자 사이에 중간 법인·거래 단계를 둔 구조인지(선택)")] = None,
+    treaty_country: Annotated[str | None, Field(description="상대국(한글, 선택) — 조약 조회 안내에 씀")] = None,
+) -> dict:
+    """Check whether a tax-treaty benefit (reduced rate, exemption) applies to a payment to a foreign corporation or non-resident — treaty in force, treaty residence, beneficial ownership including overseas investment vehicles, treaty abuse, and the application procedure — with the refund-claim window when it was not applied.
+
+    조세조약 혜택 적용 판정 — 외국법인·비거주자에게 지급하는 소득에 조약의 제한세율·비과세·면제를 적용할 수 있는지를 조약 발효, 상대국 거주자, 실질귀속자(국외투자기구 특례 포함), 조약 남용(우회거래), 신청 절차 순서로 대어 본다.
+    언제: 원천징수의무자가 지급 전에 제한세율을 써도 되는지 확인할 때, 펀드를 거쳐 지급하는 배당·이자의 실질귀속자를 따질 때, 신청서를 못 받아 국내세율로 뗀 뒤 돌려받을 길을 볼 때.
+    입력: payment_date, recipient, benefit, income_kind, treaty_in_force, resident_of_treaty_country, beneficial_owner, through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country.
+    반환: {기준일, 적용 기준, 수취인, 혜택, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당 없음), 사유, 근거}], 확인 필요, 절차(세무서 제출·경정청구 기간과 조항), 계산 다음 단계, 다음 단계, 한계, 확인 시행본}.
+    지급일에 따라 다름: 국외투자기구 실질귀속자 특례는 2020.1.1. 시행, 실질귀속자 증명서류는 2023.1.1. 이후 신청분, 원천징수의무자의 신청서 세무서 제출은 2026.1.1. 이후 신청분, 경정청구는 2019.1. 이후 원천징수분이 '다음 달 11일부터 5년', 인적용역소득의 비과세·면제 신청은 2026.1.1. 이후 발생분부터.
+    판정은 입력한 사실을 요건에 대어 본 것 — 거주자·실질귀속자·조약 남용의 사실 판단과 조약별 혜택 배제 조항은 tax_treaty·substance_attribution_guide로 따로 확인. 읽기 전용, 외부 호출 없음.
+    """
+    return _treaty_benefit.guide(payment_date, recipient, benefit, income_kind, treaty_in_force, resident_of_treaty_country, beneficial_owner,
+                                 through_fund, fund_case, application_received, treaty_shopping_suspected, treaty_country)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def global_minimum_tax_scope(
+    fiscal_year_start: Annotated[str | None, Field(description="최종모기업이 연결재무제표를 작성하는 사업연도의 개시일(YYYY-MM-DD, 2026-12-31까지). 생략하면 요건 요지")] = None,
+    prior_revenues_eur: Annotated[list[float] | None, Field(description="직전 4개 사업연도의 최종모기업 연결매출액(유로, 12개월 환산) — 최대 4개(선택)")] = None,
+    multinational: Annotated[bool | None, Field(description="최종모기업 소재지국 밖에 기업 또는 고정사업장이 있는 그룹인지(선택)")] = None,
+    located_in_korea: Annotated[bool | None, Field(description="판정하려는 기업이 국내에 소재하는지(선택)")] = None,
+    excluded_entity: Annotated[Literal["정부기업", "국제기구", "비영리기구", "연금펀드", "최종모기업인 투자펀드", "최종모기업인 부동산투자기구", "제외기업이 소유한 기업", "해당 없음"] | None, Field(description="제외기업 해당 여부(선택)")] = None,
+    role: Annotated[Literal["최종모기업", "중간모기업", "부분소유모기업", "그 밖의 구성기업"] | None, Field(description="그룹 안에서의 지위(선택)")] = None,
+    holds_low_taxed_entity: Annotated[bool | None, Field(description="실효세율 15% 미만 국가의 구성기업 소유지분을 보유하는지(선택)")] = None,
+    fiscal_year_end: Annotated[str | None, Field(description="그 사업연도의 종료일(YYYY-MM-DD, 선택) — 신고기한 계산에 씀")] = None,
+    first_year: Annotated[bool | None, Field(description="그룹이 글로벌최저한세를 처음 적용받는 사업연도인지(선택) — 신고기한이 18개월")] = None,
+) -> dict:
+    """Check whether a group and an entity fall within Korea's global minimum tax (Pillar Two) — multinational group, EUR 750 million revenue in two of the four preceding years, excluded entities, domestic constituent entity — with which charging rules apply by fiscal-year start and the information-return deadline.
+
+    글로벌최저한세 적용 대상 판정 — 그룹과 기업이 국제조세조정에 관한 법률 제5장의 적용 대상인지를 다국적기업그룹, 연결매출액(직전 4개 사업연도 중 2개 이상 7억5천만유로 이상), 제외기업, 국내구성기업 순서로 대어 본다.
+    언제: 그룹이 글로벌최저한세 대상인지 처음 가를 때, 어느 과세 규칙이 그 사업연도에 시행 중인지 볼 때, 정보신고서 제출기한을 잡을 때.
+    입력: fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year.
+    반환: {기준일, 적용 기준, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당·해당 없음), 사유, 근거}], 확인 필요, 적용 규칙: [{규칙, 적용, 내용, 근거, 적용 시기}], 역할별 과세?, 신고?: {기한, 근거, 계산?, 안내}(2024.1.1. 전 개시분에는 두 칸이 없고, 대상이 아니면 신고는 null), 최저한세율, 다음 단계, 한계, 확인 시행본}.
+    사업연도 개시일에 따라 다름: 소득산입규칙은 2024.1.1. 이후, 소득산입보완규칙은 2025.1.1. 이후, 내국추가세액은 2026.1.1. 이후 개시하는 사업연도분부터. 연결매출액의 조정사항 반영은 2025.1.1. 시행본부터(적용례 부칙은 대조하지 않음).
+    적용 대상인지만 판정 — 실효세율·추가세액·배분액은 계산하지 않음. 신고기한은 종료일부터 15개월(최초적용연도 18개월)이 되는 날과 2026.6.30. 중 늦은 날이며 공휴일 순연은 반영하지 않음. 읽기 전용, 외부 호출 없음.
+    """
+    return _gmt.guide(fiscal_year_start, prior_revenues_eur, multinational, located_in_korea, excluded_entity, role, holds_low_taxed_entity, fiscal_year_end, first_year)
 
 
 def main():
