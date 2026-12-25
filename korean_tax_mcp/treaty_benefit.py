@@ -12,6 +12,7 @@ import datetime as _dt
 
 from . import law as _law
 from . import royalty_withholding as _rw
+from .periods import roll_deadline
 from .rows import row as _j
 
 DATE_MIN, DATE_MAX = _dt.date(2016, 1, 1), _dt.date(2026, 12, 31)
@@ -61,7 +62,7 @@ def _claim(d, benefit, A):
     if d >= _rw.CLAIM_11TH_FROM:
         period = "세액이 원천징수된 날이 속하는 달의 다음 달 11일부터 5년 이내"
     else:
-        period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내 — 2018.12. 이전 원천징수분은 2023.12.31.까지 이 기간이 모두 끝남"
+        period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내(2018.12. 이전 원천징수분 — 늦어도 2024.1.2.에 끝남)"
     return f"{A['법']} {art}{para}", period
 
 
@@ -75,9 +76,15 @@ def _parse(s):
 
 
 def _claim_deadline(d):
-    """원천징수된 날이 속하는 달의 다음 달 11일부터 5년이 되는 날(2019.1. 이후 원천징수분)."""
+    """경정청구 기간의 마지막 날 — 지급일 d에 원천징수했다고 보고 센다. 말일이 쉬는 날이면 다음 날(국세기본법 제5조제1항).
+    2019.1. 이후 원천징수분: '다음 달 11일부터 5년 이내' — 11일을 넣어 세므로(그날 0시부터 시작하는 기간) 5년 뒤 같은 달 10일.
+    그 전 원천징수분: '원천징수된 날이 속하는 달의 말일부터 5년 이내' — 말일 다음 날부터 세어 5년 뒤 그 달 말일."""
     y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
-    return _dt.date(y + 5, m, 11)
+    if d >= _rw.CLAIM_11TH_FROM:
+        last = _dt.date(y + 5, m, 10)
+    else:
+        last = _dt.date(y + 5, m, 1) - _dt.timedelta(days=1)
+    return roll_deadline(last)[0]
 
 
 def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind=None, treaty_in_force=None, resident_of_treaty_country=None,
@@ -198,10 +205,12 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
     docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
     claim_basis, claim_period = _claim(d, benefit, A)
+    if isinstance(today, str):
+        today = _dt.date.fromisoformat(today)
     today = today or _law.today_date()        # 기한은 한국 날짜 기준
-    expired = d < _rw.CLAIM_11TH_FROM or today > _claim_deadline(d)
-    if expired and d >= _rw.CLAIM_11TH_FROM:
-        claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남(후발적 사유가 있으면 따로 확인)"
+    expired = today > _claim_deadline(d)
+    if expired:
+        claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서)"
     full_block = any("입증하지 못한 부분" not in b for b in blocked)
     if out_of_procedure:
         pass

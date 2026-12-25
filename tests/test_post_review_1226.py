@@ -75,3 +75,17 @@ def test_audit_result_notice_outside_the_holiday_table_is_not_called_late_within
     assert verdict("2028-02-04", []) == "요건 불충족"
     assert verdict("2028-01-31", ["2028-01-27", "2028-01-28"]) == "요건 충족"      # 확인한 휴일을 넣으면 그대로 넘긴다
     assert verdict("2028-02-01", ["2028-01-27", "2028-01-28"]) == "요건 불충족"
+
+
+def test_acquisition_surcharge_wording_follows_the_text():
+    from korean_tax_mcp import acquisition_surcharge as A
+    text = str(A.guide())
+    for must in ("지정고시일 이전(그날 포함)", "공동주택 분양계약 포함", "제7항 단서", "제1항제3호(사치성재산)와 제13조의2제1항·제2항이 함께 걸리면 제13조의2제3항 세율", "사실혼 제외"):
+        assert must in text, must
+    assert "추징도 같은 세율" not in text and "지정고시일 전에" not in text
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=2, adjusted_area=True)
+    assert "이주한 날에 처분한 것으로 봄" in " ".join(r["확인 필요"])
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=3, adjusted_area=True)
+    assert r["세율"]["값"] == "12%" and "유상거래(매매·교환 등)를 원인으로" in " ".join(r["확인 필요"])
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=2, adjusted_area=False)
+    assert "이주한 날에 처분한 것으로 봄" not in " ".join(r["확인 필요"])

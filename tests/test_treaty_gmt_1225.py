@@ -57,16 +57,23 @@ def test_treaty_application_missing_and_claim_by_date():
     # 우회거래 여부를 넣지 않았으면 '실체 요건 충족'이라고 하지 않는다
     r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, treaty_shopping_suspected=None))
     assert "확인할 것이 남아" in r["결론"] and r["확인 필요"]
-    # 기간이 이미 지난 지급분은 '경정청구 가능'이라고 하지 않는다(2019.6. 원천징수분 → 2024.7.11.에 끝남)
+    # 기간이 이미 지난 지급분은 '경정청구 가능'이라고 하지 않는다(2019.6. 원천징수분 → 다음 달 11일을 넣어 세어 5년, 2024.7.10.에 끝남)
     r = T.guide("2019-06-20", "외국법인", today=date(2026, 12, 25), **dict(OK, application_received=False))
-    assert "2024-07-11" in r["결론"] and "경정청구 가능" not in r["결론"]
+    assert "2024-07-10" in r["결론"] and "경정청구 가능" not in r["결론"]
+    assert "경정청구 가능" in T.guide("2019-06-20", "외국법인", today=date(2024, 7, 10), **dict(OK, application_received=False))["결론"]
+    assert "경정청구 가능" not in T.guide("2019-06-20", "외국법인", today=date(2024, 7, 11), **dict(OK, application_received=False))["결론"]
+    # 말일이 쉬는 날이면 다음 날 — 2020.7. 원천징수분은 2025.8.10.(일) → 8.11.
+    assert T._claim_deadline(date(2020, 7, 15)) == date(2025, 8, 11)
+    # 2018.12. 이전 원천징수분은 그 달 말일부터 5년 — 2018.12.분은 2023.12.31.(일) → 2024.1.2.(1.1.은 공휴일)
+    assert T._claim_deadline(date(2018, 12, 5)) == date(2024, 1, 2) and T._claim_deadline(date(2018, 6, 5)) == date(2023, 6, 30)
+    assert "경정청구 가능" in T.guide("2019-06-20", "외국법인", today="2024-07-01", **dict(OK, application_received=False))["결론"]     # 문자열 기준일
     assert "경정청구 가능" in T.guide("2025-03-10", "외국법인", today=date(2026, 12, 25), **dict(OK, application_received=False))["결론"]
     # 혜택이 막힌 결론이면 경정청구로 돌려받는다는 안내를 붙이지 않는다
     r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, treaty_in_force=False))
     assert "경정청구" not in J(r)["신청 절차"]["사유"] and not any("경정청구" in s for s in r["절차"])
     assert "2026.1.1. 이후 신청분부터" in T.guide("2025-12-31", "외국법인", **OK)["절차"][0]
     r = T.guide("2018-12-31", "외국법인", **dict(OK, application_received=False))          # 2018.12. 이전 원천징수분은 '말일부터 5년'
-    assert "말일부터 5년" in r["결론"] and "모두 끝남" in r["결론"]
+    assert "말일부터 5년" in r["결론"] and "2024-01-02에 끝나" in r["결론"] and "안 날부터 3개월" in r["결론"]
     assert "다음 달 11일부터" in T.guide("2019-01-01", "외국법인", **dict(OK, application_received=False))["결론"]
     r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, beneficial_owner=None))
     assert "확인할 것이 남아" in r["결론"]
