@@ -72,3 +72,24 @@ def test_older_years_use_their_own_test(year, days, overall):
 
 def test_older_years_still_settle_on_domicile():
     assert _s1(2014, domestic_stay_days=10, family_in_korea=True).overall == "거주자"
+
+
+def test_2016_does_not_name_a_day_from_one_year_alone():
+    """2015-10-01~2016-10-01 — 2016년 일수만으로는 183일이 되는 날을 말하지 않는다."""
+    r = _s1(2016, ["2015-10-01"], ["2016-10-01"])
+    assert r.overall == "거주자" and "2016-07" not in r.residence_reason and "앞 해부터 이어진 거소 일수를 더해" in r.residence_reason
+
+
+@pytest.mark.parametrize("entry,exit,flagged", [
+    (["2026-09-01"], ["2026-12-31"], False),                               # 12월 31일에 떠남
+    (["2026-09-01", "2027-02-01"], ["2026-11-30", "2027-02-10"], False),   # 다음 해의 따로 떨어진 체류
+    (["2026-09-01"], ["2027-01-01"], True),
+])
+def test_year_end_flag_needs_a_stay_crossing_the_year_end(entry, exit, flagged):
+    assert any("말에도 국내에 머물고 있음" in p for p in _s1(2026, entry, exit).pending_items) is flagged
+
+
+@pytest.mark.parametrize("year", [2014, 2016, 2020])
+def test_no_stay_information_is_said_as_such(year):
+    r = _s1(year)
+    assert "체류일수 정보 없음" in r.residence_reason and "0일" not in r.residence_reason
