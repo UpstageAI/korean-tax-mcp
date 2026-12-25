@@ -134,7 +134,9 @@ def test_metro_corporation_and_overlaps():
     assert A.guide("2025-05-01", "대도시 법인", is_housing=True, **kw)["세율"]["값"] == "12%"   # 주택은 제13조의2제1항제1호 세율
     r = A.guide("2025-05-01", "대도시 법인", **kw)
     assert r["세율"]["값"] is None and "표준세율×3 − 2%×2" in r["세율"]["식"] and r["세율"]["안내"]
-    assert A.guide("2025-05-01", "대도시 법인", corp_event="설립", years_since_event=5.5)["결론"].startswith("대도시 법인 중과 대상 아님")
+    assert A.guide("2025-05-01", "대도시 법인", corp_event="설립", years_since_event=5.5, city_factory=False)["결론"].startswith("대도시 법인 중과 대상 아님")
+    # 공장 신설·증설(제2호) 여부를 모르면 아니라고 단정하지 않는다
+    assert A.guide("2025-05-01", "대도시 법인", corp_event="설립", years_since_event=5.5)["결론"].startswith("확인 필요 — 설립·설치·전입(제13조제2항제1호)으로는 대상이 아니지만")
     r = A.guide("2025-05-01", "대도시 법인", corp_event="전입", years_since_event=1, excluded_industry=True)
     assert r["결론"].startswith("대도시 법인 중과 대상 아님") and any("제13조제3항" in x for x in r["추징"])
     assert A.guide("2025-05-01", "대도시 법인")["결론"].startswith("확인 필요")
@@ -185,7 +187,8 @@ def test_metro_corporation_and_overlaps():
     r = A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="고급오락장", **kw)
     assert any("60일" in c for c in r["확인 필요"]) and any("제16조제1항제3호" in x for x in r["추징"])
     # 대도시 법인 중과가 아니면 표준세율을 값으로, 2% 미만 표준세율은 주택 세율이라 받지 않는다
-    assert A.guide("2025-05-01", "대도시 법인", standard_rate=4, corp_event="설립", years_since_event=6, is_housing=False)["세율"]["값"] == "4%"
+    assert A.guide("2025-05-01", "대도시 법인", standard_rate=4, corp_event="설립", years_since_event=6, is_housing=False, city_factory=False)["세율"]["값"] == "4%"
+    assert A.guide("2025-05-01", "대도시 법인", standard_rate=4, corp_event="설립", years_since_event=6, is_housing=False)["세율"]["값"] is None
     assert "error" in A.guide("2025-05-01", "대도시 법인", standard_rate=1, is_housing=False, **kw)
     assert A.guide("2025-05-01", "대도시 법인", standard_rate=1, is_housing=True, **kw)["세율"]["값"] == "12%"
     assert A.guide("2025-05-01", "본점·공장 신증설", standard_rate=2.8)["세율"]["값"] == "6.8%"        # 제13조제1항

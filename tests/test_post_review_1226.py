@@ -75,3 +75,62 @@ def test_audit_result_notice_outside_the_holiday_table_is_not_called_late_within
     assert verdict("2028-02-04", []) == "요건 불충족"
     assert verdict("2028-01-31", ["2028-01-27", "2028-01-28"]) == "요건 충족"      # 확인한 휴일을 넣으면 그대로 넘긴다
     assert verdict("2028-02-01", ["2028-01-27", "2028-01-28"]) == "요건 불충족"
+
+
+def test_acquisition_surcharge_wording_follows_the_text():
+    from korean_tax_mcp import acquisition_surcharge as A
+    text = str(A.guide())
+    for must in ("지정고시일 이전(그날 포함)", "공동주택 분양계약 포함", "제7항 단서", "제1항제3호(사치성재산)와 제13조의2제1항·제2항이 함께 걸리면 제13조의2제3항 세율", "사실혼 제외"):
+        assert must in text, must
+    assert "추징도 같은 세율" not in text and "지정고시일 전에" not in text
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=2, adjusted_area=True)
+    assert "이주한 날에 처분한 것으로 봄" in " ".join(r["확인 필요"])
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=3, adjusted_area=True)
+    assert r["세율"]["값"] == "12%" and "유상거래(매매·교환 등)를 원인으로" in " ".join(r["확인 필요"])
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=2, adjusted_area=False)
+    assert "이주한 날에 처분한 것으로 봄" not in " ".join(r["확인 필요"])
+
+
+def test_first_home_relief_wording_follows_the_text():
+    from korean_tax_mcp import local_tax_relief as R
+    text = open(R.__file__, encoding="utf-8").read()
+    for must in ("전용 60㎡ 이하인 호수 부분만", "연부로 취득하면 매회 세액을", "인구감소지역에 있는 주택도 300만원까지"):
+        assert must in text, must
+    assert "어느 쪽이든 85% 감면율로 줄지 않음" not in text
+
+
+def test_acquisition_surcharge_review_followups():
+    from korean_tax_mcp import acquisition_surcharge as A
+    # 안내하는 case 값은 실제로 받는 값이어야 한다
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=3, adjusted_area=True)
+    asked = [c for c in r["확인 필요"] if "case='" in c]
+    assert asked and all(c.split("case='")[1].split("'")[0] in A.CASES for c in asked)
+    # 주택 수 판정이 열려 있어도 유상거래 여부를 묻는다
+    r = A.guide(acquisition_date="2026-03-02", case="다주택", house_count=3)
+    assert any("유상거래(매매·교환 등)" in c for c in r["확인 필요"])
+    # 제28조의5제3항은 2020.12.31. 신설
+    two = lambda d: " ".join(A.guide(acquisition_date=d, case="다주택", house_count=2, adjusted_area=True)["확인 필요"])
+    assert "인가 당시 그 사업구역에 살던 세대" in two("2026-03-02") and "이주한 날" not in two("2020-10-01") and "제2항" in two("2020-10-01")
+    # 사치성재산·제외 업종·무상취득 문구
+    r = A.guide(acquisition_date="2026-03-02", case="사치성재산", luxury_kind="고급주택")
+    assert any("실종선고일" in c and "주거용이 아닌 용도로 쓰거나 고급주택이 아닌 용도로 쓰려고" in c for c in r["확인 필요"])
+    r = A.guide(acquisition_date="2026-03-02", case="대도시 법인", corp_event="설립", years_since_event=1, excluded_industry=True)
+    assert any("겸용" in x and "제1호 단서" in x for x in r["추징"])
+    r = A.guide(acquisition_date="2026-03-02", case="주택 무상취득", adjusted_area=True, official_price=400_000_000)
+    assert any("사실혼 제외" in c and "as_of=취득일" in c for c in r["확인 필요"])
+    # 대도시 법인+사치성재산도 공장 신설·증설 여부를 모르면 세율을 단정하지 않는다
+    kw = dict(acquisition_date="2026-03-02", case="대도시 법인+사치성재산", luxury_kind="골프장", standard_rate=4, is_housing=False, corp_event="설립", years_since_event=6)
+    r = A.guide(**kw)
+    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None
+    assert A.guide(city_factory=False, **kw)["세율"]["값"] == "12%"
+    # 고급주택 갈래도 공장 여부를 모르면 20%로 단정하지 않는다
+    kw = dict(acquisition_date="2026-03-02", case="대도시 법인+사치성재산", luxury_kind="고급주택", is_housing=True, corp_event="설립", years_since_event=6)
+    assert A.guide(**kw)["세율"]["값"] is None and A.guide(city_factory=False, **kw)["세율"]["값"] == "20%"
+
+
+def test_claim_boundary_wording_is_december_2018_everywhere():
+    import pathlib
+    from korean_tax_mcp import royalty_withholding as R
+    root = pathlib.Path(R.__file__).parent
+    for name in ("royalty_withholding.py", "treaty_benefit.py", "server.py"):
+        assert "2019.1. 이후 원천징수분" not in (root / name).read_text(encoding="utf-8"), name
