@@ -48,6 +48,9 @@ def test_low_price_exception_by_version():
     g = lambda **k: A.guide("2025-05-01", "다주택", house_count=3, adjusted_area=False, **k)
     r = g(official_price=100_000_000)
     assert r["결론"].startswith("중과 제외 주택") and J(r)["저가주택 예외"]["판정"] == "해당" and len(r["확인 필요"]) == 1
+    assert r["계산 다음 단계"][0]["인자"]["surcharge_exception"] is True       # 결론(중과 제외)과 넘길 인자가 같은 말을 한다
+    r = A.guide("2025-05-01", "다주택", house_count=2, adjusted_area=True, temporary_two_home=False, official_price=100_000_000)
+    assert r["결론"].startswith("중과 제외 주택") and r["계산 다음 단계"][0]["인자"]["surcharge_exception"] is True
     # 수도권 밖 1억 초과 2억 이하는 시행본에 따라 갈려 확인 필요
     r = g(official_price=150_000_000, in_capital_area=False)
     assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and "8%" in r["결론"]
@@ -81,8 +84,21 @@ def test_metro_corporation_and_overlaps():
     assert A.guide("2025-05-01", "대도시 법인")["결론"].startswith("확인 필요")
     # 제13조제6항: 제1항+제2항 → 표준세율의 300%, 제7항: 제2항+제5항 → 표준세율의 300% + 중과기준세율의 200%
     assert A.guide("2025-05-01", "본점·공장 신증설+대도시 법인", standard_rate=2.8, **kw)["세율"]["값"] == "8.4%"
-    assert A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, **kw)["세율"]["값"] == "16%"
-    assert "2%×6" in A.guide("2025-05-01", "대도시 법인+사치성재산", is_housing=True, **kw)["세율"]["식"]
+    assert A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="골프장", **kw)["세율"]["값"] == "16%"
+    assert "2%×6" in A.guide("2025-05-01", "대도시 법인+사치성재산", is_housing=True, luxury_kind="고급주택", **kw)["세율"]["식"]
+    # 사치성재산 종류를 넣지 않으면 세율을 확정하지 않는다. 삭제된 별장이면 대도시 법인 중과만 남는다
+    r = A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, **kw)
+    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and any("luxury_kind" in c for c in r["확인 필요"])
+    r = A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="별장", **kw)
+    assert r["세율"]["값"] == "8%" and "삭제" in r["결론"]
+    r = A.guide("2022-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="별장", **kw)
+    assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None
+    r = A.guide("2025-05-01", "대도시 법인+사치성재산", standard_rate=4, is_housing=False, luxury_kind="고급오락장", **kw)
+    assert any("60일" in c for c in r["확인 필요"]) and any("제16조제1항제3호" in x for x in r["추징"])
+    # 대도시 법인 중과가 아니면 표준세율을 값으로, 2% 미만 표준세율은 주택 세율이라 받지 않는다
+    assert A.guide("2025-05-01", "대도시 법인", standard_rate=4, corp_event="설립", years_since_event=6)["세율"]["값"] == "4%"
+    assert "error" in A.guide("2025-05-01", "대도시 법인", standard_rate=1, is_housing=False, **kw)
+    assert A.guide("2025-05-01", "대도시 법인", standard_rate=1, is_housing=True, **kw)["세율"]["값"] == "12%"
     assert A.guide("2025-05-01", "본점·공장 신증설", standard_rate=2.8)["세율"]["값"] == "6.8%"        # 제13조제1항
 
 
@@ -95,6 +111,14 @@ def test_luxury_and_villa_repeal():
     assert A.guide("2025-05-01", "사치성재산")["결론"].startswith("확인 필요")
     r = A.guide("2025-05-01", "주택 중과+사치성재산", luxury_kind="고급주택")
     assert "20% 또는 16%" in r["세율"]["식"] and J(r)["동시 적용"]["근거"] == "지방세법 제13조의2제3항"
+    # 삭제된 별장과 주택 중과가 겹치면 사치성재산 가산만 빠지고 제13조의2 세율은 남는다
+    r2 = A.guide("2025-05-01", "주택 중과+사치성재산", luxury_kind="별장")
+    assert r2["결론"].startswith("사치성재산 가산은 없음") and "12% 또는 8%" in r2["세율"]["식"] and "2%×4" not in r2["세율"]["식"]
+    r2 = A.guide("2022-05-01", "주택 중과+사치성재산", luxury_kind="별장")
+    assert r2["결론"].startswith("확인 필요") and "20% 또는 16%" in r2["세율"]["식"]
+    # 세율 안내는 standard_rate를 쓰는 유형에서 넣지 않았을 때만
+    assert A.guide("2025-05-01", "다주택", house_count=1)["세율"]["안내"] is None and A.guide("2025-05-01", "사치성재산", luxury_kind="골프장")["세율"]["안내"]
+    assert A.guide("2025-05-01", "사치성재산", standard_rate=4, luxury_kind="별장")["세율"] ["값"] == "4%"
     assert any("67㎡" in c for c in r["확인 필요"]) and not any("67㎡" in c for c in A.guide("2026-07-01", "사치성재산", luxury_kind="고급주택")["확인 필요"])
 
 
@@ -106,7 +130,7 @@ def test_surcharge_no_contradiction_over_inputs():
             r = A.guide("2022-06-01", case, sr, hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk)
             assert "error" not in r and r["결론"]
             if r["세율"]["값"]:
-                assert "중과" in r["결론"] and not r["결론"].startswith("확인 필요")
+                assert not r["결론"].startswith("확인 필요") and not r["세율"]["값"].startswith("-")
             if r["결론"].startswith("확인 필요"):
                 assert r["확인 필요"]
 
@@ -131,6 +155,28 @@ def test_relief_requirements_and_cap():
     for bad in (dict(acquisition_date="2024-05-16"), dict(acquisition_date="2027-01-01"), dict(acquisition_date="2025-05-01", acquisition_price=0)):
         assert "error" in R.guide(**bad)
     assert len(R.guide()["공통 규칙"]) == 3
+
+
+def test_relief_review_fixes():
+    ok = dict(no_prior_home=True, paid_transfer=True, minor=False)
+    # 소형주택 여부를 모르면 최소납부도 두 갈래로, 계산 도구에 채울 인자로 알린다
+    r = R.guide("2025-05-01", acquisition_price=500_000_000, **ok)
+    assert "소형주택(제36조의3제1항제1호)이면" in r["최소납부"] and "first_home_special" in r["계산 다음 단계"][0]["채울 인자"]
+    # 2025년 취득분: 6억원을 넘으면 소형주택이 아니어서 200만원 한도
+    r = R.guide("2025-05-01", acquisition_price=900_000_000, small_home=True, computed_tax=27_000_000, **ok)
+    assert r["감면 한도"].startswith("200만원") and r["감면 계산"]["감면액"].startswith("2,000,000") and J(r)["소형주택"]["판정"] == "미충족"
+    assert r["계산 다음 단계"][0]["인자"]["first_home_special"] is False
+    r = R.guide("2025-05-01", acquisition_price=900_000_000, **ok)
+    assert r["감면 한도"].startswith("200만원") and r["결론"].startswith("감면 대상")
+    assert R.guide("2025-05-01", acquisition_price=600_000_000, small_home=True, **ok)["감면 한도"].startswith("300만원")
+    # 2026년: 인구감소지역 주택은 가액 기준이 없어 확인으로 남긴다
+    r = R.guide("2026-07-01", acquisition_price=900_000_000, small_home=True, citizen=True, live_in=True, **ok)
+    assert r["감면 한도"].startswith("300만원") and any("인구감소지역" in c for c in r["확인 필요"])
+    # 2025.12.31. 개정 요건만으로 탈락하면 적용례 확인을 남긴다
+    r = R.guide("2026-03-01", acquisition_price=500_000_000, small_home=False, citizen=False, live_in=True, **ok)
+    assert r["결론"].startswith("감면 대상 아님") and len(r["확인 필요"]) == 1 and "2025.12.31. 개정" in r["확인 필요"][0]
+    r = R.guide("2026-03-01", acquisition_price=500_000_000, small_home=False, citizen=False, live_in=True, **dict(ok, minor=True))
+    assert r["확인 필요"] == []
 
 
 def test_relief_2026_version():

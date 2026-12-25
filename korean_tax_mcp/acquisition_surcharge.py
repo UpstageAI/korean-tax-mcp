@@ -32,7 +32,7 @@ LIMITS = [
     "과밀억제권역·대도시·조정대상지역에 해당하는지, 대도시 중과 제외 업종(시행령 제26조), 고급주택·고급오락장·고급선박의 면적·가액 기준(시행령 제28조)은 이 도구가 판정하지 않는다 — 입력한 사실을 그대로 쓴다",
     "표준세율(제11조·제12조)은 취득 원인·물건에 따라 다르다 — standard_rate를 넣지 않으면 식만 돌려준다(주택 중과의 12%·8%는 조문이 표준세율을 4%로 정해 숫자로 준다)",
     "지방세특례제한법의 감면과 겹치는 경우(생애최초 주택 구입은 제13조의2 세율을 적용하지 않음 등)는 local_tax_relief_guide로 본다",
-    "세액은 계산하지 않는다 — 계산 MCP calc_acquisition_house는 2025년 이후 개인 주택 매매만 계산하므로 그때만 안내한다(법인·증여·사치성재산·대도시 중과 세액은 안내하는 계산 도구 없음)",
+    "세액은 계산하지 않는다 — 계산 MCP calc_acquisition_house는 2025년 이후 개인 주택 매매만 계산하므로 그때만 안내한다. 계산 MCP acquisition_tax(부동산 취득세 일반)는 표준세율 세액만 내고 중과는 계산하지 않는다",
 ]
 APPLICATION = ("acquisition_date는 취득일(지방세법 시행령 제20조의 취득시기). 주택 유상·무상취득 중과(제13조의2)는 2020.8.12. 시행본부터 대조했고 그 전 취득분은 다루지 않는다. "
                "조정대상지역 지정고시일 전에 매매계약을 맺고 계약금을 낸 사실이 증빙으로 확인되면 지정 전에 취득한 것으로 본다(제13조의2제4항)")
@@ -91,6 +91,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         return {"error": f"case는 {' | '.join(CASES)}"}
     if standard_rate is not None and not 0 < standard_rate <= 10:
         return {"error": "standard_rate는 표준세율(%) — 예: 유상 일반 4, 원시취득 2.8, 증여 3.5"}
+    if standard_rate is not None and standard_rate < 2 and case not in ("법인 주택", "다주택", "주택 무상취득", "주택 중과+사치성재산") and not is_housing:
+        return {"error": "standard_rate 2% 미만은 주택 유상거래 세율(제11조제1항제8호, 1~3%)뿐 — 주택이면 is_housing=True로 넣거나 주택 유형(case)으로 판정"}
     if house_count is not None and house_count < 1:
         return {"error": "house_count는 1 이상(취득하는 주택을 포함한 세대의 주택 수)"}
     if official_price is not None and official_price < 0:
@@ -107,7 +109,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
     sr = standard_rate
     std = _pct(sr) if sr is not None else "표준세율"
 
-    def housing_calc():
+    def housing_calc(excluded=False):
         """계산 MCP calc_acquisition_house는 2025년 이후 개인 주택 매매만 계산한다(법인·증여 제외)."""
         if d.year < 2025:
             return
@@ -116,10 +118,39 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
             args["house_count"] = house_count
         if adjusted_area is not None:
             args["adjusted_area"] = adjusted_area
-        if temporary_two_home is not None and house_count == 2 and adjusted_area:
+        if excluded:
+            args["surcharge_exception"] = True          # 저가주택 등 중과 제외 주택
+        elif temporary_two_home is not None and house_count == 2 and adjusted_area:
             args["surcharge_exception"] = bool(temporary_two_home)
         calc.append({"도구": "계산 MCP calc_acquisition_house", "용도": "개인 주택 매매의 취득세·지방교육세·농어촌특별세 세액",
                      "인자": args, "채울 인자": [k for k in ("acquisition_price", "house_count", "adjusted_area", "over_85sqm") if k not in args]})
+
+    def luxury():
+        """사치성재산(제13조제5항) 해당 여부 — '해당'·'확인'(종류 미입력)·'삭제'(2023.3.14. 뒤 별장)·'삭제전'(그 전 별장, 부칙 미대조)."""
+        b5 = "지방세법 제13조제5항"
+        if luxury_kind is None:
+            J.append(_j("사치성재산", "확인 필요", "골프장·고급주택·고급오락장·고급선박 가운데 무엇인지(luxury_kind)", b5))
+            check.append("취득 물건이 회원제 골프장, 고급주택(면적·가액 기준), 고급오락장, 고급선박의 기준(시행령 제28조)에 해당하는지(luxury_kind)")
+            return "확인"
+        if luxury_kind == "별장" and d >= VILLA_REPEALED:
+            J.append(_j("사치성재산", "해당 없음", "별장은 2023.3.14. 삭제 — 그 뒤 취득분은 별장이라는 이유의 중과가 없음(고급주택 기준에 해당하면 고급주택으로 다시 판정)", b5 + "제1호(삭제 2023.3.14.)"))
+            return "삭제"
+        if luxury_kind == "별장":
+            J.append(_j("사치성재산", "확인 필요", "삭제 전 시행본(2022.1.13.)에서는 별장이 중과 대상 — 2023.3.14. 전 취득분에 삭제 전 규정이 적용되는지(부칙)는 이 도구가 대조하지 않음", b5 + "제1호(2023.3.14. 삭제 전)"))
+            check.append("2023.3.14. 개정 부칙의 별장 적용례(article_addenda) — 삭제 전 취득분의 취급")
+            return "삭제전"
+        note = {"골프장": "회원제 골프장용 부동산 중 구분등록 대상 토지·건축물·입목 — 체육시설업 등록(증설 변경등록 포함)을 하거나 사실상 골프장으로 쓰는 경우",
+                "고급주택": "면적과 가액이 대통령령 기준을 넘는 주거용 건축물과 부속토지 — 취득일부터 60일(상속은 상속개시일이 속하는 달의 말일부터 6개월, 외국 주소 9개월) 이내에 주거용이 아닌 용도로 쓰거나 용도변경공사를 착공하면 제외",
+                "고급오락장": "도박장·유흥주점영업장·특수목욕장 등 대통령령으로 정하는 건축물과 부속토지 — 취득일부터 60일(상속 6개월·외국 주소 9개월) 이내에 다른 용도로 쓰거나 용도변경공사를 착공하면 제외",
+                "고급선박": "비업무용 자가용 선박으로 대통령령 기준을 넘는 선박"}[luxury_kind]
+        J.append(_j("사치성재산", "해당", f"{luxury_kind}이라고 입력 — {note}", b5))
+        if luxury_kind in ("고급주택", "고급오락장"):
+            check.append(f"취득일부터 60일 이내에 {luxury_kind}이 아닌 용도로 쓰거나 용도변경공사를 착공할 것인지 — 하면 중과 제외")
+        if luxury_kind != "고급선박":
+            recapture.append("취득 후 5년 이내에 골프장·고급주택·고급오락장이 되면 그 세율로 추징(제16조제1항제3호), 증축·개축·개수로 늘어난 건축물 가액에도 같은 세율(제16조제2항)")
+        if d < date(2026, 7, 1) and luxury_kind in ("고급주택", "골프장"):
+            check.append("2025.10.1. 시행본에는 고급주택에 '67㎡ 이상 수영장 등 부대시설' 기준이 있었고 골프장 승계취득 문구가 없었음(2026.7.1. 시행본에서 바뀐 것을 확인, 그 사이 개정 시행일은 대조하지 않음) — 취득일의 조문(law_article as_of=취득일)으로 확인")
+        return "해당"
 
     if case in ("법인 주택", "다주택"):
         low, why = _low_price(official_price, in_capital_area)
@@ -181,7 +212,7 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         else:
             concl, formula, rate = f"중과 대상(입력 사실 기준) — {heavy}" + ("" if low else ". 저가주택 등 중과 제외 주택(시행령 제28조의2)이 아닌 것을 전제"), heavy, hv
         if case == "다주택":
-            housing_calc()
+            housing_calc(low == "예외")
         if case == "다주택" and rate is not None:
             check.append("생애최초 주택 구입 감면(지방세특례제한법 제36조의3) 대상이면 제13조의2 세율을 적용하지 않음 — local_tax_relief_guide")
     elif case == "주택 무상취득":
@@ -212,6 +243,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
     elif case in ("대도시 법인", "본점·공장 신증설+대도시 법인", "대도시 법인+사치성재산"):
         b2 = "지방세법 제13조제2항, 시행령 제27조제3항"
         applies = None
+        lux = luxury() if case == "대도시 법인+사치성재산" else None
+        eff = "대도시 법인" if lux == "삭제" else case     # 삭제된 별장이면 대도시 법인 중과만 남는다
         if years_since_event is not None and years_since_event > 5:
             J.append(_j("5년 이내 취득", "해당 없음", f"설립·설치·전입 뒤 {years_since_event:g}년째 취득 — 5년이 지난 뒤의 취득은 대상이 아님", b2))
             applies = False
@@ -234,9 +267,9 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 J.append(_j("대도시 중과 제외 업종", "해당 없음", "대도시 중과 제외 업종에 쓰는 것이 아니라고 입력", "지방세법 제13조제2항 단서"))
         check.append("부동산이 과밀억제권역(산업단지 제외) 안에 있는지, 분할·합병 예외(시행령 제27조제4항·제5항)에 해당하는지")
         if applies is False:
-            if case == "대도시 법인":
-                concl, formula = "대도시 법인 중과 대상 아님(입력 사실 기준) — 제11조의 표준세율", std
-            elif case == "본점·공장 신증설+대도시 법인":
+            if eff == "대도시 법인":
+                concl, formula, rate = "대도시 법인 중과 대상 아님(입력 사실 기준) — 제11조의 표준세율", std, sr
+            elif eff == "본점·공장 신증설+대도시 법인":
                 formula = f"{std} + 2%×2" + (f" = {_pct(sr + 4)}" if sr is not None else "")
                 rate = sr + 4 if sr is not None else None
                 concl = f"대도시 법인 중과는 아니고 본점·공장 신증설 중과(제13조제1항)만 — {formula}"
@@ -246,17 +279,17 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 concl = f"대도시 법인 중과는 아니고 사치성재산 중과(제13조제5항)만 — {formula}"
         elif applies is None:
             concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
-        elif case == "대도시 법인" and is_housing:
+        elif eff == "대도시 법인" and is_housing:
             concl, formula, rate = "중과 대상(입력 사실 기준) — 주택이라 제13조의2제1항제1호 세율 12%(4% + 2%×4)", "12%(4% + 2%×4)", 12.0
-        elif case == "대도시 법인" and is_housing is None:
+        elif eff == "대도시 법인" and is_housing is None:
             formula = f"{std}×3 − 2%×2" + (f" = {_pct(sr * 3 - 4)}" if sr is not None else "")
             concl = f"중과 대상(입력 사실 기준) — {formula}. 유상거래로 취득하는 주택이면 12%(is_housing)"
             check.append("취득 부동산이 유상거래로 취득하는 주택(제11조제1항제8호)인지")
-        elif case == "대도시 법인":
+        elif eff == "대도시 법인":
             formula = f"{std}×3 − 2%×2" + (f" = {_pct(sr * 3 - 4)}" if sr is not None else "")
             rate = sr * 3 - 4 if sr is not None else None
             concl = f"중과 대상(입력 사실 기준) — {formula}"
-        elif case == "본점·공장 신증설+대도시 법인":
+        elif eff == "본점·공장 신증설+대도시 법인":
             formula = f"{std}×3" + (f" = {_pct(sr * 3)}" if sr is not None else "")
             rate = sr * 3 if sr is not None else None
             J.append(_j("동시 적용", "해당", "제13조제1항과 제2항이 함께 적용 — 높은 세율(제16조제5항)이 아니라 표준세율의 300%", "지방세법 제13조제6항"))
@@ -272,6 +305,11 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 concl = f"중과 대상(입력 사실 기준) — {formula}" + ("" if is_housing is False else ". 주택이면 해당 세율 + 2%×6(is_housing)")
                 if is_housing is None:
                     check.append("취득 부동산이 유상거래로 취득하는 주택(제11조제1항제8호)인지")
+        if lux in ("확인", "삭제전"):     # 사치성재산 해당 여부가 정해지지 않으면 세율을 확정하지 않는다
+            rate = None
+            concl = ("확인 필요 — 사치성재산에 해당하는지가 정해져야 판정" + (f". 해당하면 {formula}" if formula and applies is not None else ""))
+        elif lux == "삭제":
+            concl += " (별장 중과는 2023.3.14. 삭제 — 사치성재산 가산 없음)"
         recapture.append("취득한 부동산이 대통령령으로 정하는 기간에 제13조제2항의 과세대상이 되면 그 세율로 추징(제16조제4항)")
     elif case == "본점·공장 신증설":
         J.append(_j("본점·공장 신증설", "해당", "과밀억제권역에서 본점·주사무소 사업용 건축물을 신축·증축하거나(그 부속토지 포함) 공장을 신설·증설하려고 사업용 과세물건을 취득한다고 보고 판정 — "
@@ -282,43 +320,31 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
         check.append("부동산이 과밀억제권역 안인지, 본점·주사무소 사업용 신축·증축 또는 공장 신설·증설인지(범위는 시행령·시행규칙)")
         recapture.append("취득 후 5년 이내에 본점·주사무소 사업용 부동산(신축·증축과 그 부속토지)이나 공장 신설·증설용 부동산이 되면 그 세율로 추징(제16조제1항제1호·제2호)")
     else:       # 사치성재산, 주택 중과+사치성재산
-        b5 = "지방세법 제13조제5항"
-        if luxury_kind is None:
-            J.append(_j("사치성재산", "확인 필요", "골프장·고급주택·고급오락장·고급선박 가운데 무엇인지(luxury_kind)", b5))
-            check.append("취득 물건이 회원제 골프장, 고급주택(면적·가액 기준), 고급오락장, 고급선박의 기준(시행령 제28조)에 해당하는지")
+        lux = luxury()
+        both = case == "주택 중과+사치성재산"
+        if lux == "확인":
             concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
-        elif luxury_kind == "별장" and d >= VILLA_REPEALED:
-            J.append(_j("사치성재산", "해당 없음", "별장은 2023.3.14. 삭제 — 그 뒤 취득분은 별장이라는 이유의 중과가 없음(고급주택 기준에 해당하면 고급주택으로 다시 판정)", b5 + "제1호(삭제 2023.3.14.)"))
-            concl, formula = "중과 대상 아님(입력 사실 기준) — 별장 중과는 2023.3.14. 삭제", std
-        elif luxury_kind == "별장":
-            J.append(_j("사치성재산", "확인 필요", "삭제 전 시행본(2022.1.13.)에서는 별장이 중과 대상 — 2023.3.14. 전 취득분에 삭제 전 규정이 적용되는지(부칙)는 이 도구가 대조하지 않음", b5 + "제1호(2023.3.14. 삭제 전)"))
-            check.append("2023.3.14. 개정 부칙의 별장 적용례(article_addenda) — 삭제 전 취득분의 취급")
-            formula = f"{std} + 2%×4" + (f" = {_pct(sr + 8)}" if sr is not None else "")
+        elif lux == "삭제" and both:
+            formula = "제13조의2의 세율(12% 또는 8%)"
+            concl = f"사치성재산 가산은 없음(별장 중과는 2023.3.14. 삭제) — {formula}만. 그 세율은 case='법인 주택'·'다주택'·'주택 무상취득'으로 판정"
+        elif lux == "삭제":
+            concl, formula, rate = "중과 대상 아님(입력 사실 기준) — 별장 중과는 2023.3.14. 삭제", std, sr
+        elif lux == "삭제전":
+            formula = "제13조의2의 세율(12% 또는 8%) + 2%×4 → 20% 또는 16%" if both else f"{std} + 2%×4" + (f" = {_pct(sr + 8)}" if sr is not None else "")
             concl = f"확인 필요 — 삭제 전 규정이 적용되면 {formula}"
+        elif not both:
+            formula = f"{std} + 2%×4" + (f" = {_pct(sr + 8)}" if sr is not None else "")
+            rate = sr + 8 if sr is not None else None
+            concl = f"중과 대상(입력 사실 기준) — {formula}"
         else:
-            note = {"골프장": "회원제 골프장용 부동산 중 구분등록 대상 토지·건축물·입목 — 체육시설업 등록(증설 변경등록 포함)을 하거나 사실상 골프장으로 쓰는 경우",
-                    "고급주택": "면적과 가액이 대통령령 기준을 넘는 주거용 건축물과 부속토지 — 취득일부터 60일(상속은 상속개시일이 속하는 달의 말일부터 6개월, 외국 주소 9개월) 이내에 주거용이 아닌 용도로 쓰거나 용도변경공사를 착공하면 제외",
-                    "고급오락장": "도박장·유흥주점영업장·특수목욕장 등 대통령령으로 정하는 건축물과 부속토지 — 취득일부터 60일(상속 6개월·외국 주소 9개월) 이내에 다른 용도로 쓰거나 용도변경공사를 착공하면 제외",
-                    "고급선박": "비업무용 자가용 선박으로 대통령령 기준을 넘는 선박"}[luxury_kind]
-            J.append(_j("사치성재산", "해당", f"{luxury_kind}이라고 입력 — {note}", b5))
-            if luxury_kind in ("고급주택", "고급오락장"):
-                check.append(f"취득일부터 60일 이내에 {luxury_kind}이 아닌 용도로 쓰거나 용도변경공사를 착공할 것인지 — 하면 중과 제외")
-            if luxury_kind != "고급선박":
-                recapture.append("취득 후 5년 이내에 골프장·고급주택·고급오락장이 되면 그 세율로 추징(제16조제1항제3호), 증축·개축·개수로 늘어난 건축물 가액에도 같은 세율(제16조제2항)")
-            if case == "사치성재산":
-                formula = f"{std} + 2%×4" + (f" = {_pct(sr + 8)}" if sr is not None else "")
-                rate = sr + 8 if sr is not None else None
-                concl = f"중과 대상(입력 사실 기준) — {formula}"
-            else:
-                J.append(_j("동시 적용", "해당", "제13조의2제1항 또는 제2항의 세율(12% 또는 8%)과 제13조제5항이 함께 적용 — 그 세율에 중과기준세율의 400%를 더함", "지방세법 제13조의2제3항"))
-                formula = "제13조의2의 세율(12% 또는 8%) + 2%×4 → 20% 또는 16%"
-                concl = f"중과 대상(입력 사실 기준) — {formula}. 제13조의2의 세율은 case='법인 주택'·'다주택'·'주택 무상취득'으로 먼저 판정"
-        if d < date(2026, 7, 1) and luxury_kind in ("고급주택", "골프장"):
-            check.append("2025.10.1. 시행본에는 고급주택에 '67㎡ 이상 수영장 등 부대시설' 기준이 있었고 골프장 승계취득 문구가 없었음(2026.7.1. 시행본에서 바뀐 것을 확인, 그 사이 개정 시행일은 대조하지 않음) — 취득일의 조문(law_article as_of=취득일)으로 확인")
+            J.append(_j("동시 적용", "해당", "제13조의2제1항 또는 제2항의 세율(12% 또는 8%)과 제13조제5항이 함께 적용 — 그 세율에 중과기준세율의 400%를 더함", "지방세법 제13조의2제3항"))
+            formula = "제13조의2의 세율(12% 또는 8%) + 2%×4 → 20% 또는 16%"
+            concl = f"중과 대상(입력 사실 기준) — {formula}. 제13조의2의 세율은 case='법인 주택'·'다주택'·'주택 무상취득'으로 먼저 판정"
 
     out = {"기준일": d.isoformat(), "적용 기준": APPLICATION, "유형": case, "결론": concl, "판정": J, "확인 필요": list(dict.fromkeys(check)),
            "세율": {"식": formula, "값": (_pct(rate) if rate is not None else None), "중과기준세율": "2%(지방세법 제6조제19호)",
-                  "안내": "표준세율(제11조·제12조)을 standard_rate로 넣으면 숫자로 계산 — 넣지 않으면 식만" if rate is None and formula and "표준세율" in formula else None},
+                  "안내": ("표준세율(제11조·제12조)을 standard_rate로 넣으면 숫자로 계산 — 넣지 않으면 식만"
+                         if sr is None and case not in ("법인 주택", "다주택", "주택 무상취득", "주택 중과+사치성재산") and formula and "표준세율" in formula else None)},
            "추징": recapture}
     if case in ("법인 주택", "다주택", "주택 무상취득", "주택 중과+사치성재산"):
         out["주택 수 판단"] = COUNT_RULES

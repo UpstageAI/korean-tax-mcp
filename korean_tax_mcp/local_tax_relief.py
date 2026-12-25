@@ -90,6 +90,13 @@ def guide(acquisition_date=None, acquisition_price=None, no_prior_home=None, pai
 
     # 감면 한도
     small_on = d >= V2025
+    # 소형주택(제1항제1호 가~다목)은 취득당시가액 3억원(수도권 6억원) 이하 — 6억원을 넘으면 어느 지역이든 아님. 2026.6.2. 시행본의 인구감소지역 주택(라목)은 가액 기준이 없다
+    over_small_cap = acquisition_price is not None and acquisition_price > 600_000_000
+    if small_on and over_small_cap and d < V2026 and small_home is not False:
+        J.append(_j("소형주택", "미충족", f"취득당시가액 {_won(acquisition_price)} — 수도권 기준 6억원도 넘어 소형주택(제1항제1호)이 아님. 한도는 200만원", f"{A}제1항제1호"))
+        small_home = False
+    elif small_on and over_small_cap and small_home is True:
+        check.append("취득당시가액이 6억원을 넘어 가~다목의 소형주택은 아님 — 인구감소지역에 있는 주택(제1항제1호라목)인지 확인. 아니면 한도는 200만원")
     if fail:
         cap = cap_note = None
     elif not small_on:
@@ -110,14 +117,21 @@ def guide(acquisition_date=None, acquisition_price=None, no_prior_home=None, pai
     pending = any(x["판정"] == "확인 필요" for x in J)
     if fail:
         concl = f"감면 대상 아님(입력 사실 기준) — {', '.join(fail)} 미충족"
-        check = []
+        # 2025.12.31. 개정으로 생긴 요건만으로 탈락했으면 그 개정의 적용례 확인은 남긴다(결론이 바뀔 수 있음)
+        only_new = d >= V2026 and set(fail) <= {"대한민국 국민", "거주 목적"}
+        check = [c for c in check if "2025.12.31. 개정" in c] if only_new else []
+        if only_new:
+            concl += " — 2025.12.31. 개정으로 생긴 요건이라 그 개정이 이 취득일에 적용되는지 확인"
     elif pending:
         concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정" + (f". 요건을 갖추면 감면 한도는 {cap_note}" if cap_note else "")
     else:
         concl = f"감면 대상(입력 사실 기준) — 산출세액에서 {cap_note}까지 감면, 제13조의2 중과세율은 적용하지 않음"
     min_pay = None
     if not fail:
-        if small_on and small_home is True:
+        if small_on and small_home is None:
+            min_pay = ("소형주택(제36조의3제1항제1호)이면 최소납부 제외 조문이라 산출세액 300만원 이하까지 전액 면제(제177조의2제1항제2호), "
+                       "아니면 면제되는 경우가 산출세액 200만원 이하일 때뿐이라 최소납부의 예외(제177조의2제1항제1호가목) — 어느 쪽이든 85% 감면율로 줄지 않음")
+        elif small_on and small_home is True:
             min_pay = "소형주택 감면(제36조의3제1항제1호)은 최소납부 제외 조문 — 산출세액 300만원 이하면 전액 면제(제177조의2제1항제2호)"
         else:
             min_pay = "면제되는 경우는 산출세액 200만원 이하일 때뿐이라 최소납부의 예외(취득세 200만원 이하, 제177조의2제1항제1호가목)에 해당 — 85% 감면율로 줄지 않음. 1년 이내 같은 소유자·연접 부동산 취득은 세액을 합산해 봄"
@@ -129,7 +143,7 @@ def guide(acquisition_date=None, acquisition_price=None, no_prior_home=None, pai
                "인자": {"acquisition_date": d.isoformat(), "acquisition_type": "개인 주택 매매", "house_count": 1, "first_home_eligible": True,
                       **({"first_home_special": small_home} if small_home is not None else {}),
                       **({"acquisition_price": acquisition_price} if acquisition_price else {})},
-               "채울 인자": ([] if acquisition_price else ["acquisition_price"]) + ["adjusted_area", "over_85sqm"]}],
+               "채울 인자": ([] if acquisition_price else ["acquisition_price"]) + ([] if small_home is not None else ["first_home_special"]) + ["adjusted_area", "over_85sqm"]}],
            "다음 단계": [f"law_article(law_name='지방세특례제한법', article='제36조의3', as_of='{d:%Y%m%d}')로 취득일의 조문 확인", "다주택·법인 중과가 걸리면 acquisition_surcharge_guide"],
            "한계": LIMITS, "확인 시행본": VERIFIED}
     return out
