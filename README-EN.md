@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [한국어](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md)
 
-**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 64 tools — 63 read-only; `build_tax_memo` alone writes one Word file. These are task tools; the full list also includes the read-only `find_tool`). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
+**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 66 tools — 65 read-only; `build_tax_memo` alone writes one Word file. These are task tools; the full list also includes the read-only `find_tool`). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
 
 ![Demo: facts in → issue-by-issue legal analysis (related party, company-house exception, denial of unfair transactions) → similar Tax Tribunal decisions → draft review memo (HWPX)](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -83,6 +83,7 @@ Judgment and conclusions stay with your AI and a professional. This server fetch
 | *"Find rulings and cases on two issues separately: deemed interest on loans to related parties, and non-deductible interest on non-business assets."* | `search_rulings_by_issue` → `get_tax_ruling` |
 | *"Tax Tribunal decisions on recapture of an acquisition tax reduction."* | `search_tribunal_decisions` → `get_tribunal_decision` |
 | *"I received a Seoul acquisition tax notice on 2026-11-03. Where and by when do I file an objection?"* | `tax_appeal_path` (`tax_system="지방세"`) |
+| *"Is a second home in a regulated area taxed at the heavier acquisition tax rate? What about first-home relief?"* | `acquisition_surcharge_guide`, `local_tax_relief_guide` |
 | *"Our company has only a dedicated R&D department. Do the CEO's 2024 wages qualify for the R&D tax credit?"* | `rnd_credit_requirements_guide` |
 | *"A US citizen CEO spent 200 days in Korea last year; family stays in the US. Is the CEO a Korean tax resident?"* | `residency_check` → `residency_report` |
 | *"Our US engineers will install equipment at a Korean plant for 7 months. Does that create a permanent establishment?"* | `permanent_establishment_guide` → `tax_treaty` |
@@ -205,7 +206,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 </details>
 
 <details>
-<summary><b>All tools (64)</b></summary>
+<summary><b>All tools (66)</b></summary>
 
 | Group | Tool | What it does |
 |---|---|---|
@@ -225,7 +226,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `casebook_search` | NTS 2025 casebook (96 cases) |
 | Base year (2) | `research_issue` | statute, rules and rulings for the base date; changes vs today — if the statute lookup fails, returns the reason and the remaining sources |
 | | `timing_rules` | timing rules table — tax liability establishment, profit/loss attribution, income receipt timing, VAT supply timing |
-| Requirement guides and checks (18) | `rnd_credit_requirements_guide` | R&D tax credit requirements by tax year — recognized lab, eligible staff, controlling-shareholder executives excluded, grant-funded spending excluded, excluded activities, records; per-person, per-cost and per-contractor checks (STTCA Enforcement Decree Table 6, Enforcement Rule Art. 7, 2016–2026) |
+| Requirement guides and checks (20) | `rnd_credit_requirements_guide` | R&D tax credit requirements by tax year — recognized lab, eligible staff, controlling-shareholder executives excluded, grant-funded spending excluded, excluded activities, records; per-person, per-cost and per-contractor checks (STTCA Enforcement Decree Table 6, Enforcement Rule Art. 7, 2016–2026) |
 | | `employment_credit_requirements_guide` | Employment tax credit requirements by tax year — regular and youth-or-equivalent employees, headcount rules, follow-up rules, overlap with the startup reduction, carryforward, with per-employee checks (STTCA Art. 29-7 and 29-8, 2018–2026) |
 | | `sme_tax_incentives_guide` | SME tax incentives guide — startup reduction, venture startup, special reduction and loss carryback: eligibility, rates and statutory basis by founding date, region and industry |
 | | `interest_income_guide` | Interest income guide by payment date — scope, private lending vs. lending business, savings-insurance exemption, separate taxation and KRW 20M threshold, withholding rates (2016–2026) |
@@ -243,6 +244,8 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `tax_crime_guide` | Tax crime provisions as in force on the date of the act — applicable article, elements, statutory penalty, amount thresholds, aggravated punishment, complaint requirement, limitation period, corporate liability (acts from 2016-01-01) |
 | | `tax_crime_procedure_guide` | Tax crime investigation procedure by date — selection triggers, deliberation committee, investigation, notice disposition/complaint/no-charge, who decides, complaint duties, deadlines, limitation suspension (from 2016-01-01) |
 | | `tax_audit_procedure_check` | Tax audit procedure check under the National Tax Basic Act — repeat audits, advance notice, postponement, duration and extensions, scope expansion, and results notice with date-specific citations (advance notice from 2024-01-01, other issues from 2026-07-01, up to the verification date in the response) |
+| | `acquisition_surcharge_guide` | Heavier acquisition tax rates — corporate and multi-home housing (12%/8%), gifted housing in regulated areas, corporations in the overconcentration zone, head office or factory construction, luxury property and their overlaps, with exceptions and clawback (Local Tax Act arts. 13, 13-2, 13-3, 16) |
+| | `local_tax_relief_guide` | Local tax relief — first-home acquisition tax relief requirements, cap (KRW 2 million, KRW 3 million for small homes) and clawback, plus the general minimum-payment, clawback and no-overlap rules (Restriction of Special Local Taxation Act arts. 36-3, 177-2, 178, 180) |
 | Transfer pricing (6) | `transfer_pricing_guide` | transfer pricing guide — applicable rule (ITA Act vs CITA art.52), arm's length methods, selection criteria, transaction-specific rules, comparable selection criteria (independence and quartile basic rules, related-party sales and purchase share signals (50% human review, gift-tax reference line, no automatic exclusion), threshold sources, values to pass to the calculator) |
 | | `transfer_pricing_far` | functions-assets-risks analysis — risk allocation steps, tested party candidate, method suitability and profit level indicators |
 | | `transfer_pricing_report` | transfer pricing report outline following the Korean Local File form (24 items: how to write, facts, basis, OECD paragraphs, decisions) |
@@ -290,7 +293,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | NTS publications | full-text search | taxlaw.nts.go.kr | `search_nts_publications` |
 | NTS 2025 casebook of tax interpretations | 96 cases | bundled | `casebook_search` |
 | OECD Transfer Pricing Guidelines 2022 | 1,391 paragraphs (English), crosswalk to Korean law | bundled | `oecd_tp_guidelines` |
-| Timing rules | 90 rules on tax liability, income recognition, supply time | bundled (checked against statutes) | `timing_rules` |
+| Timing rules | 168 rules on tax liability, income recognition, supply time, transfer and gift acquisition dates, local tax limitation start dates | bundled (checked against statutes) | `timing_rules` |
 | Transfer pricing tables | methods, comparable selection criteria, 24-item local file outline, decisions on 10 issues | bundled | `transfer_pricing_guide`, `transfer_pricing_far`, `transfer_pricing_report`, `transfer_pricing_cases` |
 | Tax crime rules | acts on or after 2016-01-01 — Punishment of Tax Offenses Act art. 3–22, Aggravated Punishment Act art. 8, 8-2, 16 | bundled (checked against the versions in force 2015-12-29, 2019-01-01, 2021-01-01 and the 2018 addenda) | `tax_crime_guide`, `tax_crime_procedure_guide` |
 | Incentive requirement rules | R&D 2016–2026, employment 2018–2026, SME incentives | bundled (checked against each year's statute, addenda and rulings) | `rnd_credit_requirements_guide`, `employment_credit_requirements_guide`, `sme_tax_incentives_guide` |

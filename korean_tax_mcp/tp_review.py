@@ -707,7 +707,9 @@ def _find_word(w, text):
 # 낱말을 뽑는 규칙(조사·형식어·넓은 낱말 목록)은 법령·지침에 없는 도구의 목록 — 걸린 낱말과 문장을 늘 함께 보여 주고, 못 가르면 불명으로 둔다.
 _P_FAMILY = (("기계", "기기", "장비", "설비", "장치", "기구"), ("소재", "재료", "자재", "원료", "원자재"))   # 넓은 낱말 — 혼자서는 제품군을 가르지 못함. 같은 묶음 안의 다른 낱말은 같은지 다른지 정하지 않음
 _P_BROAD = {w for f in _P_FAMILY for w in f}
-_P_STOP = set("해외 본사 국내 수입 수출 수출입 판매 판매업 제조 제조업 생산 유통 도매 소매 도소매 도매업 소매업 공급 무역 중개 사업 영업 관련 각종 기타 단일 품목 완제품 반제품 제품 상품 부품 만든 주요 주된 "
+_P_BROAD_ORDER = sorted(_P_BROAD, key=lambda x: (-len(x), x))
+_P_TAIL = ("제품", "부품", "상품", "용품")
+_P_STOP = set("해외 본사 국내 수입 수출 수출입 판매 판매업 제조 제조업 생산 유통 도매 소매 도소매 도매업 소매업 공급 무역 중개 사업 영업 관련 각종 기타 단일 품목 완제품 반제품 제품 상품 부품 용품 만든 주요 주된 "
               "전문 당사 회사 주식회사 이하 브랜드 자체 자사 그룹 글로벌 일체 전반 포함 대한 위한 통한 목적 설립 매출 매출액 내수 용역 서비스 수수료 수익 임대 임대료 렌탈 공사 수리 설치 보수 외 것 수 그 이".split())
 _P_ACT = re.compile(r"수출입|수입(?!금)|판매(?!처)|제조(?!사|업체|업자|원)|도\W?소매|도매|소매|유통|무역|공급|중개|수리|임대|생산|매입|제작|설계|보수")
 _P_PURPOSE = re.compile(r"목적|사업|영위|주업|주요\s*영업|전문|업체|기업입니다")
@@ -723,11 +725,24 @@ def _tail_broad(w):
     """낱말 끝에 이어 붙은 넓은 낱말들 — '기계장치' → {기계, 장치}, '소재하며' → 없음(낱말 가운데·앞에 있는 것은 품목 말이 아닐 수 있음)."""
     got = set()
     while True:
-        b = next((x for x in _P_BROAD if w.endswith(x)), None)
+        t = next((x for x in _P_TAIL if w.endswith(x) and len(w) > len(x)), None)     # '기계제품'·'기계부품'의 끝말은 떼고 봄
+        if t:
+            w = w[:-len(t)]
+            continue
+        b = next((x for x in _P_BROAD_ORDER if w.endswith(x)), None)                  # 긴 낱말부터, 늘 같은 순서('원자재'를 '자재'보다 먼저)
         if not b:
             return got
         got.add(b)
         w = w[:-len(b)]
+
+
+def _drop_josa(text):
+    """사용자가 쓴 글에서 낱말 끝의 주격·보조사만 뗌 — 받침 뒤의 '이'·'은', 받침 없는 글자 뒤의 '가'·'는'('트레이'·'디스플레이'의 '이'는 떼지 않음)."""
+    def f(m):
+        prev, j = m.group(1)[-1], m.group(2)
+        has = (ord(prev) - 0xAC00) % 28 != 0
+        return m.group(1) if has == (j in "이은") else m.group(0)
+    return re.sub(r"([가-힣]{2,})([이가은는])(?=\s|$|[,·ㆍ.])", f, str(text or ""))
 
 
 def _rows(c):
@@ -739,7 +754,10 @@ def _rows(c):
             continue
         a = r.get("amount") if isinstance(r, dict) else None
         ok = isinstance(a, (int, float)) and not isinstance(a, bool) and a == a and 0 < a < float("inf")
-        out.append((lab.strip(), float(a) if ok else None))
+        try:
+            out.append((lab.strip(), float(a) if ok else None))
+        except OverflowError:
+            out.append((lab.strip(), None))
     return out
 
 
@@ -797,7 +815,7 @@ def _cand_product_phrases(c):
 
 def _r1_general(tested, c, extra=()):
     """일반 품목 규칙 — 반환 (판정, 이유, 근거 문장, 사실, 미결 여부, 확신도) 또는 None(분석대상 products에 제품군 낱말이 없음)."""
-    tt = _ptokens(re.sub(r"(?<=[가-힣]{2})[이가은는](?=\s|$|[,·ㆍ.])", "", str(tested.get("products") or "")))   # 사용자가 쓴 글의 '공작기계가 주력' — 낱말 끝의 이·가·은·는을 뗌(후보 쪽은 품목 이름·목적 문장이라 떼지 않음)
+    tt = _ptokens(_drop_josa(tested.get("products")))
     spec = [w for _, w in tt if w not in _P_BROAD]
     broad = [(tuple(x[:-1] for x in mods), w) for mods, w in tt if w in _P_BROAD]
     if not spec and not broad:
@@ -839,10 +857,11 @@ def _r1_general(tested, c, extra=()):
     # 매출 구성에 품목 이름이 둘 이상 있고 금액이 있으면, 같은 제품군 낱말이 걸린 품목의 매출 비중을 봄 — 절반 미만이면 가까움을 주지 않음(다른 제품군이 섞인 회사)
     keys = spec + [x for _, x in broad]
     named = [(lab, a) for lab, a in _rows(c) if a is not None and _named_label(lab)]
+    other_fam = lambda lab: bool(t_fams) and bool(cf := {fam_of(b) for _, w in _ptokens(lab) for b in _tail_broad(w)}) and not t_fams & cf   # 낱말은 같아도 제품군 낱말 묶음이 다른 줄
     share = None
     if len(named) >= 2:
         tot = sum(a for _, a in named)
-        share = sum(a for lab, a in named if any(k in w for _, w in _ptokens(lab) for k in keys)) / tot
+        share = sum(a for lab, a in named if not other_fam(lab) and any(k in w for _, w in _ptokens(lab) for k in keys)) / tot
         words["같은 제품군 품목의 매출 비중"] = f"{share:.0%}(품목 이름이 있는 매출 구성 {len(named)}줄 기준)"
     # 다른 제품군 품목의 매출 비중 — 품목 이름이 있고 분석대상 낱말도 같은 묶음 낱말도 없는 줄 ÷ 금액이 있는 매출 구성 줄 전체
     fam_ = {x for f in _P_FAMILY if any(b in f for _, b in broad) for x in f}
@@ -856,7 +875,7 @@ def _r1_general(tested, c, extra=()):
     if other_share is not None and other_share >= 0.5 and not in_desc and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
         return ("불명", f"매출 구성에 분석대상 제품군 낱말이 없는 품목 {other_names[:4]}이(가) 매출의 {other_share:.0%} — 다른 제품군인지 표현만 다른지 낱말로는 가르지 못함. 주요 취급 품목을 확인",
                 " / ".join(f"매출 구성 품목 '{x}'" for x in other_names[:4])[:300], {**words, "일치 수준": "낱말 없는 품목이 매출 절반 이상"}, True, "낮음")
-    if (hit_spec or hit_use or hit_broad) and share is not None and 0 < share < 0.5 and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
+    if (hit_spec or hit_use or hit_broad) and share is not None and share < 0.5 and not any(src != "매출 구성 품목" for _, src, _ in hit_spec + hit_use + hit_broad):
         return ("불명", f"같은 제품군 낱말이 걸린 품목의 매출 비중이 {share:.0%}로 절반 미만 — 다른 제품군이 섞인 회사인지 확인", q(hit_spec + hit_use + hit_broad),
                 {**words, "일치 수준": "같은 제품군 비중 절반 미만"}, True, "낮음")
     if hit_spec:
