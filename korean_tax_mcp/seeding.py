@@ -1,7 +1,7 @@
 """제품 제공(시딩) 행 판정 — 인플루언서 등 국내의 받는 사람에게 준 제품의 부가가치세를 본다. Claude 작성(2026-12-25).
 
 sponsorship.guide가 형태='제품'이고 받는 쪽이 국내인 행에 부른다. 부가가치세만 판정한다 — 제품을 받은 사람의 소득과 현물 대가의 원천징수 방법은
-직접 답한 해석을 찾지 못해 '판정하지 않은 부분'으로 남긴다(과세사업자는 자기 매출로 신고하므로 남지 않는다).
+직접 답한 해석을 찾지 못해 '판정하지 않은 부분'으로 남긴다(과세사업자가 광고 용역의 대가로 받은 제품만 자기 매출이라 남지 않는다).
 
 판정 규칙과 근거(법제처 2026.1.1.·2026.12.24.·2027.1.1. 시행본 대조, 2026-12-25 — 부처 이름 말고 같음):
 - 게시 약정이 있음 → 광고 용역의 대가로 준 제품: 재화의 공급(부가가치세법 제9조제1항), 공급가액은 준 제품의 시가(제29조제3항제2호, 시행령 제62조), 세금계산서 발급(제32조제1항).
@@ -130,10 +130,12 @@ def guide(d, row, price, label):
                             {"전제": "게시 약정 없음", **{k: gift[k] for k in ("결론", "판정", "넘길 값")}}],
                "전제": gift.get("전제", []), "넘길 값": None, "관련 해석": kind["관련 해석"] + gift["관련 해석"], "해석 주의": OLD_LAW, "쓴 도구": [],
                "확인할 사실": [_q(Q_AGREED)]}
-        if sample is None:
-            out["확인할 사실"].append(_q(Q_SAMPLE if business else Q_RECIPIENT))
+        if business and sample is None:
+            out["확인할 사실"].append(_q(Q_SAMPLE))
+        elif not business and sample is not False:
+            out["확인할 사실"].append(_q(Q_RECIPIENT))
     if price is None and "재화의 공급이 아님" not in out["결론"]:
         out["확인할 사실"].append(_q(Q_PRICE))
-    if who != "국내과세사업자":
+    if not (who == "국내과세사업자" and agreed):          # 과세사업자가 광고 용역을 공급한 대가일 때만 받는 쪽도 정해진다(자기 매출, 원천징수 대상 아님)
         out["판정하지 않은 부분"] = dict(UNDECIDED_INCOME)
     return out

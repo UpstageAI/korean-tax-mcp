@@ -108,7 +108,7 @@ def _exposure_keys(row, entry):
         return []
     who = entry["받는 사람"]
     if entry["형태"] == "제품":
-        return (["제품 세금계산서"] if who == "국내과세사업자" and row.get("게시_의무") else []) + ["제품 사실"]
+        return (["제품 세금계산서"] if who == "국내과세사업자" and row.get("게시_의무") is not False else []) + ["제품 사실"]          # 약정을 모르면 두 결과에 걸리는 것을 모두
     if who == "국내과세사업자":
         return ["세금계산서"]
     if who in ("해외개인", "해외법인"):
@@ -154,7 +154,7 @@ def _amounts(entry):
             out.append({"항목": label, "금액": t["금액"], "산식": t.get("산식", "")})
         for p in e.get("판정") or []:
             v = p.get("부가가치세(판정 확인용)")
-            if v and not any(a["항목"].startswith("낼 부가가치세") for a in out):          # 게시 약정이 있든 없든 같은 금액이라 한 번만
+            if v and e is entry:
                 out.append({"항목": "낼 부가가치세(판정 확인용)", "금액": v["금액"], "산식": v.get("산식", "")})
             g = p.get("가산세(받지 않았을 때)")
             if g:
@@ -163,6 +163,13 @@ def _amounts(entry):
     for alt in entry.get("가능한 결과") or []:
         if isinstance(alt, dict):
             tax(alt, f"떼어 둘 소득세 — {alt.get('전제', '')}일 때(판정 확인용)")
+    vats = [(alt.get("전제", ""), next((p["부가가치세(판정 확인용)"] for p in alt.get("판정") or [] if p.get("부가가치세(판정 확인용)")), None))
+            for alt in entry.get("가능한 결과") or [] if isinstance(alt, dict)]
+    given = [(when, v) for when, v in vats if v]
+    if given and len(given) == len(vats) and len({v["금액"] for _, v in given}) == 1:          # 어느 결과든 같은 금액이면 한 번만
+        out.append({"항목": "낼 부가가치세(판정 확인용)", "금액": given[0][1]["금액"], "산식": given[0][1].get("산식", "")})
+    else:          # 결과에 따라 다르면(견본품이면 없음) 어느 경우의 금액인지 적는다
+        out += [{"항목": f"낼 부가가치세 — {when}일 때(판정 확인용)", "금액": v["금액"], "산식": v.get("산식", "")} for when, v in given]
     return out
 
 
@@ -173,6 +180,8 @@ def _plain_action(row, entry, rate):
         rest = " 받는 사람에게서 세금을 떼는지는 이번에 판단하지 않았습니다." if "판정하지 않은 부분" in entry else ""
         if "재화의 공급이 아님" in conclusion:
             return "사업자에게 대가 없이 준 견본품이라 부가가치세를 내지 않습니다. 견본품으로 보냈다는 기록을 남깁니다." + rest
+        if "가능한 결과" in entry and any("재화의 공급이 아님" in x["결론"] for x in entry["가능한 결과"]):
+            return "게시를 약속했으면 제품 값만큼 세금계산서를 발행하고 부가가치세를 신고합니다. 약속 없이 준 견본품이면 부가가치세를 내지 않습니다." + rest
         if "가능한 결과" in entry:
             return "제품 값만큼 부가가치세를 신고하는 것이 기본이고, 세금계산서를 발행하는지는 아래 질문의 답에 따라 정해집니다." + rest
         if row.get("게시_의무"):
