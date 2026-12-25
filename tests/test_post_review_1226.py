@@ -123,3 +123,14 @@ def test_acquisition_surcharge_review_followups():
     r = A.guide(**kw)
     assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None
     assert A.guide(city_factory=False, **kw)["세율"]["값"] == "12%"
+    # 고급주택 갈래도 공장 여부를 모르면 20%로 단정하지 않는다
+    kw = dict(acquisition_date="2026-03-02", case="대도시 법인+사치성재산", luxury_kind="고급주택", is_housing=True, corp_event="설립", years_since_event=6)
+    assert A.guide(**kw)["세율"]["값"] is None and A.guide(city_factory=False, **kw)["세율"]["값"] == "20%"
+
+
+def test_claim_boundary_wording_is_december_2018_everywhere():
+    import pathlib
+    from korean_tax_mcp import royalty_withholding as R
+    root = pathlib.Path(R.__file__).parent
+    for name in ("royalty_withholding.py", "treaty_benefit.py", "server.py"):
+        assert "2019.1. 이후 원천징수분" not in (root / name).read_text(encoding="utf-8"), name

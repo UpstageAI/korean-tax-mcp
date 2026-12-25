@@ -374,6 +374,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 J.append(_j("동시 적용", "해당", "법인의 주택 유상취득(제13조의2제1항제1호)과 제13조제5항이 함께 적용 — 그 세율에 중과기준세율의 400%를 더함", "지방세법 제13조의2제3항"))
                 concl = f"대도시 법인 중과(제13조제2항)는 아니지만 법인의 주택 유상취득 중과와 사치성재산 중과가 함께 — {formula}"
                 recapture.append("제16조제1항제3호와 제13조의2제1항이 함께 적용되면 제13조의2제3항의 세율로 추징(제16조제6항제2호)")
+                if factory_open:        # 공장 신설·증설이면 제13조제7항 단서와 제13조의2제3항이 함께 걸려 어느 쪽인지 정해지지 않는다
+                    concl, rate = factory_ask + concl, None
             elif is_housing:        # 사치성재산 해당 여부가 정해지지 않음 — 아래에서 '확인 필요'로 바뀐다
                 formula = "12%(제13조의2제1항제1호) + 2%×4 = 20%(사치성재산이 아니면 법인의 주택 유상취득 12%)"
                 concl = f"대도시 법인 중과(제13조제2항)는 아님 — {formula}"
