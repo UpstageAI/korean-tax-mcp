@@ -7,6 +7,7 @@
 """
 import datetime as _dt
 
+from .periods import HOLIDAY_TABLE_NOTE, roll_deadline
 from .rows import row as _j
 
 THRESHOLD_EUR = 750_000_000                 # 제62조제1항: 직전 4개 사업연도 중 2개 이상이 각각 7억5천만유로 이상
@@ -30,7 +31,7 @@ LIMITS = (
     "연결매출액의 조정사항, 합병·분할 때의 계산, 유로 환산 환율, 제외기업의 구체적 범위, 그룹·지배지분의 뜻은 시행령 사항이라 대조하지 않음 — 입력값을 그대로 씀",
     "기업의 소재지(제64조)는 입력값을 그대로 씀 — 투과기업·고정사업장·이중 소재는 원문으로 확인",
     "제63조·제72조·제73조·제83조는 2026.1.2. 시행본만 대조 — 2024·2025 사업연도분의 항 번호와 문언은 law_article(as_of)로 확인",
-    "신고기한은 민법의 기간 계산(초일 불산입, 월 단위 역산)으로 이 도구가 계산한 날 — 공휴일 순연은 반영하지 않음",
+    "신고기한은 민법의 기간 계산(초일 불산입, 월 단위 역산)으로 이 도구가 계산한 날 — 그날이 토·일요일, 공휴일, 노동절이면 그 다음 날(국세기본법 제5조제1항)",
 )
 APPLICATION = "fiscal_year_start는 최종모기업이 연결재무제표를 작성하는 회계기간(사업연도)의 개시일. 시행 경계는 모두 그 개시일로 가른다."
 
@@ -42,6 +43,19 @@ def _parse(s):
         return _dt.date.fromisoformat(str(s))
     except ValueError:
         return None
+
+
+def _due(end, months):
+    """(휴일을 넘긴 신고기한, 계산 설명, 공휴일표 밖 연도 목록)."""
+    raw = _add_months(end, months)
+    base = max(raw, RETURN_FLOOR)
+    due, skipped, outside = roll_deadline(base)
+    how = f"종료일 {end.isoformat()}부터 {months}개월이 되는 날 {raw.isoformat()}" + (
+        " — 2026.6.30.보다 빨라 2026.6.30." if raw < RETURN_FLOOR else " — 2026.6.30.과 같은 날" if raw == RETURN_FLOOR else " — 2026.6.30.보다 늦어 이 날")
+    if skipped:
+        days = "" if len(skipped) == 1 else f"부터 {len(skipped)}일이 쉬는 날"
+        how += f" — {base.isoformat()}이 {skipped[0][1]}{days}이라 {due.isoformat()}로 넘김(국세기본법 제5조제1항)"
+    return due, how, outside
 
 
 def _add_months(d, n):
@@ -217,18 +231,19 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
             filing = {"기한": "사업연도 종료일부터 15개월(최초적용연도는 18개월)이 되는 날과 2026.6.30. 중 늦은 날", "근거": "국제조세조정에 관한 법률 제83조제1항",
                       "안내": "fiscal_year_end와 first_year를 넣으면 날짜를 계산"}
         elif first_year is None:
-            d15, d18 = max(_add_months(end, 15), RETURN_FLOOR), max(_add_months(end, 18), RETURN_FLOOR)
+            (d15, _h15, o15), (d18, _h18, o18) = _due(end, 15), _due(end, 18)
             filing = {"기한": f"최초적용연도면 {d18.isoformat()}, 아니면 {d15.isoformat()}", "근거": "국제조세조정에 관한 법률 제83조제1항",
-                      "안내": "그룹이 글로벌최저한세를 처음 적용받는 사업연도인지(first_year)에 따라 갈림 — 15개월·18개월이 되는 날과 2026.6.30. 중 늦은 날"}
+                      "안내": "그룹이 글로벌최저한세를 처음 적용받는 사업연도인지(first_year)에 따라 갈림 — 15개월·18개월이 되는 날과 2026.6.30. 중 늦은 날(쉬는 날이면 그 다음 날)"
+                            + (" — " + HOLIDAY_TABLE_NOTE if o15 or o18 else "")}
             check.append("이 사업연도가 최초적용연도인지(first_year)")
         else:
             months = 18 if first_year else 15
-            raw = _add_months(end, months)
-            due = max(raw, RETURN_FLOOR)
+            due, how, outside = _due(end, months)
             filing = {"기한": due.isoformat(), "근거": "국제조세조정에 관한 법률 제83조제1항",
-                      "계산": f"종료일 {end.isoformat()}부터 {months}개월이 되는 날 {raw.isoformat()}" + (" — 2026.6.30.보다 빨라 2026.6.30." if raw < RETURN_FLOOR else " — 2026.6.30.과 같은 날" if raw == RETURN_FLOOR else " — 2026.6.30.보다 늦어 이 날"),
+                      "계산": how,
                       "안내": "글로벌최저한세정보신고서 — 지정국내기업이 대신 내거나(제2항), 국외 구성기업이 소재지국에 내는 경우로서 대통령령으로 정하는 경우에는 제출하지 않을 수 있음(제3항). "
-                            "제출하지 않는 경우에도 그 신고서를 내는 국외 소재 구성기업에 관한 사항은 같은 기한까지 납세지 관할 세무서장에게 신고해야 함(제4항). 공휴일 순연은 반영하지 않음"}
+                            "제출하지 않는 경우에도 그 신고서를 내는 국외 소재 구성기업에 관한 사항은 같은 기한까지 납세지 관할 세무서장에게 신고해야 함(제4항)"
+                            + (" — " + HOLIDAY_TABLE_NOTE if outside else "")}
 
     nxt = ["law_article(law_name='국제조세조정에 관한 법률', article='제62조', as_of=사업연도 개시일)로 그 사업연도의 적용대상 문언 확인"]
     if state is not False:

@@ -46,7 +46,7 @@ def test_mandatory_threshold():
 
 def test_disposition_deadlines():
     j = J(P.guide("2024-06-01", committee_resolution_date="2024-05-02", notice_date="2024-05-20"))
-    assert j["통고 기한"]["판정"] == "2024-05-12까지" and j["통고 기한 경과"]["판정"] == "확인 필요"
+    assert j["통고 기한"]["판정"] == "2024-05-13까지" and "일요일" in j["통고 기한"]["사유"] and j["통고 기한 경과"]["판정"] == "확인 필요"   # 5.12.(일) → 다음 날
     j = J(P.guide("2024-06-01", notice_served_date="2024-05-01", paid_date="2024-05-20"))
     assert j["통고 불이행 고발"]["판정"] == "고발하지 않음" and "고발 전 이행" in j["통고 불이행 고발"]["사유"]
     assert J(P.guide("2024-06-01", notice_served_date="2024-05-01", accused_date="2024-05-25"))["통고 불이행 고발"]["판정"] == "고발 의무"
