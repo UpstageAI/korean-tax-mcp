@@ -3,6 +3,7 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
+from . import law as _law
 from .periods import next_open_day
 
 Reason = Literal[
@@ -129,7 +130,7 @@ def assess(
             "원문 대조": "지방세기본법 제50조 — 2026.10.2. 시행본",
         }
 
-    today = as_of or datetime.now(timezone(timedelta(hours=9))).date()
+    today = as_of or _law.today_date()
     ordinary = reason in ORDINARY
     checks = ["선택한 사유의 원문 요건에 실제 사실관계와 증빙이 들어맞는지 확인."]
     result = {
@@ -157,7 +158,9 @@ def assess(
                       "기간은 '법정신고기한이 지난 후'가 아니라 연말정산세액 또는 원천징수세액의 납부기한이 지난 후부터 셈 — filing_deadline에 그 납부기한을 넣었는지 확인.")
     if "종합부동산세" in tax:
         checks.append("종합부동산세를 부과·고지받은 자는 제6항 준용 — 기간은 종합부동산세의 납부기한이 지난 후부터 세고(filing_deadline에 납부기한), "
-                      "제1호의 '신고서에 기재된 과세표준 및 세액'은 납부고지서에 기재된 과세표준 및 세액으로 봄.")
+                      "제1호의 '신고서에 기재된 과세표준 및 세액'은 납부고지서에 기재된 과세표준 및 세액으로 봄. "
+                      "제6항은 2023.1.1. 시행 — 통상 청구(제1항 준용)는 그 전에 납세의무가 성립한 분이면 2023.1.1. 당시 납부기한이 지난 날부터 5년이 지나지 않은 경우에, "
+                      "후발적 사유 청구(제2항 준용)는 2023.1.1. 당시 납부기한이 지난 날부터 5년이 지나지 않았고 2023.1.1. 이후 그 사유가 발생한 경우에 적용(법률 제19189호 부칙 제5조제3항제1호·제2호).")
     if today > VERIFIED:
         checks.append("원문 대조 기준일 이후 시행본과 부칙 확인.")
     if today < date(2010, 2, 18) or (ordinary and filing_deadline < date(2010, 1, 1)):

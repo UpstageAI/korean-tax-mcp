@@ -191,6 +191,11 @@ def find_similar_cases(query: str, top: int = 3) -> list[Precedent]:
 # ─────────────────────────────────────────────────────────────────────────────
 from datetime import date, timedelta
 
+
+def _today():
+    from .. import law          # 오늘은 한국 날짜 한 곳에서만 읽는다
+    return law.today_date()
+
 def _parse_d(s: str) -> date:
     y, m, d = s.split("-")
     return date(int(y), int(m), int(d))
@@ -201,7 +206,7 @@ def _stays(entry_dates: list[str] | None, exit_dates: list[str] | None) -> list[
     out = []
     for i, ed in enumerate(entry_dates or []):
         ex = exit_dates[i] if exit_dates and i < len(exit_dates) else None
-        first, last = _parse_d(ed) + timedelta(days=1), _parse_d(ex) if ex else date.today()
+        first, last = _parse_d(ed) + timedelta(days=1), _parse_d(ex) if ex else _today()
         if first <= last:
             out.append((first, last))
     return out

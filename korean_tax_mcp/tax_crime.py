@@ -195,7 +195,7 @@ def guide(act_date=None, offense=None, evaded_tax=None, tax_due=None, annual_eva
         return {"error": "act_date는 YYYY-MM-DD 형식"}
     if d < DATE_MIN:
         return {"error": "2016.1.1. 전의 행위는 그 시행본을 대조하지 않아 안내하지 않습니다. law_article(law_name='조세범 처벌법', as_of=행위일)로 원문을 확인하세요."}
-    if d > datetime.datetime.strptime(_law.today(), "%Y%m%d").date():        # 한국 날짜 기준
+    if d > _law.today_date():        # 한국 날짜 기준
         return {"error": "act_date가 오늘 이후입니다."}
     for k, v in (("evaded_tax", evaded_tax), ("tax_due", tax_due), ("annual_evaded_tax", annual_evaded_tax), ("supply_amount_total", supply_amount_total), ("unreported_amount", unreported_amount)):
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):

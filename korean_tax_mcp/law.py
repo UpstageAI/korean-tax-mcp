@@ -164,6 +164,11 @@ def today():
     return datetime.now(KST).strftime("%Y%m%d")
 
 
+def today_date():
+    """오늘(한국 표준시)을 date로 — 이 패키지에서 '오늘'을 읽는 곳은 today()와 이 함수뿐이다(시험이 지킨다)."""
+    return datetime.strptime(today(), "%Y%m%d").date()
+
+
 def as_of_or_today(raw=None):
     """기준일 정규화 — '2025-03-01'·'2025.03.01'·'20250301' → '20250301'. 비면 오늘(KST).
     날짜 형식 또는 달력 날짜가 유효하지 않으면 ValueError."""

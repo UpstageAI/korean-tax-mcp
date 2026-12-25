@@ -198,7 +198,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
     docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
     claim_basis, claim_period = _claim(d, benefit, A)
-    today = today or _dt.datetime.strptime(_law.today(), "%Y%m%d").date()        # 기한은 한국 날짜 기준
+    today = today or _law.today_date()        # 기한은 한국 날짜 기준
     expired = d < _rw.CLAIM_11TH_FROM or today > _claim_deadline(d)
     if expired and d >= _rw.CLAIM_11TH_FROM:
         claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남(후발적 사유가 있으면 따로 확인)"
