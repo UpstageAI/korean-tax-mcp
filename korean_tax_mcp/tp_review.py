@@ -933,6 +933,11 @@ def _tested_text(tested):
     return " ".join(str(tested.get(k) or "") for k in TESTED_TEXT_KEYS)
 
 
+# 업종 분류 표현('도소매업', '도ㆍ소매', '의류도소매업') — 판매 상대를 적은 말('도소매업체에 공급', '온라인몰에서도 소매로')은 아님. 띄어쓰기를 지우지 않은 인용문에서 찾는다.
+_TRADE_LABEL = re.compile(r"도\s*[ㆍ·・,./]\s*소매|(?<![가-힣])도소매(?!\s*(?:업체|업자|상|점))|(?<=[가-힣])도소매업(?!체|자)")
+FACT_TESTED_ITEMS = ("거래단계", "광고·마케팅 수행", "연구개발·자체 브랜드")   # 분석대상 쪽에서 사실로 받는 항목 — 제조 여부·품목은 입력(role·products)으로 정함
+
+
 def _verify_facts(facts, tested, cand_by):
     """모델이 돌려준 사실 대조 — 인용문이 그 후보 원문에 글자 그대로(띄어쓰기·문장부호 차이만 허용) 있어야 받는다. 반환 ({후보: {항목: [[값, 인용문]]}}, 버린 사실 목록)."""
     ok, dropped = {}, []
@@ -957,8 +962,11 @@ def _verify_facts(facts, tested, cand_by):
         if not spec:
             drop("받지 않는 항목 — " + "·".join(FACT_ITEMS))
             continue
-        if item == "거래단계" and (val == "도소매" or (val in ("도매", "소매") and "도소매" in (kq := re.sub(r"[^가-힣]", "", quote)) and val not in kq.replace("도소매", ""))):   # '도ㆍ소매'·'도, 소매'도 같은 표현
+        if item == "거래단계" and (val == "도소매" or (val in ("도매", "소매") and _TRADE_LABEL.search(quote) and val not in _TRADE_LABEL.sub(" ", quote))):
             drop("'도소매'는 업종 분류 표현 — 판매 상대(누구에게 파는지)가 적힌 문장만 거래단계 사실로 받음")
+            continue
+        if name == FACT_TESTED and item not in FACT_TESTED_ITEMS:
+            drop("분석대상의 이 항목은 입력(role·products)으로 정함 — 사실로 받지 않음")
             continue
         if spec["값"] and val not in spec["값"]:
             drop("받지 않는 값 — " + "|".join(spec["값"]))
@@ -1015,8 +1023,9 @@ def _model_facts(facts, tested, cand_by):
         subs = [x for x in (store.get(key) or [] if store is not None else []) if isinstance(x, dict)]
         sub = {k: sorted(v) for k, v in ok.get(name, {}).items()}
         if sub and replace:                               # 사람이 인용문을 보고 다시 정한 사실 — 그 후보의 저장분을 이번 것으로 바꿈(갈림을 푸는 길)
-            if subs != [sub]:
-                subs = [sub]
+            kept = [y for y in ({k: v for k, v in x.items() if k not in sub} for x in subs) if y]     # 이번에 넣은 항목만 바꿈 — 그 후보의 다른 항목 저장분은 그대로
+            if kept + [sub] != subs:
+                subs = (kept + [sub])[-FACT_KEEP:]
                 new[key] = subs
         elif sub and sub not in subs:
             subs = (subs + [sub])[-FACT_KEEP:]
@@ -1055,11 +1064,12 @@ def _fact_request(tested, candidates, fact, mfx):
             row = rows.get(spec["신호"]) or {}
             if row.get("판정") != "불명":
                 continue
-            t_side = "분석대상 입력에" in str(row.get("이유", ""))          # 분석대상 쪽 서술이 없어 불명 — 후보가 아니라 분석대상 입력에서 뽑아야 풀림
-            if it in ("광고·마케팅 수행", "연구개발·자체 브랜드") and t_side:
-                if not have(FACT_TESTED, it) and it not in tw:
+            if it in ("광고·마케팅 수행", "연구개발·자체 브랜드"):                 # 서술이 없는 쪽에 묻는다 — 양쪽 다 없으면 한 번에 둘 다
+                side = row.get("사실") or {}
+                if side.get("분석대상 쪽 서술") == "없음" and not have(FACT_TESTED, it) and it not in tw:
                     tw.append(it)
-                continue
+                if side.get("후보 쪽 서술") != "없음":
+                    continue
             if it == "거래단계" and not have(FACT_TESTED, it) and it not in tw:   # 거래단계는 양쪽에 있어야 비교 — 후보 쪽을 이미 받았어도 분석대상 쪽이 없으면 물음
                 tw.append(it)
             if have(c["name"], it) or (it == "주된 품목" and r1_by_words):
@@ -1132,7 +1142,7 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         for item, e in src_.items():
             if "갈림" in e:
                 clash.append({"종류": "사실 갈림", "대상": who_, "항목": item, "값들": [{"값": x["값"], "출처": "모델 인용문: " + x["인용문"][:160]} for x in e["갈림"]],
-                              "처리": "모델이 읽은 사실이 받을 때마다 다름 — 이 사실은 쓰지 않음. 인용문을 보고 사람이 확인한 뒤, 맞는 사실만 facts에 넣고 '저장분 바꿈': true를 함께 주면 그 후보의 저장분이 그것으로 바뀜"})
+                              "처리": "모델이 읽은 사실이 받을 때마다 다름 — 이 사실은 쓰지 않음. 인용문을 보고 사람이 확인한 뒤, 맞는 사실만 facts에 넣고 '저장분 바꿈': true를 함께 주면 그 후보의 그 항목 저장분이 그것으로 바뀜(다른 항목은 그대로)"})
             elif src_ is mf:
                 for v, q in e["쌍"][:4]:
                     fact(item, v, "인용문: " + q, FACT_WHO)
@@ -1261,7 +1271,8 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         elif c_none and t_own and not t_none:
             rows["R3"] = _rule_row("다름", "분석대상은 광고·마케팅을 직접 집행, 후보는 하지 않음", c_q, rule)
         else:
-            rows["R3"] = _rule_row("불명", ("후보 원문에 광고·마케팅을 누가 하는지 서술이 없음" if not (c_own or c_none) else "분석대상 입력에 마케팅을 누가 하는지 서술이 없음") + " — 광고선전비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True)
+            rows["R3"] = _rule_row("불명", ("후보 원문에 광고·마케팅을 누가 하는지 서술이 없음" if not (c_own or c_none) else "분석대상 입력에 마케팅을 누가 하는지 서술이 없음") + " — 광고선전비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
+                                   facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음"})
 
     if "R4" in sigs:
         ct = _R4_OTHERS.sub(" ", t)
@@ -1294,7 +1305,8 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         elif c_none and t_own and not t_none:
             rows["R4"] = _rule_row("다름", "분석대상은 연구개발·자체 브랜드 보유, 후보는 없음", c_q, rule)
         else:
-            rows["R4"] = _rule_row("불명", ("후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위만으로 추정하지 않음)" if not (c_own or c_none) else "분석대상 입력에 연구개발·브랜드 보유 여부 서술이 없음") + " — 연구개발비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True)
+            rows["R4"] = _rule_row("불명", ("후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위만으로 추정하지 않음)" if not (c_own or c_none) else "분석대상 입력에 연구개발·브랜드 보유 여부 서술이 없음") + " — 연구개발비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
+                                   facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음"})
 
     if "R12" in sigs:
         sm = SEGMENT_WORDS.search(t)
@@ -1398,7 +1410,7 @@ def _blockers(rows, pre, c):
         elif k == "R12":
             state = f"{BLOCK_UNREAD}(다른 사업·부문 서술은 있으나 비중을 알 수 없음)"
         else:
-            state = f"{BLOCK_UNREAD}(분석대상 입력에 서술이 없음)" if "분석대상 입력에" in why else f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)"
+            state = f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)" if f.get("후보 쪽 서술") == "없음" else f"{BLOCK_UNREAD}(분석대상 입력에 서술이 없음 — 분석대상 쪽을 채우면 풀림)"
         out.append({"사유": name, "상태": state, "까닭": why, "받으면_풀리는_것": need})
     return out
 
