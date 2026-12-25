@@ -19,7 +19,7 @@ def test_summary_and_errors():
 def test_start_date_boundary():
     r = P.guide("2022-12-31", **OK)
     assert r["결론"].startswith("해당 없음") and "부칙 제19191호 제1조·제5조" in r["판정"][0]["근거"]
-    assert "벌칙 조문" in r["판정"][0]["사유"]
+    assert "벌칙 적용에 종전 제34조의2" in r["판정"][0]["사유"]
     assert P.guide("2023-01-01", **OK)["결론"].startswith("적용")
 
 
@@ -46,3 +46,15 @@ def test_effects_and_withdrawal():
     assert _row(P.guide("2025-05-31", **(OK | {"still_meets_requirements": False})), "포기")["판정"] == "해당"
     s = _row(P.guide("2025-05-31", **(OK | {"tiered": True})), "적용 신청")["사유"]
     assert "이어진 국외투과단체 전부를 신청한 것으로 봄" in s and "신청 기한은 대조한 문언에서 찾지 못함" in s
+
+
+def test_requirements_lost_and_exclusion():
+    r = P.guide("2025-01-01", **(OK | {"still_meets_requirements": False}))
+    assert r["결론"].startswith("요건 상실") and _row(r, "포기")["판정"] == "해당"
+    r = P.guide("2025-01-01", **(OK | {"tiered": True, "exclusion_filed": True}))
+    assert "제6항 단서" in _row(r, "적용 신청")["사유"]
+    r = P.guide("2025-01-01", **(OK | {"exclusion_filed": True}))
+    assert any("exclusion_filed" in c for c in r["확인 필요"])
+    # 두 직접 납세의무 입력이 함께 참이어도 충족
+    r = P.guide("2025-01-01", **(OK | {"no_tax_on_anyone": True}))
+    assert _row(r, "현지 세법상 출자자 직접 납세의무")["판정"] == "충족"

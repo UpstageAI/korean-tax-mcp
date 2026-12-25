@@ -62,7 +62,7 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
     if d < START:
         return {"기준일": d.isoformat(), "적용 기준": APPLICATION,
                 "결론": "해당 없음 — 국외투과단체과세특례는 2023.1.1. 이후 적용 신청 또는 과세표준 신고분부터(부칙 제19191호 제1조·제5조)",
-                "판정": [_j("시행", "해당 없음", "국외투과단체과세특례(제34조의2제2항~)는 2023.1.1. 시행 — 이날 신청·신고분에는 없음. 같은 조 번호의 2019.1.1. 전 구 제34조의2는 벌칙 조문이라 이 특례와 무관(부칙 제17651호 제29조)",
+                "판정": [_j("시행", "해당 없음", "국외투과단체과세특례(제34조의2제2항~)는 2023.1.1. 시행 — 이날 신청·신고분에는 없음. 같은 조 번호의 2019.1.1. 전 구 제34조의2는 이 특례와 다른 조문(부칙 제17651호 제29조가 벌칙 적용에 종전 제34조의2를 들고 있음)",
                            "부칙 제19191호 제1조·제5조")],
                 "다음 단계": ["국외 단체의 유보소득이 문제면 특정외국법인 유보소득 배당간주 요건(2021년 개시 사업연도부터 제27조, 그 전은 전부개정 전 조문 — law_article(as_of)) — 금액은 계산 MCP cfc_deemed_dividend"],
                 "한계": LIMITS, "확인 시행본": VERIFIED}
@@ -102,7 +102,8 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
     b4 = "국제조세조정에 관한 법률 제34조의2제3항, 시행령 제70조의2제4항~제6항"
     proc = ("국외투과단체과세특례 적용신청서에 적용받으려는 최초의 과세연도를 적어 납세지 관할 세무서장에게 제출, 국외투과단체마다 신청"
             + (". 국외투과단체가 연속으로 투자한 구조면 직접 투자한 단체를 신청할 때 이어진 국외투과단체 전부를 신청한 것으로 봄 — 적용제외 신청서를 내면 그렇지 않음"
-               + (" (적용제외 신청서를 냈다고 입력 — 낸 단체는 대상에서 빠짐)" if exclusion_filed else "") if tiered else "")
+               + (" (적용제외 신청서를 냈다고 입력 — 연속 투자관계 전부를 신청한 것으로 보는 의제가 적용되지 않음, 제6항 단서)" if exclusion_filed else "")
+               + ". 의제 신청되는 단체도 각각 제34조의2제1항의 국외투과단체여야 함" if tiered else "")
             + f" — 신청 기한은 대조한 문언에서 찾지 못함, 시행규칙 제41조의2·서식으로 확인({DECREE_NOTE})")
     if applied is True:
         J.append(_j("적용 신청", "충족", "신청했다고 입력. " + proc, b4))
@@ -111,6 +112,8 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
     else:
         J.append(_j("적용 신청", "확인 필요", proc, b4))
         check.append("적용 신청을 했는지(applied)")
+    if exclusion_filed and not tiered:
+        check.append("적용제외 신청서(exclusion_filed)는 연속 투자 구조(tiered=True)일 때만 뜻이 있음 — 구조를 확인")
     if tiered is None:
         check.append("국외투과단체가 다른 국외투과단체에 투자하는 연속 구조인지(tiered) — 신청 범위가 달라짐")
     # 5. 포기 제한
@@ -123,8 +126,12 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
 
     fails = [x for x in J if x["판정"] == "미충족"]
     pend = [x for x in J if x["판정"] == "확인 필요" and x["항목"] != "포기"]
+    lost = applied is True and still_meets_requirements is False
     if fails:
         concl = "적용 안 됨 — " + ", ".join(x["항목"] for x in fails) + " 미충족"
+    elif lost:
+        concl = ("요건 상실 — 적용받던 국외투과단체가 제1항 요건을 충족하지 못하게 됨: 포기신청서 제출 대상(시행령 제70조의2제7항·제8항). "
+                 "아래 효과는 요건을 충족하던 동안의 것이고, 상실 뒤 과세연도의 처리는 확인 필요")
     elif pend:
         concl = "확인 필요 — 아래 확인 필요 사항을 채우면 다시 판정"
     else:
@@ -140,4 +147,4 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
     if fails or applied is False:
         nxt.append("특례가 적용되지 않으면 제34조의2제9항의 배제도 없음 — 특정외국법인 유보소득 배당간주(제27조) 요건 확인(금액은 계산 MCP cfc_deemed_dividend)")
     return {"기준일": d.isoformat(), "적용 기준": APPLICATION, "결론": concl, "판정": J, "확인 필요": check,
-            "효과": effects if not fails else [], "다음 단계": nxt, "한계": LIMITS, "확인 시행본": VERIFIED}
+            "효과": effects if not fails else [], "다음 단계": nxt + (["요건 상실 뒤 과세연도의 소득 귀속·과세는 시행령(제34조의2제10항)과 서식으로 확인"] if lost and not fails else []), "한계": LIMITS, "확인 시행본": VERIFIED}
