@@ -286,8 +286,8 @@ def test_relief_2026_version():
 def test_timing_rows_added():
     r = T.lookup(tax="양도", kind="양도·취득시기")
     by = {x["항목"]: x for x in r["규칙"]}
-    assert len(by) == 11 and by["원칙"]["시기"].startswith("해당 자산의 대금을 청산한 날") and by["원칙"]["근거"] == "소득세법 제98조"
-    assert "빠른 날" in by["장기할부조건"]["시기"] and by["상속·증여로 취득한 자산"]["근거"].endswith("제5호")
+    assert len(by) == 12 and by["원칙"]["시기"].startswith("해당 자산의 대금을 청산한 날") and by["원칙"]["근거"] == "소득세법 제98조"
+    assert "빠른 날" in by["재정경제부령이 정하는 장기할부조건"]["시기"] and by["상속·증여로 취득한 자산"]["근거"].endswith("제5호")
     assert all("여기서 기산" in x for x in r["규칙"]) and "안내" not in r
     r = T.lookup(tax="상증", kind="증여재산 취득시기")
     assert len(r["규칙"]) == 6 and any("등기·등록접수일" in x["시기"] for x in r["규칙"])
@@ -298,7 +298,7 @@ def test_timing_rows_added():
     assert len(T.lookup(tax="지방", kind="납세의무 확정")["규칙"]) == 3
     r = T.lookup(tax="지방", kind="징수권 소멸시효 기산일")
     assert len(r["규칙"]) == 3 and all("5천만원" in x["여기서 기산"] for x in r["규칙"])
-    assert T.lookup(keyword="취득시기")["규칙"] and len(T._DATA["규칙"]) == 168
+    assert T.lookup(keyword="취득시기")["규칙"] and len(T._DATA["규칙"]) == 169
 
 
 def test_tools_registered():
