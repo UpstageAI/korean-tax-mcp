@@ -51,11 +51,11 @@ def test_numeric_signals_judged_by_tool_without_model():
 
 def test_fabricated_quote_downgraded_to_unknown():
     g = next(x for x in GOLD if x["id"] == "G02")
-    j = {"판정": [{"후보": g["candidate"]["name"], "신호": "R1", "판정": "다름", "이유": "x",
+    j = {"판정": [{"후보": g["candidate"]["name"], "신호": "R16", "판정": "다름", "이유": "x",
                  "근거 문장": "건강보조식품만 취급하는 회사이다", "확신도": "높음"}]}
     r = T.review(g["tested"], [g["candidate"]], judgments=j)
     s = {x["신호"]: x for x in r["후보별 권고"][0]["신호"]}
-    assert s["R1"]["판정"] == "불명" and s["R1"]["원문 확인"].startswith("원문에 없음") and s["R1"]["확신도"] == "낮음"
+    assert s["R16"]["판정"] == "불명" and s["R16"]["원문 확인"].startswith("원문에 없음") and s["R16"]["확신도"] == "낮음"   # 모델이 판정하는 참고 신호로 봄 — 품목은 규칙이 정함
 
 
 def test_quote_from_tested_text_accepted_and_whitespace_ignored():
@@ -79,16 +79,18 @@ def test_host_ai_step1_returns_package():
     r = T.review(g["tested"], [g["candidate"]])
     assert r["mode"] == "host_ai" and r["단계"].startswith("1/2")
     n_ = g["candidate"]["name"]
-    assert {"R1", "R2"} <= set(r["판정할 신호"][n_]) and not {"R3", "R4"} & set(r["판정할 신호"][n_])   # 사실 규칙이 정한 신호는 묻지 않음, 못 정한 품목·거래단계는 물음(2026-12-25)
-    assert {k: v["판정"] for k, v in r["사실 규칙 판정(도구)"][n_].items()} == {"R3": "다름", "R4": "다름", "R12": "가까움"}
-    assert r["도구가 못 정한 핵심 신호"]["후보별"][n_] == ["R1", "R2"] and "모델은 이 신호를 판정하지 않으므로" in r["판정 방식"]
+    assert "R2" in r["판정할 신호"][n_] and not {"R1", "R3", "R4"} & set(r["판정할 신호"][n_])        # 사실 규칙이 정한 신호는 묻지 않음, 못 정한 거래단계는 물음(2026-12-25)
+    assert {k: v["판정"] for k, v in r["사실 규칙 판정(도구)"][n_].items()} == {"R1": "가까움", "R3": "다름", "R4": "다름", "R12": "가까움"}
+    assert r["도구가 못 정한 핵심 신호"]["후보별"][n_] == ["R2"] and "모델은 이 신호를 판정하지 않으므로" in r["판정 방식"]
+    r0 = T.review(g["tested"], [{"name": "빈말", "description": "당사는 2001년에 설립되었다."}])     # 품목 서술이 없으면 도구가 못 정함 — 그 신호만 물음
+    assert "R1" in r0["판정할 신호"]["빈말"] and "R1" in r0["도구가 못 정한 핵심 신호"]["후보별"]["빈말"]
     assert "글자 그대로" in r["판단 안내"] and "AI 생성" in r["판단 안내"]
     assert r["후보 원문"][0]["description"] == g["candidate"]["description"]
 
 
 def test_missing_judgment_becomes_unknown_and_needs_review():
     g = next(x for x in GOLD if x["id"] == "G12")
-    r = T.review(g["tested"], [g["candidate"]], judgments={"판정": []})
+    r = T.review(g["tested"], [{"name": "빈말", "description": "당사는 2001년에 설립되었다."}], judgments={"판정": []})   # 원문에 품목·거래 서술이 없어 규칙도 못 정함
     rec = r["후보별 권고"][0]
     assert rec["권고"] == "사람 확인" and rec["확신도"] == "낮음"
 
@@ -129,10 +131,10 @@ def test_labeled_multi_quote_checked_piece_by_piece():
     n = g["candidate"]["name"]
     ok = {"후보": n, "신호": "R16", "판정": "다름", "근거 문장": "후보: TV 광고 등 마케팅을 직접 기획·집행한다.", "분석대상 근거": "마케팅 전략은 본사가 정함", "확신도": "높음"}
     note = {"후보": n, "신호": "R17", "판정": "다름", "근거 문장": "분석대상: (자체 브랜드 언급 없음) / 후보: 자체 브랜드를 보유하고", "확신도": "보통"}
-    bad = {"후보": n, "신호": "R1", "판정": "다름", "근거 문장": "후보: 소형가전을 수입해 / 분석대상: 대형가전", "확신도": "높음"}
+    bad = {"후보": n, "신호": "R15", "판정": "다름", "근거 문장": "후보: 소형가전을 수입해 / 분석대상: 대형가전", "확신도": "높음"}
     s = {x["신호"]: x for x in T.review(g["tested"], [g["candidate"]], judgments={"판정": [ok, note, bad]})["후보별 권고"][0]["신호"]}
     assert s["R16"]["원문 확인"] == "원문 일치" and s["R17"]["원문 확인"] == "원문 일치"
-    assert s["R1"]["판정"] == "불명"
+    assert s["R15"]["판정"] == "불명"
     assert s["R3"]["판정 주체"] == s["R4"]["판정 주체"] == "도구(사실 규칙)" and s["R3"]["판정"] == s["R4"]["판정"] == "다름"   # 핵심 신호는 사실 규칙이 정함
 
 
@@ -175,12 +177,12 @@ def test_solar_all_chunks_failed_returns_error(monkeypatch):
 def test_stitched_quote_partial_match_keeps_verdict_but_fabrication_still_unknown():
     g = next(x for x in GOLD if x["id"] == "G01")
     n = g["candidate"]["name"]
-    stitched = {"후보": n, "신호": "R1", "판정": "다름", "확신도": "높음",
+    stitched = {"후보": n, "신호": "R17", "판정": "다름", "확신도": "높음",
                 "근거 문장": "생활용품·가전 등 약 50만 개 품목을 취급하는 종합 도매업체이다. 직영점을 운영하며 소매 판매도 한다.",
                 "분석대상 근거": "침구청소기 단일 품목만 판매"}
     fake = {"후보": n, "신호": "R16", "판정": "다름", "확신도": "높음", "근거 문장": "백화점 명품관에서 고가 의류를 판다"}
     s = {x["신호"]: x for x in T.review(g["tested"], [g["candidate"]], judgments={"판정": [stitched, fake]})["후보별 권고"][0]["신호"]}
-    assert s["R1"]["판정"] == "다름" and s["R1"]["원문 확인"].startswith("일부 일치") and s["R1"]["확신도"] == "보통"
+    assert s["R17"]["판정"] == "다름" and s["R17"]["원문 확인"].startswith("일부 일치") and s["R17"]["확신도"] == "보통"
     assert s["R16"]["판정"] == "불명"
 
 
@@ -787,7 +789,7 @@ def test_core_signals_are_decided_by_fact_rules_not_by_model_1225(monkeypatch):
     assert sig("소매겸업")["R2"]["판정"] == "불명" and "직영점" in sig("소매겸업")["R2"]["이유"] and sig("소매겸업")["R4"]["판정"] == "다름" and by["소매겸업"]["권고"] == "사람 확인"
     assert sig("말없음")["R2"]["판정"] == "불명" and "문장으로 정하지 않음" in sig("말없음")["R2"]["이유"]
     assert sig("코드만")["R2"]["판정"] == "불명" and any(f["항목"] == "등록 업종코드" and f["뽑은 주체"] == "공시 값" for f in by["코드만"]["사실"])   # 업종코드만으로 거래단계를 정하지 않음
-    assert sig("도매")["R1"]["판정"] == "불명" and by["도매"]["권고"] == "사람 확인" and "품목(R1)과 거래단계(R2)가 모두 불명" in by["도매"]["이유"]   # 품목을 못 정한 채 포함하지 않음
+    assert sig("도매")["R1"]["판정"] == "가까움" and sig("도매")["R1"]["사실"]["일치 수준"] == "용도·제품군"
     assert {f["항목"] for f in by["소매겸업"]["사실"]} >= {"사업 설명 첫 문장", "연구개발·자체 브랜드 서술"}
     t2 = {**t, "product_words": {"same": ["산업용 기계", "공작기계"], "other": ["공구", "농업용"]}}       # 사용자가 제품군 낱말을 주면 같은 잣대로 판정
     by2 = {x["후보"]: {s["신호"]: s for s in x["신호"]} for x in T.review(t2, cands)["후보별 권고"]}
@@ -821,14 +823,15 @@ def test_review_fixes_stage_words_and_unknown_judgment_1225():
     sig = lambda x, k: next(s for s in x["신호"] if s["신호"] == k)
     t = {"role": "판매", "products": "산업용 기계", "channel": "국내 제조업체에 도매", "advert": 0.01, "rnd": 0.0}
     c = {"name": "가", "description": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "advert": 0.012, "rnd": 0.0}
-    assert rec(t, c)["권고"] == "사람 확인"
+    c0 = {"name": "가", "description": "국내 제조업체에 공급한다.", "advert": 0.012, "rnd": 0.0}     # 무엇을 파는지 서술이 없음 — 품목은 규칙이 못 정함
+    assert rec(t, c0)["권고"] == "사람 확인"
     unk = {"판정": [{"후보": "가", "신호": "R1", "판정": "불명", "이유": "모름", "근거 문장": "", "확신도": "낮음"}]}
     fake = {"판정": [{"후보": "가", "신호": "R1", "판정": "가까움", "이유": "같음", "근거 문장": "공작기계를 전문으로 판매한다", "확신도": "높음"}]}
     for j in (unk, fake):                                                              # 불명, 또는 지어낸 근거로 낮춰진 판정 — 포함으로 가지 않음
-        x = rec(t, c, j)
+        x = rec(t, c0, j)
         assert x["권고"] == "사람 확인" and sig(x, "R1")["판정"] == "불명" and sig(x, "R1")["판정 주체"] == "도구(사실 규칙)"
-    ok = {"판정": [{"후보": "가", "신호": "R1", "판정": "가까움", "이유": "같음", "근거 문장": "산업용 기계를 수입해 국내 제조업체에 공급한다.", "확신도": "높음"}]}
-    assert sig(rec(t, c, ok), "R1")["판정"] == "가까움"                                  # 원문으로 확인되는 판정은 받음
+    ok = {"판정": [{"후보": "가", "신호": "R1", "판정": "가까움", "이유": "같음", "근거 문장": "국내 제조업체에 공급한다.", "확신도": "높음"}]}
+    assert sig(rec(t, c0, ok), "R1")["판정"] == "가까움"                                 # 원문으로 확인되는 판정은 받음
     t2 = {"role": "판매", "limited_risk": True, "products": "화장품", "channel": "국내 도매상에 1차 도매"}
     a = rec(t2, {"name": "나", "description": "화장품을 국내 대리점에 공급한다. 자체 브랜드를 보유하고 있다."})
     assert sig(a, "R2")["판정"] == "불명" and "국내 대리점에 공급" in sig(a, "R2")["이유"] and a["권고"] != "제외 후보"   # 거래단계는 관련 문장만 보여 줌
@@ -843,6 +846,43 @@ def test_review_fixes_stage_words_and_unknown_judgment_1225():
     assert "업종 팩이 없고" not in sig(mix, "R1")["이유"]
     pw = {"role": "판매", "products": "산업용 기계", "product_words": {"same": ["산업용 기계"]}}
     assert sig(rec(pw, {"name": "바", "description": "산업용기계 및 부품을 대리점에 공급한다."}), "R1")["판정"] == "가까움"   # 띄어쓰기 차이는 같은 낱말
+
+
+def test_r1_general_rule_levels_1225():
+    """품목 일반 규칙(업종 팩이 없는 품목): 분석대상 제품군 낱말을 후보의 매출 구성 품목 이름·사업 목적 문장과 대조하고, 걸린 낱말과 출처를 보여 준다. 못 가르면 불명."""
+    t = {"role": "판매", "products": "해외 본사가 만든 산업용 기계·공작기계 완제품과 부품", "channel": "국내 제조업체에 도매", "advert": 0.005, "rnd": 0.0}
+    mk = lambda n, d, **k: {"name": n, "description": d, "advert": 0.004, "rnd": 0.0, "industry_code": "46539", **k}
+    cands = [mk("구체", "가상공작 주식회사(이하 \"회사\")는 2001년에 설립되어 공작기계 및 관련 부품의 수입과 판매를 주요 사업목적으로 하고 있습니다."),
+             mk("용도", "가상풍력기계 주식회사(이하 \"당사\")는 산업용기계장치의 수입판매를 목적으로 설립되었습니다."),
+             mk("넓음", "당사는 유체관련 기계 및 장비의 판매를 목적으로 설립되었습니다."),
+             mk("용도다름", "당사는 농업용 기계의 판매를 주된 사업목적으로 설립되었습니다."),
+             mk("묶음", "회사는 정밀측정기기의 수입과 판매를 주요 사업목적으로 하고 있습니다."),
+             mk("다름", "회사는 군수용 전자부품의 판매를 주요 목적으로 하고 있습니다."),
+             mk("없음", "당사는 2001년에 설립되었으며 본사는 서울에 있습니다."),
+             mk("품목행", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "상품매출"}, {"label": "공작기계 / 머시닝센터", "amount": 100}]),
+             mk("계정뿐", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "상품매출", "amount": 90}, {"label": "용역매출", "amount": 10}]),
+             mk("밖에만", "당사는 2001년에 설립되었습니다. 업종: 도소매(공작기계). 회사는 식품의 판매를 주요 사업목적으로 하고 있습니다."),
+             mk("섞임", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "공작기계", "amount": 20}, {"label": "식품", "amount": 80}]),
+             mk("다른품목", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "식품", "amount": 70}, {"label": "상품매출", "amount": 30}]),
+             # 매출 줄 이름이 상표라 낱말이 없어도, 사업 목적 문장에 낱말이 있으면 다름으로 굳히지 않음
+             mk("브랜드행", "회사는 공작기계의 수입과 판매를 주요 사업목적으로 하고 있습니다.", product_rows=[{"label": "가상브랜드A", "amount": 60}, {"label": "가상브랜드B", "amount": 40}])]
+    by = {x["후보"]: x for x in T.review(t, cands, judgments={"판정": []})["후보별 권고"]}
+    r1 = lambda n: next(s for s in by[n]["신호"] if s["신호"] == "R1")
+    got = {n: (r1(n)["판정"], r1(n)["사실"].get("일치 수준")) for n in by}
+    assert got == {"구체": ("가까움", "구체 낱말"), "용도": ("가까움", "용도·제품군"), "넓음": ("가까움", "넓은 제품군"), "용도다름": ("불명", "용도 다름"),
+                   "묶음": ("불명", "같은 묶음의 다른 낱말"), "다름": ("불명", "낱말 없음"), "다른품목": ("불명", "낱말 없는 품목이 매출 절반 이상"), "없음": ("불명", None), "품목행": ("가까움", "구체 낱말"),
+                   "계정뿐": ("불명", None), "밖에만": ("불명", "품목 서술 밖에만 낱말"), "섞임": ("불명", "낱말 없는 품목이 매출 절반 이상"), "브랜드행": ("가까움", "구체 낱말")}
+    assert r1("넓음")["확신도"] == "낮음" and "1.129" in r1("넓음")["이유"] and "제6조②4호" in r1("넓음")["이유"]
+    assert "공작기계" in r1("구체")["근거 문장"] and "매출 구성 품목" in r1("품목행")["근거 문장"] and "가상공작" not in r1("구체")["근거 문장"]   # 회사 이름은 품목으로 읽지 않음
+    assert all(by[n]["권고"] == "사람 확인" for n in ("용도다름", "묶음", "없음", "다름")) and "낱말이 없다는 것만으로" in r1("다름")["이유"]
+    assert by["구체"]["권고"] == "사람 확인" and "거래단계(R2)" in by["구체"]["이유"]      # 품목이 가까워도 거래단계를 도구가 정하지 못하면 포함으로 가지 않음
+    assert "제6조①1호가목" in r1("구체")["규칙"] and "근거 못 찾음" in r1("구체")["규칙"]
+    assert any(f["항목"] == "품목 서술" for f in by["구체"]["사실"])
+    r2 = next(s for s in by["구체"]["신호"] if s["신호"] == "R2")
+    assert "제6조①6호" in r2["규칙"] and "1.130" in r2["규칙"]
+    pk = T.review({"role": "판매", "products": "화장품"}, [{"name": "가", "description": "화장품과 건강기능식품을 대리점에 공급한다."}], judgments={"판정": []})["후보별 권고"][0]
+    assert next(s for s in pk["신호"] if s["신호"] == "R1")["판정"] == "불명"            # 업종 팩이 있는 품목은 팩이 앞섬 — 섞이면 정하지 않음
+    assert T.from_profile({"company_name": "가상", "mix_coverage": {"value": 1.0, "evidence": {"rcept_no": "1", "rows": [{"label": "공작기계", "amount": 5, "category": "goods"}]}}})["product_rows"] == [{"label": "공작기계", "amount": 5}]
 
 
 def test_trade_level_is_not_read_from_sentences_1225():
@@ -878,3 +918,38 @@ def test_trade_level_related_sentences_and_reason_1225():
     assert len(s["사실"]["거래단계 관련 문장"]) == 8 and "그 밖에 2문장 더 있음" in s["이유"]
     s = r2("화장품을 국내 대리점에 판매한다.")
     assert ("제조 여부는 같음" in s["이유"]) == (s["사실"]["후보 제조"] == s["사실"]["분석대상 제조"])
+
+
+def test_r1_general_rule_review_fixes_1225():
+    """검토 반영: 일반 품목 규칙은 다름을 내지 않음, 이름 없는 매출 줄·이상한 금액은 세지 않음, 분석대상 글의 조사, 제품군 낱말 묶음이 다르면 불명, 회사 이름·'소재하며'는 품목이 아님."""
+    def r1(products, desc, **k):
+        x = T.review({"role": "판매", "products": products, "channel": "도매"}, [{"name": "가", "description": desc, **k}], judgments={"판정": []})["후보별 권고"][0]
+        return next(s for s in x["신호"] if s["신호"] == "R1"), x["권고"]
+    s, rec = r1("산업용 기계·공작기계", "당사는 공장을 보유하고 생산설비로 직접 생산합니다.", product_rows=[{"amount": 70}, {"label": None, "amount": 5}, {"label": "공작기계", "amount": 30}])
+    assert s["판정"] == "가까움" and "None" not in str(s) and rec != "제외 후보"                 # 이름 없는 줄을 다른 품목으로 세지 않음
+    assert T.from_profile({"company_name": "가상", "mix_coverage": {"value": 1.0, "evidence": {"rows": [{"label": None, "amount": 5}, {"label": "공작기계", "amount": True}]}}})["product_rows"] == [{"label": "공작기계"}]
+    s, _ = r1("공작기계가 주력", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "공작기계", "amount": 40}, {"label": "식품", "amount": 60}])
+    assert s["판정"] == "불명" and "공작기계" in s["사실"]["분석대상 제품군 낱말"] and s["사실"]["다른 품목의 매출 비중"].startswith("60%")
+    for rows in ([{"label": "공작기계", "amount": 50}, {"label": "식품", "amount": 50}], [{"label": "식품", "amount": 100}], [{"label": "식품", "amount": float("nan")}, {"label": "의류", "amount": 10}]):
+        s, rec = r1("공작기계", "당사는 공장을 보유하고 생산설비로 직접 생산합니다.", product_rows=rows)
+        assert s["판정"] != "다름" and rec != "제외 후보", rows                                # 낱말이 없다는 것으로 다름·제외를 만들지 않음
+    assert r1("반도체 장비", "당사는 반도체 소재의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "불명"
+    assert r1("반도체 장비", "당사는 반도체 장비의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "가까움"
+    assert r1("소재", "당사는 서울에 소재하며 식품의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "불명"
+    assert r1("기계", "주식회사 가상기계는 식품 도매업을 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "불명"
+    # 재검토 반영
+    import subprocess, sys
+    code = ("from korean_tax_mcp import tp_review as T; x = T.review({'role': '판매', 'products': '원자재', 'channel': '도매'}, [{'name': '가', 'description': '회사는 원자재의 판매를 주요 사업으로 영위하고 있습니다.'}], "
+            "judgments={'판정': []})['후보별 권고'][0]; print(next(s['판정'] for s in x['신호'] if s['신호'] == 'R1'))")
+    got = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": str(k)}).stdout.strip() for k in range(4)}
+    assert got == {"가까움"}, got                                                           # 실행마다 같은 결과
+    for d in ("당사는 산업용 기계제품의 판매를 주요 사업으로 영위하고 있습니다.", "당사는 기계부품의 판매를 주요 사업으로 영위하고 있습니다."):
+        assert r1("산업용 기계", d)[0]["판정"] == "가까움", d
+    s, _ = r1("반도체 장비", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "반도체 소재", "amount": 60}, {"label": "반도체 장비", "amount": 40}])
+    assert s["판정"] == "불명" and s["사실"]["같은 제품군 품목의 매출 비중"].startswith("40%") and s["사실"]["일치 수준"] == "같은 제품군 비중 절반 미만"
+    s, _ = r1("반도체 장비", "당사는 반도체 분야 회사로 2001년에 설립되었습니다.", product_rows=[{"label": "반도체 소재", "amount": 100}, {"label": "반도체 장비"}, {"label": "식품", "amount": 50}])
+    assert s["판정"] == "불명" and s["사실"]["일치 수준"] == "같은 제품군 비중 절반 미만" and s["사실"]["같은 제품군 품목의 매출 비중"].startswith("0%")   # 낱말이 걸린 줄에 금액이 없으면 가까움을 주지 않음
+    assert r1("자동차 용품", "당사는 의료용품의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "불명"          # '용품'은 형식어 — 낱말로 세지 않음
+    assert r1("기계", "당사는 기계용품의 판매를 주요 사업으로 영위하고 있습니다.")[0]["판정"] == "가까움"
+    assert T._drop_josa("디스플레이 트레이 공작기계가 제품이 장비는 부품은") == "디스플레이 트레이 공작기계 제품 장비 부품"
+    assert r1("공작기계", "당사는 2001년에 설립되었습니다.", product_rows=[{"label": "공작기계", "amount": 10 ** 400}])[0]["판정"] in ("가까움", "불명")
