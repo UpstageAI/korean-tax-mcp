@@ -39,6 +39,8 @@ KEYS = {
     # timing_rules
     "규칙": "rules", "시기": "timing", "예외": "exception", "예외 적용": "exception_applies_from", "관련 세목": "related_taxes", "여기서 기산": "counted_from_here", "정의": "definition",
     "확인 시행본": "verified_versions", "세목별 건수": "rules_per_tax", "구분 목록": "available_types", "기준일 주의": "as_of_warning",
+    # corporate_residence_guide · domestic_source_income_guide · substance_attribution_guide
+    "효과": "effect", "시나리오": "scenario", "국제거래": "cross_border", "함께 걸리는 규정": "linked_rules", "규정": "rule_name", "수취인": "recipient",
     # law_article · find_article
     "원문(한국어)": "original_korean", "목차": "toc", "개요": "outline", "이 조가 속한 곳": "located_in", "같은 곳 조문": "sibling_articles",
     "연결": "links", "상위": "upper", "하위": "lower", "참고(공식표만)": "reference_official_table_only", "항": "paragraph", "구절": "phrase",
