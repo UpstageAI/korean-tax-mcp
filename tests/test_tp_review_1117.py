@@ -1075,3 +1075,24 @@ def test_model_facts_review_fixes_1225():
     t2 = {**t, "description": "당사는 광고를 직접 집행한다는 말은 없고 본사 지침을 따른다."}
     r = T.review(t2, [c], facts={"사실": [f("분석대상", "광고·마케팅 수행", "함", "광고를 직접 집행한다는 말은 없고")]})
     assert any(x.get("대상") == "분석대상" and x["항목"] == "광고·마케팅 수행" for x in cand(r).get("사실 엇갈림", []))
+
+
+def test_blockers_for_screen_1225():
+    """사람 확인 후보마다 막는 사유를 전부 — 사유마다 받은 공시 자료에 서술이 없는지·있는데 못 정했는지·사람 판단인지와 무엇을 받으면 풀리는지. 권고·판정은 그대로."""
+    t = {"role": "판매", "limited_risk": True, "products": "산업용 기계", "channel": "국내 제조업체에 도매로 판매"}
+    cs = [{"name": "가", "description": "가상상사 주식회사는 계측기기의 판매를 목적으로 2001년에 설립되었다."},
+          {"name": "나", "description": "가상물산 주식회사는 2001년에 설립되었다. 당사는 국내 대리점과 소비자에게 판매한다."},
+          {"name": "다", "description": "가상정공 주식회사는 산업용 기계의 제조 및 판매업을 영위한다."}]
+    r = T.review(t, cs, judgments={"판정": []})
+    by = {x["후보"]: x for x in r["후보별 권고"]}
+    b = lambda n: {z["사유"]: z for z in by[n]["선별에 넘길 막는 사유"]}
+    assert all(by[n]["권고"] == "사람 확인" for n in "가나다")
+    assert b("가")["거래단계"]["상태"].startswith("공개 자료에 없음") and b("가")["품목"]["상태"].startswith("공개 자료에 있으나 불명")
+    assert b("나")["거래단계"]["상태"].startswith("공개 자료에 있으나 불명") and "문장 1개" in b("나")["거래단계"]["상태"] and b("나")["품목"]["상태"].startswith("공개 자료에 없음")
+    assert "제조 여부" in b("다") and "거래단계" not in b("다")
+    assert all(z["받으면_풀리는_것"] and z["까닭"] for n in "가나다" for z in by[n]["선별에 넘길 막는 사유"])
+    assert "주요 매출처 유형" in b("가")["거래단계"]["받으면_풀리는_것"] and "제품별 매출 구성" in b("가")["품목"]["받으면_풀리는_것"]
+    assert "review_blockers" in r["계산 다음 단계"]
+    g = next(x for x in GOLD if x["id"] == "G01")
+    one = T.review(g["tested"], [g["candidate"]], judgments={"판정": []})["후보별 권고"][0]
+    assert any(z["사유"].endswith("다름") and z["상태"].startswith("자료는 있음") for z in one["선별에 넘길 막는 사유"])

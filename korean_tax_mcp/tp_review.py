@@ -1361,6 +1361,48 @@ def _more_info(rows, pre, rec):
     return out
 
 
+# 선별(계산 MCP tp_comparable_screen)에 넘길 막는 사유 — 사람 확인으로 남은 까닭을 전부, 사유마다 무엇을 받으면 풀리는지와 받은 공시 자료에 서술이 있는지를 적는다.
+# 판매 상대 낱말은 '서술이 있는지'를 표시하는 데만 쓰고 판정에는 쓰지 않는다.
+_BUYER_CUE = re.compile(r"도매|소매|대리점|총판|딜러|고객|소비자|거래처|매출처|납품|직영|가맹|채널|경로|업체에|에게")
+BLOCK_NONE, BLOCK_UNREAD, BLOCK_JUDGE = "공개 자료에 없음", "공개 자료에 있으나 불명", "자료는 있음 — 사람 판단 필요"
+BLOCK_NEED = {"R1": ("품목", "제품별 매출 구성(주요 제품·상품 이름과 매출 비중)"), "R2": ("거래단계", "주요 매출처 유형(누구에게 파는지 — 제조업체·대리점·소매업체·소비자)과 판매 방식"),
+              "R3": ("광고·마케팅 수행", "광고선전비 금액 또는 광고·마케팅을 누가 기획·집행하는지"), "R4": ("연구개발·자체 브랜드", "연구개발비 금액 또는 연구소·자체 브랜드·특허 보유 여부"),
+              "R12": ("다른 사업 비중", "부문별 매출 비중")}
+
+
+def _blockers(rows, pre, c):
+    """사람 확인으로 남긴 까닭 전부 — [{사유, 상태, 까닭, 받으면_풀리는_것}]. 불명인 핵심 신호·R12, 하나만 다른 핵심 신호, 앞 층(공시 숫자)의 사람 확인 사유."""
+    out = []
+    if pre.get("결과") == "사람 확인" and pre.get("사유"):
+        out.append({"사유": "공시 숫자 차이", "상태": BLOCK_JUDGE, "까닭": str(pre["사유"])[:300], "받으면_풀리는_것": "그 차이가 이익률에 주는 영향과 조정할 수 있는지에 대한 판단(영 제14조②·제15조④)"})
+    for k in (*CORE, "R12"):
+        r = rows.get(k) or {}
+        if k not in BLOCK_NEED or r.get("판정") not in ("불명", "다름"):
+            continue
+        name, need = BLOCK_NEED[k]
+        why = str(r.get("이유", ""))[:300]
+        if r["판정"] == "다름":
+            out.append({"사유": name + " 다름", "상태": BLOCK_JUDGE, "까닭": why, "받으면_풀리는_것": "이 차이를 조정할 수 있는지와 이익률에 주는 영향에 대한 판단"})
+            continue
+        f = r.get("사실") or {}
+        if k == "R1":
+            none = "찾지 못함" in why or f.get("일치 수준") == "품목 서술 없음"
+            state = f"{BLOCK_NONE}(받은 공시 자료에 품목 서술 0)" if none else f"{BLOCK_UNREAD}(품목 서술은 있으나 같은 제품군인지 정하지 못함)"
+        elif k == "R2":
+            if f.get("후보 제조") == "불명":
+                name, need = "제조 여부", "생산설비·외주 생산 여부(직접 만드는지 사서 파는지)"
+                state = f"{BLOCK_UNREAD}(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음)"
+            else:
+                rel = [x for x in f.get("거래단계 관련 문장") or [] if _BUYER_CUE.search(x)]
+                state = f"{BLOCK_UNREAD}(판매 상대가 나오는 문장 {len(rel)}개 — 읽어서 facts로 넣으면 도구가 비교)" if rel else f"{BLOCK_NONE}(받은 공시 자료에 판매 상대가 적힌 문장 0)"
+        elif k == "R12":
+            state = f"{BLOCK_UNREAD}(다른 사업·부문 서술은 있으나 비중을 알 수 없음)"
+        else:
+            state = f"{BLOCK_UNREAD}(분석대상 입력에 서술이 없음)" if "분석대상 입력에" in why else f"{BLOCK_NONE}(받은 공시 자료에 서술·금액 0)"
+        out.append({"사유": name, "상태": state, "까닭": why, "받으면_풀리는_것": need})
+    return out
+
+
 def _confidence(rows):
     if not rows:
         return "낮음"
@@ -1655,6 +1697,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                         **({"사실 갈림": [{k_: v_ for k_, v_ in x.items() if k_ != "종류"} for x in clash if x.get("종류") == "사실 갈림"]} if any(x.get("종류") == "사실 갈림" for x in clash) else {}),
                         "특수관계 거래 비중": rel,
                         **({"추가 정보 확인 필요": more} if more else {}),
+                        **({"선별에 넘길 막는 사유": _blockers(rows, pre[n], c)} if rec == "사람 확인" else {}),
                         "사람이 볼 것": [f"{s['신호']} {s['이름']}: {s['볼 포인트']}" for s in sig_rows if s["판정"] != "가까움"][:5]})
     order = {"제외 후보": 0, "사람 확인": 1, "포함": 2}
     results.sort(key=lambda r: order[r["권고"]])
@@ -1664,7 +1707,8 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
            "업종 팩": ({"id": pk["id"], "제품군": pk["제품군"], "업종코드": pk["업종코드"], "출처": pk["출처"]} if (pk := _pack_for(tested))
                      else "없음 — 분석대상 품목에 맞는 업종 팩이 없음. tested.product_words(같은·다른 제품군 낱말)를 넣으면 도구가 품목(R1)을 정하고, 없으면 불명(사람 확인)(지금 팩: " + ", ".join(p["제품군"] for p in PACKS) + ")"),
            "승인 안내": "권고·판정마다 근거 문장과 판례가 붙어 있다 — 사람은 승인하거나 판정·권고를 고쳐 사유를 남긴다. 제외로 확정한 후보와 사유는 decisions로 넘기면 남긴 후보와 같은 잣대인지 대조한다.",
-           "계산 다음 단계": "확정한 후보로 계산 MCP tp_comparable_screen → arm_length_range(정상가격 범위)",
+           "계산 다음 단계": ("확정한 후보로 계산 MCP tp_comparable_screen → arm_length_range(정상가격 범위). 선별의 후보 행에 권고는 qualitative_review 칸에, "
+                         "사람 확인 후보의 '선별에 넘길 막는 사유'는 review_blockers 칸에 그대로 넣으면 선별이 회사마다 막는 사유 전부와 받으면 풀리는 자료를 보여 줌"),
            "주의": "AI 판정과 도구 권고는 검토 보조 — 정상가격이나 비교가능성을 확정하지 않는다. 판례는 tp_cases.json 본문 대조분, 인용 전에 get_tax_ruling으로 본문 확인"}
     if reused:
         out["판정 재사용"] = {"후보 수": len(reused), "안내": "같은 입력(분석대상 글·후보 원문·판정할 신호·모델)으로 전에 뽑아 둔 모델 추출(판정 초안·이유·근거 문장)을 다시 씀 — 다시 돌려도 결과가 같음. "
