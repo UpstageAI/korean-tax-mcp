@@ -135,3 +135,18 @@ def test_over_one_page_moves_and_says_so(monkeypatch):
 def test_english_memo_is_refused_with_a_reason():
     r = tax_memo.build(tax_memo.example("en"), audience="both")
     assert "국문" in r["error"] and tax_memo.build(tax_memo.example("en"), check_only=True)["lang"] == "en"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("매출 1억 세금 330,000 세금", {(1e8, ""), (330000, "")}), ("1억 배당, 1억 회사", {(1e8, "")}), ("1억 원금 2억 원", {(1e8, ""), (2e8, "원")}),
+    ("1억 2억원", {(1e8, ""), (2e8, "원")}), ("500만 1억원", {(5e6, ""), (1e8, "원")}), ("100만 200만원", {(1e6, ""), (2e6, "원")}), ("3천 10% 감면", {(3000, ""), (10, "%")}),
+    ("세액공제 1조원", {(1e12, "원")}), ("실제 1조 5천억원", {(1.5e12, "원")}), ("면제 2조원", {(2e12, "원")}), ("소득세법 제127조제1항제3호", set()), ("제18조의2 제1항", set()),
+    ("1억 500원", {(100000500, "원")}), ("3천500만원", {(3.5e7, "원")}), ("1억 2천5백만 원", {(1.25e8, "원")}), ("2천 5백 원", {(2500, "원")}), ("3천 500원", {(3500, "원")}),
+    ("2026-12-25", {(2026, ""), (12, ""), (25, "")}), ("△ 330,000원, -5%", {(-330000, "원"), (-5, "%")}), ("10 만료, 3 개월간, 10일부터", {(10, ""), (3, "개월"), (10, "일")}),
+    ("330,000, 2원", {(330000, ""), (2, "원")}), ("1.5억원 12.5퍼센트", {(1.5e8, "원"), (12.5, "%")}), ("수백만원", set())])
+def test_korean_amounts_are_read_as_written(text, expected):
+    assert owner_memo._numbers(text) == expected
+
+
+def test_source_fields_are_read_apart():
+    assert owner_memo._missing("500만원", "매출 1억", "500만원") == [] and owner_memo._missing("1억 500만원", "매출 1억", "500만원") != []

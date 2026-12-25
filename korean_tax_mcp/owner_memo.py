@@ -11,12 +11,12 @@ from . import payment_memo as P
 from . import tax_memo as M
 
 TITLE = "메모 — 대표용(한 장)"
-_D = r"\d[\d,]*(?:\.\d+)?"
-_SMALL = rf"(?:{_D}\s?천\s?(?:{_D}\s?백\s?)?(?:{_D}\s?십\s?)?(?:{_D})?|{_D}\s?백\s?(?:{_D}\s?십\s?)?(?:{_D})?|{_D}\s?십(?:\s?{_D})?|{_D})"          # 2천5백, 5백, 30, 3,000
-NUMBER = re.compile(rf"(?:(?<![\d\w])(-|−|△\s?))?(?=\d)((?:{_SMALL}\s?조\s?)?(?:{_SMALL}\s?억\s?)?(?:{_SMALL}\s?만\s?)?)({_SMALL})?\s*(%p|%|퍼센트|원|개월|일|년|월|명|건|회|배|세|주)?")
-_BIG = re.compile(rf"({_SMALL})\s?(조|억|만)")
-_UNIT = {"조": 10**12, "억": 10**8, "만": 10**4, "천": 1000, "백": 100, "십": 10, "": 1}
-_ARTICLE = re.compile(r"제\s*\d+\s*(?:조|항|호|장|절|관)(?:의\s*\d+)?")
+_NUM = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
+_SMALL = {"천": 1000, "백": 100, "십": 10}
+_BIG = {"조": 10**12, "억": 10**8, "만": 10**4}
+_WON = r"원|\s원(?!금|천|가|칙|본|래|자|장|고)"          # '1억 원'은 단위, '1억 원금'은 아니다
+_UNIT = re.compile(rf"({_WON}|\s?(?:%p|%|퍼센트|개월)|(?:일|년|월|명|건|회|배|세|주)|\s(?:일|년|월|명|건|회|배|세|주)(?![가-힣]))")          # '1억 세금'의 '세'는 단위가 아니다
+_ARTICLE = re.compile(r"(?:(?<![가-힣])|(?<=[법령칙조항호목]))제\s*\d+\s*(?:조|항|호|장|절|관)(?:의\s*\d+)?")          # '세액공제 1조원'의 '제 1조'는 조문이 아니다
 MOVES = ("", "확인하지 못한 것의 내용(세무사용 '한계와 미확인 사항')", "우선순위가 '보통'인 확인 사항(세무사용 '위험과 확인할 점')")
 PLAIN_HELP = "그 항목에 plain(쉬운 말 한 문장)을 넣으면 대표용에만 그 문장을 씁니다"
 
@@ -31,27 +31,72 @@ def _plain(raw):
     return M._s(raw.get("plain")) if isinstance(raw, dict) else ""
 
 
-def _small(text):
-    return sum(float(n.replace(",", "")) * _UNIT[k] for n, k in re.findall(rf"({_D})\s?(천|백|십|)", text or ""))
+def _scale(text, i, table):
+    """i에 있는 자릿수 글자(천·백·십 또는 조·억·만) → (배수, 끝). 한 칸 띄었으면 뒤에 다른 낱말이 이어지지 않을 때만('10 만료'의 '만'은 아니다)."""
+    k = i + (text[i:i + 1] == " ")
+    if text[k:k + 1] not in table or not text[k:k + 1] or (k > i and re.match(r"[가-힣]", text[k + 1:k + 2]) and text[k + 1] not in "원조억만"):
+        return None
+    return table[text[k]], k + 1
+
+
+def _small(text, i):
+    """i에서 시작하는 만 미만의 수('2천5백', '3천500', '330,000') → (값, 끝) 또는 None."""
+    total, last, end = 0.0, None, i
+    while True:
+        j = end + (last is not None and text[end:end + 1] == " ")
+        m = _NUM.match(text, j)
+        if not m:
+            break
+        value, scale = float(m.group().replace(",", "")), _scale(text, m.end(), _SMALL)
+        if scale and (last is None or scale[0] < last):
+            total, last, end = total + value * scale[0], scale[0], scale[1]
+            continue
+        if last is None:
+            return value, m.end()
+        if not scale and value < last and (j == end or re.match(_WON, text[m.end():])):          # '3천500'·'3천 500원'은 한 수, '3천 10%'는 두 수
+            total, end = total + value, m.end()
+        break
+    return (total, end) if last is not None else None
+
+
+def _amount(text, i):
+    """i에서 시작하는 수('1억 2천5백만', '1조 2,000억') → (값, 끝)."""
+    total, last, end = 0.0, None, i
+    while True:
+        j = end + (last is not None and text[end:end + 1] == " ")
+        got = _small(text, j)
+        if not got:
+            break
+        value, stop = got
+        scale = _scale(text, stop, _BIG)
+        if scale and (last is None or scale[0] < last):
+            total, last, end = total + value * scale[0], scale[0], scale[1]
+            continue
+        if last is None:
+            return value, stop
+        if not scale and value < last and (j == end or re.match(_WON, text[stop:])):          # '1억 500원'은 한 수, '1억 10%'·'1억 2억'은 두 수
+            total, end = total + value, stop
+        break
+    return total, end
 
 
 def _numbers(text):
     """글에 나온 수 → {(값, 단위)}. '3천만원'·'30,000,000원'은 같은 값, '1억 2천5백만원'은 한 수로 읽는다. 단위가 다르면(3%·3원·3일) 다른 수다.
     조·항·호 번호는 금액이나 수량이 아니므로 뺀다."""
-    out = set()
-    for sign, big, small, unit in NUMBER.findall(_ARTICLE.sub(" ", text)):
-        head = sum(_small(n) * _UNIT[k] for n, k in _BIG.findall(big))
-        unit, minus = {"퍼센트": "%"}.get(unit, unit), -1 if sign else 1
-        if big and small and unit != "원":          # '1억 10% 감면' — 큰 수 뒤의 다른 수까지 한 수로 묶지 않는다
-            out |= {(round(minus * head, 6), ""), (round(_small(small), 6), unit)}
-        elif big or small:
-            out.add((round(minus * (head + _small(small)), 6), unit))
+    text, out, i = re.sub(r"\s", " ", _ARTICLE.sub(" | ", text)), set(), 0
+    while m := _NUM.search(text, i):
+        value, i = _amount(text, m.start())
+        unit = _UNIT.match(text, i)
+        i = unit.end() if unit else i
+        minus = re.search(r"(?:[△▲] ?|(?<![\w)])[-−])$", text[:m.start()])
+        name = unit.group().strip() if unit else ""
+        out.add((round(-value if minus else value, 6), "%" if name == "퍼센트" else name))
     return out
 
 
-def _missing(plain, source):
-    """plain에만 있는 수 — 단위 없이 적은 원문 숫자(계산 표의 금액 등)는 금액으로 볼 수 있다."""
-    have = _numbers(source)
+def _missing(plain, *sources):
+    """plain에만 있는 수 — 단위 없이 적은 원문 숫자(계산 표의 금액 등)는 금액으로 볼 수 있다. 원문 칸은 이어 붙이지 않고 따로 읽는다."""
+    have = set().union(*(_numbers(x) for x in sources))
     return sorted(f"{v:,.10g}{u}" for v, u in _numbers(plain) if (v, u) not in have and not (u in ("원", "") and ((v, "") in have or (v, "원") in have)))
 
 
@@ -62,7 +107,7 @@ def owner(s, structure):
     def say(where, raw, *source):
         """대표용에 실을 한 문장 — plain이 있으면 숫자를 원문과 대조해 쓰고, 없으면 원문(각주 표시를 뺌)."""
         original, mine = M.plain(source[0]), M.plain(_plain(raw))
-        extra = _missing(mine, " ".join(M.plain(x) for x in source))
+        extra = _missing(mine, *(M.plain(x) for x in source))
         if extra:
             errors.append(f"{where}.plain의 숫자 {extra}가 같은 항목의 원문에 없음 — 두 벌의 숫자가 어긋납니다")
         text = mine or original
