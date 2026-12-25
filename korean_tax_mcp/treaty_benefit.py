@@ -168,11 +168,15 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
             else:
                 why = ("기구가 조약에 따라 설립지국에서 납세의무를 부담하고 조약의 비과세·면제·제한세율 요건을 갖췄다고 입력 — 기구가 실질귀속자" if ho == "제1호"
                        else "조약이 그 기구를 수익적 소유자로 취급하고 조약의 혜택 요건을 갖췄다고 입력 — 기구가 실질귀속자")
+                if ho == "제1호":
+                    why += ". 다만 법인 아닌 단체(소득세법 제2조제3항의 법인으로 보는 단체 제외)인 국외투자기구는 제2호·제3호에 해당하는 경우로 한정되어 제1호로는 실질귀속자가 될 수 없음 — 기구가 법인(또는 법인으로 보는 단체)임을 전제"
+                    check.append("국외투자기구가 법인 아닌 단체인지 — 그러면 제1호(조약상 납세의무자)로는 실질귀속자가 되지 못하고 제2호·제3호에 해당하는 경우로 한정(" + fund_basis + " 단서 괄호)")
                 J.append(_j("실질귀속자", "충족", why, f"{fund_basis}{ho}"))
     elif beneficial_owner is True:
-        J.append(_j("실질귀속자", "충족", "받는 자가 그 소득과 관련한 위험을 부담하고 처분할 권리를 가진 실질귀속자라고 입력", f"{L} {A['제한세율' if benefit == '제한세율' else '면제']}제1항, 국세기본법 제14조제1항"))
+        J.append(_j("실질귀속자", "충족", "받는 자가 그 소득과 관련한 위험을 부담하고 처분할 권리를 가진 실질귀속자라고 입력", (f"{L} {A['기구']}제1항 괄호(실질귀속자의 뜻)" if d >= FUND_RULE_FROM else f"{L} {A['제한세율' if benefit == '제한세율' else '면제']}제1항") + ", 국세기본법 제14조제1항"))
     elif beneficial_owner is False:
-        J.append(_j("실질귀속자", "미충족", "받는 자가 명의·형식상 수취인일 뿐 실질귀속자가 아니라고 입력 — 조약은 실질귀속자의 거주지국 기준으로 다시 봄", "국세기본법 제14조제1항"))
+        J.append(_j("실질귀속자", "미충족", "받는 자가 명의·형식상 수취인일 뿐 실질귀속자가 아니라고 입력 — 조약은 실질귀속자의 거주지국 기준으로 다시 봄",
+                    ("국제조세조정에 관한 법률 제2조의2제1항" if d.year <= 2020 else "국제조세조정에 관한 법률 제3조제1항") + ", 국세기본법 제14조제1항"))
         blocked.append("받는 자가 실질귀속자가 아님(실질귀속자의 거주지국 조약으로 다시 판정)")
     else:
         J.append(_j("실질귀속자", "확인 필요", "받는 자가 소득을 실질적으로 지배·처분하는지, 받은 소득을 다른 자에게 넘길 의무가 있는지", "국세기본법 제14조제1항"))
@@ -182,7 +186,9 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     intl = "국제조세조정에 관한 법률 제2조의2" if d.year <= 2020 else "국제조세조정에 관한 법률 제3조"
     if treaty_shopping_suspected is True:
         J.append(_j("조약 남용(우회거래)", "확인 필요", "제3자를 통하거나 둘 이상의 거래를 거쳐 조약 혜택을 받는 구조라고 입력 — 부당한 혜택 목적이면 직접 거래로 보아 조약을 다시 적용", f"{intl}제3항" + ("·제4항" if d.year >= 2020 else "")))
-        check.append("우회거래 추정 여부 — substance_attribution_guide(scenario='우회거래' 또는 '도관회사')")
+        check.append("우회거래 추정 여부 — substance_attribution_guide(scenario='우회거래' 또는 '도관회사')"
+                     + ("" if d.year < 2021 else ": 우회거래로 조세부담이 직접 거래 때의 50% 이하로 줄면 조세 회피 목적으로 추정하고, 정당한 사업 목적은 납세의무자가 입증. "
+                        "거래금액 10억원 이하이면서 조세부담 감소액 1억원 이하이면 추정에서 제외(국제조세조정에 관한 법률 제3조제4항, 시행령 제3조)"))
     elif treaty_shopping_suspected is False:
         J.append(_j("조약 남용(우회거래)", "해당 없음", "중간 단계를 둔 구조가 아니라고 입력", f"{intl}제3항"))
     else:
@@ -229,7 +235,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
         duties.append(f"{L} {proc_art}의 비과세·면제 신청 절차(신청서 제출, 세무서장의 징수, 경정청구) 대상이 아님")
     elif benefit == "제한세율":
         if d >= _rw.FILING_DUTY_FROM:
-            duties.append(f"원천징수의무자는 받은 신청서 등을 지급일이 속하는 연도의 다음 연도 2월 말일까지 납세지 관할 세무서장에게 제출({L} {proc_art}제4항, 2026.1.1. 이후 신청분부터)")
+            duties.append(f"원천징수의무자는 받은 신청서 등을 지급일이 속하는 연도의 다음 연도 2월 말일(원천징수의무자가 휴업·폐업한 경우에는 휴업일·폐업일이 속하는 달의 다음다음 달 말일)까지 납세지 관할 세무서장에게 제출({L} {proc_art}제4항, 2026.1.1. 이후 신청분부터)")
         else:
             duties.append("원천징수의무자가 신청서를 세무서에 내는 의무는 2026.1.1. 이후 신청분부터 — 이 지급일에는 보관")
     else:
@@ -241,7 +247,8 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
         duties.append(f"국외투자기구를 통해 지급되면 기구가 실질귀속자의 신청서를 모아 국외투자기구 신고서와 함께 제출({L} {proc_art}제2항)" + ("; 기구가 조약상 납세의무자로 실질귀속자가 되는 경우에는 투자자의 국가별 현황이 든 국외투자기구 신고서를 함께 제출(제1항 후단)" if fund_case == "조약상 납세의무자" and recipient == "외국법인" and d >= FUND_RULE_FROM else "")
                       + (f" — 이 지급일의 시행본은 대조하지 않음(law_article as_of={d:%Y%m%d}로 확인)" if fund_unchecked else ""))
     if not out_of_procedure and not full_block:
-        duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})")
+        duties.append(f"미적용분 경정청구: {claim_period}({claim_basis})"
+                      + (" — 적용받은 제한세율에 오류가 있는 경우에도 같은 경정청구(2020.1.1. 시행본부터 있는 문언)" if benefit == "제한세율" and d >= _dt.date(2020, 1, 1) else ""))
 
     calc = []
     if income_kind in CALC_KIND and not out_of_procedure:
