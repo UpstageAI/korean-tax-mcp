@@ -61,7 +61,7 @@ def _article(name, art):
             if _live_cache: time.sleep(0.5)
             _live_cache[key] = server.law_article(name, art, as_of="20251231").get("본문") or ""
         return _live_cache[key]
-    return FIX["20251231"][key]
+    return FIX["20251231"].get(key) or FIX["현행"][key]["본문"]   # 2025.12.31. 기록이 없는 조문은 현행 기록
 
 
 # 시기·예외에 나오면 근거 조문에도 그대로 있어야 하는 법령 용어(문언 유래를 가르는 말)

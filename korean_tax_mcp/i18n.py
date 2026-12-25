@@ -37,7 +37,7 @@ KEYS = {
     "참조결정": "referenced_decisions", "관련법령": "related_statutes", "주문": "holding", "지방세": "local_tax",
     # 모의 2차(2026-11-04) #34·#35 — lang='en'인데 한국어로 남던 키
     # timing_rules
-    "규칙": "rules", "시기": "timing", "예외": "exception", "예외 적용": "exception_applies_from", "관련 세목": "related_taxes", "정의": "definition",
+    "규칙": "rules", "시기": "timing", "예외": "exception", "예외 적용": "exception_applies_from", "관련 세목": "related_taxes", "여기서 기산": "counted_from_here", "정의": "definition",
     "확인 시행본": "verified_versions", "세목별 건수": "rules_per_tax", "구분 목록": "available_types", "기준일 주의": "as_of_warning",
     # law_article · find_article
     "원문(한국어)": "original_korean", "목차": "toc", "개요": "outline", "이 조가 속한 곳": "located_in", "같은 곳 조문": "sibling_articles",
@@ -91,7 +91,7 @@ VALUES = {
     "미검증": "not verified", "법령명 미확인": "law name not found", "지지": "supports", "반대": "contradicts", "구별 필요": "distinguish",
     "같은 시행본": "same version", "등록일 미상": "date unknown", "확인 불가": "cannot check",
     "법인세": "corporate tax", "부가가치세": "VAT", "종합소득세": "income tax", "양도소득세": "capital gains tax",
-    "상속증여세": "inheritance & gift tax", "법인": "corporate tax", "부가": "VAT", "소득": "income tax", "양도": "capital gains tax",
+    "상속증여세": "inheritance & gift tax", "법인": "corporate tax", "부가": "VAT", "소득": "income tax", "양도": "capital gains tax", "지방": "local tax",
     "상증": "inheritance & gift tax", "국기": "Framework Act on National Taxes", "국조": "international tax", "종부": "comprehensive real estate tax",
     "국징": "national tax collection", "조특": "tax incentives", "국세기본": "basic national tax", "국제조세": "international tax", "조세특례": "tax incentives",
     # timing_rules 구분·세목
