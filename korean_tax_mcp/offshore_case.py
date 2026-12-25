@@ -10,6 +10,8 @@
 """
 from datetime import date
 
+from . import law as _law
+
 from .rows import row as _j, won as _won
 
 YEAR_MIN, YEAR_MAX = 2016, 2027
@@ -243,7 +245,7 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
     # 고리 4
     duties = _duties(year, actor)
     old = year <= 2020
-    today = today or date.today()
+    today = today or date.fromisoformat("-".join((_law.today()[:4], _law.today()[4:6], _law.today()[6:])))        # 기한은 한국 날짜 기준
     not_due = today <= date(year + 1, 6, 30)        # 해외금융계좌 신고기한·역년 기준 자료 제출기한(다음 연도 6.30.)이 아직 지나지 않음
     J, tools4 = [], []
     if not inside and status:
