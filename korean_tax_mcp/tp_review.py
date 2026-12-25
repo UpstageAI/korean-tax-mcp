@@ -1405,7 +1405,7 @@ def _blockers(rows, pre, c):
                 name, need = "제조 여부", "생산설비·외주 생산 여부(직접 만드는지 사서 파는지)"
                 state = f"{BLOCK_UNREAD}(사업 목적 문구만 있거나 외주·자체 생산이 섞여 있음)"
             else:
-                rel = [x for x in f.get("거래단계 관련 문장") or [] if _BUYER_CUE.search(x)]
+                rel = [x for x in f.get("거래단계 관련 문장") or [] if _BUYER_CUE.search(_TRADE_LABEL.sub(" ", x))]     # '도소매업' 같은 업종 표현은 판매 상대 서술이 아님
                 state = f"{BLOCK_UNREAD}(판매 상대가 나오는 문장 {len(rel)}개 — 읽어서 facts로 넣으면 도구가 비교)" if rel else f"{BLOCK_NONE}(받은 공시 자료에 판매 상대가 적힌 문장 0)"
         elif k == "R12":
             state = f"{BLOCK_UNREAD}(다른 사업·부문 서술은 있으나 비중을 알 수 없음)"

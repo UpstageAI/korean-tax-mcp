@@ -1121,6 +1121,8 @@ def test_blockers_for_screen_1225():
     assert all(z["받으면_풀리는_것"] and z["까닭"] for n in "가나다" for z in by[n]["선별에 넘길 막는 사유"])
     assert "주요 매출처 유형" in b("가")["거래단계"]["받으면_풀리는_것"] and "제품별 매출 구성" in b("가")["품목"]["받으면_풀리는_것"]
     assert "review_blockers" in r["계산 다음 단계"]
+    lab = T.review(t, [{"name": "라", "description": "가상무역 주식회사는 기계기구 도소매업을 영위한다."}], judgments={"판정": []})["후보별 권고"][0]
+    assert next(z for z in lab["선별에 넘길 막는 사유"] if z["사유"] == "거래단계")["상태"].startswith("공개 자료에 없음")      # 업종 표현은 판매 상대 서술이 아님
     g = next(x for x in GOLD if x["id"] == "G01")
     one = T.review(g["tested"], [g["candidate"]], judgments={"판정": []})["후보별 권고"][0]
     assert any(z["사유"].endswith("다름") and z["상태"].startswith("자료는 있음") for z in one["선별에 넘길 막는 사유"])
