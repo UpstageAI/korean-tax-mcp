@@ -400,9 +400,13 @@ def test_round3_open_judgments():
     assert _calc_names(r) == ["assessment_limitation"] and "다시 호출" not in r["함께 걸리는 규정"][0]["도구"]
     assert not any(x["규정"] == "국내원천소득 구분과 원천징수" for x in r["함께 걸리는 규정"])
     assert "다시 호출" in S.guide(2024, "우회거래")["함께 걸리는 규정"][0]["도구"]
-    # 명의자에게 귀속되면 명의신탁 증여의제 계산을 붙이지 않는다
-    assert _calc_names(S.guide(2024, "차명재산", nominee_lacks_control=False)) == ["assessment_limitation"]
-    assert _calc_names(S.guide(2024, "차명재산"))[0] == "nominee_gift_tax"
+    # 명의신탁 증여의제 계산은 요건 안내 도구에서 요건이 충족될 때로 조건을 붙인다(함께 걸리는 규정 칸과 같은 안내)
+    for r in (S.guide(2024, "차명재산", nominee_lacks_control=False), S.guide(2024, "차명재산")):
+        assert _calc_names(r)[0] == "nominee_gift_tax" and r["계산 다음 단계"][0]["용도"].startswith("nominee_trust_guide에서 증여의제 요건이 충족되면")
+        assert "nominee_trust_guide" in r["함께 걸리는 규정"][0]["도구"]
+    # 국내사업장 미입력: 부동산소득 괄호는 근로·연금에만
+    why = lambda k, **kw: J(D.guide(2025, "비거주자", k, **kw))["과세방식"]["사유"]
+    assert "부동산소득" in why("근로", performed_in_korea=True) and "부동산소득" not in why("이자", payer_in_korea=True)
 
 
 def test_round3_real_estate_income_holder():
