@@ -30,6 +30,7 @@ Claude 작성(2026-11-14).
 import datetime
 
 from . import verified_window
+from .rows import won as _won
 
 _L = "소득세법"
 _D = "소득세법 시행령"
@@ -158,10 +159,6 @@ def _date(s, name):
     if d < DATE_MIN:
         return None, {"error": f"{name} {d} — 지원 범위는 2016-01-01부터"}
     return d, None
-
-
-def _won(x):
-    return f"{int(round(x)):,}원"
 
 
 def deemed_rate(item, d):

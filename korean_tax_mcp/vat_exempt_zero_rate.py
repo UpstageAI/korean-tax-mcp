@@ -33,6 +33,7 @@
 import datetime
 
 from . import verified_window
+from .rows import row as _j
 
 _V, _R = "부가가치세법", "부가가치세법 시행령"
 DATE_MIN, DATE_MAX = datetime.date(2016, 1, 1), datetime.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
@@ -211,10 +212,6 @@ def _d(s, 문제):
     except (TypeError, ValueError):
         문제.append("supply_date — YYYY-MM-DD")
         return None
-
-
-def _j(항목, 판정, 사유, 근거):
-    return {"항목": 항목, "판정": 판정, "사유": 사유, "근거": 근거}
 
 
 def _ministry(d):
