@@ -2276,7 +2276,7 @@ def domestic_source_income_guide(
     언제: 해외로 나가는 지급이 한국에서 과세되는 소득인지, 어떤 호·세율로 원천징수하는지 볼 때. 역외 사안의 둘째 고리(소득이 국내법에 닿는가).
     입력: year(2016~2026), recipient, income_kind, 원천 사실(payer_in_korea, performed_in_korea, asset_in_korea, used_in_korea, paid_in_korea), 과세방식 사실(has_pe, attributable_to_pe, payer_is_individual), treaty_country.
     반환: {기준 연도, 적용 기준, 수취인, 소득, 결론, 판정: [{항목(국내원천 해당·과세방식), 판정, 사유, 근거}], 확인 필요, 기준(그 호의 원천 기준), 연도별로 달라지는 것, 다음 단계, 계산 다음 단계: [{도구, 용도, 인자, 채울 인자}], 한계, 확인 시행본}. income_kind 없이 부르면 {구분: [{소득, 근거, 기준}]}.
-    연도에 따라 다름: 2018 연말 시행본부터 조약상 국내 발생으로 간주되는 국외 제공 인적용역 포함, 2020 시행본부터 사용료 단서가 다목·특허 침해 손해배상금 목으로 바뀜, 2024.12.31. 배당 호 가·다·라목 삭제.
+    연도에 따라 다름: 2017.1.1. 시행본부터 조약상 국내 발생으로 간주되는 국외 제공 인적용역 포함(원천징수 3%), 2018년까지 원천징수 호는 제1호~제5호·2019년부터 제1호~제8호, 2020 시행본부터 사용료 단서가 다목·특허 침해 손해배상금 목으로 바뀜, 2024.12.31. 배당 호 가·다·라목 삭제.
     호 번호는 2016~2026 시행본에서 같고 목·세율은 2026.7.1. 시행본 기준 — 지난 지급분은 law_article(as_of=지급일). 시행령이 정하는 범위(사업·인적용역·근로·유가증권)는 확인 필요로 둠. 조약의 소득 구분·제한세율은 tax_treaty·treaty_withholding_rates. 읽기 전용, 외부 호출 없음.
     """
     return _dsi.guide(year, recipient, income_kind, payer_in_korea, performed_in_korea, asset_in_korea, used_in_korea, paid_in_korea,

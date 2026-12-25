@@ -148,8 +148,33 @@ def test_source_withholding_items_by_year():
     assert "제98조제1항제5호" in basis(2018, "외국법인", "유가증권양도", asset_in_korea=True)
     assert "제98조제1항제7호" in basis(2024, "외국법인", "유가증권양도", asset_in_korea=True)
     why = lambda y, k, **kw: J(D.guide(y, "외국법인", k, has_pe=False, **kw))["과세방식"]["사유"]
-    assert "3%" not in why(2016, "인적용역", performed_in_korea=True) and "3%" in why(2018, "인적용역", performed_in_korea=True)
+    assert "3%" not in why(2016, "인적용역", performed_in_korea=True) and "3%" in why(2017, "인적용역", performed_in_korea=True)   # 3%는 2017.1.1. 시행본부터
     assert "15%" not in why(2019, "기타") and "15%" in why(2020, "기타")
+    assert J(D.guide(2017, "외국법인", "인적용역", performed_in_korea=False))["국내원천 해당"]["판정"] == "확인 필요"
+    # 국내사업장이 있으나 귀속되지 않으면 제91조제3항, 국내사업장이 없으면 제2항
+    assert basis(2024, "외국법인", "사용료", used_in_korea=True).endswith("제91조제2항")
+    assert J(D.guide(2024, "외국법인", "사용료", used_in_korea=True, has_pe=True, attributable_to_pe=False))["과세방식"]["근거"].endswith("제91조제3항")
+
+
+def test_source_services_withheld_even_with_pe():
+    # 인적용역·건설 등 용역은 국내사업장에 귀속돼도 사업자등록이 없으면 지급 때 원천징수(법인세법 제98조제8항·소득세법 제156조제7항)
+    r = D.guide(2024, "외국법인", "인적용역", performed_in_korea=True, has_pe=True, attributable_to_pe=True)
+    assert J(r)["과세방식"]["판정"] == "신고납부" and J(r)["국내사업장 귀속분의 원천징수"]["근거"] == "법인세법 제98조제8항"
+    assert _calc_names(r) == ["nonresident_withholding", "corporate_tax"] and "사업자등록" in r["계산 다음 단계"][0]["용도"]
+    assert any("사업자등록" in c for c in r["확인 필요"])
+    r = D.guide(2024, "비거주자", "인적용역", performed_in_korea=True, has_pe=True, attributable_to_pe=True)
+    assert J(r)["국내사업장 귀속분의 원천징수"]["근거"] == "소득세법 제156조제7항"
+    assert "국내사업장 귀속분의 원천징수" in J(D.guide(2024, "외국법인", "사업", has_pe=True, attributable_to_pe=True))
+    assert "국내사업장 귀속분의 원천징수" not in J(D.guide(2024, "외국법인", "사용료", used_in_korea=True, has_pe=True, attributable_to_pe=True))
+
+
+def test_source_calc_waits_for_open_source_verdict():
+    r = D.guide(2024, "외국법인", "기타", has_pe=False)                      # 국내원천 해당이 확인 필요
+    assert J(r)["국내원천 해당"]["판정"] == "확인 필요" and "국내원천소득으로 정해지면" in r["계산 다음 단계"][0]["용도"]
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, payer_is_individual=False)   # 국내사업장 미입력
+    assert "정해지면" in r["계산 다음 단계"][0]["용도"]
+    r = D.guide(2025, "비거주자", "부동산등양도", asset_in_korea=True, has_pe=False, payer_is_individual=False)
+    assert "정해지면" not in r["계산 다음 단계"][0]["용도"]
 
 
 def test_source_calc_follows_method():
@@ -305,6 +330,29 @@ def test_substance_nominee_attribution_with_open_bypass():
     r = S.guide(2024, "도관회사", **no, **dict(kw, tax_burden_ratio=0.8))
     assert "추정 대상도 아님" in r["결론"]
     assert S.guide(2024, "우회거래", **dict(kw, tax_burden_ratio=0.8))["결론"].startswith("우회거래 추정 대상 아님")
+
+
+def test_substance_cfc_article_and_ratio_display():
+    cfc = lambda y: [x for x in S.guide(y, "기지회사")["함께 걸리는 규정"] if x["규정"].startswith("특정외국법인")][0]
+    assert cfc(2020)["근거"].endswith("제17조") and "15% 이하" in cfc(2020)["내용"]
+    assert cfc(2021)["근거"].endswith("제27조") and "15% 이하" in cfc(2021)["내용"]
+    assert cfc(2022)["근거"].endswith("제27조") and "70%" in cfc(2022)["내용"]
+    r = S.guide(2024, "우회거래", multi_step=True, tax_burden_ratio=0.501)
+    assert "50.1%" in J(r)["우회거래 추정"]["사유"] and J(r)["우회거래 추정"]["판정"] == "해당 없음"
+    assert "law_article" in S.guide(2020, "우회거래")["함께 걸리는 규정"][0]["도구"]
+
+
+def test_residence_nonprofit_scope_and_poem_without_head_office():
+    r = C.guide(2024, main_office_in_korea=True)
+    assert "비영리법인이면 수익사업" in r["효과"] and "제4조제1항·제3항" in r["효과"]
+    assert "제3조제1항·제3항" in C.guide(2018, head_office_in_korea=True)["효과"]
+    kw = dict(board_meeting_place="국내", executive_work_place="국내", senior_management_place="국내", accounting_records_place="국내")
+    r = C.guide(2024, **kw)                                   # 본점 미입력이어도 실질적 관리장소가 국내면 내국법인
+    assert r["결론"].startswith("내국법인") and not any("본점 또는 주사무소" in c for c in r["확인 필요"])
+    assert r["판정"][0]["판정"] == "미입력"
+    r = C.guide(2024, head_office_in_korea=False, main_office_in_korea=False, foreign_entity_criteria=["설립지 법상 법인격"],
+                **{k: "국외" for k in kw})
+    assert "비영리외국법인" in r["효과"]
 
 
 def test_substance_linked_rules_by_year():

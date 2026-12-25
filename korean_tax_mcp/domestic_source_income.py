@@ -3,7 +3,7 @@
 대조한 조문(법제처 연혁본, 2026-12-25): 법인세법 제93조·소득세법 제119조의 2016·2018·2019·2020·2022·2024 연말 시행본과 2026.7.1. 시행본
 (호 번호는 일곱 시행본에서 같음), 법인세법 제91조·소득세법 제121조(2026.7.1. 시행본),
 법인세법 제98조제1항·소득세법 제156조제1항(2016·2018·2019 연말 시행본과 2026.7.1. 시행본 — 2018년까지 제1호~제5호, 2019년부터 제1호~제8호).
-2017·2021·2023·2025 연말 시행본은 대조하지 않았다 — 개정이 처음 보인 시행본을 그대로 적는다.
+2021·2023·2025 연말 시행본은 대조하지 않았고 2017 연말 시행본은 인적용역 호(제93조제6호·제119조제6호, 원천징수 제2호)만 대조했다 — 개정이 처음 보인 시행본을 그대로 적는다.
 """
 from .rows import row as _j
 
@@ -43,7 +43,7 @@ VERIFIED = [
     "소득세법 제121조 — 2026.7.1. 시행본, 제156조제1항 — 2016.9.1.·2018.9.21.·2019.1.1.·2026.7.1. 시행본",
 ]
 CHANGES = [
-    "2016 시행본: 인적용역은 국내에서 제공한 것만. 2018 연말 시행본부터 국외에서 제공한 인적용역이 조세조약에 따라 국내에서 발생한 것으로 간주되는 소득 포함(2017 시행본은 대조하지 않음)",
+    "2016 시행본: 인적용역은 국내에서 제공한 것만. 2017.1.1. 시행본부터 국외에서 제공한 인적용역이 조세조약에 따라 국내에서 발생한 것으로 간주되는 소득 포함, 그 소득의 원천징수는 3%(2016.12.20. 개정 — 시행 전에 국외에서 제공한 분은 종전 규정)",
     "2019 시행본까지: 사용료 호에 단서 — 사용지 기준 조세조약이면 국외에서 사용된 권리등의 대가는 국내 지급 여부와 관계없이 국내원천소득으로 보지 않고, 국외 등록 특허권등이 국내 제조·판매 등에 사용되면 국내에서 사용된 것으로 봄",
     "2020 시행본부터: 위 단서 대신 사용료 다목(사용지 기준 조세조약에서 사용료 정의에 포함되는 그 밖의 유사한 재산·권리 — 국내 미등록 특허권등의 기술이 국내에서 사실상 실시·사용되는 것)과 "
     "기타소득의 국외 등록 특허권등 침해 손해배상금 목(법인세법 제10호차목·소득세법 제12호카목) 신설",
@@ -53,7 +53,7 @@ CHANGES = [
 ]
 LIMITS = [
     "호 번호는 대조한 일곱 시행본에서 같지만, 목과 세율은 2026.7.1. 시행본 기준 — 지난 지급분은 law_article(as_of=지급일)로 그날 조문을 본다",
-    "원천징수 호·세율(법인세법 제98조제1항·소득세법 제156조제1항)은 2016·2018·2019 연말 시행본과 2026.7.1. 시행본으로 대조했다 — 2018년까지는 제1호~제5호 체계, 2019년부터 소득별 제1호~제8호(2017·2020~2025 시행본은 대조하지 않음)",
+    "원천징수 호·세율(법인세법 제98조제1항·소득세법 제156조제1항)은 2016·2018·2019 연말 시행본과 2026.7.1. 시행본으로 대조했다 — 2018년까지는 제1호~제5호 체계, 2019년부터 소득별 제1호~제8호(2017 시행본은 인적용역 호만 대조, 2020~2025 시행본은 대조하지 않음)",
     "'대통령령으로 정하는' 사업소득·인적용역·근로·유가증권양도소득의 범위(시행령)는 이 도구가 대조하지 않았다",
     "조세조약이 과세권을 달리 정하면 조약이 우선할 수 있다 — 소득 구분과 제한세율은 tax_treaty·treaty_withholding_rates로 확인",
     "소득의 실질 귀속자가 따로 있는지는 substance_attribution_guide로 본다",
@@ -90,10 +90,10 @@ def _source(kind, year, f):
         if perf:
             return "국내원천소득", "인적용역을 국내에서 제공했다고 입력", ["그 용역이 대통령령으로 정하는 인적용역인지", "제공받는 자가 부담한 항공료 등 비용은 소득에서 제외"]
         if perf is False:
-            if year == 2016:
+            if year <= 2016:
                 return "해당 없음", "국외에서 제공 — 2016 시행본은 국내에서 제공한 인적용역만 국내원천", []
-            return "확인 필요", "국외에서 제공 — 조세조약이 국내에서 발생한 것으로 간주하는 인적용역이면 국내원천(2018 연말 시행본부터 확인된 문언)", [
-                "적용 조세조약이 그 용역 대가를 국내에서 발생한 것으로 보는지(tax_treaty)", "2017년 지급분이면 그해 시행본(law_article as_of)"]
+            return "확인 필요", "국외에서 제공 — 대통령령으로 정하는 인적용역이고 조세조약이 국내에서 발생한 것으로 간주하면 국내원천(2017.1.1. 시행본부터)", [
+                "적용 조세조약이 그 용역 대가를 국내에서 발생한 것으로 보는지(tax_treaty)", "2017.1.1. 전에 국외에서 제공한 용역이면 종전 규정(국내원천 아님)"]
         return "확인 필요", "용역 제공 장소(performed_in_korea)를 넣어야 판정", ["인적용역을 국내에서 제공했는지"]
     if kind in ("근로", "퇴직"):
         if perf:
@@ -140,8 +140,8 @@ def _withholding(kind, year):
         return None, None
     ho = OLD_WITHHOLDING[kind] if year <= 2018 else KINDS[kind][3]
     rate = KINDS[kind][5]
-    if kind == "인적용역" and year < 2018:
-        rate = "지급금액의 20%"                      # 국외 제공분 3%는 2018 연말 시행본부터
+    if kind == "인적용역" and year < 2017:
+        rate = "지급금액의 20%"                      # 국외 제공분 3%는 2017.1.1. 시행본부터(2016.12.20. 개정)
     if kind == "기타" and year < 2020:
         rate = "지급금액의 20%"                      # 특허권등 침해 손해배상금 15%는 2020 시행본부터
     return ho, rate
@@ -162,7 +162,9 @@ def _method(kind, recipient, year, has_pe, attributable, payer_individual):
                 return "원천징수 제외", "부동산등양도소득을 지급하는 자가 거주자·비거주자(개인)이면 원천징수의무가 없음 — 외국법인이 신고·납부하는 절차는 법인세법 제97조 이하를 원문으로 확인", "법인세법 제98조제1항 괄호, 제91조제2항"
             if payer_individual is None:
                 return "확인 필요", "양수자(지급자)가 개인이면 원천징수의무가 없고 법인이면 지급할 때 원천징수", f"법인세법 제98조제1항{ho}·괄호"
-        return "원천징수", f"국내사업장이 없거나 국내사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제2항"
+        if has_pe:
+            return "원천징수", f"국내사업장이 있으나 그 사업장에 귀속되지 않는 소득 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제3항"
+        return "원천징수", f"국내사업장이 없는 외국법인 — 지급할 때 {rate}", f"법인세법 제98조제1항{ho}, 제91조제2항"
     if kind in ("퇴직", "부동산등양도"):
         why, basis = "국내원천 퇴직소득·부동산등양도소득이 있는 비거주자", "소득세법 제121조제2항"
         if kind == "부동산등양도":
@@ -224,6 +226,12 @@ def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=
             check.append("국내사업장 유무(has_pe)와 그 사업장 귀속 여부(attributable_to_pe) — permanent_establishment_guide")
         if income_kind == "부동산등양도" and recipient == "비거주자" and (has_pe is None or (has_pe and attributable_to_pe is None)):
             check.append("국내사업장 유무(has_pe)와 그 사업장 귀속 여부(attributable_to_pe) — 귀속되면 원천징수 대상이 아님")
+        # 인적용역·건설 등 용역은 국내사업장에 귀속돼도 사업자등록이 없으면 지급 때 원천징수(법인세법 제98조제8항·소득세법 제156조제7항)
+        if income_kind in ("인적용역", "사업") and m in ("신고납부", "종합과세"):
+            pe_basis = "법인세법 제98조제8항" if recipient == "외국법인" else "소득세법 제156조제7항"
+            what = "인적용역소득" if income_kind == "인적용역" else "건축·건설, 기계장치 등의 설치·조립, 그 밖의 작업이나 그 지휘·감독 용역의 소득"
+            J.append(_j("국내사업장 귀속분의 원천징수", "확인 필요", f"{what}은 국내사업장에 귀속돼도 지급하는 자가 원천징수 — 그 국내사업장(비거주자)이 사업자등록을 했으면 제외", pe_basis))
+            check.append("국내사업장이 사업자등록을 했는지" + ("" if income_kind == "인적용역" else ", 소득이 건축·건설·설치·조립 등 작업이나 그 지휘·감독 용역의 대가인지"))
         if income_kind == "부동산등양도" and payer_is_individual is None:
             check.append("양수자(지급자)가 개인인지 법인인지(payer_is_individual) — 개인이면 원천징수의무 없음")
     country = treaty_country or "상대국"
@@ -246,21 +254,26 @@ def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=
     calc = []
     rtype = "법인" if recipient == "외국법인" else "개인"
     method = J[1]["판정"] if len(J) > 1 else None
+    pe_service = any(x["항목"] == "국내사업장 귀속분의 원천징수" for x in J)
+    open_pe = has_pe is None or (has_pe and attributable_to_pe is None)
     if recipient == "비거주자" and income_kind == "부동산등양도":
         withheld = None if method is None else not (payer_is_individual or (has_pe and attributable_to_pe))   # 분류과세이되 법인 양수자면 원천징수
+        unsure = payer_is_individual is None or open_pe
     else:
-        withheld = None if method is None else method in ("원천징수", "분리과세(원천징수)", "확인 필요")
+        withheld = None if method is None else method in ("원천징수", "분리과세(원천징수)", "확인 필요") or pe_service
+        unsure = method == "확인 필요" or payer_is_individual is None and income_kind == "부동산등양도"
+    tail = (" — 국내원천소득으로 정해지면" if verdict == "확인 필요" else "") + (" — 사업자등록이 없어 원천징수 대상이면" if pe_service else " — 원천징수 대상으로 정해지면" if unsure else "")
     if withheld:
         if income_kind in CALC_KIND:
-            calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "원천징수세액(국내 세율과 조약 제한세율 중 낮은 쪽, 지방소득세)" + (" — 원천징수 대상으로 정해지면" if method == "확인 필요" else ""),
+            calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "원천징수세액(국내 세율과 조약 제한세율 중 낮은 쪽, 지방소득세)" + tail,
                          "인자": {"income_kind": CALC_KIND[income_kind], "recipient_type": rtype, "year": year},
                          "채울 인자": ["amount", "residence_country", "treaty_rate"]})
         elif income_kind in CALC_ASSET:
-            calc.append({"도구": "계산 MCP nonresident_capital_gains_withholding", "용도": "양도대가 원천징수세액(지급금액 10%와 양도차익 20% 중 적은 금액)" + (" — 원천징수 대상으로 정해지면" if method == "확인 필요" or payer_is_individual is None else ""),
+            calc.append({"도구": "계산 MCP nonresident_capital_gains_withholding", "용도": "양도대가 원천징수세액(지급금액 10%와 양도차익 20% 중 적은 금액)" + tail,
                          "인자": {"seller_type": rtype, "asset_kind": CALC_ASSET[income_kind], "year": year},
                          "채울 인자": ["gross_price", "acquisition_cost", "transfer_expenses"]})
     if method in ("신고납부", "종합과세"):
-        calc.append({"도구": "계산 MCP corporate_tax" if recipient == "외국법인" else "계산 MCP income_tax", "용도": "신고납부하는 국내원천소득의 세액"})
+        calc.append({"도구": "계산 MCP corporate_tax" if recipient == "외국법인" else "계산 MCP income_tax", "용도": "신고납부하는 국내원천소득의 세액" + (" — 국내원천소득으로 정해지면" if verdict == "확인 필요" else "")})
     return {"기준 연도": year, "적용 기준": APPLICATION, "수취인": recipient, "소득": income_kind, "결론": concl, "판정": J, "확인 필요": check,
             "기준": KINDS[income_kind][2], "연도별로 달라지는 것": CHANGES, "다음 단계": steps, "계산 다음 단계": calc,
             "한계": LIMITS, "확인 시행본": VERIFIED}
