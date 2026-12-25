@@ -73,7 +73,16 @@ def test_treaty_application_missing_and_claim_by_date():
     assert "경정청구" not in J(r)["신청 절차"]["사유"] and not any("경정청구" in s for s in r["절차"])
     assert "2026.1.1. 이후 신청분부터" in T.guide("2025-12-31", "외국법인", **OK)["절차"][0]
     r = T.guide("2018-12-31", "외국법인", **dict(OK, application_received=False))          # 2018.12. 이전 원천징수분은 '말일부터 5년'
-    assert "말일부터 5년" in r["결론"] and "2024-01-02에 끝나" in r["결론"] and "안 날부터 3개월" in r["결론"]
+    assert "말일부터 5년" in r["결론"] and "2024-01-02에 끝나" in r["결론"] and "2020.1.1. 이후 지급분부터라 이 지급분에는 없음" in r["결론"]
+    # 후발적 사유 3개월 단서는 2020.1.1. 이후 지급분부터
+    late = T.guide("2020-01-02", "외국법인", today=date(2026, 12, 25), **dict(OK, application_received=False))["결론"]
+    assert "2025-02-10에 끝나" in late and "안 날부터 3개월 이내에는 청구 가능" in late
+    # 2018.12. 이전 원천징수분도 기준일과 견준다 — 2024.1.2.까지는 가능, 1.3.부터 지남
+    old = lambda t: T.guide("2018-12-05", "외국법인", today=t, **dict(OK, application_received=False))["결론"]
+    assert "경정청구 가능" in old(date(2024, 1, 2)) and "경정청구 가능" not in old(date(2024, 1, 3))
+    # 12월 원천징수분은 해를 넘긴다 — 2019.12.분은 2025.1.10.까지
+    assert T._claim_deadline(date(2019, 12, 20)) == date(2025, 1, 10)
+    assert "경정청구 가능" in T.guide("2025-03-10", "외국법인", today="", **dict(OK, application_received=False))["결론"]     # 빈 기준일은 오늘
     assert "다음 달 11일부터" in T.guide("2019-01-01", "외국법인", **dict(OK, application_received=False))["결론"]
     r = T.guide("2025-03-10", "외국법인", **dict(OK, application_received=False, beneficial_owner=None))
     assert "확인할 것이 남아" in r["결론"]

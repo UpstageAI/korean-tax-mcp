@@ -205,12 +205,13 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
     docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
     claim_basis, claim_period = _claim(d, benefit, A)
+    today = today or _law.today_date()        # 기한은 한국 날짜 기준(비어 있으면 오늘)
     if isinstance(today, str):
         today = _dt.date.fromisoformat(today)
-    today = today or _law.today_date()        # 기한은 한국 날짜 기준
     expired = today > _claim_deadline(d)
     if expired:
-        claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서)"
+        claim_period += f" — 지급일에 원천징수했다면 {_claim_deadline(d).isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남" + ("(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서, 2020.1.1. 이후 지급분부터)" if d >= _rw.ITEM_C_FROM
+                               else "(후발적 사유에 따른 3개월 청구는 2020.1.1. 이후 지급분부터라 이 지급분에는 없음)")
     full_block = any("입증하지 못한 부분" not in b for b in blocked)
     if out_of_procedure:
         pass
