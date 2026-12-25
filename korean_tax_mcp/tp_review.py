@@ -372,10 +372,11 @@ def _facts_save(d):
     try:
         p = _facts_path()
         p.parent.mkdir(parents=True, exist_ok=True)
+        d = {**_facts_load(), **d}                       # 그 사이 다른 실행이 저장한 것도 살림 — 합친 다음에 상한으로 자름
         if len(d) > FACTS_MAX:
             d = dict(list(d.items())[-FACTS_MAX:])
         tmp = p.with_suffix(f".{os.getpid()}.tmp")       # 동시에 도는 다른 실행과 임시 파일이 겹치지 않게
-        tmp.write_text(json.dumps({**_facts_load(), **d}, ensure_ascii=False), encoding="utf-8")   # 그 사이 다른 실행이 저장한 것도 살림
+        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, p)
     except OSError:
         pass                                             # 저장을 못 해도 판정은 그대로 — 다음에 다시 뽑을 뿐

@@ -626,3 +626,11 @@ def test_missed_check_wording_differs_when_data_was_given_1225(monkeypatch):
     assert "넘기세요" not in given and "안 넘김" not in given.split(": ")[-1]
     absent = next(t for t in top if "넘기세요" in t)
     assert absent.endswith("안 넘김")
+
+
+def test_fact_store_cap_applies_after_merge_1225(monkeypatch):
+    """저장 상한은 디스크에 있던 것과 합친 뒤에 건다 — 합치고 나서 상한을 넘지 않는다."""
+    monkeypatch.setattr(T, "FACTS_MAX", 3)
+    T._facts_save({f"k{i}": [i] for i in range(3)})
+    T._facts_save({"k3": [3], "k4": [4]})
+    assert list(T._facts_load()) == ["k2", "k3", "k4"]
