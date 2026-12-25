@@ -1587,19 +1587,21 @@ def nominee_trust_guide(
     restored_date: Annotated[str | None, Field(description="환원·이전일 YYYY-MM-DD(선택)")] = None,
     filed: Annotated[bool | None, Field(description="증여세 신고 여부(선택) — 부과제척기간 10년·15년")] = None,
     asset_value: Annotated[float | None, Field(description="재산 가액(원, 선택) — 계산 MCP 인자 미리 채움")] = None,
+    transfer_date: Annotated[str | None, Field(description="주주명부가 없는 법인일 때 증여세·양도소득세 신고서에 적힌 소유권이전일, 없으면 주식등변동상황명세서의 거래일 YYYY-MM-DD(선택)")] = None,
+    additional_holidays: Annotated[list[str] | None, Field(description="신고기한 무렵의 설·추석 연휴·대체공휴일·임시공휴일 YYYY-MM-DD 목록(선택) — 공휴일표가 없는 해에 씀")] = None,
 ) -> dict:
     """Korean deemed gift on nominee-held (title-trusted) property — Inheritance and Gift Tax Act Article 45-2 — as in force on the deemed gift date: covered assets, presumption of a tax-avoidance purpose and rebuttal, failure to transfer title, timing and valuation date, taxpayer (actual owner for deemed gifts on or after 2019-01-01, nominee's secondary property liability), aggregation and tax base, filing deadline, assessment period, restoration, case law on repeated taxation, corporate links, and the Real Estate Real Name Act for land and buildings. It does not compute tax.
 
     명의신탁재산의 증여 의제 안내 — 상속세 및 증여세법 제45조의2를 증여의제일의 시행본으로: 대상 재산(등기등이 필요한 재산, 토지·건물 제외), 조세회피목적 추정과 반증, 명의개서 해태 의제, 증여시기·평가기준일, 납세의무자(2019.1.1. 이후 의제분은 실제소유자, 명의자 물적납세의무), 합산배제·과세표준(증여재산공제 없음), 신고기한, 부과제척기간, 실명 환원, 반복 과세 제한 판례, 법인 쪽(주식등변동상황명세서, 과점주주 제2차 납세의무·간주취득세), 토지·건물이면 부동산실명법 안내.
     언제: 차명주식·차명 등록재산이 증여의제에 걸리는지, 누가 증여세를 내는지, 언제가 증여일·평가기준일인지, 조세회피목적을 반증할 수 있는지, 합병신주·매도대금 재취득·유상증자 신주가 다시 과세되는지, 제척기간이 몇 년인지 확인할 때.
-    입력: trust_type, asset_type, registration_date(타인명의) 또는 acquisition_date(명의개서해태), 선택으로 agreement, exception, origin, nominee_kind, avoided_taxes, non_tax_purposes, filed.
+    입력: trust_type, asset_type, registration_date(타인명의) 또는 acquisition_date(명의개서해태), 선택으로 agreement, exception, origin, nominee_kind, avoided_taxes, non_tax_purposes, filed, transfer_date(주주명부 없는 법인), additional_holidays.
     반환: {증여의제일, 적용 규정, 증여의제: {판정, 사유}, 증여시기, 납세의무, 세액 계산 요소, 부과제척기간, 판정: [{항목, 판정, 사유, 근거?, 판례?}], 실명 환원?, 법인 연계?, 계산 다음 단계?, 한계, 다음 단계, 확인 시행본}. 토지·건물이면 {증여의제, 부동산}.
     날짜에 따라 다름: 2019.1.1. 이후 의제분 납세의무자·연대·물적납세의무·관할·합산배제(2018.12.31. 이전 취득 해태분은 부칙 제6조로 종전), 2016.1.1. 상속세 신고 추정 배제, 2020.1.1. 주주명부 없는 경우 증여일.
     세액은 계산 MCP의 nominee_gift_tax. 조세회피목적·합의의 실질은 판정하지 않는다. 부동산실명법 과징금·이행강제금은 기준(제5조·제6조, 시행령 별표)을 안내하되 금액은 계산하지 않는다. 읽기 전용, 외부 호출 없음.
     """
     return _nominee_trust.guide(trust_type, asset_type, registration_date, acquisition_date, agreement, exception, origin, nominee_kind,
                                 avoided_taxes, non_tax_purposes, inheritance_return_date, inheritance_return_type, foreknown,
-                                no_shareholder_register, restored_to, restored_date, filed, asset_value)
+                                no_shareholder_register, restored_to, restored_date, filed, asset_value, transfer_date, additional_holidays)
 
 
 @mcp.tool(annotations=RO)
