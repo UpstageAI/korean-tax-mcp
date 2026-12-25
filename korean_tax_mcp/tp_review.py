@@ -934,7 +934,7 @@ def _tested_text(tested):
 
 
 # 업종 분류 표현('도소매업', '도ㆍ소매', '의류도소매업') — 판매 상대를 적은 말('도소매업체에 공급', '온라인몰에서도 소매로')은 아님. 띄어쓰기를 지우지 않은 인용문에서 찾는다.
-_TRADE_LABEL = re.compile(r"도\s*[ㆍ·・,./]\s*소매|(?<![가-힣])도소매(?!\s*(?:업체|업자|상|점))|(?<=[가-힣])도소매업(?!체|자)")
+_TRADE_LABEL = re.compile(r"도\s*[ㆍ·・,./]\s*소매\s*업(?!체|자)|도\s*[ㆍ·・]\s*소매(?!\s*(?:업|상|점))|(?<![가-힣])도소매(?!\s*(?:업체|업자|상|점))|(?<=[가-힣])도소매업(?!체|자)")
 FACT_TESTED_ITEMS = ("거래단계", "광고·마케팅 수행", "연구개발·자체 브랜드")   # 분석대상 쪽에서 사실로 받는 항목 — 제조 여부·품목은 입력(role·products)으로 정함
 
 
@@ -1024,8 +1024,9 @@ def _model_facts(facts, tested, cand_by):
         sub = {k: sorted(v) for k, v in ok.get(name, {}).items()}
         if sub and replace:                               # 사람이 인용문을 보고 다시 정한 사실 — 그 후보의 저장분을 이번 것으로 바꿈(갈림을 푸는 길)
             kept = [y for y in ({k: v for k, v in x.items() if k not in sub} for x in subs) if y]     # 이번에 넣은 항목만 바꿈 — 그 후보의 다른 항목 저장분은 그대로
-            if kept + [sub] != subs:
-                subs = (kept + [sub])[-FACT_KEEP:]
+            merged = [y for i, y in enumerate(kept + [sub]) if y not in (kept + [sub])[i + 1:]]     # 항목을 지운 뒤 똑같아진 회차는 하나로 — 자리를 차지해 다른 항목을 밀어내지 않게
+            if merged != subs:
+                subs = merged[-FACT_KEEP:]
                 new[key] = subs
         elif sub and sub not in subs:
             subs = (subs + [sub])[-FACT_KEEP:]
@@ -1271,7 +1272,8 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         elif c_none and t_own and not t_none:
             rows["R3"] = _rule_row("다름", "분석대상은 광고·마케팅을 직접 집행, 후보는 하지 않음", c_q, rule)
         else:
-            rows["R3"] = _rule_row("불명", ("후보 원문에 광고·마케팅을 누가 하는지 서술이 없음" if not (c_own or c_none) else "분석대상 입력에 마케팅을 누가 하는지 서술이 없음") + " — 광고선전비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
+            rows["R3"] = _rule_row("불명", ("후보 원문에 광고·마케팅을 누가 하는지 서술이 없음" if not (c_own or c_none) else "분석대상 입력에 마케팅을 누가 하는지 서술이 없음" if not (t_own or t_none)
+                                           else "분석대상 입력이 엇갈림(제한적 역할 표시와 직접 집행 서술이 함께 있음) — 분석대상 입력을 정리") + " — 광고선전비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
                                    facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음"})
 
     if "R4" in sigs:
@@ -1305,7 +1307,8 @@ def _fact_rules(tested, c, role, numeric, mf=None, tmf=None):
         elif c_none and t_own and not t_none:
             rows["R4"] = _rule_row("다름", "분석대상은 연구개발·자체 브랜드 보유, 후보는 없음", c_q, rule)
         else:
-            rows["R4"] = _rule_row("불명", ("후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위만으로 추정하지 않음)" if not (c_own or c_none) else "분석대상 입력에 연구개발·브랜드 보유 여부 서술이 없음") + " — 연구개발비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
+            rows["R4"] = _rule_row("불명", ("후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위만으로 추정하지 않음)" if not (c_own or c_none) else "분석대상 입력에 연구개발·브랜드 보유 여부 서술이 없음" if not (t_own or t_none)
+                                           else "분석대상 입력이 엇갈림(없음 표시와 보유 서술이 함께 있음) — 분석대상 입력을 정리") + " — 연구개발비/매출 숫자를 넣으면 도구가 숫자로 판정", "", rule, open_=True,
                                    facts={"후보 쪽 서술": "있음" if (c_own or c_none) else "없음", "분석대상 쪽 서술": "있음" if (t_own or t_none) else "없음"})
 
     if "R12" in sigs:
