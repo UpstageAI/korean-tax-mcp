@@ -66,6 +66,9 @@ def test_declared_outputs_appear_in_result(name):
     must = [k for k in CONTRACT[name]["출력"] or [] if not k.endswith("?")]
     missing = [k for k in must if k not in out]
     assert not missing, f"{name}: 설명의 반환 칸이 결과에 없음 {missing} — 설명이나 결과를 고치기"
+    declared = {k.rstrip("?") for k in CONTRACT[name]["출력"] or []}
+    extra = [k for k in out if k not in declared]
+    assert not extra, f"{name}: 결과에 있는데 설명의 반환에 없는 칸 {extra} — 반환 줄에 적기(있을 때만이면 끝에 ?)"
 
 
 def _paths(x, pre="", depth=3, out=None):
@@ -125,14 +128,13 @@ def test_result_field_names_are_not_dropped_or_renamed():
 
 
 def test_english_names_do_not_add_new_duplicates():
-    # 같은 영어 이름을 쓰는 한국어 키 쌍 — 한 사전에 함께 들어가면 하나가 사라진다. 지금 있는 쌍 밖으로 늘지 않게
-    known = {"question", "summary", "date", "law", "edition", "reason", "status", "candidates", "facts", "holding", "links", "case",
-             "formula", "paragraph", "scope", "residence_country", "court", "decision_date"}
+    # 같은 영어 이름을 쓰는 한국어 키 쌍 — 한 사전에 함께 들어가면 하나가 사라진다. 지금 있는 7쌍 밖으로 늘지 않게(쌍을 없애면 known에서도 뺀다)
+    known = {"question", "summary", "law", "reason", "candidates", "holding", "links"}
     inv = {}
     for k, v in i18n.KEYS.items():
         inv.setdefault(v, []).append(k)
     dup = {v for v, ks in inv.items() if len(ks) > 1}
-    assert dup <= known and all(len(inv[v]) == 2 for v in dup), {v: inv[v] for v in dup if v not in known or len(inv[v]) != 2}
+    assert dup == known and all(len(inv[v]) == 2 for v in dup), {v: inv[v] for v in dup ^ known}
 
 
 def test_data_keyed_tables_keep_input_values():
@@ -148,6 +150,8 @@ def test_data_keyed_tables_keep_input_values():
     assert i18n.localize({"형식": {"a": {"b": "질의회신"}}}) == {"format": {"a": {"b": "질의회신"}}}
     # 입력값이 키인 것(해외금융계좌 등)은 그대로
     assert "해외금융계좌" in i18n.localize({"신고·자료 제출": {"해외금융계좌": 1}})["reporting_duties"]
+    # 어떤 도구에서는 칸 이름인 낱말(외국법인 등)은 번역
+    assert not HANGUL.search("".join(i18n.localize({"외국법인": 1, "내국법인": 2, "비거주자": 3})))
     # 되돌려 넣는 형식(사실 요청의 형식)은 키·값 모두 원문 그대로
     fmt = {"사실 요청": {"형식": {"사실": [{"후보": "후보 name 그대로", "항목": "거래단계"}]}, "항목": {"거래단계": {"묻는 것": "q"}}}}
     assert i18n.localize(fmt) == {"fact_request": {"format": {"사실": [{"후보": "후보 name 그대로", "항목": "거래단계"}]},

@@ -94,7 +94,10 @@ def build():
             if "default" in spec:
                 row["기본값"] = spec["default"]
             inputs[name] = row
-        out[t.name] = {"입력": inputs, "출력": declared_outputs(t.description)}
+        outs = declared_outputs(t.description)
+        if outs is not None and t.name.endswith("_guide") and "다음에 부를 도구" not in outs:
+            outs.append("다음에 부를 도구?")   # 요건 안내 도구 결과에는 서버가 이 칸을 붙인다(server._memo_next, @bilingual 도구만)
+        out[t.name] = {"입력": inputs, "출력": outs}
     return out
 
 

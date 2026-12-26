@@ -247,6 +247,7 @@ KEYS = {
     "과세기간 주의": "tax_period_caution", "다른 업종 후보 수": "candidates_other_industry", "배당소득(원)": "dividend_income_won",
     "버린 특수관계 사실": "rejected_related_party_facts", "실명 환원": "return_to_real_name", "업종 코드 점검": "industry_code_check", "일용근로자": "daily_worker",
     "뽑을 항목": "items_to_extract", "주석 원문": "note_text", "잘림": "truncated",
+    "외국법인": "foreign_corporation", "내국법인": "domestic_corporation", "비거주자": "nonresident",
 }
 # 키가 데이터(법령 조문명·세목)인 표 — 영어 결과에선 [{이름, 값}] 목록으로 바꿔 키를 영어로 둔다
 DATA_MAPS = {"확인 시행본": ("provision", "effective_date"), "세목별 건수": ("tax", "count"),
@@ -315,7 +316,7 @@ DATA_KEYED_UNDER = {("사실 요청", "항목"): 1}   # 그 부모 아래에서�
 OPEN_KEYED = {"부분 결과"}
 # 도구 입력의 고를 수 있는 값이 결과에서 키로 쓰이는 것 — 영어 결과에서도 그대로(그 값을 다시 넣으므로). 번역표에 넣지 않는다
 INPUT_VALUE_KEYS = {"해외금융계좌", "해외현지법인", "해외부동산", "해외신탁", "공적연금", "이연퇴직소득", "건설현장",
-                    "납세자 승", "과세관청 승", "일부", "외국법인", "비거주자", "내국법인"}
+                    "납세자 승", "과세관청 승", "일부"}   # 외국법인·내국법인·비거주자는 다른 도구에서 칸 이름이라 넣지 않음(번역함)
 KEY_PATTERNS = [(re.compile(r"^(\d{8}) 등록일 조문$"), r"article_as_of_registration_\1")]
 
 
