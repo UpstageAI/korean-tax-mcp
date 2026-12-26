@@ -132,5 +132,7 @@ def test_claim_boundary_wording_is_december_2018_everywhere():
     import pathlib
     from korean_tax_mcp import royalty_withholding as R
     root = pathlib.Path(R.__file__).parent
-    for name in ("royalty_withholding.py", "treaty_benefit.py", "server.py"):
+    # 도구 설명은 server.py에서 tools/ 아래 모듈로 옮겨졌다 — 그쪽도 본다
+    names = ["royalty_withholding.py", "treaty_benefit.py", "server.py"] + [f"tools/{p.name}" for p in sorted((root / "tools").glob("*.py"))]
+    for name in names:
         assert "2019.1. 이후 원천징수분" not in (root / name).read_text(encoding="utf-8"), name
