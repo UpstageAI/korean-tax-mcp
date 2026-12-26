@@ -1,0 +1,4 @@
+- 1.0 준비: 세법 도구가 `계산 다음 단계`로 넘기는 계산 MCP 도구·인자를 계산 MCP 입력 칸과 기계로 대조하는 시험을 모든 안내 도구로 넓혔습니다(`tests/test_calc_handoff_1226.py`). 계산 MCP 입력 칸 표(`tests/fixtures/calc_tool_inputs.json`, 세법 코드가 가리키는 계산 MCP 도구 44개)는 계산 MCP 도구 계약에서 옮기고(`python -m scripts.calc_tool_inputs`), 넘기는 경로는 표본 인자와 다른 시험에서 계산 다음 단계를 낸 입력 46건을 실제로 불러 봅니다. 도구 이름, 인자 이름, 값의 형·고를 수 있는 값, `채울 인자`의 이름을 봅니다.
+- 이 대조로 찾은 것을 고쳤습니다.
+  - `interest_withholding_guide`: 계산 MCP `nonresident_withholding`의 `amount`, `withholding_late_payment_penalty`의 `unpaid_tax`·`due`·`until`·`accrued_on`, `thin_capitalization`의 `equity`·`borrowings`·`total_interest`에 금액·날짜 대신 설명 글(예: `"지급액(원)"`)을 `인자`로 넣고 있었습니다. 그대로 넘기면 계산 MCP가 형 오류를 냅니다. 이 칸들은 `채울 인자`로 옮겼습니다(설명 글은 그대로).
+  - `related_party_interest_guide`: 계산 도구 이름에 안내 글이 붙어 있던 것(`thin_capitalization(차입금별로 계산하려면 loans 인자)`)을 도구 이름 `thin_capitalization`과 `안내` 칸으로 나눴습니다.

@@ -715,7 +715,7 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
                      "채울 인자": {"income_kind": "기타소득으로 정해지면 '기타' — 사업소득으로 정해지면 이 도구로 계산하지 않음", "amount": "지급액(원)"},
                      "인자": {"recipient_type": "개인" if ind else "법인", "residence_country": cname, "year": d.year}})
     else:
-        args = {"income_kind": "이자", "amount": "지급액(원)", "recipient_type": "개인" if ind else "법인", "residence_country": cname, "year": d.year}
+        args = {"income_kind": "이자", "recipient_type": "개인" if ind else "법인", "residence_country": cname, "year": d.year}
         if kind == "채권 이자":
             args["bond_interest"] = True
         if dec.get("세율 확신도") == AUTO and dec.get("구분", "").endswith("%"):      # 조약 제한세율로 결정된 경우만(국내 세율과 같은 숫자여도 지방소득세 포함 여부가 금액을 바꿈)
@@ -728,13 +728,14 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
                 args["payer_bears_local_tax"] = True
         if related_party:
             args["related_party"] = True
-        calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "원천징수 법인세(소득세)·지방소득세" + ("·순액 약정 역산" if net in ("법인세", "법인세+지방소득세") else ""), "인자": args})
+        calc.append({"도구": "계산 MCP nonresident_withholding", "용도": "원천징수 법인세(소득세)·지방소득세" + ("·순액 약정 역산" if net in ("법인세", "법인세+지방소득세") else ""), "인자": args,
+                     "채울 인자": {"amount": "지급액(원)"}})
         calc.append({"도구": "계산 MCP withholding_late_payment_penalty", "용도": "늦게·적게 낸 원천세의 납부지연가산세 — 국세 tax='national', 지방소득세 tax='local'",
-                     "인자": {"unpaid_tax": "미납 세액(원)", "due": "원천징수한 날이 속하는 달의 다음 달 10일", "until": "납부일 또는 납부고지일", "accrued_on": "지급일"}})
+                     "인자": {}, "채울 인자": {"unpaid_tax": "미납 세액(원)", "due": "원천징수한 날이 속하는 달의 다음 달 10일", "until": "납부일 또는 납부고지일", "accrued_on": "지급일"}})
         if related_party is not False:
             calc.append({"도구": "계산 MCP thin_capitalization", "용도": "과소자본 초과 차입금·손금불산입 이자·배당 처분분 원천징수 재계산",
-                         "인자": {"equity": "국외지배주주 출자금액(원)", "borrowings": "국외지배주주 관련 차입금 적수 기준 금액(원)", "total_interest": "그 차입금 이자(원)", "year": d.year,
-                                "recipient_residence_country": cname, "recipient_type": "개인" if ind else "법인"}})
+                         "인자": {"year": d.year, "recipient_residence_country": cname, "recipient_type": "개인" if ind else "법인"},
+                         "채울 인자": {"equity": "국외지배주주 출자금액(원)", "borrowings": "국외지배주주 관련 차입금 적수 기준 금액(원)", "total_interest": "그 차입금 이자(원)"}})
             calc.append({"도구": "계산 MCP arm_length_range", "용도": "특수관계 차입 이자율이 비교 이자율 범위 안인지(정상이자율)", "채울 인자": {"comparables": "비교 대상 이자율 목록(소수, 둘 이상)", "tested_value": "이 차입의 이자율(소수)", "base_amount": "이자율을 곱하는 원금(원, 선택 — 주면 조정액까지)",
                                       **({} if payer == PAYERS[0] else {"tested_is_resident": "이자를 지급하는 쪽이 거주자(내국법인 포함)인지 true | false"})},
                          # 이자를 지급하는 쪽이 분석대상 — 이자율이 높을수록 그 쪽 소득이 줄어든다

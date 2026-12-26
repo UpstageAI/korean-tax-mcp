@@ -103,7 +103,7 @@ def guide(year=None, borrower="내국법인", from_controlling_shareholder=None,
         if arm_length_proven is None:
             check.append("차입 규모와 차입 조건이 특수관계 없는 자 사이의 통상적인 차입과 같거나 유사함을 증명할 수 있는지(arm_length_proven)")
         ratio = {True: 6, False: 2}.get(financial)
-        calc.append({"도구": "계산 MCP thin_capitalization(차입금별로 계산하려면 loans 인자)", "인자": {"year": year, **({"ratio": ratio} if ratio else {})},
+        calc.append({"도구": "계산 MCP thin_capitalization", "안내": "차입금별로 계산하려면 loans 인자", "인자": {"year": year, **({"ratio": ratio} if ratio else {})},
                      "채울 인자": ["equity(국외지배주주 출자금액)", "loans(차입금별) 또는 borrowings·total_interest"] + ([] if ratio else ["ratio — 금융업이면 6, 아니면 2(financial을 넣으면 채워 줌)"]),
                      "용도": "과소자본 손금불산입액과 소득처분"})
 
