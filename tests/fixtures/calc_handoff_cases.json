@@ -645,5 +645,28 @@
     }
    ]
   }
+ },
+ {
+  "모듈": "foreign_resident_scope",
+  "입력": {
+   "tax_year": 2025,
+   "foreigner": true,
+   "resident": true,
+   "residence_periods": [
+    {
+     "kind": "거소",
+     "start": "2022-03-01"
+    }
+   ]
+  }
+ },
+ {
+  "모듈": "foreign_resident_scope",
+  "입력": {
+   "tax_year": 2026,
+   "foreigner": true,
+   "resident": true,
+   "residence_years_in_10": 7.5
+  }
  }
 ]

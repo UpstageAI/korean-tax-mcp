@@ -9374,6 +9374,116 @@
         }
       },
       {
+        "name": "foreign_resident_scope_guide",
+        "description": "Short-term foreign resident check (Income Tax Act Art. 3(1) proviso) — whether a foreign resident has had a domicile or residence in Korea for 5 years or less in the 10 years to the end of the tax year, so that foreign-source income is taxed only when paid in or remitted to Korea, with the linked overseas account and overseas investment reporting exemptions by year.\n\n외국인 거주자의 과세 범위 판정 — 소득세법 제3조제1항 단서: 과세기간 종료일 10년 전부터 국내에 주소·거소를 둔 기간의 합계가 5년 이하인 외국인 거주자는 국외에서 발생한 소득을 국내에서 지급받거나 국내로 송금한 것만 과세. 구간을 날짜로 세어 판정하고, 같은 기준을 쓰는 해외금융계좌 신고 면제(국제조세조정에 관한 법률 제54조)와 해외현지법인·해외부동산·해외신탁 자료 제출 의무자 제외(제58조제1항)를 연도별로 함께 준다.\n언제: 한국에 파견 온 외국인 임직원의 해외 급여·해외 이자·배당이 과세되는지, 해외 계좌를 신고해야 하는지 볼 때.\n반환: {과세기간, 적용 기준, 결론, 과세 범위, 판정, 거주기간 계산, 함께 볼 것, 확인 필요, 계산 다음 단계?, 다음 단계, 한계, 확인 시행본}.\n시점: 과세기간 종료일(출국한 해는 출국일)로 10년 창을 잡음. 해외금융계좌 면제는 2024.1.1. 시행본부터 제54조제1호가목으로 따로 서고 그 전은 재외국민과 한 호에 묶인 문언이라 확인 필요로 둠. 2024년분부터 계산 MCP overseas_account_reporting에 연수를 넘김. 읽기 전용.",
+        "inputSchema": {
+          "properties": {
+            "tax_year": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "과세기간(연도, 2016~2027). 생략하면 요건·효과·함께 바뀌는 것",
+              "title": "Tax Year"
+            },
+            "foreigner": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "외국인인지(대한민국 국적이 없음, 선택)",
+              "title": "Foreigner"
+            },
+            "resident": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 과세기간에 거주자인지(소득세법 제1조의2, residency_check 결과, 선택)",
+              "title": "Resident"
+            },
+            "residence_periods": {
+              "anyOf": [
+                {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국내에 주소·거소를 둔 구간 [{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}] — end를 비우면 과세기간 종료일까지. 거소는 입국일을 start로(선택)",
+              "title": "Residence Periods"
+            },
+            "residence_years_in_10": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "과세기간 종료일 10년 전부터 국내 주소·거소 합계 연수 — residence_periods 대신(선택)",
+              "title": "Residence Years In 10"
+            },
+            "departure_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그해 출국해 비거주자가 됐으면 출국일 YYYY-MM-DD — 과세기간 종료일이 됨(소득세법 제5조제3항, 선택)",
+              "title": "Departure Date"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "foreign_resident_scope_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "offshore_case_guide",
         "description": "Walk an offshore tax case through four links — does the person or entity fall under Korean tax law, does the income, who is it really attributed to, and what must be reported — with the tool to call at each link, overseas reporting duties and penalties, and how likely the facts are to surface.\n\n역외 사안 네 고리 안내 — 한 사실관계를 사람·법인이 국내법에 닿는가, 소득이 닿는가, 귀속 바로잡기, 드러내기의 네 순서로 대어 보고, 고리마다 부를 도구·넘길 인자·확인할 사실을 돌려준다. 넷째 고리는 해외금융계좌·해외현지법인·해외부동산·해외신탁의 신고·자료 제출 의무, 미이행 과태료·처벌, 부과제척기간·가산세를 함께 준다.\n언제: 해외 계좌·법인·부동산·신탁이 얽힌 사안을 처음 받아 무엇부터 볼지 순서를 잡을 때, 미신고 해외 자산의 제재와 기간을 한 번에 볼 때.\n입력: year(2016~2027), actor(개인·법인), status(첫 고리 답), structures(명의·거래 구조), holdings(보유 해외 자산), unreported(미신고·미제출), unreported_account_amount, no_return, fraud, treaty_country.\n반환: {기준 연도, 적용 기준, 대상, 고리: [{고리, 상태, 효과, 부를 도구: [{도구, 인자, 추가로 넣을 인자, 용도}], 확인할 사실}], 신고·자료 제출 판정: [{항목, 판정(의무 확인·미이행·확인 필요·해당 없음), 사유, 근거}], 신고·자료 제출(유형별 의무·근거·면제·미이행·도구·자료 경로·적용 시기), 계산 다음 단계: [{도구, 용도, 인자, 채울 인자, 안내}], 드러날 가능성: [{대상, 등급, 이유}], 드러날 가능성 안내, 다음 단계, 한계, 확인 시행본}.\n연도에 따라 다름: 2020년분까지는 전부개정 전 조문(해외금융계좌 국제조세조정에 관한 법률 제34조, 해외현지법인·해외부동산 소득세법 제165조의2·법인세법 제121조의2 — 2020년분의 제출기한은 부칙 제17651호 제17조에 따라 종료일이 속하는 달의 말일부터 6개월, 해외금융계좌 과태료·소명은 구 제35조·제34조의3으로 안내, 2016~2019년분 해외현지법인·해외부동산과 그 제재 조문은 확인 필요), 2021년분부터 제53조·제58조. 해외부동산 보유현황은 2022.1.1. 시행 개정으로 더해져 2021년분(제출기한이 시행 뒤)부터 제출하고 그 과태료는 2023.1.1. 이후 위반부터, 해외신탁명세는 2025.1.1. 이후 개시 과세기간부터, 역외거래 제척기간 7년·10년은 2019년 성립분부터, 부정행위 15년은 2018년 성립분까지·가산세 60%는 2019년 거래분까지 '국제거래'에서 발생한 부정행위만(아니면 10년·40% — 두 경우를 함께 적음). 신고·제출하지 않았다고 넣어도 그 연도분의 기한(다음 연도 6월 30일)이 오늘까지 지나지 않았으면 미이행으로 단정하지 않음.\n판정은 하지 않음 — 고리별 판정은 residency_check·corporate_residence_guide·domestic_source_income_guide·substance_attribution_guide와 계산 MCP가 맡음. '드러날 가능성'은 법정 기준이 아니라 과세당국이 자료를 받는 법정 경로(정기 금융정보 교환, 외국환 신고, 명세 제출)가 있는지로 나눈 분류. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
@@ -10679,6 +10789,7 @@
     "foreign_asset_transfer_guide",
     "foreign_gift_requirements_guide",
     "foreign_pass_through_entity_guide",
+    "foreign_resident_scope_guide",
     "get_tax_ruling",
     "get_tribunal_decision",
     "global_minimum_tax_scope",
@@ -10730,9 +10841,9 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "7337d9da41418f89546892dc9adc3508a7a65dff16db0c18c6b4b38405e576db",
+    "tools_list": "3d44c5cde1f68b888f1edb4911d54f1149eef726b21e2d3bcf3716fd3794d4a8",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
-    "evaluator_tools": "a56af42e63e1630d31277e8edd085334fe0b8641c3e5490f10da7c8fd9d18fbb",
+    "evaluator_tools": "b9a47aeb6418c987431f3c47f754b85eb3a1577fb8dee2dccf38fb990f49799d",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },
