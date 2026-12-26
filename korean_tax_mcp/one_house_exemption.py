@@ -333,7 +333,7 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
         판정.append({"항목": "고가주택", "판정": "고가주택" if over else "해당 없음",
                    "사유": f"양도가액 {transfer_price:,.0f}원 — 기준 {lux:,}원" + (" 초과: 비과세 요건을 갖춰도 기준 초과분 양도차익에 과세(계산 MCP capital_gains_income)" if over else " 이하(같으면 비과세)")
                            + (" (2021.12.8. 이후 양도분 12억원)" if t >= LUX_DATE else " (2021.12.7. 이전 양도분 9억원)"),
-                   "근거": f"{_L} 제89조제1항제3호, {_D} 제156조, 2022.2.15. 개정 부칙, 법률 제18578호 부칙 제1조제3호·제7조제4항"})
+                   "근거": f"{_L} 제89조제1항제3호, {_D} 제156조" + (", 2022.2.15. 개정 부칙, 법률 제18578호 부칙 제1조제3호·제7조제4항" if t >= LUX_DATE else "")})
 
     if special:
         판정.append(_special(special, t, acq, sd))
