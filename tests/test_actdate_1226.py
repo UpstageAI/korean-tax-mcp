@@ -518,3 +518,13 @@ def test_acquisition_surcharge_decree_addenda_2025_2026():
     assert "제36736호" not in old
     edge = lambda d: "제36736호" in " ".join(A.guide(d, "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
     assert not edge("2026-09-30") and edge("2026-10-01")
+def test_substance_cfc_threshold_2027_filing():
+    from korean_tax_mcp import substance_attribution as S
+    # 법률 제22146호 부칙 제2조: 제27조제1항제1호(15% 미만)는 2027.1.1. 이후 신고분부터 — 과세연도가 아니라 신고일로 가름
+    for y in (2021, 2022, 2024, 2026):
+        t = S._cfc(y)[1]
+        assert "제22146호 부칙 제2조" in t and "신고일로 가름" in t and "2026.12.31.까지 신고했으면 위 기준" in t
+    assert "역년이면 신고가 대개 2027년" in S._cfc(2026)[1] and "기한후신고·수정신고" not in S._cfc(2026)[1]
+    assert "기한후신고·수정신고" in S._cfc(2024)[1] and "역년이면" not in S._cfc(2024)[1]
+    assert "15% 이하" in S._cfc(2021)[1] and "70%" in S._cfc(2022)[1]
+    assert "제22146호" not in S._cfc(2020)[1] and "제22146호" not in S._cfc(2016)[1]
