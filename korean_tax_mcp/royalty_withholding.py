@@ -189,7 +189,7 @@ LIMITS = [
     "지방세법 제103조의52·제103조의29제3항·제103조의18의 100분의 10·다음 달 10일, 국세기본법 제47조의5의 3%·10% 한도, 법인세법 시행령 제132조제6항제4호·제137조제1항·제3항·제4항, 부가가치세법 제52조제1항·제3항·제53조제2항, 관세법 제30조제1항제4호·시행령 제19조제2항·제3항·제5항",
     "지급명세서 가산세·국제조세조정에 관한 법률은 제출기한·과세연도 개시일 기준인데 이 도구는 지급일이 속한 해로 나눔(지급명세서 기한은 다음 연도 2월 말일, 과세연도는 역년 전제) — 휴업·폐업으로 기한이 당겨지거나 사업연도가 역년이 아니면 그 날짜로 다시 확인",
     "법인세법 제98조의5·소득세법 제156조의4(라부안), 서식, 기본통칙, 고시는 현행본만 대조 — 2025년 이전 지급분은 law_article(as_of)로 확인",
-    "국외 제공 인적용역 3%와 인적용역 비과세·면제신청의 경과조치는 용역 제공일·소득 발생일 기준인데 이 도구는 지급일로 나눔 — 해를 넘겨 지급하면 제공·발생 시기를 따로 확인",
+    "국외 제공 인적용역 3%의 경과조치는 용역 제공일 기준 — services_provided_on을 주면 제공일로, 없으면 지급일로 나눔. 인적용역 비과세·면제신청의 경과조치(소득 발생일 기준)는 지급일로 나눔 — 해를 넘겨 지급하면 발생 시기를 따로 확인",
     "조약별 세율·요건은 한미 조세조약만 원문으로 확인. 다른 나라는 조약 원문 자동 추출값이라 tax_treaty로 조문을 읽어야 함(의정서·교환각서가 고쳤을 수 있음)",
     "수취인이 개인(비거주자)이면 사용료만 소득세법(제119조제10호·제156조·제156조의6·제156조의8, 지방세법 제103조의18)으로 안내 — 개인의 인적용역은 조약의 독립적 인적용역·근로소득 조항이 따로 있어 '확인 필요'로 둠",
     "국제조세조정에 관한 법률 제28조는 2018.12.31. 삭제 — 조약 우선의 근거로 인용하지 않음(조약 조문 자체와 대법원 판시를 근거로 씀)",
@@ -397,6 +397,7 @@ def _component(kind, F, T, d, A):
     us, ind = bool(T.get("미국")), F["individual"]
     covered = _local_covered(T)
     treaty_ok = us or T.get("상태") == "조회함"
+    ds = F.get("svc_date") or d      # 3% 경과조치(법률 제14386호 부칙 제11조)는 국외에서 용역을 제공한 때 기준 — 제공일이 없으면 지급일로
 
     def out(concl, cat, **kw):
         return {"대상": kind, "결론": concl, "구분": cat, **kw, "경로": path, "전제": premise}
@@ -423,12 +424,15 @@ def _component(kind, F, T, d, A):
             if us:
                 path.append("한미 조세조약 제6조(6): 용역이 한국에서 수행되는 범위에 한해 한국 원천")
                 return out("0% — 국내원천소득 아님(국외 수행 용역)", "0%", **zero)
-            if d < SERVICE_3PCT_FROM:
-                path.append(f"2016.12.31. 이전 지급 — 조약상 국내 발생 간주 소득을 국내원천에 넣는 괄호(제93조제6호)와 3% 세율(제98조제1항제2호 단서)은 2017.1.1. 시행이고 시행 전에 국외에서 제공한 용역은 종전 규정({A['부칙 3%']}). "
+            if ds < SERVICE_3PCT_FROM:
+                path.append(("2016.12.31. 이전 제공(용역 제공일 " + ds.isoformat() + ")" if F.get("svc_date") else "2016.12.31. 이전 지급") + f" — 조약상 국내 발생 간주 소득을 국내원천에 넣는 괄호(제93조제6호)와 3% 세율(제98조제1항제2호 단서)은 2017.1.1. 시행이고 시행 전에 국외에서 제공한 용역은 종전 규정({A['부칙 3%']}). "
                             "2016.1.25. 시행본 제93조제6호는 '국내에서 … 인적용역을 제공함으로써 발생하는 소득'만 국내원천")
-                premise.append("경과조치는 용역 제공일 기준(지급일이 아님) — 이 도구는 지급일로 나눔. 2017년 이후에 지급해도 2016.12.31. 이전에 제공한 용역이면 종전 규정")
+                if not F.get("svc_date"):
+                    premise.append("경과조치는 용역 제공일 기준(지급일이 아님) — services_provided_on을 주지 않아 지급일로 나눔. 2017년 이후에 지급해도 2016.12.31. 이전에 제공한 용역이면 종전 규정")
                 return out("0% — 국내원천소득 아님(2016.12.31. 이전 국외 제공 용역, 3% 규정 시행 전)", "0%", **zero)
             path.append(f"국외 제공 인적용역이 조세조약에 따라 국내에서 발생하는 것으로 보는 소득이면 3%({A['용역 호']} 단서, 2017.1.1. 이후 제공분) — 조약 확인")
+            if not F.get("svc_date"):
+                premise.append("2016.12.31. 이전에 제공한 용역의 대가이면 3% 규정 전이라 0%(법률 제14386호 부칙 제11조) — services_provided_on에 제공일을 주면 바로 판정")
             return out(f"{NEED} — 국내법상 국내원천이 아니나, 조약이 국내 발생으로 보면 3%. tax_treaty로 인적용역·기술용역 조항 확인", NEED,
                        **{"가능한 결과": ["조약이 국내 발생으로 보지 않음: 0%", f"조약이 국내 발생으로 봄: 3%({A['용역 호']} 단서)"]})
         path.append(f"Q1 국내에서 수행한 순수 용역 → 국내원천 인적용역(법인세법 제93조제6호, 시행령 제132조제6항제4호), 국내법 20%({A['용역 호']})")
@@ -588,7 +592,7 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
           patent_registered_in_korea=None, used_in_korea=None, services_performed_in_korea=None, sale_price_contingent=None,
           attributable_to_korean_pe=None, application_before_payment=None, application_date=None, beneficial_owner_confirmed=None,
           related_party=None, net_of_tax=None, accrued_unpaid=None, payer_vat_exempt_business=None, related_to_imported_goods=None,
-          amount_krw=None, treaty_lookup=None, settled_by_setoff=None):
+          amount_krw=None, treaty_lookup=None, settled_by_setoff=None, services_provided_on=None):
     if payment_date is None:
         return _overview()
     try:
@@ -597,6 +601,12 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
         return {"error": "payment_date는 YYYY-MM-DD"}
     if d < DATE_MIN:
         return {"error": "payment_date는 2016-01-01부터"}
+    svc_d = None
+    if services_provided_on is not None:
+        try:
+            svc_d = _date(services_provided_on)
+        except (ValueError, TypeError):
+            return {"error": "services_provided_on은 YYYY-MM-DD"}
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
         return {"error": f"payment_date {d} — {blocked}"}
@@ -636,7 +646,7 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
     covered = _local_covered(T)
     F = {"individual": ind, "registered": patent_registered_in_korea, "used_in_korea": used_in_korea, "services_in_korea": services_performed_in_korea,
          "sale_contingent": sale_price_contingent, "pe": attributable_to_korean_pe, "application": application_before_payment, "bo": beneficial_owner_confirmed,
-         "related": related_party}
+         "related": related_party, "svc_date": svc_d}
     J, check = [], []
     A = _arts(d, ind)
     PR = _proc(d, ind)
@@ -744,9 +754,9 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
                            else "2025.12.31. 이전 발생분은 법인세법 제98조의4제1항이 인적용역소득을 비과세·면제신청 대상에서 제외(2026.1.1. 이후 발생분부터 대상 — 법률 제20613호 부칙 제10조)"),
                         f"{A['용역 조']}, {A['용역 호']}, 법인세법 제98조의4제1항" + (", 한미 조세조약 제6조(6)·제8조" if us else ""), INFER))
         else:
-            J.append(_j("국내원천(용역)", "국내원천소득 아님" if (us or d < SERVICE_3PCT_FROM) else NEED,
-                        "국외에서 수행한 용역" + (" — 한미 조세조약 제6조(6)상 한국 원천 아님" if us else (f" — 국내법상 국내원천이 아니나 조세조약이 국내에서 발생하는 것으로 보면 3%({A['용역 호']} 단서, 2017.1.1. 이후 제공분). 조약 확인" if d >= SERVICE_3PCT_FROM
-                                                         else f" — 국내법상 국내원천 아님. 조약상 국내 발생 간주 소득을 국내원천에 넣고 3%로 원천징수하는 규정은 2017.1.1. 시행이라 이 지급일에는 없음({A['부칙 3%']})")),
+            J.append(_j("국내원천(용역)", "국내원천소득 아님" if (us or (svc_d or d) < SERVICE_3PCT_FROM) else NEED,
+                        "국외에서 수행한 용역" + (" — 한미 조세조약 제6조(6)상 한국 원천 아님" if us else (f" — 국내법상 국내원천이 아니나 조세조약이 국내에서 발생하는 것으로 보면 3%({A['용역 호']} 단서, 2017.1.1. 이후 제공분). 조약 확인" if (svc_d or d) >= SERVICE_3PCT_FROM
+                                                         else f" — 국내법상 국내원천 아님. 조약상 국내 발생 간주 소득을 국내원천에 넣고 3%로 원천징수하는 규정은 2017.1.1. 시행이라 이 {'제공일' if svc_d else '지급일'}에는 없음({A['부칙 3%']})")),
                         f"{A['용역 조']}, {A['용역 호']}" + (", 한미 조세조약 제6조(6)" if us else ""), OK))
 
     # ── 3. 국내 세율 ──
@@ -755,8 +765,8 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
                f" 2018.12.31.까지 시행본은 제3호({grp}의 소득: 100분의 20)이고 2019.1.1. 시행본부터 제6호({A['호 개정']}) — 세율은 같고 호 번호만 다름")
     svc = ""
     if "용역" in kinds and not ind:
-        svc = (" / 국내원천 인적용역소득: 100분의 20" + ("(국외 제공 인적용역이 조약상 국내 발생으로 보는 소득이면 100분의 3 — 2017.1.1. 이후 제공분)" if d >= SERVICE_3PCT_FROM
-                                                 else "(국외 제공 인적용역 3% 규정은 2017.1.1. 시행 — 이 지급일에는 없음)"))
+        svc = (" / 국내원천 인적용역소득: 100분의 20" + ("(국외 제공 인적용역이 조약상 국내 발생으로 보는 소득이면 100분의 3 — 2017.1.1. 이후 제공분)" if (svc_d or d) >= SERVICE_3PCT_FROM
+                                                 else f"(국외 제공 인적용역 3% 규정은 2017.1.1. 시행 — 이 {'제공일' if svc_d else '지급일'}에는 없음)"))
     J.append(_j("국내 세율", "20%", "국내원천 사용료소득: 지급금액의 100분의 20" + svc + ". 국내사업장과 실질적으로 관련되지 않거나 귀속되지 않는 소득을 지급할 때 원천징수." + ho_note,
                 A["세율 호"] + (f"·{A['용역 호'].split('제1항')[1]}" if "용역" in kinds and not ind else ""), OK))
 

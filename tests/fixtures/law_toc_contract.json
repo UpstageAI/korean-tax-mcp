@@ -7294,6 +7294,19 @@
               "description": "사용료를 송금하지 않고 상대방에게서 받을 채권과 상계·차감 정산했는지(선택) — 상계해도 사용료 총액을 원천징수",
               "title": "Settled By Setoff"
             },
+            "services_provided_on": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외 용역을 제공한 날(YYYY-MM-DD, 선택, 기간이면 마친 날) — 국외 제공 인적용역 3%(2017.1.1. 시행) 경과조치는 제공일 기준(법률 제14386호 부칙 제11조). 없으면 지급일로 나눔",
+              "title": "Services Provided On"
+            },
             "lang": {
               "default": "ko",
               "description": "Output language. English labels and official texts where available.",
@@ -9779,7 +9792,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "3814d7e27f38c82df1ecebb20e7db1f336fdccf9df0bbecc66a665b7bc2b3695",
+    "tools_list": "49bb225e2f931e0a16e24f280871424aec5e8b8225d2c0fe2312e14b8aefd45e",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
