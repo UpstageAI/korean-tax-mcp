@@ -168,3 +168,10 @@ def test_first_home_recapture_by_event_date():
     assert len(L.guide("2025-09-30", **kw)["추징"]) == 5 and len(L.guide("2025-09-29", **kw)["추징"]) == 4   # 3개월 시한이 2026.1.1. 이후에 끝나는 취득분
     c = lambda x: [y for y in L.guide(x, citizen=True, live_in=True, **kw)["확인 필요"] if "부칙 제5조제1항" in y]
     assert c("2026-06-01") and not c("2026-06-02")                                                        # 대조한 2026.6.2. 시행본부터는 문언 확인 안내 없음
+
+
+# ── transfer_pricing_guide: 2021년 기준일 안내는 대조한 법률 부칙만 단정하고 시행령 부칙은 확인으로 남김 ──
+def test_tp_2021_note_does_not_assert_decree():
+    from korean_tax_mcp import transfer_pricing as T
+    n = T.guide("재화", as_of="20210601")["기준일 주의"]
+    assert "법률 제17651호 부칙 제2조" in n and "구 시행령)이 적용됨" not in n and "시행령 부칙의 적용례도 확인" in n
