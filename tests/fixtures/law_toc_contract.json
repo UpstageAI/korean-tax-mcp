@@ -2489,6 +2489,19 @@
               "description": "연구개발 활동인지 볼 활동 설명(문장 목록, 선택) — 연구개발에서 빼는 활동 문언과 대조",
               "title": "Activities"
             },
+            "fiscal_start_month": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "사업연도가 시작하는 달(1~12, 선택). 역년이 아니면 year는 그 사업연도가 끝나는 해 — 개정 적용례를 사업연도 시작일·종료일·비용 발생일로 나눔",
+              "title": "Fiscal Start Month"
+            },
             "lang": {
               "default": "ko",
               "description": "Output language. English labels and official texts where available.",
@@ -9753,7 +9766,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "35be1806f834913ace5e386b050dbbd985b46593b456ab5e6569be6eb8c88eaa",
+    "tools_list": "cb10b6b77668ee9c9695ab3a4e1d627e684b9cf6ae61249440a1637cc087446c",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
