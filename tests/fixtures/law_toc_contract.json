@@ -2807,11 +2807,15 @@
                   "type": "boolean"
                 },
                 {
+                  "const": "자산 처분만",
+                  "type": "string"
+                },
+                {
                   "type": "null"
                 }
               ],
               "default": null,
-              "description": "2022년 이전 상속개시분: 2023.1.1. 전에 사후관리 위반으로 상속세·이자상당액이 이미 부과됐는지(선택)",
+              "description": "2022년 이전 상속개시분: 2023.1.1. 전에 사후관리 위반으로 상속세·이자상당액이 이미 부과됐는지(선택). 그 부과가 가업용 자산 처분(종전 제18조제6항제1호가목)에만 해당해 처분비율로 부과됐으면 '자산 처분만' — 이때는 2023.1.1. 전 공제를 받았고 그때 사후관리 기간이 지나지 않았으면 5년 기준(법률 제19195호 부칙 제7조제2항 단서·제1호·제2호)",
               "title": "Assessed Before 2023"
             },
             "post_events": {
@@ -9749,7 +9753,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "154b53063341b20291e4418e3fe00838fe81bbc6301ee9b31d7ee76f300f5b48",
+    "tools_list": "913b6381e51751977a5e1fd2e9329f15c77ea7b55c07f41f4e2facced891045c",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
