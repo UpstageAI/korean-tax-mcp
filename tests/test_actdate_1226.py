@@ -175,3 +175,36 @@ def test_tp_2021_note_does_not_assert_decree():
     from korean_tax_mcp import transfer_pricing as T
     n = T.guide("재화", as_of="20210601")["기준일 주의"]
     assert "법률 제17651호 부칙 제2조" in n and "구 시행령)이 적용됨" not in n and "시행령 부칙의 적용례도 확인" in n
+
+
+# ── 부칙·시행본 대조로 닫은 곳(12/26): 외국법인 기준 제3호, 우회거래 시행령, 국외투자기구 문언, 취득세 중과 ──
+def test_guards_closed_by_addenda_1226():
+    from korean_tax_mcp import corporate_residence as C, substance_attribution as S, acquisition_surcharge as A
+    # 법인세법 시행령 제2조제2항제3호 삭제는 2020.1.1. 시행(대통령령 제29529호 부칙 제1조 단서) — 2019년까지는 제3호
+    kw = dict(head_office_in_korea=False, main_office_in_korea=False, foreign_entity_criteria=["독립한 권리·의무 주체"])
+    r = C.guide(2019, **kw)
+    assert [x for x in r["판정"] if x["항목"] == "외국법인 기준"][0]["판정"] == "충족"
+    assert "제3호 구성원과 독립하여" in C.guide(2019, **kw)["요소"]["외국법인 기준"] and "2020.1.1. 시행" in C.guide(2020, **kw)["요소"]["외국법인 기준"]
+    # 우회거래 시행령: 2020.1.1. 이후 개시 과세연도분부터(대통령령 제30405호 부칙 제2조, 제31448호 부칙 제4조) — 2021년 시행일 사이 안내는 없앰
+    k = dict(multi_step=True, tax_burden_ratio=0.3, transaction_amount=5_000_000_000, tax_reduction=400_000_000)
+    assert not any("2021.2.17." in c for c in S.guide(2021, "우회거래", **k)["확인 필요"])
+    assert any("제30405호 부칙 제2조" in c for c in S.guide(2020, "우회거래", **k)["확인 필요"])
+    # 골프장 승계취득 중과는 2026.1.1. 이후 승계취득분부터(법률 제21308호 부칙 제4조), 고급주택 개정은 2026.7.1.(제5조)
+    g = lambda d: A.guide(d, "사치성재산", standard_rate=4, luxury_kind="골프장")
+    assert "승계취득" in str(g("2026-03-01")["판정"]) and "제21308호 부칙 제4조" in str(g("2026-03-01")["판정"])
+    assert any("부칙 제4조" in c for c in g("2025-12-31")["확인 필요"]) and not any("부칙 제4조" in c for c in g("2026-01-01")["확인 필요"])
+    h = A.guide("2026-03-01", "사치성재산", luxury_kind="고급주택")["확인 필요"]
+    assert any("67㎡" in c and "부칙 제1조 단서·제5조" in c for c in h)
+    # 저가주택 예외(시행령 제28조의2제1호): 대조한 시행본 기간만 판정
+    low = lambda d: [x for x in A.guide(d, "다주택", house_count=2, adjusted_area=True, official_price=150_000_000, in_capital_area=False)["판정"] if x["항목"] == "저가주택 예외"][0]["판정"]
+    assert low("2024-10-01") == "해당 없음" and low("2025-09-01") == "해당" and low("2025-03-01") == "확인 필요" and low("2026-03-01") == "확인 필요" and low("2026-06-01") == "해당"
+
+
+def test_low_price_window_boundaries_1226():
+    from korean_tax_mcp import acquisition_surcharge as A
+    low = lambda d: [x for x in A.guide(d, "다주택", house_count=2, adjusted_area=True, official_price=150_000_000, in_capital_area=False)["판정"] if x["항목"] == "저가주택 예외"][0]["판정"]
+    exp = {"2024-12-31": "해당 없음", "2025-01-01": "확인 필요", "2025-08-27": "확인 필요", "2025-08-28": "해당", "2026-01-01": "해당",
+           "2026-01-02": "확인 필요", "2026-05-31": "확인 필요", "2026-06-01": "해당"}
+    assert {d: low(d) for d in exp} == exp
+    h = lambda d: [c for c in A.guide(d, "사치성재산", luxury_kind="고급주택")["확인 필요"] if "부칙 제1조 단서·제5조" in c][0]
+    assert "67㎡" in h("2024-03-01") and "67㎡" not in h("2021-03-01") and "대조하지 않았으니" in h("2021-03-01")
