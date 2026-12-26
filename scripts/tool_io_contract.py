@@ -34,7 +34,7 @@ def _enum(spec):
 
 def declared_outputs(desc):
     """설명의 '반환: {…}'에서 맨 위 칸 이름만 뽑는다. 없으면 None."""
-    m = re.search(r"반환\s*:\s*\[?\{", desc or "")   # 목록을 돌려주는 도구는 [{…}]의 칸
+    m = re.search(r"반환(?:\([^)]*\))?\s*:\s*\[?\{", desc or "")   # 첫 번째(기본 경로) 반환. 목록을 돌려주는 도구는 [{…}]의 칸
     if not m:
         return None
     j = m.end() - 1
@@ -66,7 +66,7 @@ def build():
     out = {}
     for t in sorted(tools, key=lambda t: t.name):
         schema = getattr(t, "input_schema", None) or getattr(t, "inputSchema", None)   # mcp 판에 따라 이름이 다름
-        if not isinstance(schema, dict) or "properties" not in schema:
+        if not isinstance(schema, dict) or schema.get("type") != "object":
             raise RuntimeError(f"{t.name}: 입력 스키마를 읽지 못함 — 빈 계약을 쓰지 않음")
         props = schema.get("properties", {})
         req = set(schema.get("required", []))

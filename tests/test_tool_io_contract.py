@@ -34,6 +34,7 @@ def test_declared_outputs_parser():
     assert declared_outputs("반환: {안내?, 결과}") == ["안내?", "결과"]
     assert declared_outputs("설명만 있음") is None
     assert declared_outputs("반환: [{법령, 조}]") == ["법령", "조"]                                   # 목록을 돌려주는 도구
+    assert declared_outputs("반환(host_ai): {mode, 후보}. 반환: {mode, 해석}") == ["mode", "후보"]     # 첫 번째(기본 경로)
     assert declared_outputs("결과를 반환한다. 언제: … 반환: {결론, 판정}") == ["결론", "판정"]     # 앞쪽 '반환' 낱말은 건너뜀
     assert declared_outputs("반환: {결과, …}") == ["결과"] and declared_outputs("반환: {결과, ...}") == ["결과"]
 
