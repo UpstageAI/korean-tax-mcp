@@ -47,13 +47,15 @@ def test_multi_home_rates():
     # 주택 수로 대상이 아니면 저가주택 판정 줄도 남기지 않는다. 일시적 2주택이면 저가주택 질문은 남긴다
     r = g(house_count=1, official_price=150_000_000, in_capital_area=False)
     assert r["확인 필요"] == [] and all(x["항목"] != "저가주택 예외" for x in r["판정"])
-    r = g(house_count=2, adjusted_area=True, temporary_two_home=True, official_price=150_000_000, in_capital_area=False)
+    r = A.guide("2025-01-01", "다주택", house_count=2, adjusted_area=True, temporary_two_home=True, official_price=150_000_000, in_capital_area=False)   # 2025.1.1. 취득분은 대조 밖
     assert any("제28조의2제1호" in x for x in r["확인 필요"]) and any(x["항목"] == "저가주택 예외" for x in r["판정"])
     # 저가주택 예외 여부를 모르면 중과 제외 여부를 False로 넘기지 않는다
     c = g(house_count=2, adjusted_area=True, temporary_two_home=False)["계산 다음 단계"][0]
     assert "surcharge_exception" not in c["인자"] and "surcharge_exception" in c["채울 인자"]
-    c = g(house_count=2, adjusted_area=True, temporary_two_home=False, official_price=150_000_000, in_capital_area=False)["계산 다음 단계"][0]
+    c = A.guide("2025-01-01", "다주택", house_count=2, adjusted_area=True, temporary_two_home=False, official_price=150_000_000, in_capital_area=False)["계산 다음 단계"][0]
     assert "surcharge_exception" not in c["인자"]
+    c = g(house_count=2, adjusted_area=True, temporary_two_home=False, official_price=150_000_000, in_capital_area=False)["계산 다음 단계"][0]
+    assert c["인자"]["surcharge_exception"] is True      # 2025.1.2. 이후 취득분은 수도권 밖 2억원 이하 예외(대통령령 제35477호 부칙 제2조)
     assert g(house_count=2, adjusted_area=True, temporary_two_home=True)["계산 다음 단계"][0]["인자"]["surcharge_exception"] is True
     # 일시적 2주택이면서 저가주택이면 처분 조건 없이 중과 제외
     r = g(house_count=2, adjusted_area=True, temporary_two_home=True, official_price=90_000_000)
@@ -72,14 +74,17 @@ def test_low_price_exception_by_version():
     r = A.guide("2025-05-01", "다주택", house_count=1, official_price=90_000_000)
     assert r["결론"].startswith("중과 대상 아님") and r["확인 필요"] == []
     # 중과 제외 여부가 정해지지 않았으면 계산 도구에 채울 인자로 알린다
-    for kw in (dict(house_count=2, adjusted_area=True), dict(house_count=3, adjusted_area=False, official_price=150_000_000, in_capital_area=False)):
-        c = A.guide("2025-05-01", "다주택", **kw)["계산 다음 단계"][0]
+    for d, kw in (("2025-05-01", dict(house_count=2, adjusted_area=True)), ("2025-01-01", dict(house_count=3, adjusted_area=False, official_price=150_000_000, in_capital_area=False))):
+        c = A.guide(d, "다주택", **kw)["계산 다음 단계"][0]
         assert "surcharge_exception" not in c["인자"] and "surcharge_exception" in c["채울 인자"] and c["안내"]
     # 수도권 밖 1억 초과 2억 이하는 시행본에 따라 갈려 확인 필요
-    r = g(official_price=150_000_000, in_capital_area=False)
+    r = A.guide("2025-01-01", "다주택", house_count=3, adjusted_area=False, official_price=150_000_000, in_capital_area=False)
     assert r["결론"].startswith("확인 필요") and r["세율"]["값"] is None and "8%" in r["결론"]
+    assert g(official_price=150_000_000, in_capital_area=False)["결론"].startswith("중과 제외 주택")
     r = g(official_price=150_000_000)
-    assert r["결론"].startswith("확인 필요") and "수도권 여부와" in r["결론"] and any("in_capital_area" in c for c in r["확인 필요"])
+    assert r["결론"].startswith("확인 필요") and "수도권 여부에 따라" in r["결론"] and any("in_capital_area" in c for c in r["확인 필요"])
+    r = A.guide("2025-01-01", "다주택", house_count=3, adjusted_area=False, official_price=150_000_000)
+    assert r["결론"].startswith("확인 필요") and "수도권 여부와" in r["결론"]
     assert g(official_price=150_000_000, in_capital_area=True)["세율"]["값"] == "8%"
     assert g(official_price=200_000_001, in_capital_area=False)["세율"]["값"] == "8%"
 
@@ -89,7 +94,8 @@ def test_low_price_by_acquisition_date():
     kw = dict(house_count=3, adjusted_area=False, official_price=150_000_000, in_capital_area=False)
     assert A.guide("2026-12-10", "다주택", **kw)["결론"].startswith("중과 제외 주택")
     assert A.guide("2022-12-10", "다주택", **kw)["세율"]["값"] == "8%"
-    assert A.guide("2025-05-01", "다주택", **kw)["결론"].startswith("확인 필요")
+    assert A.guide("2025-01-01", "다주택", **kw)["결론"].startswith("확인 필요")
+    assert A.guide("2025-05-01", "다주택", **kw)["결론"].startswith("중과 제외 주택")     # 대통령령 제35477호 부칙 제2조(2025.1.2. 이후 취득분)
     r = A.guide("2026-12-10", "다주택", house_count=3, adjusted_area=False, official_price=150_000_000)
     assert r["결론"].startswith("확인 필요") and "시행본" not in r["결론"] and any("in_capital_area" in x for x in r["확인 필요"])
     # 2주택·일시적 2주택이면 조정대상지역을 몰라도 중과 대상이 아니다
