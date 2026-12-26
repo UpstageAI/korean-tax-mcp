@@ -2491,10 +2491,10 @@ def foreign_asset_transfer_guide(
 ) -> dict:
     """Foreign asset capital gains check (Income Tax Act Arts. 118-2 to 118-8; foreign shares under Art. 94(1)(3)(c) from 2020) — whether a resident who sells property or shares abroad owes Korean capital gains tax (resident on the transfer date, continuously domiciled or resident in Korea for 5+ years up to the transfer date), and how it is taxed, by transfer date.
 
-    국외자산 양도소득 납세의무·과세 방식 판정 — 해외 부동산·부동산에 관한 권리·기타자산과 해외주식을 판 거주자가 양도소득세를 내는지(양도일 현재 거주자, 양도일까지 계속 5년 이상 국내에 주소·거소)를 날짜로 세어 판정하고, 소득 구분·세율·기본공제·장기보유 특별공제·예정신고와 확정신고, 외화차입금 환차익·외국납부세액·1세대1주택 비과세 해당 여부를 함께 준다.
+    국외자산 양도소득 납세의무·과세 방식 판정 — 해외 부동산·부동산에 관한 권리·기타자산과 해외주식을 판 거주자가 양도소득세를 내는지(양도일 현재 거주자, 양도일까지 계속 5년 이상 국내에 주소·거소)를 날짜로 세어 판정하고, 소득 구분·세율·기본공제·장기보유 특별공제·예정신고와 확정신고, 외화차입금 환차익 제외·외국납부세액 공제 선택과 1세대1주택 비과세 요건 문언을 함께 준다.
     언제: 해외 부동산이나 해외주식을 판 사람이 귀국 몇 년 만에 팔았는데 신고 대상인지, 언제까지 신고하는지, 계산 MCP에 무엇을 넣는지 볼 때.
     반환: {양도일, 자산 종류, 적용 기준, 결론, 판정, 과세 방식, 함께 볼 것, 거주기간 계산?, 확인 필요, 계산 다음 단계?, 다음 단계, 부칙별 적용 시점, 한계, 확인 시행본}.
-    시점: 양도일로 조문을 고름 — 국외 주식등은 2020.1.1. 이후 양도분부터 제94조제1항제3호다목(법률 제16834호 부칙 제18조), 5년 요건은 제118조제2항 준용으로 국외주식에도 적용(국세청 사전-2024-법규재산-0409). 국외주식 세액은 계산 MCP stock_capital_gains_tax. 읽기 전용.
+    시점: 양도일로 조문을 고름 — 국외 주식등은 2020.1.1. 이후 양도분부터 제94조제1항제3호다목(법률 제16834호 부칙 제18조), 국외주식의 5년 요건은 제118조제2항 준용 문언과 국세청 해석(사전-2024-법규재산-0409 — 2023년 양도 해외상장 ETF)에 따름. 국외주식 세액은 계산 MCP stock_capital_gains_tax. 읽기 전용.
     """
     return _fat.guide(transfer_date, asset_kind, resident, residence_periods, residence_start, foreigner, house, fx_loan, foreign_tax, sme,
                       transfer_price, acquisition_price, expenses)

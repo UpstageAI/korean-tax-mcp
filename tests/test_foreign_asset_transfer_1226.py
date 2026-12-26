@@ -66,7 +66,7 @@ def test_real_estate_regime_and_notes():
     assert "제55조제1항" in m["세율"] and "공제하지 않음" in m["장기보유 특별공제"] and "2025-05-31" in m["예정신고"]
     assert "2026.5.1.~5.31." in m["확정신고"]
     items = {x["항목"]: x["판정"] for x in r["함께 볼 것"]}
-    assert items["1세대1주택 비과세"] == "해당 없음" and items["외화차입금 환차익"] == "제외" and items["외국납부세액"] == "선택"
+    assert items["1세대1주택 비과세"] == "확인 필요" and items["외화차입금 환차익"] == "제외" and items["외국납부세액"] == "선택"
     assert "계산 다음 단계" not in r
     # 주택 표시는 토지·건물에만
     r = guide("2025-03-15", "국외주식", resident=True, residence_start="2015-01-01", house=True)
@@ -116,3 +116,24 @@ def test_overview():
     r = guide()
     assert len(r["과세 방식"]) == 3 and r["자산 종류"] == ["토지·건물", "부동산에 관한 권리", "기타자산", "국외주식"]
     assert "확인 시행본" in r and "부칙별 적용 시점" in r
+
+
+def test_address_then_residence_is_continuous():
+    p = [{"kind": "주소", "start": "2019-01-01", "end": "2020-06-30"}, {"kind": "거소", "start": "2020-06-30"}]
+    r = guide("2024-12-31", "토지·건물", resident=True, residence_periods=p)
+    assert r["거주기간 계산"]["이어진 첫날"] == "2019-01-01" and _row(r, "양도일까지 계속 5년")["판정"] == "충족"
+    p = [{"kind": "주소", "start": "2019-01-01", "end": "2020-06-29"}, {"kind": "거소", "start": "2020-06-30"}]
+    r = guide("2024-12-31", "토지·건물", resident=True, residence_periods=p)
+    assert r["거주기간 계산"]["이어진 첫날"] == "2020-07-01"
+
+
+@pytest.mark.parametrize("d", ["2016-01-01", "2027-12-31"])
+def test_range_ends_accepted(d):
+    r = guide(d, "국외주식", resident=True, residence_start="2005-01-01")
+    assert "error" not in r and r["결론"].endswith("(입력 사실 기준)")
+
+
+def test_ruling_is_cited_as_one_case_not_reason():
+    r = guide("2026-05-01", "국외주식", resident=True, residence_start="2010-01-01")
+    b = _row(r, "양도일까지 계속 5년")["근거"]
+    assert "2023.10.20. 양도한 해외상장 ETF" in b and any("국세청 해석 두 건" in x for x in r["한계"])
