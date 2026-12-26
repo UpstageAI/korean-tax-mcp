@@ -152,12 +152,13 @@ def test_total_off_with_user_review_line_no_crash():
 def test_india_case_named_and_unknown_sales_side_not_zero():
     # 인도 판례 대표 사건(재판소·연도)을 결과에 — 실무자가 바로 찾게. 수익·비용 양쪽 합산의 대표 사건은 미확인이라고 적음
     tot = RS.DATA["합산 기준"]
-    case = tot["대표 사건"]
-    assert case["사건"].startswith("U.L. India") and case["연도"] == 2022 and "ITAT" in case["재판소"] and "96 ITR 191" in case["인용"]
+    case = tot["예로 확인한 사건"]
+    assert case["사건"].startswith("U.L. India") and case["수록 연도"] == 2022 and "ITAT" in case["재판소"] and "96 ITR 191" in case["인용"] and "없음" in case["결정일"]
     assert "원문은 보지 못함" in case["확인"] and "미확인" in case["수익·비용 양쪽 합산"]
-    assert "U.L. India" in tot["출처"] and "U.L. India" in TR.REL_REVIVE
+    for txt in (tot["출처"], TR.REL_REVIVE):                    # 결과 문구에도: 사건은 15%/25% 문턱의 예, 원문 미확인, 합산은 2차 요약뿐
+        assert "U.L. India" in txt and "필터 문턱 15%" in txt and "결정문 원문은 보지 못함" in txt and "2차 요약에서만" in txt and "합산 15%" not in txt
     a = RS.assess(0.3, None, None, None, None)
-    assert a["합산 기준"]["대표 사건"]["연도"] == 2022
+    assert a["합산 기준"]["예로 확인한 사건"]["수록 연도"] == 2022
     g = T.selection_criteria("재화", {"role": "판매", "limited_risk": True})
     assert "U.L. India" in json.dumps(g, ensure_ascii=False)
     # 특수관계 매출을 모르고 그 밖의 수익이 0이면 '매출 쪽 0.0%'로 보이지 않게 모름

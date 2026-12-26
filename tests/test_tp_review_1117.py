@@ -1351,6 +1351,13 @@ def test_related_party_amount_facts_1226():
     assert sorted(z["이름"] for z in pick["거래"]) == ["기부금", "임차보증금 이자", "채권이자수익"] and pick["금액(원)"] == 3_400 + 3_600 + 3_700 and "다시 불러" in pick["안내"]
     x, _ = got([ob3("외주비", "3,800", "비용")], bs3)
     assert "사람이 볼 선택" not in next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")
+    # 검토 반영(2차-2): 미지급·미수·선급·선수 + 손익 낱말은 그 손익의 잔액, 소계·총계·구분자가 붙은 매출·매입도 중복
+    for nm in ("미지급 임차료", "미지급이자", "미수이자", "선급보험료", "선수 임대료", "미지급 외주비", "매입채무 상각", "외상매출금", "받을어음"):
+        assert T._rel_is_balance(nm), nm
+    for nm in ("매출총계", "매출 소계", "매입 소계", "매출[국내]", "매출-국내", "매출/수출", "수출/매출", "매출·매입"):
+        assert T._rel_is_sales_purchase(nm), nm
+    for nm in ("미수금 연체이자", "채권이자수익", "임차보증금 이자", "지급수수료(본사)", "경영자문료-지배기업", "매출할인", "선수금이자"):
+        assert not T._rel_is_balance(nm) and not T._rel_is_sales_purchase(nm), nm
     x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
     assert "항목 없음" in x["data_gaps"]["related_party_other"] and not any(k in x for k in ("related_party_other_income", "related_party_other_expense"))   # 0으로 보지 않음
     x, _ = got([f("특수관계 그 밖의 거래", "거래 없음 명시", q0, "", "", "바")], none)
