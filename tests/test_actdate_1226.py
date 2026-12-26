@@ -481,3 +481,7 @@ def test_acquisition_surcharge_2026_self_report_addenda():
         assert "법률 제21308호 부칙 제6조" in rec and "60일" in rec and "제20조제2항" in rec
     plain = A.guide("2024-05-02", "다주택", house_count=3, adjusted_area=True)
     assert "부칙 제6조" not in " ".join(plain.get("추징") or [])
+    assert "'법인 등이'" in rec and "추정" in rec
+    outside = A.guide("2024-05-02", "다주택", house_count=2, adjusted_area=False)
+    assert "제21308호" not in " ".join(outside.get("추징") or [])
+    assert plain["세율"]["값"] == "12%"
