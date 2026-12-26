@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.73.0 (2026-12-26)
+
+도구가 70개에서 71개가 됐습니다(새 도구 `foreign_gift_requirements_guide`). 계산 MCP는 0.106.0 이상이 필요합니다. 새 도구가 넘기는 계산 MCP `foreign_gift_tax`가 0.106.0에 들어갔기 때문입니다. 그 밖의 연결은 그대로이고, `interest_withholding_guide`는 계산 MCP에 설명 글을 인자 값으로 넘기던 칸을 `채울 인자`로 옮겼습니다(계산 MCP 쪽 변경은 필요 없음). 세법 도구가 넘기는 계산 MCP 도구·인자를 계산 MCP 입력 칸과 대조하는 시험이 모든 안내 도구로 넓어졌습니다. 칸 이름은 바뀌지 않았습니다.
+
+- 새 도구 `foreign_gift_requirements_guide`(국외 증여 증여세 과세특례 요건 판정): 거주자가 비거주자에게 국외에 있는 재산을 증여(사인증여 제외)하면 증여자가 증여세를 내고(국제조세조정에 관한 법률 제35조제2항), 수증자가 특수관계인(국세기본법 제2조제20호)이 아니고 그 재산에 외국 증여세가 부과되면(세액 면제 포함) 면제되는지(같은 조 제3항)를 증여일로 조문을 골라 판정합니다. 2021.1.1. 이후 증여분은 제35조, 2020년까지는 구 제21조(제1항 본문·단서, 제5항 비영리법인)입니다. 제35조는 2021.1.1. 시행본, 2022.6.1.·2023.6.1.(조회 기준일)에 시행 중이던 본과 2026.12.24.·2027.1.1. 시행본의 제1항~제3항 문언이 같고, 구 제21조는 2020.1.1. 시행본과 대조했습니다. 2017~2019년 증여분은 구 제21조 2020.1.1. 시행본 문언으로 보고(제1항 마지막 개정 표시 2016.12.20.) 결과에 추정으로 적으며, 2017.1.1. 전 증여분은 판정하지 않습니다.
+- 이 특례가 아닌 경우는 다른 경로로 안내합니다. 사인증여는 상속에 포함되므로(상속세 및 증여세법 제2조제1호나목) 가장 먼저 상속세로 돌리고, 그 밖에는 수증자가 거주자면 상속세 및 증여세법 제4조의2제1항제1호(계산 MCP `gift_tax`), 수증자가 비거주자이고 재산이 국내에 있으면 같은 항 제2호(계산 MCP `nonresident_inheritance_gift`, `kind='증여'`·`event_date`·`value`·`relation` 등을 넘김).
+- 계산 MCP와의 연결: 납세의무가 있으면 계산 MCP `foreign_gift_tax`의 인자(`gift_date`, 면제 여부가 정해졌을 때만 `exempt`(두 요건을 모두 갖추면 true, 하나라도 갖추지 못하면 false), `relation`·`recipient_minor`·`generation_skip`·`gift_value`·`foreign_tax_paid`·`foreign_tax_base`)를 같은 이름·형으로 넘깁니다. 계산 MCP가 2023.1.1. 이후 증여분만 계산하므로 그 전 증여분은 인자를 넘기지 않고 확인 필요에 적습니다. 도구 수 70 → 71. 계산 MCP는 `foreign_gift_tax`가 들어간 0.106.0 이상이 필요합니다. 계산 MCP 입력 칸 표(`tests/fixtures/calc_tool_inputs.json`)를 0.106.0 기준으로 다시 써 `foreign_gift_tax`·`nonresident_inheritance_gift`·`gift_tax`를 더했고, 이 도구의 경로 3건을 계산 다음 단계 대조 표에 넣었습니다.
+- 1.0 준비: 세법 도구가 `계산 다음 단계`로 넘기는 계산 MCP 도구·인자를 계산 MCP 입력 칸과 기계로 대조하는 시험을 모든 안내 도구로 넓혔습니다(`tests/test_calc_handoff_1226.py`). 계산 MCP 입력 칸 표(`tests/fixtures/calc_tool_inputs.json`, 세법 코드가 가리키는 계산 MCP 도구 44개)는 계산 MCP 도구 계약에서 옮기고(`python -m scripts.calc_tool_inputs`), 넘기는 경로는 표본 인자와 다른 시험에서 계산 다음 단계를 낸 입력 46건을 실제로 불러 봅니다. 도구 이름, 인자 이름, 값의 형·고를 수 있는 값, `채울 인자`의 이름을 봅니다.
+- 이 대조로 찾은 것을 고쳤습니다.
+  - `interest_withholding_guide`: 계산 MCP `nonresident_withholding`의 `amount`, `withholding_late_payment_penalty`의 `unpaid_tax`·`due`·`until`·`accrued_on`, `thin_capitalization`의 `equity`·`borrowings`·`total_interest`에 금액·날짜 대신 설명 글(예: `"지급액(원)"`)을 `인자`로 넣고 있었습니다. 그대로 넘기면 계산 MCP가 형 오류를 냅니다. 이 칸들은 `채울 인자`로 옮겼습니다(설명 글은 그대로).
+  - `related_party_interest_guide`: 계산 도구 이름에 안내 글이 붙어 있던 것(`thin_capitalization(차입금별로 계산하려면 loans 인자)`)을 도구 이름 `thin_capitalization`과 `안내` 칸으로 나눴습니다.
+
 ## 0.72.0 (2026-12-26)
 
 도구가 69개에서 70개가 됐습니다(새 도구 `exit_tax_requirements_guide`). 계산 MCP는 새 판이 필요하지 않습니다. 새 도구는 계산 MCP `emigration_exit_tax`의 기존 인자(`departure_date`·`residence_years_in_10`·`major_shareholder`·`foreign_worker_exempt`)를 같은 이름·형으로 넘기고, 그 밖의 도구가 계산 MCP에 넘기는 키는 바뀌지 않았습니다. 이번 판은 1.0 준비도 담았습니다: 모든 도구의 입력·출력 칸을 목록으로 고정하고 실제 결과와 양방향으로 대조하며, `lang="en"` 결과의 칸 이름을 영어로 모두 바꿨습니다. 바뀐 칸 이름은 `cfc_requirements_guide`의 `적용 시점(부칙)` → `부칙별 적용 시점` 하나이고, 영어 결과는 전에 한국어로 남던 칸이 영어로 바뀝니다(한국어 결과는 그대로).
