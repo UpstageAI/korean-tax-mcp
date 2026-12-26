@@ -442,3 +442,4 @@ def test_interest_insurance_change_addenda_in_limits():
     lim = " ".join(I.guide(payment_date="2024-03-01", income_type="저축성보험 보험차익", facts={})["한계"])
     # 대통령령 제25193호 부칙 제3조제2항(2014.2.21. 이후 변경 계약분), 제24356호 부칙 제5조 단서(2013.2.15. 이후 변경분), 제35608호 부칙 제3조
     assert "제25193호 부칙 제3조제2항" in lim and "제24356호 부칙 제5조 단서" in lim and "제35608호 부칙 제3조" in lim
+    assert "2025.6.30.까지 체결" in lim and "종신형 연금보험에는 적용하지 않음" in lim
