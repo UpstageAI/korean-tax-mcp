@@ -151,7 +151,7 @@ def test_requirements_fail_and_pass():
 
 def test_overview_and_errors():
     o = C.guide()
-    assert len(o["적용 시점(부칙)"]) == 6 and "확인 시행본" in o
+    assert len(o["부칙별 적용 시점"]) == 6 and "확인 시행본" in o
     assert "error" in C.guide(2015) and "error" in C.guide(2028)
     assert "error" in C.guide(2024, filing_date="2024-13-01")
     assert "error" in C.guide(2024, listed_industry="제조업")
@@ -230,4 +230,4 @@ def test_tool_registered():
     from korean_tax_mcp.server import mcp
     tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
     assert "cfc_requirements_guide" in tools
-    assert len(tools["cfc_requirements_guide"].description) < 700
+    assert len(" ".join(tools["cfc_requirements_guide"].description.split())) < 700     # 파이썬 판마다 설명 들여쓰기 처리가 달라 공백을 접어 잼
