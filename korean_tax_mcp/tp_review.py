@@ -22,6 +22,7 @@ with open(_DATA_PATH, encoding="utf-8") as _f:
     _DATA = json.load(_f)
 SIGNALS = {s["id"]: s for s in _DATA["신호"]}
 DEFAULT_RULES = {k: v["값"] for k, v in _DATA["숫자 기준"].items() if isinstance(v, dict)}
+DEFAULT_RULES["related_total_max"] = _rel.TOTAL            # 합산 기준 25% — 숫자는 data/related_share.json 한 곳(선별 S9c·transfer_pricing_guide와 같은 값)
 TEXT_SIGNALS = ("R1", "R2", "R3", "R4", "R8", "R12", "R15", "R16", "R17")       # 모델이 문장으로 판정할 수 있는 신호
 CORE = tuple(k for k, s in SIGNALS.items() if s["핵심"])
 VERDICTS = ("가까움", "다름", "불명")
@@ -31,7 +32,7 @@ SOLAR_CHUNK = 3            # Solar 한 번에 판정할 후보 수 — 10개(문
 SOLAR_MAX_TOKENS = 6000
 SIGNAL_GROUPS = (("R1", "R2", "R3", "R4"), ("R8", "R12", "R15", "R16", "R17"))   # Solar에 따로 물을 신호 묶음(핵심 / 나머지)
 _TESTED_KEYS = ("role", "function", "limited_risk", "products", "channel", "description", "product_words", "advert", "rnd", "related", "sales", "export", "inv")
-_CAND_KEYS = ("name", "sources", "related_note", "product_rows", "description", "sales_lines", "advert", "rnd", "related_sales", "related_purchase", "sales", "export", "inv", "calc", "production", "mix", "goods_merch_ratio", "industry_code", "sales_channel",
+_CAND_KEYS = ("name", "sources", "related_note", "related_amounts", "product_rows", "description", "sales_lines", "advert", "rnd", "related_sales", "related_purchase", "sales", "export", "inv", "calc", "production", "mix", "goods_merch_ratio", "industry_code", "sales_channel",
               "company_size")
 _RATIO_KEYS = ("advert", "rnd", "related", "related_sales", "related_purchase", "sales", "export", "inv")
 
@@ -106,12 +107,49 @@ def _validate(tested, candidates, rules):
         return f"rules의 키 {bad} — 허용 키: {list(DEFAULT_RULES)}"
     rr = (rules or {}).get("related_review")
     if rr is not None and (_num(rr) is None or not 0 < _num(rr) <= 1):
-        return "rules.related_review는 0~1 비율(사용자 검토선, 기본값 없음 — 빼면 의존 신호 50%)"
+        return "rules.related_review는 0~1 비율(사용자 검토선, 기본값 없음 — 빼면 한쪽 50%를 실질 지배 신호로 봄)"
+    rt = (rules or {}).get("related_total_max")
+    if rt is not None and (_num(rt) is None or not 0 < _num(rt) <= 2):
+        return "rules.related_total_max는 0보다 크고 2 이하인 비율(특수관계 수익·비용 합산 ÷ 매출, 기본 0.25 — 끄려면 null)"
+    for i, c in enumerate(candidates):
+        a = c.get("related_amounts")
+        if a is not None and (not isinstance(a, dict) or any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in a.values() if v is not None)):
+            return f"candidates[{i}].related_amounts는 {{매출액, 특수관계 매출, 특수관계 매입}} 금액(원) 묶음(계산 MCP 프로필의 related_amounts 그대로)"
     return None
 
 
-def _numeric(tested, cand, R):
-    """양쪽 숫자가 있을 때만 도구가 판정. 반환 {신호: {판정, 이유, 기준}}"""
+def _r5(rs, rp, size, R, total):
+    """R5 특수관계 거래 비중 — 2026-12-26 결정: 합산(수익+비용) ÷ 매출이 기준(기본 25%, 해외 통례) 이상이면 다름(사람 확인; 선별에서는 기본 제외).
+    한 갈래라도 모르면 아는 것만 더한 값이 기준 이상일 때만 다름, 아니면 불명. 한쪽 50%(시행령 제2조②3호 다목)는 실질 지배 신호로 따로 다름(사람 확인)."""
+    tm = R.get("related_total_max")
+    a = _rel.assess(rs, rp, size, R.get("related_review"), total, tm)
+    comb, dep = a["합산 기준"], a["의존 신호"]
+    lb, miss = comb["합산"], comb["빠진 갈래"]
+    parts = [f"{k} {comb[k]:.1%}" for k in ("매출 쪽", "비용 쪽", "방향 모름") if comb[k] is not None]
+    ctext = (f"특수관계 거래 합산 {lb:.1%}(÷ 매출 — " + ", ".join(parts) + (f"; 빠진 갈래 {', '.join(miss)} — 아는 것만 더한 값" if miss else "") + ")") if lb is not None else "특수관계 거래 합산 못 냄(매출 쪽 금액·비율 없음)"
+    hits = []
+    if comb["해당"]:
+        hits.append(f"{ctext} ≥ {tm:.0%}")
+    if dep["해당"]:
+        hits.append(_rel.summary(rs, rp) + f" ≥ {dep['기준']:.0%}" + (" — 실질 지배 신호(표시)" if R.get("related_review") is None else " — 사용자 검토선"))
+    if hits:
+        verdict, why = "다름", "; ".join(hits)
+    elif tm is None:                                   # 합산 기준을 끔 — 한쪽 사용자 검토선(related_review)만 있으면 그 선 아래라 가까움
+        verdict, why = "가까움", f"{ctext} — 합산 기준 꺼짐(rules.related_total_max=null)" + (f", 한쪽 비중은 사용자 검토선 {dep['기준']:.0%} 미만" if R.get("related_review") is not None else "")
+    elif miss:
+        verdict, why = "불명", f"{ctext}, 기준 {tm:.0%} 미만 — 빠진 갈래를 알기 전에는 독립성 확인 못 함"
+    else:
+        verdict, why = "가까움", f"{ctext} — 기준 {tm:.0%} 미만"
+    why += " — 거래 비중만으로 법정 특수관계는 아님"
+    basis = (f"합산 기준 {tm:.0%}(" + ("해외 통례 — 법령 기준 아님" if tm == _rel.TOTAL else "사용자 입력") + "). 이 도구는 사람 확인으로 두고, 선별(계산 MCP tp_comparable_screen S9c)은 기본으로 빼되 사유와 함께 되살릴 수 있음"
+             if tm is not None else "합산 기준 꺼짐")
+    basis += (f" · related_review={dep['기준']}(사용자 입력)" if R.get("related_review") is not None else f" · 한쪽 {dep['기준']:.0%}는 실질 지배 신호(국조법 시행령 제2조제2항제3호 다목)로 표시만")
+    return {"판정": verdict, "이유": why, "기준": basis, "판정 주체": "도구(숫자)", "특수관계 거래 비중": a,
+            **({"선별에서": REL_REVIVE} if comb["해당"] else {})}
+
+
+def _numeric(tested, cand, R, total=None):
+    """양쪽 숫자가 있을 때만 도구가 판정. 반환 {신호: {판정, 이유, 기준}}. total은 특수관계 거래 합산(_rel_total)."""
     out = {}
 
     def put(sig, verdict, why, key):
@@ -123,14 +161,8 @@ def _numeric(tested, cand, R):
             d = abs(c - t)
             put(sig, "다름" if d > R[tol] else "가까움", f"분석대상 {t:.1%} vs 후보 {c:.1%}(차이 {d:.1%}p)", tol)
     rs, rp = _num(cand.get("related_sales")), _num(cand.get("related_purchase"))
-    if rs is not None or rp is not None:          # 숫자는 data/related_share.json 한 곳(transfer_pricing_guide와 같은 값) — 관행 기본값 없음
-        a = _rel.assess(rs, rp, cand.get("company_size"), R.get("related_review"))
-        dep = a["의존 신호"]
-        why = _rel.summary(rs, rp) + (f" ≥ {dep['기준']:.0%}" if dep["해당"] else f" — {dep['기준']:.0%} 미만") + " — 거래 비중만으로 법정 특수관계는 아님"
-        basis = (f"related_review={dep['기준']}(사용자 입력)" if R.get("related_review") is not None
-                 else f"의존 신호 {dep['기준']:.0%}(빌린 기준 — 국조법 시행령 제2조제2항제3호 다목). 이 도구는 사람 확인으로 두고, 선별(계산 MCP tp_comparable_screen)은 기본으로 빼되 사유와 함께 되살릴 수 있음")
-        out["R5"] = {"판정": "다름" if dep["해당"] else "가까움", "이유": why, "기준": basis, "판정 주체": "도구(숫자)", "특수관계 거래 비중": a,
-                     **({"선별에서": REL_REVIVE} if dep["해당"] and R.get("related_review") is None else {})}
+    if rs is not None or rp is not None or total:     # 숫자는 data/related_share.json 한 곳(선별 S9c·transfer_pricing_guide와 같은 값)
+        out["R5"] = _r5(rs, rp, cand.get("company_size"), R, total)
     t, c = _num(tested.get("sales")), _num(cand.get("sales"))
     if t and c and t > 0 and c > 0:
         m = c / t
@@ -239,12 +271,14 @@ def _cand_evidence(quote, tested, pat, others=None):
 # 끊는 선: 1층 다름 제외 / 2층(숫자 차이) 사람 확인 / 품목·거래단계·마케팅·연구개발(R1~R4) 가운데 둘 이상 다름 제외, 하나 사람 확인 / 5층은 제외 사유 아님(보고서에 차이만).
 # 판례 정답 세트로 고친 두 곳(2026-11-19): 특수관계 거래 비중(R5)은 의존도만으로 특수관계가 아니어서(2009두24122) 0층 제외가 아니라 사람 확인,
 # 마케팅·연구개발만 함께 달라도 제외된 사건(2024두54065)이 있어 '둘 이상 다름'은 3·4층만이 아니라 R1~R4로 센다.
+# 2026-12-26 결정으로 바뀜(아래 12/25 단락은 이력): 독립성은 특수관계 수익·비용 합산 ÷ 매출 25%(해외 통례 — 법령 기준 아님)로 보고, 한쪽 50%는 실질 지배 신호로 표시만.
 # 2026-12-25 결정: 특수관계 매출·매입 50% 이상은 선별(계산 MCP tp_comparable_screen)에서 기본으로 뺀다 — 50%가 시행령 제2조제2항제3호 다목을 빌린 것이고
 # 비교대상에 정해진 기준은 아니라고 적고, 뺀 회사는 사유와 함께 되살릴 수 있게. 이 도구의 권고는 판례 정답 세트(2009두24122: 매입 53% 의존만으로 특수관계 아님 → 적정)대로
 # '사람 확인'을 유지하고, 선별에서 기본으로 빠진다는 것과 되살릴 때 확인할 것을 신호에 적는다.
 # 같은 날: 1층(제조·유통 가르기)은 매출 구성 자료가 없어도 조용히 건너뛰지 않는다 — 결과 맨 위 '못 한 검사'와 후보별 이유에 '못 함'을 적는다
 # (권고는 그대로 — 판례 정답 세트의 후보는 매출 구성 숫자가 없음. 가르지 못한 후보는 선별의 기능 대분류에서 미확인으로 남는다).
-REL_REVIVE = ("특수관계 거래 50% 이상은 선별(계산 MCP tp_comparable_screen)에서 기본으로 빠짐 — 50%는 시행령 제2조제2항제3호 다목(거래 의존)을 빌린 기준이고 비교대상에 정해진 숫자 기준은 아님. "
+REL_REVIVE = ("특수관계 거래 합산(수익+비용) ÷ 매출 25% 이상은 선별(계산 MCP tp_comparable_screen S9c)에서 기본으로 빠짐 — 25%는 해외 통례(인도 판례: 합산 15%, 비교대상 부족 시 25%)를 따른 것이고 법령 기준이 아님. "
+              "OECD 이전가격지침에는 숫자 문턱이 없고 국내 관행은 확인하지 못함. "
               "되살리려면 그 상대방이 사업방침을 실질적으로 결정하는 관계가 아니고 거래 조건이 독립 거래와 같다는 사유를 달아 manual_decisions에 accept")
 NO_MAJOR = "1층 기능 대분류(제조·유통)를 못 함 — 매출 구성 자료(mix·goods_merch_ratio)를 넘기지 않음"
 _KSIC_MAJOR = ((10, 34, "A"), (45, 47, "B"))
@@ -316,7 +350,7 @@ def _funnel_pre(tested, c, numeric):
         return {"층": 2, "결과": "사람 확인", "사유": "2층 숫자 차이 — " + "; ".join(f"{SIGNALS[k]['이름']}: {numeric[k]['이유']}" for k in d2), **info}
     return {"층": 2, "결과": "통과", "사유": "", **info}
 
-def _missed(tested, candidates, pre):
+def _missed(tested, candidates, pre, numeric=None):
     """못 한 검사 — 결과 맨 위에 둘 목록. 자료가 없어 못 한 검사를 조용히 건너뛰지 않는다(2026-12-25)."""
     out = []
     n = len(candidates)
@@ -330,9 +364,14 @@ def _missed(tested, candidates, pre):
     if no:
         out.append(f"제조·유통 가르기(1층)를 못 한 후보 {len(no)}곳(전체 {n}곳) — 매출 구성 자료(mix 또는 goods_merch_ratio)가 없음. 권고가 '포함'이어도 기능 대분류는 확인되지 않은 것 — 선별(tp_comparable_screen)에서 미확인으로 남음. "
                    "계산 MCP kr_comparable_candidates의 후보_프로필(mix_*·goods_merch_ratio)을 후보의 mix·goods_merch_ratio로 넘기세요: " + ", ".join(no[:10]) + (" 등" if len(no) > 10 else ""))
-    rel = [c["name"] for c in candidates if _num(c.get("related_sales")) is None and _num(c.get("related_purchase")) is None]
+    numeric = numeric or {}
+    rel = [c["name"] for c in candidates if "R5" not in numeric.get(c["name"], {})]
     if rel:
-        out.append(f"특수관계 거래 비중(0층)을 못 본 후보 {len(rel)}곳(전체 {n}곳) — related_sales·related_purchase가 없어 독립성을 확인하지 못함")
+        out.append(f"특수관계 거래 비중(0층)을 못 본 후보 {len(rel)}곳(전체 {n}곳) — related_sales·related_purchase·related_amounts가 없어 독립성을 확인하지 못함")
+    part = [c["name"] for c in candidates if numeric.get(c["name"], {}).get("R5", {}).get("판정") == "불명"]
+    if part:
+        out.append(f"특수관계 거래 합산(수익+비용 ÷ 매출)을 다 못 본 후보 {len(part)}곳(전체 {n}곳) — 아는 것만 더하면 기준 미만이지만 빠진 갈래(매입·그 밖의 수익·비용 등)가 있어 독립성을 확인하지 못함. "
+                   "후보의 '특수관계 사실 요청'대로 주석 원문의 금액을 넣거나 선별(tp_comparable_screen S9c)에서 미확인으로 남음: " + ", ".join(part[:10]) + (" 등" if len(part) > 10 else ""))
     return out
 
 
@@ -1000,7 +1039,16 @@ REL_ITEMS = {"특수관계 매출 금액": ("related_party_revenue", "매출"), 
 REL_UNITS = {"원": 1, "천원": 1_000, "만원": 10_000, "백만원": 1_000_000, "억원": 100_000_000, "십억원": 1_000_000_000}
 REL_NOITEM = "항목 없음"
 REL_NONE_STATED = "거래 없음 명시"      # 원문이 문장으로 거래가 없다고 적음 — 모델이 인용문과 함께 넣으면 0으로 계산(뜻은 낱말로 판정하지 않고 인용문 대조만)
-REL_OTHER = "특수관계 그 밖의 거래"       # 매출·매입 줄이 아닌 거래(외주비·지급수수료 등) — 합치지 않고 이름·금액·인용문만 보여 줌
+REL_OTHER = "특수관계 그 밖의 거래"       # 매출·매입 줄이 아닌 손익 거래(외주비·지급수수료·로열티·임차료·이자 등) — 2026-12-26부터 방향(수익·비용·모름)별로 더해 합산에 넣음
+REL_DIRS = {"수익": "related_party_other_income", "비용": "related_party_other_expense", "모름": "related_party_other"}   # 방향 → 선별 후보 행의 열
+REL_OTHER_COLS = tuple(REL_DIRS.values())
+# 손익 거래가 아닌 이름(잔액·자금·자산 거래) — 이름에 손익 표시(이자·수익·비용·이익·손실·수수료·료)가 없으면 받지 않음
+_REL_BS = re.compile(r"차입|대여|채권|채무|미수|미지급|선급|선수|보증금|취득|처분|매각|배당금\s*지급|배당|출자|증자|상환|보증|담보|자금|잔액|매도가능|투자")
+_REL_PL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|매출|매입|원가|용역|외주|판관비|판매비")
+# 이름에 손익 낱말이 붙어도 잔액인 것(매출채권·매입채무·미지급비용·미수수익·선급비용·선수수익 등) — 늘 받지 않음
+_REL_BAL = re.compile(r"채권|채무|미수|미지급|선급|선수|잔액|보증금")
+# 매출·매입 거래(상품매출·용역매출·원재료매입·매출 등) — '특수관계 매출·매입 금액'으로 넣어야 함, 그 밖의 거래로 넣으면 두 번 더해짐
+_REL_SP = re.compile(r".*(매출|매입)(액|등|거래|합계)?")
 REL_KEY, REL_ASK_KEY = "선별에 넘길 특수관계 값", "특수관계 사실 요청"
 _REL_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")              # 소수점까지 한 숫자로 — 소수 부분만 따로 맞추지 못하게
 _REL_UNIT_WORD = r"(?:[십백천만억조]+(?:\s*원)?|원)"        # 띄어 쓴 '백만 원', '원' 없이 '12억'도 숫자에 붙은 단위
@@ -1031,6 +1079,19 @@ def _rel_lines(text, span):
     le = len(text) if le < 0 else le
     first = text.count("\n", 0, ls)
     return ls, le, set(range(first, first + text.count("\n", ls, le) + 1))
+
+
+def _rel_table_above(text, span, limit=60):
+    """인용문이 든 줄 위로 그 표의 머리까지(가장 가까운 '단위' 표기 줄까지, 많아야 60줄) — 칸 제목(외주비·지급수수료 같은 거래 이름)이 제목 줄에만 있는 표에서
+    이름을 대조하려고. 표 안의 '[지배회사]' 같은 묶음 줄은 건너뛴다."""
+    ls = _rel_lines(text, span)[0]
+    lines = text[:ls].split("\n")[:-1] if ls else []
+    above = []
+    for ln in reversed(lines[-limit:]):
+        above.append(ln)
+        if "단위" in ln:
+            break
+    return "\n".join(reversed(above))
 
 
 def _rel_amount(val, unit, text, span, uquote):
@@ -1086,7 +1147,7 @@ def _related_facts(facts, cand_by):
 
         def drop(why):
             dropped.append({"후보": name[:60], "항목": item, "값": val[:40], "인용문": quote[:160], "버린 까닭": why})
-            if "이미 읽은" not in why:
+            if not any(w in why for w in ("이미 읽은", "손익 거래가 아니어서", "두 번 더해짐")):     # 잔액·자금 거래, 매출·매입을 잘못 넣은 줄은 애초에 그 밖의 거래가 아님 — 남은 합계는 그대로 씀
                 partial.add((name, item))
 
         note = _rel_note(cand_by[name]) if name in cand_by else None
@@ -1100,7 +1161,7 @@ def _related_facts(facts, cand_by):
             drop(f"인용문이 없거나 너무 짧음(글자 {FACT_QUOTE_MIN}개 미만) — 대조할 수 없음")
         elif (span := _rel_locate(quote, str(note["text"]))) is None:
             drop("인용문이 그 후보의 특수관계 주석 원문에 글자 그대로 없음")
-        elif val in (REL_NOITEM, REL_NONE_STATED) and item != REL_OTHER:
+        elif val in (REL_NOITEM, REL_NONE_STATED):
             text = str(note["text"])
             ls, le, _ = _rel_lines(text, span)
             if val == REL_NONE_STATED and ("|" in text[ls:le] or re.search(r"\d|[십백천만억조]\s*원|[일이삼사오육칠팔구십백천]\s*[억만]", text[ls:le] + quote)):   # 인용한 부분이 아니라 그 인용문이 든 원문 줄 전체
@@ -1115,10 +1176,18 @@ def _related_facts(facts, cand_by):
             label = str(r.get("이름") or "").strip()
             if why:
                 drop(why)
-            elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote)):
-                drop("그 밖의 거래는 '이름'(인용문에 적힌 거래 이름 그대로)이 있어야 함")
+            elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote + "\n" + _rel_table_above(text, span))):
+                drop("그 밖의 거래는 '이름'(인용문이나 그 표의 위쪽 줄(제목 줄)에 적힌 거래 이름 그대로)이 있어야 함")
+            elif item == REL_OTHER and _REL_BAL.search(label):
+                drop("잔액·자금·자산 거래(채권·채무·미수·미지급·선급·선수·보증금 같은 잔액)는 손익 거래가 아니어서 합산에 넣지 않음")
+            elif item == REL_OTHER and _REL_SP.fullmatch(_norm(label)):
+                drop("매출·매입은 '특수관계 매출 금액'·'특수관계 매입 금액'으로 넣음 — 그 밖의 거래로 넣으면 두 번 더해짐")
+            elif item == REL_OTHER and _REL_BS.search(label) and not _REL_PL.search(_REL_BS.sub("", label)):
+                drop("잔액·자금·자산 거래(차입·대여·채권·채무·보증금·자산 취득·처분·배당 지급·출자 등)는 손익 거래가 아니어서 합산에 넣지 않음")
+            elif item == REL_OTHER and str(r.get("방향") or "모름").strip() not in REL_DIRS:
+                drop("그 밖의 거래의 '방향'은 " + "|".join(REL_DIRS) + " 가운데 하나(원문에 수익인지 비용인지 없으면 '모름')")
             else:
-                e = {**({"이름": label[:40]} if item == REL_OTHER else {}), "값": val, "단위": unit, "금액(원)": amt, "인용문": quote[:300], **({"단위 인용문": uquote[:80]} if uquote else {}),
+                e = {**({"이름": label[:40], "방향": str(r.get("방향") or "모름").strip()} if item == REL_OTHER else {}), "값": val, "단위": unit, "금액(원)": amt, "인용문": quote[:300], **({"단위 인용문": uquote[:80]} if uquote else {}),
                      "_줄": _rel_lines(text, span)[2]}
                 got.setdefault(name, {}).setdefault(item, []).append(e)
     for name, items in got.items():                              # 같은 원문 줄에서 온 금액: 같은 금액이면 한 번만, 금액이 엇갈리면 그 줄에서 온 것을 모두 버림
@@ -1139,9 +1208,6 @@ def _related_facts(facts, cand_by):
         for item, lst in items.items():
             if not lst:
                 continue
-            if item == REL_OTHER:
-                out.setdefault(name, {})[item] = {"상태": "그 밖", "근거": lst}
-                continue
             kinds = {e["값"] if e["값"] in (REL_NOITEM, REL_NONE_STATED) else "금액" for e in lst}
             if len(kinds) > 1:                                # 같은 항목에 금액·'항목 없음'·'거래 없음 명시'가 섞임 — 어느 쪽도 쓰지 않음
                 for e in lst:
@@ -1151,19 +1217,77 @@ def _related_facts(facts, cand_by):
             if (name, item) in partial:                       # 일부가 버려짐 — 금액도 0도 내지 않고 다시 묻는다
                 out.setdefault(name, {})[item] = {"금액": None, "상태": REL_PARTIAL, "근거": lst}
                 continue
+            amt = (lambda d: sum(e["금액(원)"] for e in lst if e.get("방향", "모름") == d)) if item == REL_OTHER else None
             out.setdefault(name, {})[item] = ({"금액": None, "상태": REL_NOITEM, "근거": lst} if kind == REL_NOITEM else {"금액": 0, "상태": REL_NONE_STATED, "근거": lst} if kind == REL_NONE_STATED
+                                              else {"금액": {d: amt(d) for d in REL_DIRS if any(e.get("방향") == d for e in lst)}, "상태": "금액", "근거": lst} if item == REL_OTHER
                                               else {"금액": sum(e["금액(원)"] for e in lst), "상태": "금액", "근거": lst})
     return out, dropped
 
 
+REL_TOTAL_PARTS = (("특수관계 매출", "매출 쪽"), ("특수관계 매입", "비용 쪽"), ("그 밖의 수익·비용", None))
+
+
+def _rel_amounts(c):
+    """계산 MCP 프로필의 related_amounts(도구가 읽은 매출액·특수관계 매출·매입 금액, 원) — 없으면 {}."""
+    a = c.get("related_amounts")
+    return {k: v for k, v in a.items() if isinstance(v, (int, float)) and not isinstance(v, bool)} if isinstance(a, dict) else {}
+
+
+def _rel_total(c, rf):
+    """특수관계 수익·비용 합산 ÷ 매출(2026-12-26 결정) — 반환 {합산, 매출 쪽, 비용 쪽, 방향 모름, 빠진 갈래, 금액(원)} 또는 None(아무것도 모름).
+    금액은 모델이 읽어 대조를 통과한 값이 앞서고, 없으면 계산 MCP가 읽은 금액(related_amounts). 매출액을 모르면 매출 쪽 비율(related_sales, ÷ 매출)만 아는 것으로 본다
+    (매입 비율은 ÷ 매출원가라 매출로 나눈 합산에 더하지 않음). 비중은 선별(S9c)과 같은 정의 — 결과를 미리 보여 줄 뿐 판정은 선별이 함."""
+    rf, tool = rf or {}, _rel_amounts(c)
+    rev = tool.get("매출액")
+    amt, miss = {}, []
+    for item, (col, word) in REL_ITEMS.items():
+        e = rf.get(item)
+        v = e["금액"] if e and e["상태"] in ("금액", REL_NONE_STATED) else (tool.get("특수관계 " + word) if not e or e["상태"] not in (REL_NOITEM, REL_PARTIAL) else None)
+        amt[word] = v
+        if v is None:
+            miss.append("특수관계 " + word)
+    o = rf.get(REL_OTHER)
+    other = (o["금액"] if o["상태"] == "금액" else {d: 0 for d in ("수익", "비용")}) if o and o["상태"] in ("금액", REL_NONE_STATED) else None
+    if other is None:
+        miss.append("그 밖의 수익·비용")
+    if not rev or rev <= 0:                                   # 매출액을 모르면 금액을 비율로 못 바꿈 — 매출 쪽 비율(÷ 매출)만
+        rs = _num(c.get("related_sales"))
+        if rs is None:
+            return None
+        return {"합산": rs, "매출 쪽": rs, "비용 쪽": None, "방향 모름": None, "매출액": None,
+                "빠진 갈래": ["특수관계 매입", "그 밖의 수익·비용"], "안내": "매출액(related_amounts)을 몰라 매출 쪽 비율만 봄 — 매입 비율은 ÷ 매출원가라 더하지 않음"}
+    o_ = other or {}
+    sales = None if amt["매출"] is None and o_.get("수익") is None else (amt["매출"] or 0) + (o_.get("수익") or 0)
+    cost = None if amt["매입"] is None and o_.get("비용") is None else (amt["매입"] or 0) + (o_.get("비용") or 0)
+    unk = o_.get("모름")
+    known = [x for x in (sales, cost, unk) if x is not None]
+    return {"합산": sum(known) / rev if known else None, "매출 쪽": None if sales is None else sales / rev, "비용 쪽": None if cost is None else cost / rev,
+            "방향 모름": None if unk is None else unk / rev, "빠진 갈래": miss, "매출액": rev,
+            "금액(원)": {"특수관계 매출": amt["매출"], "특수관계 매입": amt["매입"], **({f"그 밖의 {d}": v for d, v in o_.items()} if other is not None else {})}}
+
+
 def _related_out(c, rf):
     """후보 한 곳의 '선별에 넘길 특수관계 값' — 대조를 통과한 금액(원)과 원문이 거래 없음을 명시한 0은 선별 후보 행의 그 열에, '항목 없음'은 data_gaps에(0으로 보지 않음).
-    매출·매입 줄이 아닌 거래는 합치지 않고 이름·금액·인용문만 보여 준다(비율도 내지 않음)."""
+    매출·매입 줄이 아닌 손익 거래(외주비·지급수수료 등)는 방향(수익·비용·모름)별로 더해 related_party_other_income·_expense·related_party_other 열에 — 선별이 합산(S9c)에 넣는다."""
     if not rf:
         return None
     out, gaps, ev = {}, {}, []
     for item, e in rf.items():
         if item == REL_OTHER:
+            word = "그 밖의 수익·비용"
+            if e["상태"] == REL_PARTIAL:
+                gaps["related_party_other"] = f"모델이 읽은 특수관계 {word} 사실 가운데 대조에서 버려진 것이 있어 합계를 내지 않음 — 사람 확인(버린 까닭은 '버린 특수관계 사실')"
+                ev.append({"항목": item, "상태": "넣은 사실 일부가 버려짐 — 합계를 내지 않음", "대조를 통과한 것": e["근거"]})
+            elif e["상태"] == REL_NOITEM:
+                gaps["related_party_other"] = f"모델이 읽음 — 특수관계 주석 표에 {word} {REL_NOITEM}(0으로 보지 않음)"
+                ev.append({"항목": item, "상태": REL_NOITEM, "근거": e["근거"]})
+            elif e["상태"] == REL_NONE_STATED:
+                out.update({"related_party_other_income": 0, "related_party_other_expense": 0})
+                ev.append({"항목": item, "금액(원)": 0, "상태": "원문이 거래 없음을 명시 — 0으로 계산", "근거": e["근거"]})
+            else:
+                for d, v in e["금액"].items():
+                    out[REL_DIRS[d]] = v
+                ev.append({"항목": item, "방향별 금액(원)": e["금액"], "근거": e["근거"]})
             continue
         col, word = REL_ITEMS[item]
         if e["상태"] == REL_PARTIAL:
@@ -1175,22 +1299,33 @@ def _related_out(c, rf):
         else:
             out[col] = e["금액"]
             ev.append({"항목": item, "금액(원)": e["금액"], **({"상태": "원문이 거래 없음을 명시 — 0으로 계산"} if e["상태"] == REL_NONE_STATED else {}), "근거": e["근거"]})
-    other = (rf.get(REL_OTHER) or {}).get("근거") or []
-    return {**out, **({"data_gaps": gaps} if gaps else {}), **({"근거": ev} if ev else {}),
-            **({"매출·매입에 합치지 않은 거래(사람 판단 필요)": [{"이름": e["이름"], "금액(원)": e["금액(원)"], "인용문": e["인용문"]} for e in other]} if other else {}),
-            "안내": "금액은 모델이 읽은 값 × 단위를 도구가 더한 것(인용문·금액 숫자·단위 표기를 주석 원문과 대조). 선별 후보 행 가운데 그 주석의 사업연도(최근 사업연도) 행의 같은 이름 열에만 넣으면 비율(÷ 매출·매출원가)과 기준 판정은 선별이 함. "
-                  "여러 줄을 넣었으면 합계와 거래 상대별 금액이 겹치지 않았는지 근거의 인용문으로 사람이 확인. 합치지 않은 거래(외주비·수수료 등)를 매입·매출에 넣을지는 사람이 정함 — 도구는 금액만 보여 주고 더하지 않음"}
+    t = _rel_total(c, rf)
+    view = {}
+    if t and t.get("매출액"):
+        view = {"특수관계 거래 비중(미리 보기)": {**{k: (None if t[k] is None else round(t[k], 4)) for k in ("매출 쪽", "비용 쪽", "방향 모름", "합산")},
+                                         "매출액(원)": t["매출액"], "빠진 갈래": t["빠진 갈래"], "기준": _rel.TOTAL,
+                                         "안내": "÷ 매출. 매출 쪽 = 특수관계 매출 + 그 밖의 수익, 비용 쪽 = 특수관계 매입 + 그 밖의 비용(외주비·수수료·로열티 등). 판정은 선별(S9c)이 함 — 빠진 갈래가 있으면 아는 것만 더한 값"}}
+    return {**out, **({"data_gaps": gaps} if gaps else {}), **({"근거": ev} if ev else {}), **view,
+            "안내": "금액은 모델이 읽은 값 × 단위를 도구가 더한 것(인용문·금액 숫자·단위 표기를 주석 원문과 대조). 선별 후보 행 가운데 그 주석의 사업연도(최근 사업연도) 행의 같은 이름 열에만 넣으면 "
+                  "합산 비율(÷ 매출)과 기준 판정은 선별(S9c)이 함. 여러 줄을 넣었으면 합계와 거래 상대별 금액이 겹치지 않았는지 근거의 인용문으로 사람이 확인. "
+                  "그 밖의 거래는 방향(수익·비용·모름)별로 더함 — 방향을 모르는 거래는 합산에만 들어감"}
+
+
+REL_OTHER_WORD = "그 밖의 수익·비용"
 
 
 def _related_ask(candidates, relf):
-    """특수관계 금액을 도구가 못 읽은 후보의 주석 원문 — 아직 사실을 받지 않은 항목만."""
+    """특수관계 금액을 도구가 못 읽은 후보의 주석 원문 — 아직 사실을 받지 않은 항목만. 그 밖의 수익·비용(외주비·수수료 등)은 도구가 읽지 않으므로 늘 묻는다(2026-12-26)."""
     per = {}
     for c in candidates:
         note = _rel_note(c)
         if not note:
             continue
-        need = [w for w in (note["need"] if isinstance(note.get("need"), list) else []) if w in ("매출", "매입")] or ["매출", "매입"]
-        want = [it for it, (_col, w) in REL_ITEMS.items() if w in need and ((relf.get(c["name"]) or {}).get(it) or {}).get("상태") in (None, REL_PARTIAL)]
+        need = [w for w in note["need"] if w in ("매출", "매입", REL_OTHER_WORD)] if isinstance(note.get("need"), list) and note["need"] else ["매출", "매입", REL_OTHER_WORD]
+        got = relf.get(c["name"]) or {}
+        want = [it for it, (_col, w) in REL_ITEMS.items() if w in need and (got.get(it) or {}).get("상태") in (None, REL_PARTIAL)]
+        if (got.get(REL_OTHER) or {}).get("상태") in (None, REL_PARTIAL):
+            want.append(REL_OTHER)
         if want:
             per[c["name"]] = {"뽑을 항목": want, "주석 원문": str(note["text"]), "잘림": bool(note.get("truncated")),
                               **({"안내": f"원문 전체 {note['chars']}자 가운데 앞부분만 실음 — 잘린 뒤에 표가 있으면 공시 원문에서 확인"} if note.get("truncated") and note.get("chars") else {})}
@@ -1198,11 +1333,13 @@ def _related_ask(candidates, relf):
         return None
     return {"후보별": per,
             "형식": {"사실": [{"후보": "후보 name 그대로", "항목": "|".join((*REL_ITEMS, REL_OTHER)), "값": f"인용문에 적힌 금액 숫자 그대로(쉼표 허용) 또는 '{REL_NOITEM}' 또는 '{REL_NONE_STATED}'", "단위": "|".join(REL_UNITS),
-                             "인용문": "그 금액이 적힌 표의 줄(주석 원문에서 글자 그대로)", "단위 인용문": "단위가 적힌 곳(예: '(단위: 천원)') — 금액일 때", "이름": f"'{REL_OTHER}'일 때만 — 인용문에 적힌 거래 이름 그대로(예: 외주비)"}]},
+                             "인용문": "그 금액이 적힌 표의 줄(주석 원문에서 글자 그대로)", "단위 인용문": "단위가 적힌 곳(예: '(단위: 천원)') — 금액일 때",
+                             "이름": f"'{REL_OTHER}'일 때만 — 인용문에 적힌 거래 이름 그대로(예: 외주비)", "방향": f"'{REL_OTHER}'일 때만 — " + "|".join(REL_DIRS) + "(표의 칸·제목이 수익(받은 것)인지 비용(낸 것)인지 적혀 있지 않으면 '모름')"}]},
             "안내": ("주석 원문의 표는 줄마다 칸을 ' | '로 이은 글. 당기(이번 사업연도)의 특수관계자에 대한 매출 합계·매입 합계를 읽어 facts로 넣어 다시 부른다. 합계 줄이 있으면 그 한 줄만, 없으면 거래 상대별로 한 줄씩 넣으면 도구가 더한다(합계와 낱줄을 함께 넣지 않음). "
-                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다 — 도구는 이를 0으로 보지 않고 따로 표시한다. 원문이 문장으로 특수관계자와의 매출·매입 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다(그 문장이 적힌 원문 줄 전체에 숫자나 억·만·천원 같은 금액 표기가 하나도 없을 때만 받음 — 줄에 항목 번호·날짜·금액이 섞여 있으면 받지 않고 사람 판단으로 남김) — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
-                   f"매출·매입 줄은 없는데 외주비·지급수수료 같은 다른 거래가 있으면 항목 '{REL_OTHER}'로 이름·금액을 넣는다 — 도구는 매입·매출에 합치지 않고 그대로 보여 준다. 전기 금액·채권·채무 잔액·자금 거래는 넣지 않는다. "
-                   "도구는 인용문과 금액 숫자·단위 표기가 주석 원문에 글자 그대로 있는지만 대조하고, 그 줄이 매출·매입이 맞는지와 단위 표기가 그 표의 것인지는 근거의 인용문으로 사람이 확인한다. 추정해서 채우지 않는다")}
+                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다 — 도구는 이를 0으로 보지 않고 따로 표시한다. 원문이 문장으로 특수관계자와의 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다(그 문장이 적힌 원문 줄 전체에 숫자나 억·만·천원 같은 금액 표기가 하나도 없을 때만 받음 — 줄에 항목 번호·날짜·금액이 섞여 있으면 받지 않고 사람 판단으로 남김) — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
+                   f"매출·매입이 아닌 손익 거래(외주비·지급수수료·판매수수료·로열티·경영지원비·임차료·이자수익·이자비용·기타수익·기타비용 등)는 모두 항목 '{REL_OTHER}'로 이름·금액·방향을 한 줄씩 넣는다 — 도구가 방향(수익·비용·모름)별로 더하고 선별이 매출·매입과 함께 합산(÷ 매출)한다. "
+                   f"그런 거래가 표에 하나도 없으면 '{REL_OTHER}'에 값 '{REL_NOITEM}'과 표의 제목 줄을 넣는다(0으로 보지 않음). 전기 금액·채권·채무 잔액·자금 대여·차입·자산 취득·처분·배당 지급·출자 같은 잔액·자금·자산 거래는 넣지 않는다(손익 거래가 아님). "
+                   "도구는 인용문과 금액 숫자·단위 표기가 주석 원문에 글자 그대로 있는지만 대조하고, 그 줄이 매출·매입·그 밖의 거래가 맞는지와 단위 표기가 그 표의 것인지는 근거의 인용문으로 사람이 확인한다. 추정해서 채우지 않는다")}
 
 
 def _mf_key(name, text):
@@ -1749,6 +1886,9 @@ def from_profile(p):
         v, st = _pv(p, k)
         if v:
             c[k] = v if k == "production" else p[k]
+    ra, _ = _pv(p, "related_amounts")
+    if isinstance(ra, dict):                                # 계산 MCP가 읽은 매출액·특수관계 매출·매입 금액(원) — 합산(R5) 비중의 분모·금액
+        c["related_amounts"] = {k: ra[k] for k in ("매출액", "특수관계 매출", "특수관계 매입") if k in ra}
     rn, _ = _pv(p, "related_note")
     if isinstance(rn, dict) and str(rn.get("text") or "").strip():      # 도구가 특수관계 매출·매입을 못 읽은 후보의 주석 원문
         c["related_note"] = {k: rn[k] for k in ("text", "truncated", "chars", "need") if k in rn}
@@ -1845,7 +1985,9 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
     role = tested.get("role")
     idx = _case_index()
     cand_by = {c["name"]: c for c in candidates}
-    numeric = {c["name"]: _numeric(tested, c, R) for c in candidates}
+    relf, rel_dropped = _related_facts(facts, cand_by) if facts is not None else ({}, [])     # 특수관계 금액 — 합산(R5)에 쓰려고 숫자 신호보다 먼저
+    rtot = {c["name"]: _rel_total(c, relf.get(c["name"])) for c in candidates}
+    numeric = {c["name"]: _numeric(tested, c, R, rtot[c["name"]]) for c in candidates}
     pre = {c["name"]: _funnel_pre(tested, c, numeric[c["name"]]) for c in candidates}
     targets = {c["name"]: ([] if pre[c["name"]]["결과"] == "제외" else _model_targets(tested, c, numeric[c["name"]], role)) for c in candidates}   # 0·1층에서 제외되면 문장 판정을 묻지 않음
     base = {"입력": {"역할": role or "판매·제조(지정 안 함)", "후보 수": len(candidates)},
@@ -1853,20 +1995,20 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                          "근거 층": {**SIGNALS[k].get("근거 층", {}), "판례": SIGNALS[k]["판례"]}} for k in _signals_for(role)},
             "분석요소 대응": _DATA["분석요소 대응"], "근거 확인": _DATA["근거 확인"],
             "기준값": {**{k: {"값": R[k] if R[k] is not None else "없음(입력할 때만)", "성격": _DATA["숫자 기준"][k]["성격"], "뜻": _DATA["숫자 기준"][k]["뜻"]} for k in DEFAULT_RULES},
-                     "특수관계 거래 비중": {"의존 신호": {k: _rel.DATA["의존 신호"][k] for k in ("값", "성격", "출처")},
+                     "특수관계 거래 비중": {"합산 기준": {**{k: _rel.DATA["합산 기준"][k] for k in ("값", "성격", "출처", "왜 합산인가")}, "적용값": R.get("related_total_max")},
+                                     "의존 신호": {k: _rel.DATA["의존 신호"][k] for k in ("값", "성격", "출처")},
                                      "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "성격", "출처")}, "안내": _rel.DATA["숫자 기준 없음"]}}}
 
     mfx, fdropped, freused, fgot = _model_facts(facts, tested, cand_by)   # 모델이 읽은 사실 — 이번에 받은 것(인용문 대조 통과분)과 같은 원문으로 전에 받아 둔 것
     fact = {c["name"]: (_fact_rules(tested, c, role, numeric[c["name"]], mfx.get(c["name"]), mfx.get(FACT_TESTED)) if pre[c["name"]]["결과"] != "제외" else ({}, [], [])) for c in candidates}
     ask = _fact_request(tested, [c for c in candidates if pre[c["name"]]["결과"] != "제외"], fact, mfx)
-    relf, rel_dropped = _related_facts(facts, cand_by) if facts is not None else ({}, [])
     rel_ask = _related_ask([c for c in candidates if pre[c["name"]]["결과"] != "제외"], relf)     # 앞 층에서 제외된 후보에는 묻지 않음
     open_ = {n: [k for k, r in f[0].items() if r.get("미결")] for n, f in fact.items()}       # 규칙이 정하지 못한 신호 — 사용자 쪽 판정이 있으면 받음
     allow = {n: targets[n] + open_[n] for n in targets}
     base["판정 방식"] = ("권고를 정하는 신호(품목·거래단계·마케팅·연구개발)와 사업부문 혼재는 도구가 원문 낱말·공시 숫자에서 뽑은 사실에 규칙을 적용해 정함 — 모델은 이 신호를 판정하지 않으므로 같은 입력이면 결과가 같음. "
                       "문장을 읽어야 알 수 있는 사실(거래단계·직접 제조·광고·연구개발 수행·주된 품목)은 모델(사용자 AI)이 인용문과 함께 facts로 넣으면 도구가 인용문을 원문과 대조해 통과한 것만 규칙에 넣음. "
                       "규칙이 정하지 못한 신호는 불명으로 두고 후보별 '사실'과 물을 것을 냄. 모델(또는 사용자 AI)은 권고에 쓰지 않는 참고 신호(수출 비중·위험·계약·전략)만 판정")
-    missed = _missed(tested, candidates, pre)
+    missed = _missed(tested, candidates, pre, numeric)
     code_check = _code_check(tested, candidates)
     base = {"못 한 검사": missed, **({"업종 코드 점검": code_check} if code_check else {}), **base}
     mode = solar.mode()
@@ -1970,7 +2112,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
             r = rows[k]
             sig_rows.append({"신호": k, "이름": SIGNALS[k]["이름"], **r, "조정 가능": SIGNALS[k]["조정 가능"],
                              **({"근거": {**SIGNALS[k].get("근거 층", {}), "판례": _cases_for(k, idx)}, "볼 포인트": SIGNALS[k]["볼 포인트"]} if r["판정"] != "가까움" else {})})
-        rel = _rel.assess(_num(c.get("related_sales")), _num(c.get("related_purchase")), c.get("company_size"), R.get("related_review"))
+        rel = _rel.assess(_num(c.get("related_sales")), _num(c.get("related_purchase")), c.get("company_size"), R.get("related_review"), rtot[n], R.get("related_total_max"))
         results.append({"후보": n, "권고": rec, "이유": why, "확신도": _confidence(rows), "깔때기": pre[n], "신호": sig_rows,
                         **({"사실": facts_} if facts_ else {}), **({"사실 엇갈림": [x for x in clash if x.get("종류") != "사실 갈림"]} if any(x.get("종류") != "사실 갈림" for x in clash) else {}),
                         **({"사실 갈림": [{k_: v_ for k_, v_ in x.items() if k_ != "종류"} for x in clash if x.get("종류") == "사실 갈림"]} if any(x.get("종류") == "사실 갈림" for x in clash) else {}),
@@ -1989,7 +2131,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
            "승인 안내": "권고·판정마다 근거 문장과 판례가 붙어 있다 — 사람은 승인하거나 판정·권고를 고쳐 사유를 남긴다. 제외로 확정한 후보와 사유는 decisions로 넘기면 남긴 후보와 같은 잣대인지 대조한다.",
            "계산 다음 단계": ("확정한 후보로 계산 MCP tp_comparable_screen → arm_length_range(정상가격 범위). 선별의 후보 행에 권고는 qualitative_review 칸에, "
                          "사람 확인 후보의 '선별에 넘길 막는 사유'는 review_blockers 칸에 그대로 넣으면 선별이 회사마다 막는 사유 전부와 받으면 풀리는 자료를 보여 줌. "
-                         "'선별에 넘길 특수관계 값'의 금액은 후보 행의 related_party_revenue·related_party_purchase 열에, data_gaps는 data_gaps 칸에 합쳐 넣음"),
+                         "'선별에 넘길 특수관계 값'의 금액은 후보 행의 related_party_revenue·related_party_purchase·related_party_other_income·related_party_other_expense·related_party_other 열에, data_gaps는 data_gaps 칸에 합쳐 넣음"),
            "주의": "AI 판정과 도구 권고는 검토 보조 — 정상가격이나 비교가능성을 확정하지 않는다. 판례는 tp_cases.json 본문 대조분, 인용 전에 get_tax_ruling으로 본문 확인"}
     if reused:
         out["판정 재사용"] = {"후보 수": len(reused), "안내": "같은 입력(분석대상 글·후보 원문·판정할 신호·모델)으로 전에 뽑아 둔 모델 추출(판정 초안·이유·근거 문장)을 다시 씀 — 다시 돌려도 결과가 같음. "
