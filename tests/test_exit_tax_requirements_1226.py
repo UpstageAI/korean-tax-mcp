@@ -1,5 +1,6 @@
 """exit_tax_requirements_guide — 출국일별 시행본·거주기간 날짜 셈·계산 MCP 인자 대조(기계 대조)."""
 import asyncio
+from datetime import timedelta
 
 import pytest
 
@@ -19,7 +20,7 @@ def _row(r, head):
 @pytest.mark.parametrize("day,concl,shares", [
     ("2017-12-31", "납세의무 없음 — 2018.1.1. 전 출국", None),
     ("2018-01-01", "국외전출세 납세의무 있음", "평가이익"),
-    ("2019-06-30", "국외전출세 납세의무 있음", "2019 시행본 미대조"),
+    ("2019-06-30", "국외전출세 납세의무 있음", "법률 제16104호 개정"),
     ("2020-01-01", "국외전출세 납세의무 있음", "2020.1.1.~2026.12.31. 시행본"),
     ("2026-12-31", "국외전출세 납세의무 있음", "2020.1.1.~2026.12.31. 시행본"),
     ("2027-01-01", "국외전출세 납세의무 있음", "다목 국외주식등 포함"),
@@ -31,7 +32,7 @@ def test_edition_by_departure_date(day, concl, shares):
         assert shares in r["대상 주식등"]
         assert set(r["계산 다음 단계"]["인자"]) <= CALC_ARGS
     if day.startswith("2019"):
-        assert any("2019년 출국분의 대상 주식등" in c for c in r["확인 필요"])
+        assert any("2019년 출국분 대상 주식등" in c for c in r["확인 필요"])
 
 
 def test_after_verified_editions_is_error():
@@ -51,17 +52,40 @@ def test_residence_counted_from_dates():
 
 
 @pytest.mark.parametrize("days,verdict", [(1824, "미충족"), (1825, "확인 필요"), (1829, "확인 필요"), (1830, "충족")])
-def test_five_year_boundary(days, verdict):
+def test_five_year_boundary_scattered(days, verdict):
+    # 흩어진 두 구간의 합계 — 일수 환산을 법령이 정하지 않아 1,825~1,829일은 확인 필요, 그때는 연수를 넘기지 않음
     dep = E._d("2026-06-30", "d")
-    first = dep - __import__("datetime").timedelta(days=days - 1)
-    r = E.guide("2026-06-30", [{"kind": "주소", "start": first.isoformat()}], None, True)
+    first_end = E._d("2017-12-31", "d")
+    second = dep - timedelta(days=days - (first_end - E._d("2017-01-01", "d")).days - 2)
+    periods = [{"kind": "주소", "start": "2017-01-01", "end": "2017-12-31"}, {"kind": "주소", "start": second.isoformat()}]
+    r = E.guide("2026-06-30", periods, None, True)
     assert r["거주기간 계산"]["합계 일수"] == days
     assert _row(r, "거주기간")["판정"] == verdict
-    assert r["계산 다음 단계"]["인자"]["residence_years_in_10"] == int(days / 365 * 10_000) / 10_000
+    a = r["계산 다음 단계"]["인자"]
+    if verdict == "확인 필요":
+        assert "residence_years_in_10" not in a and "residence_years_in_10" in r["계산 다음 단계"]["채울 인자"]
+        assert r["결론"].startswith("확인 필요")
+    else:
+        assert (a["residence_years_in_10"] >= 5) == (verdict == "충족")
     if verdict == "미충족":
         assert r["결론"].startswith("납세의무 없음")
-    if verdict == "확인 필요":
-        assert r["결론"].startswith("확인 필요")
+
+
+@pytest.mark.parametrize("start,verdict", [
+    ("2021-07-01", "충족"),     # 2021-07-01~2026-06-30, 1,826일 — 역으로 5년이 되는 날 2026-06-30
+    ("2021-07-02", "미충족"),   # 1,825일 — 5년이 되는 날 2026-07-01에 못 미침
+])
+def test_five_year_boundary_continuous_by_calendar(start, verdict):
+    r = E.guide("2026-06-30", [{"kind": "주소", "start": start}], None, True)
+    assert _row(r, "거주기간")["판정"] == verdict
+    yrs = r["계산 다음 단계"]["인자"]["residence_years_in_10"]
+    assert (yrs >= 5) == (verdict == "충족")      # 계산 MCP가 판정과 같은 쪽으로 계산
+
+
+def test_leap_day_departure_and_bad_period():
+    r = E.guide("2024-02-29", LONG, None, True)
+    assert r["거주기간 계산"]["창"].startswith("2014-02-28") and any("2월 29일 출국" in c for c in r["확인 필요"])
+    assert E.guide("2026-06-30", [{"kind": "주소", "start": "2020-01-01", "end": "2019-01-01"}])["error"] == "입력 확인 필요"
 
 
 def test_years_given_directly_and_conflict():
@@ -86,20 +110,39 @@ def test_foreign_worker_exclusion_2027():
     base = dict(departure_date="2027-03-01", residence_periods=[{"kind": "거소", "start": "2020-03-01"}], major_shareholder=True,
                 foreign_worker=True, daily_worker=False, work_end_date="2027-01-31")
     total = E.guide(**base)["거주기간 계산"]["합계 일수"]
-    r = E.guide(**base, work_days_in_korea=int(total * 0.8) + 1)
+    need = -(-total * 4 // 5)                      # 100분의 80 이상이 되는 가장 작은 날수
+    r = E.guide(**base, work_days_in_korea=need)
     assert _row(r, "외국인근로자")["판정"] == "해당" and r["계산 다음 단계"]["인자"]["foreign_worker_exempt"] is True
-    r = E.guide(**base, work_days_in_korea=int(total * 0.79))
+    r = E.guide(**base, work_days_in_korea=need - 1)
     assert _row(r, "외국인근로자")["판정"] == "해당 없음" and r["계산 다음 단계"]["인자"]["foreign_worker_exempt"] is False
-    # 근로 종료일부터 6개월 — 1월 31일 종료면 7월 31일까지 출국
-    late = {**base, "departure_date": "2027-08-01", "residence_periods": [{"kind": "거소", "start": "2020-03-01", "end": "2027-08-01"}]}
-    assert _row(E.guide(**late, work_days_in_korea=10_000), "외국인근로자")["판정"] == "해당 없음"
-    ok = {**late, "departure_date": "2027-07-31", "residence_periods": [{"kind": "거소", "start": "2020-03-01", "end": "2027-07-31"}]}
-    assert _row(E.guide(**ok, work_days_in_korea=10_000), "외국인근로자")["판정"] == "해당"
-    assert _row(E.guide(**{**base, "daily_worker": True}, work_days_in_korea=10_000), "외국인근로자")["판정"] == "해당 없음"
-    r = E.guide(**{**base, "work_end_date": None}, work_days_in_korea=10_000)
+    assert E.guide(**base, work_days_in_korea=total + 1)["error"] == "입력 확인 필요"
+    assert _row(E.guide(**{**base, "daily_worker": True}, work_days_in_korea=total), "외국인근로자")["판정"] == "해당 없음"
+    r = E.guide(**{**base, "work_end_date": None}, work_days_in_korea=total)
     assert _row(r, "외국인근로자")["판정"] == "확인 필요" and "foreign_worker_exempt" not in r["계산 다음 단계"]["인자"]
-    r = E.guide("2027-03-01", LONG, None, True, family_of_foreign_worker_acquired_before_work=True)
-    assert _row(r, "외국인근로자 가족")["판정"] == "해당" and r["계산 다음 단계"]["인자"]["foreign_worker_exempt"] is True
+
+
+@pytest.mark.parametrize("end,last", [("2027-01-31", "2027-07-31"), ("2027-06-30", "2027-12-31"), ("2027-02-28", "2027-08-31"),
+                                      ("2026-08-30", "2027-02-28"), ("2026-08-31", "2027-02-28")])
+def test_six_months_from_work_end(end, last):
+    # 근로 종료일 다음 날부터 6개월(국세기본법 제4조 → 민법 제157조·제160조) — 그날까지 출국이면 해당, 다음 날이면 아님
+    nxt = (E._d(last, "d") + timedelta(days=1)).isoformat()
+    assert E._months_after(E._d(end, "d"), 6).isoformat() == last
+    for dep, want in ((last, "해당"), (nxt, "해당 없음")):
+        if dep > "2027-12-31" or dep < "2027-01-01":
+            continue
+        periods = [{"kind": "거소", "start": "2020-03-01", "end": dep}]
+        total = E.guide(dep, periods)["거주기간 계산"]["합계 일수"]
+        r = E.guide(dep, periods, None, True, foreign_worker=True, daily_worker=False, work_end_date=end, work_days_in_korea=total)
+        assert _row(r, "외국인근로자")["판정"] == want, (end, dep)
+
+
+def test_family_exclusion_is_not_concluded():
+    # 제3호는 그 외국인근로자가 제2호를 갖췄는지 이 도구가 보지 않음 — 단정하지 않고, 국외주식등 전부를 빼는 인자도 넘기지 않음
+    for fw in (None, False, True):
+        r = E.guide("2027-03-01", LONG, None, True, foreign_worker=fw, family_of_foreign_worker_acquired_before_work=True)
+        assert _row(r, "외국인근로자 가족")["판정"] == "확인 필요"
+        assert "foreign_worker_exempt" not in r["계산 다음 단계"]["인자"]
+        assert any("그 뒤 취득분까지 빠져" in c for c in r["확인 필요"])
 
 
 def test_foreign_share_floor_and_before_2027():
@@ -114,6 +157,16 @@ def test_foreign_share_floor_and_before_2027():
 def test_bad_input():
     assert E.guide("2026-13-01")["error"] == "입력 확인 필요"
     assert "residence_periods[0]" in E.guide("2026-06-30", [{"kind": "집", "start": "2020-01-01"}])["문제"][0]
+
+
+def test_calc_args_match_signature_names_and_types():
+    # 계산 MCP emigration_exit_tax 서명(이름·형)을 옮긴 표 — 넘기는 인자가 그 이름·형인지
+    types = {"departure_date": str, "residence_years_in_10": float, "major_shareholder": bool, "foreign_worker_exempt": bool}
+    r = E.guide("2027-03-01", [{"kind": "거소", "start": "2018-03-01"}], None, True, foreign_worker=True, daily_worker=False,
+                work_end_date="2027-01-31", work_days_in_korea=3000)
+    a = r["계산 다음 단계"]["인자"]
+    assert set(a) <= CALC_ARGS and set(types) == set(a)
+    assert all(type(a[k]) is t for k, t in types.items()), {k: type(v).__name__ for k, v in a.items()}
 
 
 def test_overview_and_registration():

@@ -2426,7 +2426,7 @@ def exit_tax_requirements_guide(
     major_shareholder: Annotated[bool | None, Field(description="출국일이 속하는 연도의 직전 연도 종료일 현재 시행령 제167조의8제1항 대주주인지(선택)")] = None,
     foreign_shares_value: Annotated[int | None, Field(description="2027년 출국분: 출국 당시 국외주식등 양도가액(출국일 시가) 합계(원, 선택)", ge=0)] = None,
     foreign_worker: Annotated[bool | None, Field(description="2027년 출국분: 외국인인 임원·사용인인지(선택)")] = None,
-    work_days_in_korea: Annotated[int | None, Field(description="2027년 출국분: 출국일 10년 창 안에서 국내 근로를 제공한 일수(선택)", ge=0)] = None,
+    work_days_in_korea: Annotated[int | None, Field(description="2027년 출국분: 출국일 10년 창 안에서 국내 근로를 제공한 기간의 날수(근무한 날만이 아니라 근로 제공 기간의 달력 날수, 주소·거소 합계 일수 이하, 선택)", ge=0)] = None,
     work_end_date: Annotated[str | None, Field(description="2027년 출국분: 국내 근로 제공이 끝난 날 YYYY-MM-DD(선택)")] = None,
     daily_worker: Annotated[bool | None, Field(description="2027년 출국분: 일용근로자인지(선택)")] = None,
     family_of_foreign_worker_acquired_before_work: Annotated[bool | None, Field(description="2027년 출국분: 외국인근로자의 배우자·20세 이하 직계비속이 그 근로 시작 전에 취득한 국외주식등인지(선택)")] = None,

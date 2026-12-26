@@ -35,10 +35,12 @@ VERIFIED = [
     f"{L} 제118조의9 — 2018.4.1. 시행본(평가이익 과세), 2020.1.1.·2024.1.1.·2026.12.24. 시행본(같은 문언), 2027.1.1. 시행본(국외주식등 포함, 대주주 판정에서 국외주식등 제외)",
     f"{L} 시행령 제178조의8 — 2018.4.1.·2020.1.1.·2026.12.24. 시행본(대주주 = 제167조의8제1항), 2027.1.1. 시행본(제2항 국외주식등 제외 신설)",
     f"{L} 시행령 제2조의2·제4조 — 2026.12.24. 시행본(제4조제1항은 개정 표시가 없어 2018년 이후 출국일에도 같은 문언으로 봄 — 추정)",
-    "법률 제14389호(2016.12.20.) 부칙 제1조 단서·제9조, 법률 제21221호(2025.12.23.) 부칙 제1조제2호·제8조, 대통령령 제36129호(2026.2.27.) 부칙 제1조제1호",
+    "법률 제14389호(2016.12.20.) 부칙 제1조 단서·제9조, 법률 제16104호(2018.12.31.) 부칙 제1조·제13조제1항, 법률 제16834호(2019.12.31.) 부칙(제118조의9 적용례 없음), 법률 제21221호(2025.12.23.) 부칙 제1조제2호·제8조, 대통령령 제36129호(2026.2.27.) 부칙 제1조제1호",
 ]
 ADDENDA = [
     {"부칙": "법률 제14389호 부칙 제1조 단서·제9조", "기준": "2018.1.1. 이후 거주자가 출국하는 경우부터", "내용": "제118조의9~제118조의18 신설(국외전출세)"},
+    {"부칙": "법률 제16104호 부칙 제1조·제13조제1항", "기준": "2019.1.1. 이후 거주자가 출국하는 경우부터",
+     "내용": "제118조의9제1항 개정 — 개정 문언은 2020.1.1. 시행본(제94조제1항제3호가목·나목, 같은 항 제4호다목·라목)과 같은 것으로 봄(추정)"},
     {"부칙": "법률 제21221호 부칙 제1조제2호·제8조", "기준": "2027.1.1. 이후 거주자가 출국하는 경우부터",
      "내용": "제118조의9~제118조의18 개정 — 국외주식등(제94조제1항제3호다목) 포함, 대주주 판정에서 국외주식등 제외"},
     {"부칙": "대통령령 제36129호 부칙 제1조제1호", "기준": "2027.1.1. 시행",
@@ -50,7 +52,8 @@ LIMITS = [
     "주소·거소가 언제 생기고 끝났는지(생계를 같이하는 가족·자산·직업 등)는 판정하지 않는다 — 넣은 구간을 그대로 센다(거주자 여부는 residency_check)",
     "관광·질병 치료 등 명백히 일시적인 출국 기간을 거소 기간으로 보는 것(시행령 제4조제2항)은 판정하지 않는다 — 그런 출국이면 앞뒤 거소 구간을 이어서 한 구간으로 넣는다",
     "흩어진 구간의 합계 일수를 '5년'과 견주는 셈법은 법령에 없다 — 1,825일(365일×5) 미만은 미충족, 1,830일(366일×5) 이상은 충족으로 보고 그 사이는 확인 필요로 둔다",
-    "2019년 출국분의 대상 주식등 범위는 2019 시행본을 대조하지 않았다(요건 두 호는 2018·2020 시행본 문언이 같아 같은 요건으로 봄 — 추정)",
+    "2019년 출국분은 법률 제16104호(2019.1.1. 이후 출국분부터 개정 제118조의9제1항 적용)로 바뀐 문언을 2020.1.1. 시행본으로 대조했다 — 2019.1.1. 시행본 원문은 직접 보지 않음(법률 제16834호 부칙에 제118조의9 적용례가 없어 같은 문언으로 봄 — 추정)",
+    "2018.1.1.~3.31. 출국분은 2018.4.1. 시행본 문언으로 본다 — 그 사이 시행본은 대조하지 않음(추정)",
     "세액·신고기한·납부유예·조정공제는 계산하지 않는다 — 계산 MCP emigration_exit_tax",
 ]
 
@@ -62,14 +65,23 @@ def _d(s, name):
         raise ValueError(f"{name}는 YYYY-MM-DD")
 
 
-def _add_months(d, n):
-    m = d.month - 1 + n
-    y, m = d.year + m // 12, m % 12 + 1
-    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+def _months_after(d, n):
+    """d의 다음 날부터 n개월이 되는 날(국세기본법 제4조 → 민법 제157조 초일 불산입, 제160조: 기산일에 해당한 날의 전날,
+    그 달에 해당일이 없으면 그 달 말일)."""
+    start = d + timedelta(days=1)
+    m = start.month - 1 + n
+    y, m = start.year + m // 12, m % 12 + 1
+    last = calendar.monthrange(y, m)[1]
+    return date(y, m, last) if start.day > last else date(y, m, start.day) - timedelta(days=1)
 
 
 def residence_days(departure, periods):
     """출국일 10년 창 안의 주소·거소 날짜를 센다 → (창 첫날, 구간 표, 합계 일수)."""
+    start, rows, days = _count(departure, periods)
+    return start, rows, len(days)
+
+
+def _count(departure, periods):
     start = add_years(departure, -10)
     days, rows = set(), []
     for i, p in enumerate(periods):
@@ -77,13 +89,15 @@ def residence_days(departure, periods):
             raise ValueError(f"residence_periods[{i}]는 {{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}}")
         a = _d(p["start"], f"residence_periods[{i}].start")
         b = _d(p["end"], f"residence_periods[{i}].end") if p.get("end") else departure
+        if b < a:
+            raise ValueError(f"residence_periods[{i}]의 end({b})가 start({a})보다 앞섬")
         first = a + timedelta(days=1) if p["kind"] == "거소" else a     # 거소는 입국한 날의 다음 날부터(시행령 제4조제1항)
         lo, hi = max(first, start), min(b, departure)
         n = (hi - lo).days + 1 if hi >= lo else 0
         rows.append({"구분": p["kind"], "넣은 구간": f"{a.isoformat()}~{b.isoformat()}", "센 구간": f"{lo.isoformat()}~{hi.isoformat()}" if n else "창 밖",
                      "일수": n})
         days.update(lo + timedelta(days=k) for k in range(n))
-    return start, rows, len(days)
+    return start, rows, days
 
 
 def guide(departure_date=None, residence_periods=None, residence_years_in_10=None, major_shareholder=None,
@@ -101,8 +115,11 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
             raise ValueError("departure_date는 2027-12-31까지 — 2027.1.1. 시행본까지만 대조")
         if residence_years_in_10 is not None and not 0 <= float(residence_years_in_10) <= 10:
             raise ValueError("residence_years_in_10은 0~10")
-        win, rows_p, total = residence_days(d, residence_periods) if residence_periods else (add_years(d, -10), None, None)
+        win, rows_p, dayset = _count(d, residence_periods) if residence_periods else (add_years(d, -10), None, None)
+        total = len(dayset) if dayset is not None else None
         wend = _d(work_end_date, "work_end_date") if work_end_date else None
+        if work_days_in_korea is not None and (int(work_days_in_korea) < 0 or (total is not None and int(work_days_in_korea) > total)):
+            raise ValueError(f"work_days_in_korea({work_days_in_korea})는 0 이상, 주소·거소 합계 일수({total}) 이하 — 창 안에서 국내 근로를 제공한 기간의 날수")
     except ValueError as e:
         return {"error": "입력 확인 필요", "문제": [str(e)]}
 
@@ -123,14 +140,22 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
         calc |= {"구간별 일수": rows_p, "합계 일수": total, "합계 연수": years}
         if residence_years_in_10 is not None and abs(float(residence_years_in_10) - years) >= 0.01:
             check.append(f"넣은 residence_years_in_10({residence_years_in_10})과 구간으로 센 {years}년이 다름 — 구간으로 센 값을 씀")
-        args["residence_years_in_10"] = years
         if total < FIVE_YEARS_MIN:
             v1, why = "미충족", f"합계 {total:,}일(약 {years}년) — 5년(1,825일) 미만"
         elif total >= FIVE_YEARS_MAX:
             v1, why = "충족", f"합계 {total:,}일(약 {years}년) — 5년 이상"
+        elif max(dayset) - min(dayset) == timedelta(days=total - 1):    # 겹친 날을 합치면 끊김 없는 한 구간 — 역(曆)으로 5년을 셈
+            lo, hi = min(dayset), max(dayset)
+            five = add_years(lo, 5) - timedelta(days=1)
+            v1 = "충족" if hi >= five else "미충족"
+            why = f"끊김 없는 한 구간 {lo}~{hi}({total:,}일) — 첫날부터 역으로 5년이 되는 날 {five}{'까지 채움' if v1 == '충족' else '에 못 미침'}"
         else:
             v1, why = "확인 필요", f"합계 {total:,}일 — 365일×5(1,825일) 이상 366일×5(1,830일) 미만이라 '5년'을 어떤 해 길이로 보느냐에 따라 갈림"
-            check.append("흩어진 주소·거소 구간의 합계를 '5년'과 견주는 셈법(일수 환산)을 법령이 정하지 않음 — 합계가 5년 경계라 국세청 해석·연속 구간의 역(曆) 계산으로 확인")
+            check.append(f"흩어진 주소·거소 구간의 합계 {total:,}일을 '5년'과 견주는 셈법(일수 환산)을 법령이 정하지 않음 — 국세청 해석으로 확인한 뒤 "
+                         f"계산 MCP residence_years_in_10에 넣기(5년으로 보면 5 이상, 아니면 5 미만)")
+        if v1 != "확인 필요":
+            # 계산 MCP는 5 이상이면 충족으로 본다 — 판정과 어긋나지 않게 넘김(역으로 센 판정이 일수 환산과 다를 때)
+            args["residence_years_in_10"] = max(years, 5.0) if v1 == "충족" else min(years, 4.9999)
     elif residence_years_in_10 is not None:
         years = float(residence_years_in_10)
         args["residence_years_in_10"] = years
@@ -139,6 +164,8 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
     else:
         v1, why = "확인 필요", "residence_periods(주소·거소 구간) 또는 residence_years_in_10이 필요"
         check.append("출국일 10년 전부터 출국일까지 국내에 주소·거소를 둔 구간(residence_periods)")
+    if d.month == 2 and d.day == 29:
+        check.append(f"2월 29일 출국 — 10년 전 같은 날이 없어 창 첫날을 {win}로 잡음(3월 1일로 볼지는 확인)")
     J.append(_j("거주기간 5년(제118조의9제1항제1호)", v1, why, f"{REQ_BASIS}제1호, 시행령 제2조의2·제4조"))
     check.append("관광·질병 치료 등으로 명백하게 일시적인 출국 기간은 거소 기간으로 봄(시행령 제4조제2항) — 그 기간도 거소 구간으로 넣기, "
                  "재외동포의 일시적 입국 기간은 거소 기간으로 보지 않음(제4조제4항)")
@@ -155,9 +182,9 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
     J.append(_j("대주주(제118조의9제1항제2호)", v2, why2, f"{REQ_BASIS}제2호, 시행령 제178조의8" + ("제1항" if era == "2027" else "") + " → 제167조의8제1항"))
 
     # 대상 주식등 — 2027.1.1. 이후는 국외주식등 제외 사유
-    if era == "2019":
-        shares = "2019 시행본 미대조 — 2018 시행본은 " + SHARES["2018"] + ", 2020 시행본은 " + SHARES["2020"]
-        check.append("2019년 출국분의 대상 주식등 범위 — 2019 시행본 제118조의9제1항 원문(law_article as_of 출국일)")
+    if era == "2019":   # 법률 제16104호 부칙 제1조·제13조제1항: 개정 제118조의9제1항은 2019.1.1. 이후 출국분부터
+        shares = SHARES["2020"].replace("(2020.1.1.~2026.12.31. 시행본 ", "(2019.1.1. 이후 출국분 — 법률 제16104호 개정, 2020.1.1. 시행본 문언으로 봄 — ")
+        check.append("2019년 출국분 대상 주식등 — 2019.1.1. 시행본 원문은 대조하지 않고 2020.1.1. 시행본 문언으로 봄(법률 제16834호 부칙에 제118조의9 적용례 없음 — 추정)")
     else:
         shares = SHARES[era]
     if era == "2027":
@@ -195,11 +222,13 @@ def _foreign_worker(d, total, foreign_worker, work_days, wend, daily, family_bef
     """시행령 제178조의8제2항제2호·제3호(2027.1.1. 시행본) — 외국인근로자 소유 국외주식등 제외. 정해지면 True/False, 모르면 None."""
     basis = f"{L} 시행령 제178조의8제2항제2호·제3호(2027.1.1. 시행본)"
     if family_before is True:   # 제3호 — 외국인근로자의 배우자·20세 이하 직계비속이 근로 시작 전에 취득한 것
-        J.append(_j("외국인근로자 가족 국외주식등 제외(시행령 제178조의8제2항제3호)", "해당",
-                    "외국인근로자의 배우자·20세 이하 직계비속이 그 근로자가 국내 근로를 시작하기 전에 취득한 국외주식등(넣은 값) — 대상에서 뺌", basis))
-        check.append("제3호 제외는 근로 시작 전에 취득한 종목만 — 그 뒤 취득한 국외주식등은 계산 MCP holdings에서 foreign 종목으로 따로 확인"
-                     " (그 외국인근로자가 제2호 요건을 갖췄는지도 확인)")
-        return True
+        J.append(_j("외국인근로자 가족 국외주식등 제외(시행령 제178조의8제2항제3호)", "확인 필요",
+                    "배우자·20세 이하 직계비속인 그 외국인근로자가 제2호 요건(거주기간의 80% 이상 국내 근로, 일용근로자 아님, 근로 종료일부터 6개월 안 출국)을 "
+                    "갖췄는지는 이 도구가 그 근로자의 사실로 판정하지 않음 — 갖췄다면 근로 시작 전에 취득한 국외주식등만 대상에서 빠짐", basis))
+        check.append("제3호: 그 외국인근로자가 제2호 요건을 갖췄는지(그 근로자의 주소·거소 기간과 근로 기간으로 따로 확인)")
+        check.append("제3호로 빠지는 것은 근로 시작 전에 취득한 국외주식등뿐 — 국외주식등 전부가 그렇다면 계산 MCP foreign_worker_exempt=true, "
+                     "일부만이면 foreign_worker_exempt=true로 넣으면 그 뒤 취득분까지 빠져 세액이 적게 나옴(계산 MCP 한 번으로 정확히 넣을 수 없음)")
+        return None
     if foreign_worker is None:
         return None
     if not foreign_worker:
@@ -215,15 +244,16 @@ def _foreign_worker(d, total, foreign_worker, work_days, wend, daily, family_bef
         miss.append("국내 근로 제공 일수(work_days_in_korea)와 주소·거소 구간(residence_periods) — 거주기간의 80% 이상 근로인지")
         ratio = None
     else:
-        ratio = work_days / total if total else 0
-        why.append(f"근로 {work_days:,}일 ÷ 주소·거소 {total:,}일 = {ratio:.1%}")
+        ratio = 1 if int(work_days) * 5 >= total * 4 else 0     # 100분의 80 이상(정수로 비교)
+        why.append(f"근로 {int(work_days):,}일 ÷ 주소·거소 {total:,}일 = {int(work_days) / total if total else 0:.1%}")
     if wend is None:
         miss.append("국내 근로 제공이 끝난 날(work_end_date) — 그날부터 6개월 안에 출국했는지")
         in6 = None
     else:
-        in6 = d <= _add_months(wend, 6)
-        why.append(f"근로 종료 {wend} → 출국 {d}: 6개월 {'안' if in6 else '뒤'}")
-    if (ratio is not None and ratio < 0.8) or in6 is False:
+        last6 = _months_after(wend, 6)
+        in6 = d <= last6
+        why.append(f"근로 종료 {wend} → 6개월이 되는 날 {last6}(국세기본법 제4조, 민법 제157조·제160조) → 출국 {d}: 6개월 {'안' if in6 else '뒤'}")
+    if ratio == 0 or in6 is False:
         J.append(_j("외국인근로자 국외주식등 제외(시행령 제178조의8제2항제2호)", "해당 없음", "; ".join(why), basis))
         return False
     if miss:
