@@ -536,9 +536,7 @@ def _from_july_2027(d, company_size, avg_revenue, years, value, post_events, rec
                  "조세특례제한법 가업승계 증여세 과세특례(제30조의6)·납부유예(제30조의7)도 2027.7.1. 시행으로 개정되었습니다 — 이 도구는 다루지 않습니다."]
     out["다음 단계"] = f"원문: law_article(law_name='{_L}', article='제18조의2', as_of='{d.isoformat()}') · 부칙: article_addenda"
     out["확인 시행본"] = _CHECKED + " · 2027.7.1. 시행 제18조의2·제72조의2·제87조와 법률 제22150호 부칙(2026-12-25)"
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)
 
 
 def _decree_changes(d):

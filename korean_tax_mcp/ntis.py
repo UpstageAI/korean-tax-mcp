@@ -17,7 +17,6 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -208,7 +207,7 @@ def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_
     모델이 나눈 쟁점 여러 개를 각각 검색해 쟁점별 결과로 반환. 쟁점 하나면 search_tax_rulings 사용.
     반환: [{"쟁점": str, "결과": [{..., "선정": "정확도"|"최근"}]}, ...] 또는 {"쟁점": str, "결과": [], "오류": str}.
     """
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     out = []
     for issue in issues:

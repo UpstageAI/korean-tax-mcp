@@ -1,10 +1,9 @@
 """국세기본법 제45조의2 경정청구 기한. 원문 대조 기준일 2026-12-03."""
-from calendar import monthrange
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Literal
 
 from . import law as _law
-from .periods import roll_deadline
+from .periods import last_day_after_months, roll_deadline
 
 Reason = Literal[
     "과다 신고", "결손금·환급 과소", "세액공제 과소", "부칙 제6조제3항 이월세액공제 과소",
@@ -70,16 +69,6 @@ DECREED = {
     "계산 불능 사유 소멸": (3, "최초의 신고ㆍ결정 또는 경정을 할 때 장부 및 증거서류의 압수, 그 밖의 부득이한 사유로 과세표준 및 세액을 계산할 수 없었으나 그 후 해당 사유가 소멸한 경우"),
     "시행령상 유사 사유": (4, "제1호부터 제3호까지의 규정과 유사한 사유에 해당하는 경우"),
 }
-
-
-def _calendar_end(anchor: date, months: int) -> date:
-    # 국세기본법 제4조 및 민법 제157조·제160조. 다음 날을 기산일로 역산한다.
-    start = anchor + timedelta(days=1)
-    year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
-    month += 1
-    if start.day > monthrange(year, month)[1]:
-        return date(year, month, monthrange(year, month)[1])
-    return date(year, month, start.day) - timedelta(days=1)
 
 
 def _roll_deadline(day: date, holidays: set[date]) -> date:
@@ -184,8 +173,8 @@ def assess(
             result["적용례"].append("법률 제16841호 부칙 제5조")
         if today <= filing_deadline:
             checks.append("제1항의 청구기간은 법정신고기한이 지난 뒤 시작.")
-        limit = _calendar_end(filing_deadline, 60)
-        old_limit = _calendar_end(filing_deadline, 36)
+        limit = last_day_after_months(filing_deadline, 60)
+        old_limit = last_day_after_months(filing_deadline, 36)
         if today < date(2015, 1, 1) or _roll_deadline(old_limit, holidays) < date(2015, 1, 1):
             limit = old_limit
         result["기간 규칙"] = "법정신고기한 경과 후 3년" if limit == old_limit else "법정신고기한 경과 후 5년"
@@ -210,7 +199,7 @@ def assess(
             if known_on is None:
                 checks.append("통지를 받은 날 또는 처분을 안 날 입력.")
                 return result
-            three_months = _calendar_end(known_on, 3)
+            three_months = last_day_after_months(known_on, 3)
             use_three_months = today >= date(2025, 1, 1) and three_months >= date(2025, 1, 1)
             short_limit = three_months if use_three_months else known_on + timedelta(days=90)
             limit = min(limit, short_limit)
@@ -251,18 +240,18 @@ def assess(
         if known_on is None:
             checks.append("사유가 발생한 것을 안 날 입력.")
             return result
-        old_limit = _calendar_end(known_on, 2)
+        old_limit = last_day_after_months(known_on, 2)
         if today < date(2016, 1, 1) or _roll_deadline(old_limit, holidays) < date(2016, 1, 1):
             limit = old_limit
             result["기간 규칙"] = "사유를 안 날부터 2개월"
         else:
-            limit = _calendar_end(known_on, 3)
+            limit = last_day_after_months(known_on, 3)
             result["기간 규칙"] = "사유를 안 날부터 3개월"
         result["적용례"].append("법률 제13552호 부칙 제2조")
         if filing_deadline >= date(2010, 1, 1) and (filing == "기한 내" or (filing == "기한후" and today >= date(2020, 1, 1))):
-            end3 = _roll_deadline(_calendar_end(filing_deadline, 36), holidays)
+            end3 = _roll_deadline(last_day_after_months(filing_deadline, 36), holidays)
             three = today < date(2015, 1, 1) or end3 < date(2015, 1, 1)          # 제1항 경로와 같은 조건(법률 제12848호 부칙 제7조)
-            ordinary_end = end3 if three else _roll_deadline(_calendar_end(filing_deadline, 60), holidays)
+            ordinary_end = end3 if three else _roll_deadline(last_day_after_months(filing_deadline, 60), holidays)
             result["제1항 통상 청구"] = (
                 f"제2항의 기간은 '제1항에서 규정하는 기간에도 불구하고' 더해지는 기간 — 위 마감일이 지났어도 법정신고기한이 지난 후 {3 if three else 5}년({ordinary_end.isoformat()}"
                 + ("까지, 이미 지남)" if today > ordinary_end else "까지)")

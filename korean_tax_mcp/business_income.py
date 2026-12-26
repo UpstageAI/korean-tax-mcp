@@ -20,6 +20,7 @@
 from datetime import date, datetime
 
 from . import law, verified_window
+from .rows import won_fixed as _won
 
 _L, _D = "소득세법", "소득세법 시행령"
 SMALL_HOUSE_UNTIL = 2029    # 소형주택 주택 수 제외 특례의 끝 과세기간(법 제25조제1항, 2026.12.22. 개정 — 2029.12.31.까지). 그 뒤는 답하지 않는다
@@ -132,17 +133,13 @@ _RULINGS = [
 ]
 
 
-def _num(v, name, 문제, allow_none=True):
+def _num(v, name, 문제):
     if v is None:
         return None
     if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
         문제.append(f"{name}={v!r} — 0 이상의 수")
         return None
     return v
-
-
-def _won(v):
-    return f"{v:,.0f}원"
 
 
 def _scope(y, ind):
@@ -543,6 +540,4 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
                     "해석: search_tax_rulings('성실신고확인대상 수입금액') · 계산: 계산 MCP estimated_business_income(추계 기준·단순경비율), housing_rental_income(주택임대 분리·종합과세 비교), "
                     "housing_deemed_rent_income(간주임대료), income_tax(종합소득세율)")
     out["확인 시행본"] = VERIFIED
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)

@@ -9,7 +9,9 @@
 import calendar
 from datetime import date, timedelta
 
-from .periods import add_years
+from .periods import add_years, residence_days_in_ten_years
+from .periods import iso_date_prefix as _d
+from .periods import last_day_after_months as _months_after
 from .rows import row as _j
 
 START = date(2018, 1, 1)        # 법률 제14389호 부칙 제1조 단서·제9조 — 2018.1.1. 이후 출국하는 경우부터
@@ -58,23 +60,6 @@ LIMITS = [
 ]
 
 
-def _d(s, name):
-    try:
-        return date.fromisoformat(str(s)[:10])
-    except (TypeError, ValueError):
-        raise ValueError(f"{name}는 YYYY-MM-DD")
-
-
-def _months_after(d, n):
-    """d의 다음 날부터 n개월이 되는 날(국세기본법 제4조 → 민법 제157조 초일 불산입, 제160조: 기산일에 해당한 날의 전날,
-    그 달에 해당일이 없으면 그 달 말일)."""
-    start = d + timedelta(days=1)
-    m = start.month - 1 + n
-    y, m = start.year + m // 12, m % 12 + 1
-    last = calendar.monthrange(y, m)[1]
-    return date(y, m, last) if start.day > last else date(y, m, start.day) - timedelta(days=1)
-
-
 def _years_end(first, n):
     """first(넣는 첫날)부터 n년이 되는 날 — 기산일에 해당한 날의 전날, 그 달에 해당일이 없으면(2월 29일) 그 달 말일(민법 제160조제2항·제3항)."""
     y = first.year + n
@@ -85,27 +70,8 @@ def _years_end(first, n):
 
 def residence_days(departure, periods):
     """출국일 10년 창 안의 주소·거소 날짜를 센다 → (창 첫날, 구간 표, 합계 일수)."""
-    start, rows, days = _count(departure, periods)
+    start, rows, days = residence_days_in_ten_years(departure, periods)
     return start, rows, len(days)
-
-
-def _count(departure, periods):
-    start = add_years(departure, -10)
-    days, rows = set(), []
-    for i, p in enumerate(periods):
-        if not isinstance(p, dict) or p.get("kind") not in ("주소", "거소") or not p.get("start"):
-            raise ValueError(f"residence_periods[{i}]는 {{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}}")
-        a = _d(p["start"], f"residence_periods[{i}].start")
-        b = _d(p["end"], f"residence_periods[{i}].end") if p.get("end") else departure
-        if b < a:
-            raise ValueError(f"residence_periods[{i}]의 end({b})가 start({a})보다 앞섬")
-        first = a + timedelta(days=1) if p["kind"] == "거소" else a     # 거소는 입국한 날의 다음 날부터(시행령 제4조제1항)
-        lo, hi = max(first, start), min(b, departure)
-        n = (hi - lo).days + 1 if hi >= lo else 0
-        rows.append({"구분": p["kind"], "넣은 구간": f"{a.isoformat()}~{b.isoformat()}", "센 구간": f"{lo.isoformat()}~{hi.isoformat()}" if n else "창 밖",
-                     "일수": n})
-        days.update(lo + timedelta(days=k) for k in range(n))
-    return start, rows, days
 
 
 def guide(departure_date=None, residence_periods=None, residence_years_in_10=None, major_shareholder=None,
@@ -123,7 +89,7 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
             raise ValueError("departure_date는 2027-12-31까지 — 2027.1.1. 시행본까지만 대조")
         if residence_years_in_10 is not None and not 0 <= float(residence_years_in_10) <= 10:
             raise ValueError("residence_years_in_10은 0~10")
-        win, rows_p, dayset = _count(d, residence_periods) if residence_periods else (add_years(d, -10), None, None)
+        win, rows_p, dayset = residence_days_in_ten_years(d, residence_periods) if residence_periods else (add_years(d, -10), None, None)
         total = len(dayset) if dayset is not None else None
         wend = _d(work_end_date, "work_end_date") if work_end_date else None
         if work_days_in_korea is not None and (int(work_days_in_korea) < 0 or (total is not None and int(work_days_in_korea) > total)):

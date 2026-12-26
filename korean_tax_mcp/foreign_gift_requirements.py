@@ -10,6 +10,7 @@
 """
 from datetime import date
 
+from .periods import iso_date_prefix as _d
 from .rows import row as _j
 
 LAW = "국제조세조정에 관한 법률"
@@ -39,13 +40,6 @@ LIMITS = [
     "2017.1.1.~2019.12.31. 증여분은 구 제21조 2020.1.1. 시행본 문언으로 본다(제1항 마지막 개정 표시 2016.12.20. — 그 사이 시행본은 대조하지 않음, 추정). 2017.1.1. 전 증여분은 판정하지 않는다",
     "세액·외국납부세액공제·신고기한은 계산하지 않는다 — 계산 MCP foreign_gift_tax(2023.1.1.~2027.12.31. 증여분)",
 ]
-
-
-def _d(s, name):
-    try:
-        return date.fromisoformat(str(s)[:10])
-    except (TypeError, ValueError):
-        raise ValueError(f"{name}는 YYYY-MM-DD")
 
 
 def _art(d):

@@ -8,7 +8,7 @@
 국세기본법 제26조의2제1항·제2항·제4항·제5항, 제47조의2제1항, 제47조의3제1항(2026.10.2. 시행본).
 판정은 하지 않는다 — 고리별 판정은 각 도구가 맡고, 이 도구는 순서와 넘길 값을 잡는다.
 """
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from . import law as _law
 
@@ -17,7 +17,6 @@ from .rows import row as _j, won as _won
 
 YEAR_MIN, YEAR_MAX = 2016, 2027
 LINK_YEAR_MAX = 2026            # 고리 1~3의 판정 도구(내국법인·국내원천소득·국내사업장·실질 귀속)가 받는 마지막 연도
-ACCOUNT_MIN = 500_000_000       # 시행령 제92조제3항
 ACTORS = ("개인", "법인")
 STATUSES = ("거주자·내국법인", "비거주자·외국법인")
 STRUCTURES = ("차명재산", "명의위장 사업자", "기지회사", "도관회사", "우회거래", "특수관계 거래")

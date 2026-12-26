@@ -23,6 +23,7 @@
 import datetime as _dt
 
 from .periods import add_years as _add_years
+from .rows import row as _row, won_fixed as _won
 
 D = _dt.date
 _L, _D, _J, _JD = "소득세법", "소득세법 시행령", "조세특례제한법", "조세특례제한법 시행령"
@@ -119,20 +120,10 @@ def _num(v):
     return int(x) if x == int(x) else x
 
 
-def _won(x):
-    return f"{x:,.0f}원"
-
-
 def _split(amount, cap, per="월"):
     """amount 중 cap까지 비과세, 나머지 과세."""
     nt = min(amount, cap)
     return {f"비과세({per})": nt, f"과세({per})": amount - nt}
-
-
-def _row(item, verdict, reason, basis, **extra):
-    r = {"항목": item, "판정": verdict, "사유": reason, "근거": basis}
-    r.update(extra)
-    return r
 
 
 # ───────── 항목별 판정 ─────────

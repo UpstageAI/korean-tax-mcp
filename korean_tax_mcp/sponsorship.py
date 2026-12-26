@@ -435,6 +435,4 @@ def guide(payment_date=None, rows=None, payer_vat_exempt_business=None):
            "다음 단계": ("금액은 행마다 '넘길 값'의 계산 MCP 도구로 계산. 원문은 law_article(law_name='소득세법', article='제129조', as_of=지급일), "
                       "서면 메모는 tax_memo_guide → build_tax_memo — 이 판정을 세무사용·대표용 두 벌로 내려면 build_tax_memo(structure={head}, payment_review={같은 입력}). 인용은 verify_citations"),
            "확인 시행본": VERIFIED}
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)

@@ -175,7 +175,7 @@ def _check_law(ref, got):
 def verify(text, as_of=""):
     text = text or ""
     docs, doc_spans = _docs(text)
-    laws, law_spans, unknown_jo = _laws(text)
+    laws, _, unknown_jo = _laws(text)
 
     # 번호를 못 읽은 판결·결정 언급(법원·심판 이름 뒤 40자 안에 숫자, 읽은 구간 밖)
     unparsed = []

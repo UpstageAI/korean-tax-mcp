@@ -12,8 +12,9 @@
 import math
 from datetime import date, timedelta
 
-from .exit_tax_requirements import _d, _years_end
-from .periods import add_years
+from .exit_tax_requirements import _years_end
+from .periods import iso_date_prefix as _d
+from .periods import add_years, residence_days_in_ten_years
 from .rows import row as _j
 
 L = "소득세법"
@@ -44,25 +45,6 @@ LIMITS = [
     "2022~2024년분의 제58조제1항 외국인 거주자 제외는 2021.1.1.·2026.12.24. 시행본이 같은 내용이라 같다고 본다(추정)",
     "재외동포가 관광·질병 치료 등으로 명백하게 일시적으로 입국한 기간은 거소 기간으로 보지 않는다(시행령 제4조제4항) — 그 기간은 구간에서 빼고 넣는다",
 ]
-
-
-def _count(end, periods):
-    start = add_years(end, -10)
-    days, rows = set(), []
-    for i, p in enumerate(periods):
-        if not isinstance(p, dict) or p.get("kind") not in ("주소", "거소") or not p.get("start"):
-            raise ValueError(f"residence_periods[{i}]는 {{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}}")
-        a = _d(p["start"], f"residence_periods[{i}].start")
-        b = _d(p["end"], f"residence_periods[{i}].end") if p.get("end") else end
-        if b < a:
-            raise ValueError(f"residence_periods[{i}]의 end({b})가 start({a})보다 앞섬")
-        first = a + timedelta(days=1) if p["kind"] == "거소" else a     # 거소는 입국한 날의 다음 날부터(시행령 제4조제1항)
-        lo, hi = max(first, start), min(b, end)
-        n = (hi - lo).days + 1 if hi >= lo else 0
-        rows.append({"구분": p["kind"], "넣은 구간": f"{a.isoformat()}~{b.isoformat()}", "센 구간": f"{lo.isoformat()}~{hi.isoformat()}" if n else "창 밖",
-                     "일수": n})
-        days.update(lo + timedelta(days=k) for k in range(n))
-    return start, rows, days
 
 
 def _account_exemption(year, short):
@@ -100,7 +82,7 @@ def guide(tax_year=None, foreigner=None, resident=None, residence_periods=None, 
             end = dep
         if residence_years_in_10 is not None and not 0 <= float(residence_years_in_10) <= 10:
             raise ValueError("residence_years_in_10은 0~10")
-        win, rows_p, dayset = _count(end, residence_periods) if residence_periods else (add_years(end, -10), None, None)
+        win, rows_p, dayset = residence_days_in_ten_years(end, residence_periods) if residence_periods else (add_years(end, -10), None, None)
     except (TypeError, ValueError) as e:
         return {"error": "입력 확인 필요", "문제": [str(e)]}
 

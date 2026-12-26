@@ -751,8 +751,7 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
     out = {"지급일": d.isoformat(), "수취인": {"거주지국": T.get("국가") or NEED, "구분": who}, "지급 대상": kind or NEED, "지급자": payer or NEED,
            "결정": dec, "판정": J, "확인할 사실": list(dict.fromkeys(check)), "결정 트리": DECISION_TREE,
            "다음에 부를 도구": nxt, "계산 다음 단계": calc, "근거 없음": _no_basis(), "미확인": UNVERIFIED, "한계": LIMITS, "확인 시행본": _verified()}
-    if rechecked:
-        out["연혁 재확인"] = rechecked
+    verified_window.attach_recheck(out, rechecked)
     if kind == "지급보증수수료":
         out["지급보증수수료 회신"] = GUARANTEE_RULINGS
     if pass_through_obligation or remitted_to_third_party or beneficial_owner_confirmed is False:

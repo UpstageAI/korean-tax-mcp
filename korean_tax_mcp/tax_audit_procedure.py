@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
 from . import _tax_audit_text as source
 from .periods import roll_deadline
+from .verified_window import extended_through
 
 Issue = Literal["중복조사", "사전통지", "연기", "기간연장", "범위확대", "결과통지"]
 Count = Annotated[int, Field(strict=True, ge=0)]
@@ -412,9 +413,7 @@ ALSO_CHECK = {
 
 def check(issues: list[Issue], facts: AuditFacts, as_of: date, rechecked: tuple[date, date] | None = None) -> dict:
     """rechecked: (시작일, 끝일) — 시작일 뒤 끝일까지 법령 연혁에 새 시행본이 없음을 확인한 구간."""
-    last_verified = _LAST_VERIFIED
-    if rechecked and rechecked[0] <= _LAST_VERIFIED < rechecked[1]:
-        last_verified = rechecked[1]
+    last_verified = extended_through(_LAST_VERIFIED, rechecked)
     rows = []
     for issue in dict.fromkeys(issues):
         first = _FIRST_NOTICE if issue == "사전통지" else _ALL_ISSUES
