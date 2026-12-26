@@ -298,3 +298,45 @@ def test_rnd_grant_purpose_limit_by_year():
     for y in (2019, 2024, 2026):
         text, why = req(y)
         assert "목적으로" not in text and "목적으로" not in why
+
+
+def test_rnd_fiscal_year_not_calendar():
+    from korean_tax_mcp import rnd_requirements as R
+    def cost(y, c, m=None):
+        return [r for r in R.guide(y, costs=[c], fiscal_start_month=m)["판정"] if c in r["항목"]][0]["판정"]
+    # 역년(기본값)은 그대로
+    assert R.guide(2021) == R.guide(2021, fiscal_start_month=1)
+    # 2020.7.1.~2021.6.30. 사업연도: 2021.1.1. 이후 개시가 아니라 2021 개정(연구전담요원) 전 — 대통령령 제31444호 부칙 제2조
+    o = R.guide(2021, fiscal_start_month=7, staff=[{"role": "연구요원"}])
+    assert "연구요원과 그 연구업무를" in [r for r in o["요건"] if r["요건"] == "인건비 대상자"][0]["내용"] and "2020-07-01~2021-06-30" in o["사업연도"]
+    # 사회보험료: 2024.2.29.이 속하는 과세연도부터(대통령령 제34263호 부칙 제14조) — 2023.7.1.~2024.6.30.은 대상, 2023.2.1.~2024.1.31.은 아님
+    assert cost(2024, "사회보험료", 7) == "대상" and cost(2024, "사회보험료", 2) == "대상 아님" and cost(2024, "사회보험료", 3) == "대상"
+    # 인공지능 학습용 데이터: 2026.1.1. 이후 발생분(대통령령 제36127호 부칙 제3조) — 2025.7.1.~2026.6.30.은 일부
+    assert cost(2026, "인공지능 학습용 데이터", 7) == "조건부" and cost(2026, "인공지능 학습용 데이터") == "대상"
+    # 출연금 목적 한정: 2022.7.1.~2023.6.30.은 2023.2.28. 전 발생분만 종전
+    g = [r for r in R.guide(2023, grant_funded=True, fiscal_start_month=7)["요건"] if r["요건"].startswith("정부")][0]["내용"]
+    assert "부칙 제11조" in g and "목적으로 받은" not in g
+    g = [r for r in R.guide(2023, grant_funded=True, fiscal_start_month=2)["요건"] if r["요건"].startswith("정부")][0]["내용"]
+    assert "연구개발 또는 인력개발 등을 목적으로 받은" in g
+    assert "error" in R.guide(2021, fiscal_start_month=13)
+
+
+def test_rnd_fiscal_year_review_points():
+    from korean_tax_mcp import rnd_requirements as R
+    def cost(y, c, m=None):
+        return [r for r in R.guide(y, costs=[c], fiscal_start_month=m)["판정"] if c in r["항목"]][0]["판정"]
+    # 소프트웨어·클라우드: 2025.2.28.이 속하는 과세연도(대통령령 제35347호 부칙 제3조제1항) — 2024.3.1.~2025.2.28.은 대상, 2024.2.1.~2025.1.31.은 아님
+    assert cost(2025, "클라우드 이용료", 3) == "대상" and cost(2025, "클라우드 이용료", 2) == "대상 아님"
+    assert cost(2025, "연구용 소프트웨어", 3) == "대상" and cost(2025, "연구용 소프트웨어", 2) == "조건부"
+    # 12월 시작(2025.12.1.~2026.11.30.)은 인공지능 데이터 일부, 1월 시작과 미입력은 같음
+    assert cost(2026, "인공지능 학습용 데이터", 12) == "조건부"
+    assert R.guide(2024, costs=["사회보험료"]) == R.guide(2024, costs=["사회보험료"], fiscal_start_month=1)
+    # 2022.3.1.~2023.2.28.: 말일이 2023.2.28.(시행일)이라 걸침 — 부칙 제11조 안내
+    g = [r for r in R.guide(2023, grant_funded=True, fiscal_start_month=3)["요건"] if r["요건"].startswith("정부")][0]["내용"]
+    assert "부칙 제11조" in g
+    # 문구는 실제 쓴 규정의 연도로
+    o = R.guide(2021, fiscal_start_month=7, staff=[{"role": "연구요원"}])
+    assert "2020년 시행본의 대상자(연구요원)" in o["판정"][0]["사유"]
+    # 2015년 개시 사업연도는 막음, 2026 과세연도는 2027년에 끝나는 사업연도가 범위 밖이라고 안내
+    assert "error" in R.guide(2016, fiscal_start_month=7) and "error" not in R.guide(2016)
+    assert any("2027년에 끝나는" in x for x in R.guide(2026, fiscal_start_month=7)["한계"])

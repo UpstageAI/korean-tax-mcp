@@ -12,6 +12,7 @@
   · 증거서류: 2019년까지 신청서·명세서·연구개발계획서 등 제출, 2020년부터 연구개발계획서·연구개발보고서·연구노트 작성·보관"""
 
 import re
+from datetime import date, timedelta
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
 AMEND_2027 = ("2027.1.1. 이후 개시하는 과세연도에 발생한 연구·인력개발비부터 기업유형별 공제율에 발생 지역별 비율(지방우대권역 1권역 100%, 2권역 110%, 3권역 130%, 4권역 150%)을 곱하고"
@@ -48,27 +49,50 @@ def _staff_rule(year):
     return "전담부서등에서 연구업무에 종사하는 연구전담요원과 연구보조원(기초연구진흥 및 기술개발지원에 관한 법률 시행령)", ("연구전담요원", "연구보조원")
 
 
-def _cost_rule(year, cost, sme):
-    """(대상 여부, 설명, 근거). 대상 여부는 True | False | None(조건부·확인 필요)."""
+def _fy(year, start_month=None):
+    """과세연도(그 연도 중에 끝나는 사업연도)의 시작일·종료일. start_month가 없거나 1이면 역년."""
+    m = start_month or 1
+    if m == 1:
+        return date(year, 1, 1), date(year, 12, 31)
+    return date(year - 1, m, 1), date(year, m, 1) - timedelta(days=1)
+
+
+_SOCIAL_FROM = date(2024, 2, 29)   # 대통령령 제34263호 부칙 제14조 — 시행일이 속하는 과세연도부터
+_SW_FROM = date(2025, 2, 28)       # 대통령령 제35347호 부칙 제3조제1항 — 시행일이 속하는 과세연도에 발생하는 비용부터
+_AI_FROM = date(2026, 1, 1)        # 대통령령 제36127호 부칙 제3조 — 2026.1.1. 이후 발생하는 비용부터
+_GRANT_OLD_UNTIL = date(2023, 2, 28)   # 대통령령 제33264호 부칙 제11조 — 시행 전 발생 비용은 종전
+
+
+def _cost_rule(year, cost, sme, fy=None):
+    """(대상 여부, 설명, 근거). 대상 여부는 True | False | None(조건부·확인 필요).
+    fy=(시작일, 종료일). '개시하는 과세연도' 적용례는 시작일의 연도로, '시행일이 속하는 과세연도'는 종료일로, '발생하는 비용'은 발생일로 나눈다."""
     b6 = f"{_J} 시행령 별표 6"
+    fy = fy or _fy(year)
+    year_open = fy[0].year
     if cost == "인건비":
-        return None, "전담부서등의 대상 직원 인건비만 — staff로 사람별 판정. 퇴직소득·퇴직급여충당금" + ("·성과급 등" if year <= 2019 else "·퇴직연금 부담금") + "은 제외", f"{b6} 제1호가목1)"
+        return None, "전담부서등의 대상 직원 인건비만 — staff로 사람별 판정. 퇴직소득·퇴직급여충당금" + ("·성과급 등" if year_open <= 2019 else "·퇴직연금 부담금") + "은 제외", f"{b6} 제1호가목1)"
     if cost == "사회보험료":
-        return (True, f"대상 직원의 사회보험료 사용자 부담분({'4대' if year == 2024 else '5대'} 사회보험)", f"{b6} 제1호가목2)") if year >= 2024 else (False, "사회보험료 사용자 부담분은 2024년 시행본부터 대상", b6)
+        return (True, f"대상 직원의 사회보험료 사용자 부담분({'4대' if year == 2024 else '5대'} 사회보험)", f"{b6} 제1호가목2)") if fy[1] >= _SOCIAL_FROM else (
+            False, "사회보험료 사용자 부담분은 2024.2.29.이 속하는 과세연도부터 대상(대통령령 제34263호 부칙 제14조)", b6)
     if cost == "연구용 재료·시약":
         return True, "전담부서등이 연구용으로 쓰는 견본품·부품·원재료·시약류 구입비(시범 제작 외주가공비 포함)", f"{b6} 제1호가목"
     if cost == "연구용 소프트웨어":
-        if year <= 2019:
+        if year_open <= 2019:
             return False, "소프트웨어 대여·구입비는 2020년 시행본부터(2020~2024년은 문화상품 제작용만)", b6
-        if year <= 2024:
+        if fy[1] < _SW_FROM:
             return None, "문화상품 제작을 목적으로 쓰는 소프트웨어·서체·음원·이미지의 대여·구입비만 대상", f"{b6} 제1호가목"
         return True, "연구용 소프트웨어·서체·음원·이미지의 대여·구입비. 인사·급여 등 일반 사무용 소프트웨어는 제외", f"{b6} 제1호가목3)"
     if cost == "연구용 시설 임차·이용":
         return True, "전담부서등이 직접 쓰는 연구·시험용 시설의 임차료, 대학·연구기관 등 연구·시험용 시설 이용료", f"{b6} 제1호가목"
     if cost == "클라우드 이용료":
-        return (True, "클라우드컴퓨팅서비스 이용료" + ("(전담부서등이 연구용으로 쓰는 것)" if year >= 2026 else ""), f"{b6} 제1호가목5)") if year >= 2025 else (False, "클라우드컴퓨팅 이용료는 2025년 시행본부터 대상", b6)
+        return (True, "클라우드컴퓨팅서비스 이용료" + ("(전담부서등이 연구용으로 쓰는 것)" if year >= 2026 else ""), f"{b6} 제1호가목5)") if fy[1] >= _SW_FROM else (
+            False, "클라우드컴퓨팅 이용료는 2025.2.28.이 속하는 과세연도에 발생하는 비용부터 대상(대통령령 제35347호 부칙 제3조제1항)", b6)
     if cost == "인공지능 학습용 데이터":
-        return (True, "전담부서등이 연구용으로 쓰는 인공지능 학습용 데이터 구매비", f"{b6} 제1호가목6)") if year >= 2026 else (False, "인공지능 학습용 데이터 구매비는 2026년 시행본부터 대상", b6)
+        if fy[0] >= _AI_FROM:
+            return True, "전담부서등이 연구용으로 쓰는 인공지능 학습용 데이터 구매비", f"{b6} 제1호가목6)"
+        if fy[1] >= _AI_FROM:
+            return None, "전담부서등이 연구용으로 쓰는 인공지능 학습용 데이터 구매비 — 2026.1.1. 이후 발생분만(대통령령 제36127호 부칙 제3조)", f"{b6} 제1호가목6)"
+        return False, "인공지능 학습용 데이터 구매비는 2026.1.1. 이후 발생하는 비용부터 대상(대통령령 제36127호 부칙 제3조)", b6
     if cost == "위탁·공동연구개발비":
         return None, "과학기술·산업디자인 분야 연구개발용역을 정해진 기관에 맡긴 경우만 — outsourced_to로 기관별 판정. 전담부서등이 없어도 대상이 될 수 있음", f"{b6} 제1호나목"
     if cost == "직무발명 보상금":
@@ -76,17 +100,17 @@ def _cost_rule(year, cost, sme):
     if cost == "기술자문비":
         return None, "연구기관 연구원, 대학 조교수 이상, 요건을 갖춘 외국인기술자에게 산업기술 자문을 받고 지급한 기술자문료만", f"{b6} 제1호라목, 시행규칙 제7조제5항"
     if cost == "특허 조사·분석비":
-        if year <= 2020:
+        if year_open <= 2020:
             return False, "특허 조사·분석 비용은 2021년 시행본부터 대상", b6
         return (True if sme else False), "중소기업이 지정 산업재산(권) 진단기관의 특허 조사·분석을 받은 비용" + ("" if sme else " — 중소기업만"), f"{b6} 제1호사목"
     if cost == "퇴직급여":
-        return False, "퇴직소득, 퇴직급여충당금" + ("" if year <= 2019 else ", 퇴직연금 부담금") + "은 인건비에서 제외", f"{b6} 제1호가목1) 단서"
+        return False, "퇴직소득, 퇴직급여충당금" + ("" if year_open <= 2019 else ", 퇴직연금 부담금") + "은 인건비에서 제외", f"{b6} 제1호가목1) 단서"
     if cost == "성과급":
-        return (False, "성과급 등(법인세법 시행령 제20조제1항 각 호)은 2019년 시행본까지 인건비에서 제외", f"{b6} 제1호가목1) 단서") if year <= 2019 else (
+        return (False, "성과급 등(법인세법 시행령 제20조제1항 각 호)은 2019년 시행본까지 인건비에서 제외", f"{b6} 제1호가목1) 단서") if year_open <= 2019 else (
             None, "2020년 시행본부터 성과급을 빼는 문구가 없음 — 인건비에 해당하는지는 지급 기준에 따라 확인", f"{b6} 제1호가목1)")
 
 
-def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=None, grant_funded=None, activities=None):
+def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=None, grant_funded=None, activities=None, fiscal_start_month=None):
     문제 = []
     if year is None:
         return {"연도별 변화": __doc__.split("연도별로 달라진 것:")[1].strip().split("\n"), "입력": "year(2016~2026)를 주면 그 과세연도 요건과 사실관계 판정",
@@ -105,22 +129,31 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
             문제.append(f"outsourced_to[{i}].org — {' | '.join(ORGS)}")
     if 문제:
         return {"error": "입력 확인 필요", "문제": 문제}
-    acts, act_basis = excluded_activities(year)
-    staff_text, staff_ok = _staff_rule(year)
+    if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
+        return {"error": "입력 확인 필요", "문제": [f"fiscal_start_month={fiscal_start_month!r} — 1~12(사업연도가 시작하는 달)"]}
+    if fiscal_start_month not in (None, 1) and year == YEAR_MIN:
+        return {"error": "입력 확인 필요", "문제": [f"year={year}, fiscal_start_month={fiscal_start_month} — 사업연도가 {year - 1}년에 개시함. {year - 1}년 시행본과 부칙은 대조하지 않음({YEAR_MIN}~{YEAR_MAX} 과세연도만)"]}
+    fy = _fy(year, fiscal_start_month)
+    yo = fy[0].year      # 시행령의 일반적 적용례('법률 시행 이후 개시하는 과세연도분부터')는 사업연도 시작일로 나눔
+    acts, act_basis = excluded_activities(yo if yo < 2024 else year)
+    staff_text, staff_ok = _staff_rule(yo)
     lab_kinds = ["과학기술 주무부처 장관이 인정한 기업부설연구소 또는 연구개발전담부서", "기업부설창작연구소 또는 기업창작전담부서"] + (["산업디자인전문회사"] if year >= 2020 else [])
     요건 = [
-        {"요건": "연구개발 활동일 것", "내용": ("과학적·기술적 진전 또는 새로운 서비스·서비스전달체계 개발을 위한 체계적이고 창의적인 활동. " if year >= 2020 else "연구개발의 뜻은 당시 법 제9조제5항. ")
-         + f"아래 {len(acts)}개 활동은 연구개발에서 뺌", "빼는 활동": acts, "근거": act_basis if year >= 2020 else f"{_J} 제9조제5항, 시행령 제8조제2항"},
+        {"요건": "연구개발 활동일 것", "내용": ("과학적·기술적 진전 또는 새로운 서비스·서비스전달체계 개발을 위한 체계적이고 창의적인 활동. " if yo >= 2020 else "연구개발의 뜻은 당시 법 제9조제5항. ")
+         + f"아래 {len(acts)}개 활동은 연구개발에서 뺌", "빼는 활동": acts, "근거": act_basis if yo >= 2020 else f"{_J} 제9조제5항, 시행령 제8조제2항"},
         {"요건": "전담부서등(자체연구개발 인건비·재료비 등)", "내용": "다음 중 하나여야 함: " + ", ".join(lab_kinds), "근거": f"{_J} 시행규칙 제7조제1항"},
         {"요건": "인건비 대상자", "내용": staff_text + ". 연구개발과제를 직접 수행하거나 보조하지 않고 행정 사무를 담당하는 직원은 제외", "근거": f"{_J} 시행령 별표 6 제1호가목1), 시행규칙 제7조제3항"},
         {"요건": "주주인 임원 제외", "내용": "지배주주등이거나 총발행주식의 10%를 넘게 가진 주주인 임원, 주식매수선택권을 모두 행사하면 10%를 넘게 되는 임원, 그 특수관계인의 인건비는 제외", "근거": f"{_J} 시행규칙 제7조제3항 단서"},
-        {"요건": "정부 출연금 등으로 쓴 금액 제외", "내용": "연구개발출연금등(법 제10조의2)과 국가·지방자치단체·공공기관·지방공기업에서 " + ("연구개발 또는 인력개발 등을 목적으로 " if 2020 <= year <= 2022 else "") + "받은 출연금 등으로 지출한 연구개발비" + ("·인력개발비" if year >= 2019 else "") + "는 제외"
-         + (". 2023.2.28. 개정으로 '연구개발 또는 인력개발 등을 목적으로' 한정이 빠졌으나, 2023.2.28. 전에 발생한 연구개발비·인력개발비는 목적 한정이 있는 종전 규정(대통령령 제33264호 부칙 제11조)" if year == 2023 else ""),
-         "근거": f"{_J} 시행령 " + ("제9조제1항 단서" if year >= 2020 else "제8조제1항 단서")},
-        {"요건": "증거서류", "내용": ("연구개발계획서, 연구개발보고서, 연구노트 등을 작성·보관하고, 신고 때 세액공제신청서·연구및인력개발비명세서·증거서류 제출" if year >= 2020
-                              else "신고 때 세액공제신청서, 연구및인력개발비명세서, 연구개발계획서 등 증거서류 제출"), "근거": f"{_J} 시행령 제9조" + (f"({year} 시행본의 작성·보관 항과 제출 항)" if year >= 2020 else "제9항")},
+        {"요건": "정부 출연금 등으로 쓴 금액 제외", "내용": "연구개발출연금등(법 제10조의2)과 국가·지방자치단체·공공기관·지방공기업에서 " + ("연구개발 또는 인력개발 등을 목적으로 " if yo >= 2020 and fy[1] < _GRANT_OLD_UNTIL else "") + "받은 출연금 등으로 지출한 연구개발비" + ("·인력개발비" if yo >= 2019 else "") + "는 제외"
+         + (". 2023.2.28. 개정으로 '연구개발 또는 인력개발 등을 목적으로' 한정이 빠졌으나, 2023.2.28. 전에 발생한 연구개발비·인력개발비는 목적 한정이 있는 종전 규정(대통령령 제33264호 부칙 제11조)" if yo >= 2020 and fy[0] < _GRANT_OLD_UNTIL <= fy[1] else ""),
+         "근거": f"{_J} 시행령 " + ("제9조제1항 단서" if yo >= 2020 else "제8조제1항 단서")},
+        {"요건": "증거서류", "내용": ("연구개발계획서, 연구개발보고서, 연구노트 등을 작성·보관하고, 신고 때 세액공제신청서·연구및인력개발비명세서·증거서류 제출" if yo >= 2020
+                              else "신고 때 세액공제신청서, 연구및인력개발비명세서, 연구개발계획서 등 증거서류 제출"), "근거": f"{_J} 시행령 제9조" + (f"({yo} 시행본의 작성·보관 항과 제출 항)" if yo >= 2020 else "제9항")},
     ]
     out = {"과세연도": year, "요건": 요건}
+    if fy[0].month != 1:
+        out["사업연도"] = (f"{fy[0].isoformat()}~{fy[1].isoformat()} — 시행령 개정의 일반적 적용례('개시하는 과세연도분부터')는 시작일({yo}년)로, "
+                       "사회보험료(2024.2.29.)·소프트웨어·클라우드(2025.2.28.)는 시행일이 속하는 과세연도인지로, 출연금 목적 한정(2023.2.28.)·인공지능 학습용 데이터(2026.1.1.)는 비용 발생일로 나눔")
     판정 = []
     if lab is not None:
         판정.append({"항목": "전담부서등", "판정": "충족" if lab else "미충족",
@@ -135,16 +168,16 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
         elif s["role"] == "행정사무":
             res, why = "대상 아님", "연구개발과제를 직접 수행·보조하지 않고 행정 사무를 담당"
         elif s["role"] in staff_ok:
-            res, why = "대상", f"{year}년 시행본의 대상자({s['role']})" + ("" if lab else " — 인정받은 전담부서등 소속인 경우(lab을 주지 않아 전제로 둠)")
-            if s["role"] in ("연구요원", "연구지원") and year >= 2021:
+            res, why = "대상", f"{yo}년 시행본의 대상자({s['role']})" + ("" if lab else " — 인정받은 전담부서등 소속인 경우(lab을 주지 않아 전제로 둠)")
+            if s["role"] in ("연구요원", "연구지원") and yo >= 2021:
                 res, why = "확인 필요", "2021년부터는 등록된 연구전담요원·연구보조원이어야 함"
         elif s["role"] in ("연구요원", "연구지원"):
             res, why = "확인 필요", "2021년부터는 기초연구법 시행령에 따른 연구전담요원·연구보조원이어야 함 — 등록 여부 확인"
         else:
-            res, why = "대상 아님", f"{year}년 시행본의 대상자가 아님"
+            res, why = "대상 아님", f"{yo}년 시행본의 대상자가 아님"
         판정.append({"항목": f"인건비 — {name}", "판정": res, "사유": why, "근거": f"{_J} 시행규칙 제7조제3항"})
     for c in costs or []:
-        ok, text, basis = _cost_rule(year, c, sme)
+        ok, text, basis = _cost_rule(year, c, sme, fy)
         if c in _LAB_COSTS and ok is not False:
             if lab is False:
                 ok, text = False, text + " — 전담부서등이 없어 대상이 아님"
@@ -168,7 +201,7 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
         판정.append({"항목": f"위탁 — {o.get('name') or org}", "판정": res, "사유": why, "근거": f"{_J} 시행령 별표 6 제1호나목"})
     if grant_funded is not None:
         판정.append({"항목": "정부 출연금 등", "판정": "제외할 금액 있음" if grant_funded else "해당 없음",
-                   "사유": ("출연금 등으로 지출한 금액은 연구·인력개발비에서 뺌" + (" — 국가 등에서 받은 출연금은 연구개발 또는 인력개발 등을 목적으로 받은 것만(" + ("2023.2.28. 전 발생분, 대통령령 제33264호 부칙 제11조" if year == 2023 else f"{year} 시행본") + ")" if 2020 <= year <= 2023 else "")) if grant_funded else "출연금 등으로 지출한 금액이 없음", "근거": 요건[4]["근거"]})
+                   "사유": ("출연금 등으로 지출한 금액은 연구·인력개발비에서 뺌" + (" — 국가 등에서 받은 출연금은 연구개발 또는 인력개발 등을 목적으로 받은 것만(" + ("2023.2.28. 전 발생분, 대통령령 제33264호 부칙 제11조" if fy[1] >= _GRANT_OLD_UNTIL else f"{yo} 시행본") + ")" if yo >= 2020 and fy[0] < _GRANT_OLD_UNTIL else "")) if grant_funded else "출연금 등으로 지출한 금액이 없음", "근거": 요건[4]["근거"]})
     for a in activities or []:
         words = lambda t: {w for w in re.split(r"[^0-9A-Za-z가-힣]+", str(t)) if len(w) >= 2} - _STOP
         aw = words(a)
@@ -181,6 +214,12 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
                  "연구소·전담부서 인정 여부와 활동이 과학적·기술적 진전에 해당하는지는 사실 판단 — 이 도구는 문언 대조만. 해석은 search_tax_rulings",
                  "신성장·원천기술과 국가전략기술 연구개발비의 추가 요건(전담 인력, 구분경리, 기술 심의)과 인력개발비 세부 항목은 다루지 않음",
                  "세액은 계산하지 않음 — 요건을 갖춘 금액으로 계산 MCP의 rnd_tax_credit"]
+    if fy[0].month != 1:
+        out["한계"].append("사업연도가 역년이 아닐 때 다음은 적용례를 대조하지 않아 그대로 둠 — 산업디자인전문회사(시행규칙 제7조제1항, 2020년)·2025년에 더해진 제외 활동·사회보험료의 4대/5대 구분은 과세연도 말(year) 기준. "
+                         "인건비 대상자(시행규칙 제7조제3항과 별표 6)는 시행령 일반적 적용례대로 시작일 기준으로 나눴으나 시행규칙 부칙은 대조하지 않음. "
+                         "일반적 적용례가 가리키는 법률(제16009호·제16835호·제17759호)의 시행일은 1월 1일로 봄")
+        if year == YEAR_MAX:
+            out["한계"].append(f"{YEAR_MAX}년에 개시해 {YEAR_MAX + 1}년에 끝나는 사업연도는 이 도구의 연도 범위({YEAR_MIN}~{YEAR_MAX}) 밖이라 넣을 수 없음")
     out["다음 단계"] = "원문: law_article(law_name='조세특례제한법 시행령', article='별표 6', as_of=과세연도 말) · 시행규칙 제7조 · 해석: search_tax_rulings('연구인력개발비 세액공제 전담부서')"
     out["확인 시행본"] = "2016~2025 각 연말과 2026.11.12. 시행본(별표 6, 시행규칙 제7조①③, 시행령 제8조·제9조·제1조의2)"
     if year == YEAR_MAX:
