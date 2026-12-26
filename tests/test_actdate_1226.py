@@ -250,3 +250,26 @@ def test_timing_cadastral_area_addenda():
     from korean_tax_mcp import timing_rules as T
     rows = [r for r in json.load(open(T._DATA_PATH))["규칙"] if r.get("근거", "").endswith("제9호·제9호의2")]
     assert rows and "대통령령 제36129호 부칙 제9조" in rows[0]["예외"] and "신고하거나 결정·경정하는 경우부터" in rows[0]["예외"]
+# ── domestic_source_income_guide: 원천징수 호·세율 2020~2025(12/26 대조) ──
+def test_domestic_source_withholding_2020_2025_closed():
+    from korean_tax_mcp import domestic_source_income as S
+    lim = " ".join(S.LIMITS)
+    assert "2020~2025 시행본은 대조하지 않음" not in lim and "2019.12.31. 개정에서 끝나" in lim
+    assert S._withholding("기타", 2022)[1] == S._withholding("기타", 2026)[1]
+
+
+# ── offshore_case_guide: 2020년분까지 해외금융계좌 과태료·소명(구 제35조·제34조의3, 12/26 대조) ──
+def test_offshore_pre2021_account_sanctions():
+    from korean_tax_mcp import offshore_case as O
+    d = lambda y: O._duties(y)["해외금융계좌"]["미이행"]
+    assert "100분의 20 이하" in d(2019) and "90일" in d(2019) and "구 제35조제4항" in d(2019)
+    assert "부칙 제29조" in d(2017) and "조세범 처벌법 제16조(구 제34조의2는 2018.12.31. 삭제)" in d(2018)
+    assert "2018.12.31. 개정 전 문언" in d(2018) and "2018.12.31. 개정 전 문언" not in d(2019)
+    assert "대조하지 않음" not in d(2020)
+
+
+# ── vat_exempt_zero_rate_guide: 2019.1.1.~2.11. 관광 여객운송(대통령령 제29535호 부칙 대조 12/26) ──
+def test_vat_passenger_gap_cites_decree_addenda():
+    from korean_tax_mcp import vat_exempt_zero_rate as V
+    r = [x for x in V.guide("2019-01-20", "여객운송", {"transport": "삭도"})["판정"] if x["항목"] == "여객운송"][0]
+    assert r["판정"] == "확인 필요" and "대통령령 제29535호 부칙 제2조" in r["근거"] and "2019.2.12. 이후 공급분부터" in r["사유"]
