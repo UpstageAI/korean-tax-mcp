@@ -1232,7 +1232,8 @@ def test_related_party_amount_facts_1226():
     assert len(r["모델이 읽은 사실"]["버린 특수관계 사실"]) == len(bad) and all("선별에 넘길 특수관계 값" not in z for z in r["후보별 권고"])
     r = T.review(t, [c, c2], facts={"사실": [f("특수관계 매입 금액", "항목 없음", "구분 | 회사명 | 매출 | 매입", "", "")]})
     x = next(z for z in r["후보별 권고"] if z["후보"] == "가")["선별에 넘길 특수관계 값"]
-    assert "related_party_purchase" not in x and "항목 없음" in x["data_gaps"]["related_party_purchase"]      # 0으로 보지 않음
+    assert x["related_party_purchase"] == 0 and "0으로 봄" in x["related_zero_basis"]["related_party_purchase"] and "제1024호" in x["related_zero_basis"]["related_party_purchase"]   # 주석 표에 없음 → 0으로 봄(2026-12-26)
+    assert "data_gaps" not in x and any(e["상태"].startswith("0으로 봄") for e in x["근거"])
     r = T.review(t, [c, c2], facts={"사실": [f("특수관계 매입 금액", "항목 없음", "구분 | 회사명 | 매출 | 매입", "", ""), f("특수관계 매입 금액", "320,000", tot)]})
     assert all("선별에 넘길 특수관계 값" not in z for z in r["후보별 권고"]) and len(r["모델이 읽은 사실"]["버린 특수관계 사실"]) == 2
     # 검토 반영: 단위는 통째로, 같은 줄 두 번은 표기가 달라도 한 번, 소수·음수, 도구가 이미 읽은 항목
@@ -1297,8 +1298,8 @@ def test_related_party_amount_facts_1226():
     par = {"name": "타", "description": "가상상사 주식회사는 산업용 기계를 판매한다.", "related_note": {"text": "특수관계자 거래 (단위: 백만원)\n지배기업에 대한 매출(12억원) 외 특수관계자와의 거래 내역은 없습니다\n관계기업 매출 ( 50 억원 ) 외 거래 내역은 없습니다\n2024/12억원 외 특수관계자 거래 내역은 없습니다\n종속기업 매출액(12) 외 거래 내역은 없습니다\n(3) 당기 중 특수관계자와의 매입거래 내역은 없습니다", "need": ["매출", "매입"]}}
     for q in ("지배기업에 대한 매출(12억원) 외 특수관계자와의 거래 내역은 없습니다", "관계기업 매출 ( 50 억원 ) 외 거래 내역은 없습니다", "2024/12억원 외 특수관계자 거래 내역은 없습니다", "종속기업 매출액(12) 외 거래 내역은 없습니다"):
         assert got([f("특수관계 매출 금액", "거래 없음 명시", q, "", "", "타")], par)[0] == {}, q
-    assert got([f("특수관계 매입 금액", "거래 없음 명시", "(3) 당기 중 특수관계자와의 매입거래 내역은 없습니다", "", "", "타")], par)[0] == {}
-    assert got([f("특수관계 매입 금액", "거래 없음 명시", "당기 중 특수관계자와의 매입거래 내역은 없습니다", "", "", "타")], par)[0] == {}
+    assert got([f("특수관계 매입 금액", "거래 없음 명시", "(3) 당기 중 특수관계자와의 매입거래 내역은 없습니다", "", "", "타")], par)[0]["related_party_purchase"] == 0   # 줄 앞 항목 번호는 금액이 아님(2026-12-26)
+    assert got([f("특수관계 매입 금액", "거래 없음 명시", "당기 중 특수관계자와의 매입거래 내역은 없습니다", "", "", "타")], par)[0]["related_party_purchase"] == 0
     assert got([f("특수관계 매출 금액", "거래 없음 명시", "외 특수관계자와의 거래 내역은 없습니다", "", "", "타")], par)[0] == {}             # 금액 뒤에서 인용을 시작해도 줄 전체를 봄
     won = {**par, "name": "하", "related_note": {"text": "지배기업 매출 일억 외 특수관계자와의 거래 내역은 없습니다\n당기 중 특수관계자와의 매입거래 내역은 없습니다", "need": ["매출", "매입"]}}
     assert got([f("특수관계 매출 금액", "거래 없음 명시", "외 특수관계자와의 거래 내역은 없습니다", "", "", "하")], won)[0] == {}             # '원' 없는 한글 금액
@@ -1317,7 +1318,7 @@ def test_related_party_amount_facts_1226():
     oth = lambda nm, v, q, dr="비용": {**f("특수관계 그 밖의 거래", v, q, "원", "(단위: 원)", "바"), "이름": nm, "방향": dr}
     ok2 = [oth("외주비", "154,484,750", "가상물류 | 외주비 | 154,484,750"), oth("지급수수료", "82,940,000", "가상물류 | 지급수수료 | 82,940,000")]
     x, d = got([f("특수관계 매입 금액", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바"), *ok2], none)
-    assert "related_party_purchase" not in x and "항목 없음" in x["data_gaps"]["related_party_purchase"] and d == []
+    assert x["related_party_purchase"] == 0 and "related_party_purchase" in x["related_zero_basis"] and d == []
     assert x["related_party_other_expense"] == 154_484_750 + 82_940_000 and "related_party_other" not in x and "related_party_other_income" not in x
     assert next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["방향별 금액(원)"] == {"비용": 237_424_750}
     x, d = got([*ok2, oth("없는 이름", "82,940,000", "가상물류 | 지급수수료 | 82,940,000")], none)        # 하나라도 버려지면 남은 것만 더해 합계처럼 내지 않음
@@ -1404,10 +1405,54 @@ def test_related_party_amount_facts_1226():
     x, d = got([ob4("용역수익", "4,100", "수익"), ob4("합계", "17,000", "수익")], bs4)      # 합계 줄은 버리고 그 갈래는 합계를 내지 않음
     assert "related_party_other_income" not in x and "합계를 내지 않음" in x["data_gaps"]["related_party_other"] and "합계·소계" in d[0]["버린 까닭"]
     x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
-    assert "항목 없음" in x["data_gaps"]["related_party_other"] and not any(k in x for k in ("related_party_other_income", "related_party_other_expense"))   # 0으로 보지 않음
+    assert x["related_party_other_income"] == 0 and x["related_party_other_expense"] == 0 and "related_party_other" in x["related_zero_basis"]   # 표에 없음 → 0으로 봄
+    acc = {**none, "name": "사", "related_note": {**none["related_note"], "text": none["related_note"]["text"] + "\n(단위: 천원)\n주주,종업원 | 단기대여금 | 1,229,715\n주주,종업원 | 미수수익 | 63,423"}}
+    x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "사")], acc)   # 경과 이자 잔액이 있으면 그 손익이 있음 — 0으로 보지 않음
+    assert "related_party_other_income" not in x and "경과 이자" in x["data_gaps"]["related_party_other"] and "related_zero_basis" not in x
+    acc0 = {**acc, "name": "아아", "related_note": {**acc["related_note"], "text": none["related_note"]["text"] + "\n주주,종업원 | 미수수익 | -"}}
+    x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "아아")], acc0)   # 잔액이 '-'면 0으로 봄
+    assert x["related_party_other_income"] == 0
+    # 열 이름이 '임대수익(임차)' — 괄호 금액은 괄호 안 말(임차=비용) 쪽(2026-12-26)
+    pr = {**none, "name": "자자", "related_note": {"text": "(단위:천원)\n특수관계자 | 매출거래 | 매입거래 | 임대수익(임차) | 임대(차)보증금\n가상상사 | 602,055 | 328 | 1,800 | 5,000\n주주임원 | - | - | (10,800) | (30,000)", "need": ["그 밖의 수익·비용"]}}
+    po = lambda v, q, dr: {**f("특수관계 그 밖의 거래", v, q, "천원", "(단위:천원)", "자자"), "이름": "임대수익(임차)", "방향": dr}
+    x, d = got([po("1,800", "가상상사 | 602,055 | 328 | 1,800 | 5,000", "수익"), po("10,800", "주주임원 | - | - | (10,800) | (30,000)", "비용")], pr)
+    assert x["related_party_other_income"] == 1_800_000 and x["related_party_other_expense"] == 10_800_000 and d == []
+    x, d = got([po("10,800", "주주임원 | - | - | (10,800) | (30,000)", "수익")], pr)     # 괄호 금액인데 방향이 바깥 말 쪽 — 받지 않음
+    assert "related_party_other_income" not in x and "괄호 금액" in d[0]["버린 까닭"]
+    assert T._rel_paren_dir("임대수익(임차)") == "비용" and T._rel_paren_dir("이자비용(수익)") == "수익" and T._rel_paren_dir("지급수수료(본사)") is None and T._rel_paren_dir("기타판관비") is None
+    x, d = got([{**f("특수관계 그 밖의 거래", "10,800", "주주임원 | - | - | (10,800) | (30,000)", "천원", "(단위:천원)", "자자"), "이름": "주주임원", "방향": "비용"}], pr)
+    assert d and "음수" in d[0]["버린 까닭"]                                      # 열 이름 괄호가 아니면 괄호 금액은 그대로 사람 확인
     x, _ = got([f("특수관계 그 밖의 거래", "거래 없음 명시", q0, "", "", "바")], none)
     assert x["related_party_other_income"] == 0 and x["related_party_other_expense"] == 0
     p = {"company_name": "다", "business_desc": {"value": "가상정공 주식회사는 산업용 기계를 판매한다.", "status": "확보", "evidence": {}, "note": ""},
          "related_note": {"value": {"text": note, "truncated": True, "chars": 20000, "need": ["매입"]}, "status": "확보", "evidence": {}, "note": ""}}
     a = T.review(t, [p], judgments={"판정": []})["특수관계 사실 요청"]["후보별"]["다"]
     assert a["뽑을 항목"] == ["특수관계 매입 금액", "특수관계 그 밖의 거래"] and a["잘림"] is True and "20000" in a["안내"]
+
+
+def test_trade_stage_unconfirmed_marked_1226():
+    """2026-12-26 결정: 공시로 거래단계를 확인하지 못한 후보는 빼지 않고 넣되 '회사에 확인할 것'으로 표시. 거래단계 '다름'은 지금처럼 막음."""
+    near = lambda: {"판정": "가까움", "판정 주체": "도구(숫자)"}
+    r2 = lambda **f: {"판정": "불명", "판정 주체": "도구(사실 규칙)", "이유": "후보 쪽 거래단계 사실(facts)이 없음",
+                      "사실": {"후보 제조": "안 함", "분석대상 제조": "안 함", "분석대상 거래단계": ["도매"], "거래단계 관련 문장": [], **f}}
+    rows = {"R1": near(), "R2": r2(), "R3": near(), "R4": near()}
+    rec, why = T._recommend(rows)
+    assert rec == "포함" and T.R2_UNCONFIRMED in why
+    assert not any(b["사유"] == "거래단계" for b in T._blockers(rows, {"결과": "통과"}, {"name": "가", "description": "가상상사는 산업용 기계를 판매한다."}))
+    mk = T._r2_marks(rows)
+    assert mk[0]["사유"] == "거래단계" and mk[0]["상태"].startswith(T.BLOCK_NONE) and "reject" in mk[0]["처리"]
+    assert T._recommend({**rows, "R2": r2(**{"분석대상 거래단계": []})})[0] == "사람 확인"        # 분석대상 쪽 입력이 없으면 그대로 막음
+    assert T._recommend({**rows, "R2": r2(**{"후보 제조": "불명"})})[0] == "사람 확인"            # 제조 여부를 모르면 그대로 막음
+    assert T._recommend({**rows, "R2": {**r2(), "판정": "다름"}})[0] == "사람 확인"               # 다름은 막음
+    assert T._recommend({**rows, "R1": {"판정": "다름"}, "R2": {**r2(), "판정": "다름"}})[0] == "제외 후보"
+    rec, why = T._recommend({**rows, "R1": {"판정": "불명", "판정 주체": "도구(사실 규칙)"}})        # 품목을 모르면 품목 사유로 사람 확인(거래단계는 표시)
+    assert rec == "사람 확인" and "품목(R1)" in why and "모두 불명" not in why and T.R2_UNCONFIRMED in why
+    rec, _ = T._recommend({**rows, "R3": {"판정": "불명"}, "R4": {"판정": "불명"}})                # 공시로 못 본 거래단계는 막는 불명으로 세지 않음
+    assert rec == "포함"
+
+
+def test_product_sentence_dot_inside_word_1226():
+    """'수출입.도소매'처럼 낱말 사이에 붙은 점은 문장 끝이 아님 — 품목 문장을 찾음(2026-12-26)."""
+    c = {"description": '주식회사 가상(이하 "회사"라 함)은 커피머신, 로스터 및 커피재료 등의 수출입.도소매 및 제조 판매를 주 사업목적으로 2014년 9월 18일자로 설립되었습니다.당사의 자본금은 30백만원입니다.'}
+    assert T._cand_product_phrases(c) == [("사업 목적 문장", "커피머신, 로스터 및 커피재료 등의")]
+    assert T._P_SENT.split("가는 나다.다음 문장") == ["가는 나다", "다음 문장"] and T._P_SENT.split("1,000.5원") == ["1,000.5원"]
