@@ -1050,6 +1050,7 @@ _REL_PL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|매출|�
 # 긴 낱말부터 지워 '미지급비용'이 통째로 빠지게. 다만 미지급·미수·선급·선수가 '금' 없이 이름 어디에든 붙어 있으면(미지급 임차료·임차료(미지급)·미수이자·이자 미수·보험료 선급)
 # 그 손익의 잔액이라 받지 않음(미수금 연체이자·선수금이자처럼 '금'이 붙은 것은 위 규칙으로).
 _REL_BAL = re.compile(r"미지급비용|미수수익|선급비용|선수수익|미지급금|미수금|선급금|선수금|가지급금|가수금|예수금|선납세금|외상매출금|외상매입금|받을어음|지급어음|대손충당금|"
+                      r"정기예금|정기적금|보통예금|예금|적금|예치금|금융상품|지분증권|채무증권|출자금|"
                       r"리스부채|사용권자산|재고자산|유형자산|무형자산|건설중인자산|미청구공사|초과청구공사|충당부채|충당금|부채|자산|"
                       r"토지|건물|기계장치|차량운반구|공기구비품|비품|사채|미지급|미수|선급|선수|채권|채무|잔액|보증금")
 _REL_BAL_ANY = re.compile(r"(미지급|미수|선급|선수)(?!금)")
@@ -1062,7 +1063,7 @@ _REL_SEP = re.compile(r"[-–—/~:：·ㆍ・‧∙,，|｜\s]+|및|의")
 
 
 _REL_BAL_TAIL = re.compile(r".*(충당금|잔액|기말|기초)")      # 끝이 충당금·잔액·기말·기초면 잔액(매출채권 손실충당금·이자수익 잔액·수수료 기말잔액) — 대손충당금환입은 끝이 환입이라 받음
-_REL_NOTE_MARK = re.compile(r"[①-⑳]|\(?\*?\d+\)|\*\d*")     # 각주 표시(매출1)·매입①·기타(*1))
+_REL_NOTE_MARK = re.compile(r"[①-⑳]|[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\(?\*?\d+\)|\*\d*")     # 각주 표시(매출1)·매입①·매출¹·기타(*1))
 
 
 def _rel_is_balance(label):
@@ -1072,16 +1073,36 @@ def _rel_is_balance(label):
     return bool(_REL_BAL.search(n)) and not _REL_PL_BAL.search(_REL_BAL.sub("", n))
 
 
-def _rel_is_sales_purchase(label):
+# 물건값(상품대금·물품대금·원재료 대금·자재대금·제품대금) — 매입이라 그 밖의 거래로 넣으면 두 번 더해짐. 띄어 써도 이름 전체로 봄
+_REL_GOODS_PRICE = re.compile(r".*(상품|물품|원재료|원자재|자재|제품|재료|부품|매입|구입|구매)대금")
+# 합계·소계 줄 — 어느 거래인지 몰라 더하지 않음(합계 단독·기타 합계·비용 합계·수익 소계 등)
+_REL_TOTAL = re.compile(r"(기타)?(수익|비용|거래|손익)?(총합계|합계|소계|총계|계|합)")
+
+
+def _rel_core(label):
+    """괄호째 지우고(매출(주1)) 남은 각주 표시(매출1)·매입①·매출¹)를 지운 이름. 괄호만 있는 이름([매출])은 괄호 안 말."""
     raw = str(label or "")
-    x = _REL_NOTE_MARK.sub(" ", re.sub(r"[(（\[［{【<〈「『][^)）\]］}】>〉」』]*[)）\]］}】>〉」』]", " ", raw))   # 괄호째 먼저 지우고(매출(주1)) 남은 각주 표시(매출1)·매입①)
-    if not _norm(x):                                              # 괄호만 있는 이름([매출]·<매출>) — 괄호 안 말로 봄
+    x = _REL_NOTE_MARK.sub(" ", re.sub(r"[(（\[［{【<〈「『][^)）\]］}】>〉」』]*[)）\]］}】>〉」』]", " ", raw))
+    if not _norm(x):
         x = _REL_NOTE_MARK.sub(" ", re.sub(r"[(（\[［{【<〈「『)）\]］}】>〉」』]", " ", raw))
-    return any(_REL_SP.fullmatch(_norm(seg)) for seg in _REL_SEP.split(x) if _norm(seg))
+    return x
+
+
+def _rel_is_sales_purchase(label):
+    x = _rel_core(label)
+    return bool(_REL_GOODS_PRICE.fullmatch(_norm(x))) or any(_REL_SP.fullmatch(_norm(seg)) for seg in _REL_SEP.split(x) if _norm(seg))
+
+
+def _rel_is_total(label):
+    return bool(_REL_TOTAL.fullmatch(_norm(_rel_core(label))))
 
 
 # 합산에 넣었지만 영업 거래 조건과 거리가 있어 사람이 넣을지 정할 것 — 기부금(대가 없는 지출)·이자(자금 거래의 대가)
 _REL_CHOICE = re.compile(r"기부|이자")
+# 매출(영업수익)인지 그 밖의 수익인지 이름만으로 갈리지 않는 수익 — 회사 매출에 이미 들어 있으면 두 번 더해짐. 그 밖의 수익으로 받되 사람이 볼 선택
+_REL_AMBIG = re.compile(r"수출|용역수익|공사수익|서비스수익|임대수익|수수료수익|로열티수익|기술료수익|용역료수입|수입수수료|수입임대료|수입로열티|^수입$")
+REL_AMBIG_NOTE = ("이름만으로는 회사 매출(영업수익)에 이미 들어 있는지 알 수 없는 수익이라 그 밖의 수익으로 더했음(도구의 선택) — 손익계산서 매출이나 특수관계 매출 금액에 이미 들어 있으면 두 번 더해짐. "
+                  "겹친다고 보면 그 사실을 빼고 다시 불러 합산을 다시 냄(뺀 만큼 비중이 내려감)")
 REL_CHOICE_NOTE = ("기부금·이자는 손익이라 합산에 넣었음(도구의 선택) — 기부금은 대가 없는 지출, 이자는 자금 거래의 대가라 영업 거래 조건과 거리가 있음. "
                    "빼야 한다고 보면 그 사실을 빼고 다시 불러 합산을 다시 냄(뺀 만큼 비중이 내려감)")
 REL_KEY, REL_ASK_KEY = "선별에 넘길 특수관계 값", "특수관계 사실 요청"
@@ -1213,6 +1234,8 @@ def _related_facts(facts, cand_by):
                 drop(why)
             elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote + "\n" + _rel_table_above(text, span))):
                 drop("그 밖의 거래는 '이름'(인용문이나 그 표의 위쪽 줄(제목 줄)에 적힌 거래 이름 그대로)이 있어야 함")
+            elif item == REL_OTHER and _rel_is_total(label):
+                drop("그 밖의 거래 이름이 합계·소계 줄 — 어느 거래인지 몰라 더하지 않음(거래 이름별 줄로 넣음, 사람 확인)")
             elif item == REL_OTHER and _rel_is_balance(label):
                 drop("잔액·자금·자산 거래(채권·채무·미수·미지급·선급·선수·보증금 같은 잔액)는 손익 거래가 아니어서 합산에 넣지 않음")
             elif item == REL_OTHER and _rel_is_sales_purchase(label):
@@ -1323,10 +1346,15 @@ def _related_out(c, rf):
             else:
                 for d, v in e["금액"].items():
                     out[REL_DIRS[d]] = v
-                pick = [x for x in e["근거"] if _REL_CHOICE.search(x.get("이름") or "")]
-                ev.append({"항목": item, "방향별 금액(원)": e["금액"], "근거": e["근거"],
-                           **({"사람이 볼 선택": {"거래": [{"이름": x["이름"], "방향": x["방향"], "금액(원)": x["금액(원)"]} for x in pick], "금액(원)": sum(x["금액(원)"] for x in pick),
-                                              "안내": REL_CHOICE_NOTE}} if pick else {})})
+                groups = []
+                for kind, hit, note in (("기부금·이자", lambda x: _REL_CHOICE.search(x.get("이름") or ""), REL_CHOICE_NOTE),
+                                        ("매출과 겹칠 수 있는 수익", lambda x: x.get("방향") in ("수익", "모름") and not _REL_CHOICE.search(x.get("이름") or "")
+                                         and _REL_AMBIG.search(_norm(_rel_core(x.get("이름") or ""))), REL_AMBIG_NOTE)):
+                    pick = [x for x in e["근거"] if hit(x)]
+                    if pick:
+                        groups.append({"종류": kind, "거래": [{"이름": x["이름"], "방향": x["방향"], "금액(원)": x["금액(원)"]} for x in pick],
+                                       "금액(원)": sum(x["금액(원)"] for x in pick), "안내": note})
+                ev.append({"항목": item, "방향별 금액(원)": e["금액"], "근거": e["근거"], **({"사람이 볼 선택": groups} if groups else {})})
             continue
         col, word = REL_ITEMS[item]
         if e["상태"] == REL_PARTIAL:
@@ -1344,7 +1372,7 @@ def _related_out(c, rf):
         view = {"특수관계 거래 비중(미리 보기)": {**{k: (None if t[k] is None else round(t[k], 4)) for k in ("매출 쪽", "비용 쪽", "방향 모름", "합산")},
                                          "매출액(원)": t["매출액"], "빠진 갈래": t["빠진 갈래"], "기준": _rel.TOTAL,
                                          "안내": "÷ 매출. 매출 쪽 = 특수관계 매출 + 그 밖의 수익, 비용 쪽 = 특수관계 매입 + 그 밖의 비용(외주비·수수료·로열티 등). 판정은 선별(S9c)이 함 — 빠진 갈래가 있으면 아는 것만 더한 값",
-                                         **({"사람이 볼 선택(원)": next(x["사람이 볼 선택"]["금액(원)"] for x in ev if "사람이 볼 선택" in x)} if any("사람이 볼 선택" in x for x in ev) else {})}}
+                                         **({"사람이 볼 선택(원)": {g["종류"]: g["금액(원)"] for x in ev for g in x.get("사람이 볼 선택", [])}} if any("사람이 볼 선택" in x for x in ev) else {})}}
     return {**out, **({"data_gaps": gaps} if gaps else {}), **({"근거": ev} if ev else {}), **view,
             "안내": "금액은 모델이 읽은 값 × 단위를 도구가 더한 것(인용문·금액 숫자·단위 표기를 주석 원문과 대조). 선별 후보 행 가운데 그 주석의 사업연도(최근 사업연도) 행의 같은 이름 열에만 넣으면 "
                   "합산 비율(÷ 매출)과 기준 판정은 선별(S9c)이 함. 여러 줄을 넣었으면 합계와 거래 상대별 금액이 겹치지 않았는지 근거의 인용문으로 사람이 확인. "
