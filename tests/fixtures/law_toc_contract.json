@@ -3263,6 +3263,19 @@
               "description": "상시근로자 증가 인원(선택) — 2026년 통합고용의 최소고용증가인원수 판정에 씀",
               "title": "Increase"
             },
+            "fiscal_start_month": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "사업연도가 시작하는 달(1~12, 선택). 역년이 아니면 year는 그 사업연도가 끝나는 해 — 시작한 해의 규정으로 판정('Y.12.31.이 속하는 과세연도'·'Y.1.1. 이후 개시하는 과세연도'가 Y년에 시작한 사업연도), 이월공제 기간만 신고일 기준",
+              "title": "Fiscal Start Month"
+            },
             "lang": {
               "default": "ko",
               "description": "Output language. English labels and official texts where available.",
@@ -9766,7 +9779,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "cb10b6b77668ee9c9695ab3a4e1d627e684b9cf6ae61249440a1637cc087446c",
+    "tools_list": "3814d7e27f38c82df1ecebb20e7db1f336fdccf9df0bbecc66a665b7bc2b3695",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",

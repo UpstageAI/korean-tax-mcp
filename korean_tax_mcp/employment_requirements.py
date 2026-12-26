@@ -15,7 +15,7 @@
   · 2025년 통합고용 최초 공제분: 청년 유지 기간(2025년 계약 3년, 중소·중견기업이 아니면 2년)과 근무개월 수 방식 인원 계산을 적용(시행령 2026.2.27. 개정 부칙 제11조)
   · 2026년 통합고용: 중소기업이 아니면 최소고용증가인원수(중견기업 5명, 그 밖 10명)를 넘게 늘어야 공제. 2024·2025년 증가분의 2차·3차 공제와 추가 납부는 종전 규정(2025.12.23. 개정 부칙 제34조)"""
 
-from datetime import date
+from datetime import date, timedelta
 
 from .periods import add_years
 
@@ -161,7 +161,7 @@ def _requirements(year, credit):
     return r
 
 
-def _worker(w, i, year, credit, size):
+def _worker(w, i, year, credit, size, fy_start=None):
     name = w.get("name") or f"직원 {i + 1}"
     new = _new_rule(year, credit)
     _, reg_basis = _regular_rule(year, credit)
@@ -198,7 +198,7 @@ def _worker(w, i, year, credit, size):
             return out("상시근로자 아님", f"단시간근로자이고 {label} {h}시간 — 60시간 미만")
         else:
             weight = 0.5
-    youth, why_y = _youth(w, year, credit, size)
+    youth, why_y = _youth(w, year, credit, size, fy_start)
     y_basis = _youth_group(year, credit)[1]
     if pending:
         return out("확인 필요", "; ".join(pending), reg_basis)
@@ -207,7 +207,7 @@ def _worker(w, i, year, credit, size):
     return out(kind, note, f"{reg_basis}, {y_basis}", 인원_환산=weight)
 
 
-def _youth(w, year, credit, size):
+def _youth(w, year, credit, size, fy_start=None):
     """나이로 청년인지 먼저 보고, 아니면 장애인 등·60세 이상·북한이탈주민·경력단절, 끝으로 2026년 통합고용의 청년 유지 기간을 본다."""
     limit = 29 if credit == "고용증대" else 34
     mil = min(max(w.get("military_years") or 0, 0), 6)
@@ -245,7 +245,7 @@ def _youth(w, year, credit, size):
             until = add_years(cd, yrs)
             src = "시행령 제26조의8제4항제1호 후단" if cd.year >= 2026 else "시행령 2026.2.27. 개정 부칙 제11조제2항"
             src += ", 2025.1.1. 이후 개시하는 과세연도를 최초 공제연도로 신청하는 경우"
-            if date(year, 1, 1) < until:
+            if (fy_start or date(year, 1, 1)) < until:
                 return True, f"근로계약 체결 당시 34세 이하 — 체결일({cd})부터 {yrs}년간({until} 전까지)은 청년등으로 봄({src}). 그 기간에 속하는 달만 청년등으로 계산"
             notes.append(f"근로계약 체결일({cd})부터 {yrs}년이 지남")
         elif 15 <= w["age_at_contract"] - mil <= 34:
@@ -258,7 +258,7 @@ def _youth(w, year, credit, size):
 
 
 def guide(year=None, credit=None, size=None, consumer_service=None, workers=None, startup_reduction=None, founded=None, extra_reduction_for_employment=None,
-          took_employment_increase=None, increase=None):
+          took_employment_increase=None, increase=None, fiscal_start_month=None):
     if year is None:
         return {"연도별 변화": [x.strip() for x in __doc__.split("연도별로 달라진 것:")[1].strip().split("\n")], "입력": f"year({YEAR_MIN}~{YEAR_MAX})를 주면 그 과세연도 요건과 사실관계 판정",
                 "제도 구분": list(CREDITS), "기업 규모 구분": list(SIZES), "장애인 등 구분": list(DISABLED_KINDS), "확인 시행본": "2018~2025 각 연말과 2026.11.12. 시행본",
@@ -300,11 +300,24 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
             fd = date.fromisoformat(str(founded))
         except ValueError:
             문제.append(f"founded={founded!r} — YYYY-MM-DD")
+    if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
+        문제.append(f"fiscal_start_month={fiscal_start_month!r} — 1~12(사업연도가 시작하는 달)")
+    elif fiscal_start_month not in (None, 1) and year == YEAR_MIN:
+        문제.append(f"year={year}, fiscal_start_month={fiscal_start_month} — 사업연도가 {year - 1}년에 개시함. {year - 1}년 개시 사업연도는 대조하지 않음({YEAR_MIN}~{YEAR_MAX} 과세연도만)")
     if 문제:
         return {"error": "입력 확인 필요", "문제": 문제}
+    # 사업연도가 역년이 아니면 year(그 사업연도가 끝나는 해) 대신 시작한 해로 규정을 고른다.
+    # 법 문언의 'Y.12.31.이 속하는 과세연도'(제29조의7①·제29조의8①, 법률 제21223호 부칙 제34조)와 일반적 적용례·'최초 공제연도' 적용례의 'Y.1.1. 이후 개시하는 과세연도'가
+    # 모두 Y년에 시작한 사업연도를 가리키기 때문이다. 신고일 기준 적용례(이월공제 10년)만 따로 본다.
+    year_end = year
+    if fiscal_start_month not in (None, 1):
+        fy_start, fy_end = date(year - 1, fiscal_start_month, 1), date(year, fiscal_start_month, 1) - timedelta(days=1)
+        year = year - 1
+    else:
+        fy_start, fy_end = date(year, 1, 1), date(year, 12, 31)
     usable, usable_text = available(year)
     chosen = credit or ("고용증대" if year <= 2022 else "통합고용")
-    out = {"과세연도": year, "제도": chosen, "그 해에 쓸 수 있는 제도": usable_text, "요건": _requirements(year, chosen)}
+    out = {"과세연도": year_end, "제도": chosen, "그 해에 쓸 수 있는 제도": usable_text, "요건": _requirements(year, chosen)}
     판정 = []
     if credit is None and year in (2023, 2024):
         판정.append({"항목": "제도 선택", "판정": "확인 필요", "사유": "2023·2024 과세연도는 고용증대와 통합고용 중 선택 — credit을 주지 않아 통합고용 기준으로 안내. 고용증대 기준은 credit='고용증대'", "근거": f"{_L} 제127조제11항"})
@@ -341,7 +354,7 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
             ok = increase > floor
             판정.append({"항목": "최소고용증가인원수", "판정": "충족" if ok else "대상 아님", "사유": f"증가 {increase}명 — {floor}명을 넘어야 공제" + ("" if ok else "(같으면 넘은 것이 아님)"), "근거": basis})
     for i, w in enumerate(workers or []):
-        판정.append(_worker(w, i, year, chosen, size))
+        판정.append(_worker(w, i, year, chosen, size, fy_start))
     if 판정:
         out["판정"] = 판정
     law, dec = _art(chosen)
@@ -359,6 +372,23 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
                          "시행령 2025.12.31. 개정 부칙 제2조, 2026.2.27. 개정 부칙 제11조, 시행규칙 별지 제10호의9서식(1)·제10호의10서식 작성방법, 국세청 「2026년 개정세법 해설」 286~287쪽. "
                          "조세특례제한법 집행기준(2026.10.29. 발간본)의 항목 목록에는 제29조의8 항목이 없음(고용 관련은 29의7-26의7-1~3뿐 — 국세법령정보시스템 2026-11-15 조회). "
                          "국세청 2026.3.25. 공지는 본문 기준이고 첨부 파일은 국세청 누리집에서 직접 확인")
+    if year != year_end:
+        out["사업연도"] = (f"{fy_start.isoformat()}~{fy_end.isoformat()} — {year}년에 시작한 사업연도라 {year} 과세연도 규정으로 판정"
+                       f"('{year}.12.31.이 속하는 과세연도'·'{year}.1.1. 이후 개시하는 과세연도'가 이 사업연도). 이월공제 기간만 신고일 기준")
+        carry_row = next(x for x in out["요건"] if x["요건"] == "이월공제")
+        filed_by = date(fy_end.year + (fy_end.month + 3 >= 12), (fy_end.month + 3) % 12 + 1, 1) - timedelta(days=1)   # 법정신고기한: 종료일이 속하는 달의 말일부터 3개월
+        if fy_end >= date(2020, 12, 31):
+            carry = "10년"
+        elif filed_by < date(2021, 1, 1):
+            carry = "5년(법정신고기한 " + filed_by.isoformat() + " 안에 신고한 경우 — 2021.1.1. 이후 신고하면 10년)"
+        else:
+            carry = "신고일이 2021.1.1. 이후면 10년, 그 전이면 5년"
+        carry_row["내용"] = f"납부할 세액이 없거나 최저한세 때문에 공제받지 못한 금액은 다음 과세연도부터 {carry} 이내에 이월 — 10년은 2021.1.1. 이후 과세표준을 신고하는 경우부터"
+        carry_row["근거"] = f"{_L} 제144조제1항, 법률 2020.12.29. 개정 부칙 제35조"
+        out["한계"].append("사업연도가 역년이 아닐 때 법률 제16009호 부칙 제13조·제16835호 부칙 제17조(신고일 기준)는 시작한 해의 규정 문구로 두었음 — 신고일로 다시 확인. "
+                         "일반적 적용례가 가리키는 법률·시행령의 시행일은 1월 1일로 봄")
+        if year_end == YEAR_MAX:
+            out["한계"].append(f"{YEAR_MAX}년에 개시해 {YEAR_MAX + 1}년에 끝나는 사업연도('{YEAR_MAX}.12.31.이 속하는 과세연도' — 개정 제29조의8)는 이 도구의 연도 범위 밖이라 넣을 수 없음")
     out["관련 해석"] = [x for x in _RULINGS if x["제도"] in ("공통", chosen)]
     out["확인 시행본"] = "2018~2025 각 연말과 2026.11.12. 시행본(법 제29조의7·제29조의8·제127조④⑪·제144조①, 시행령 제26조의7·제26조의8·제23조⑩~⑬·제29조③)과 개정 부칙"
     return out
