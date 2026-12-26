@@ -9117,6 +9117,174 @@
         }
       },
       {
+        "name": "foreign_pass_through_entity_guide",
+        "description": "Check Korea's elective pass-through treatment for foreign fiscally transparent entities (국외투과단체과세특례) — entity, local direct taxation of investors, eligible investor, application, effects and withdrawal, by application or filing date.\n\n국외투과단체 과세특례 판정 — 국외에서 설립되어 현지에서 출자자가 직접 납세의무를 지는 단체의 소득을, 신청한 거주자·내국법인의 소득으로 보아 과세하는 국제조세조정에 관한 법률 제34조의2의 요건·신청·효과를 대어 본다.\n언제: 해외 투과단체에 투자한 거주자·내국법인·펀드가 그 단체 소득을 바로 자기 소득으로 신고할 수 있는지, 신청하면 무엇이 달라지는지 볼 때.\n입력: date, investor, entity_form, established_abroad, investors_directly_liable, no_tax_on_anyone, applied, still_meets_requirements, tiered, exclusion_filed.\n반환: {기준일, 적용 기준, 결론, 판정: [{항목, 판정(충족·미충족·확인 필요·해당·해당 없음), 사유, 근거}], 확인 필요, 효과: [{효과, 근거}], 다음 단계, 한계, 확인 시행본}.\n신청·신고 시점에 따라 다름: 2023.1.1. 이후 적용 신청을 하거나 과세표준을 신고하는 분부터(부칙 제19191호 제5조) — 그 전 날짜는 해당 없음.\n효과: 소득구분 유지·즉시 귀속, 이후 실제 분배는 비과세, 외국 납부세액은 외국납부세액공제 대상, 특정외국법인 유보소득 배당간주(제27조) 배제. 요건 판정만 — 소득·결손금 배분과 공제 금액은 계산하지 않음. 시행령 제70조의2는 현행본으로 대조. 읽기 전용, 외부 호출 없음.",
+        "inputSchema": {
+          "properties": {
+            "date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외투과단체과세특례 적용 신청일 또는 소득세·법인세 과세표준 신고일(YYYY-MM-DD, 2026-12-31까지). 생략하면 요건 요지",
+              "title": "Date"
+            },
+            "investor": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "거주자",
+                    "내국법인",
+                    "투자신탁등",
+                    "비거주자·외국법인"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "신청하려는 출자자(주주·출자자·수익자) 구분(선택) — 투자신탁등은 자본시장법상 투자신탁·투자합자조합·투자익명조합",
+              "title": "Investor"
+            },
+            "entity_form": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "외국법인",
+                    "국외투자기구",
+                    "법인 아닌 단체와 유사한 단체",
+                    "해당 없음"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외 단체의 형태(선택)",
+              "title": "Entity Form"
+            },
+            "established_abroad": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 단체가 국외에서 설립되었는지(선택)",
+              "title": "Established Abroad"
+            },
+            "investors_directly_liable": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "설립지나 본점·주사무소 소재지국 세법에 따라 단체가 아닌 출자자가 그 소득에 직접 납세의무를 지는지(선택)",
+              "title": "Investors Directly Liable"
+            },
+            "no_tax_on_anyone": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 나라가 개인과 법인의 소득 전부에 납세의무를 두지 않는 나라인지(선택)",
+              "title": "No Tax On Anyone"
+            },
+            "applied": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외투과단체과세특례 적용 신청을 했는지(선택)",
+              "title": "Applied"
+            },
+            "still_meets_requirements": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "적용받은 뒤에도 단체가 요건을 계속 충족하는지(선택) — 포기 판정",
+              "title": "Still Meets Requirements"
+            },
+            "tiered": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "국외투과단체가 다른 국외투과단체에 투자하는 연속 구조인지(선택)",
+              "title": "Tiered"
+            },
+            "exclusion_filed": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "연속 구조에서 적용제외 신청서를 냈는지(선택)",
+              "title": "Exclusion Filed"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "foreign_pass_through_entity_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "acquisition_surcharge_guide",
         "description": "Check whether an acquisition falls under the heavier acquisition tax rates of the Local Tax Act (corporate and multi-home housing, gifted housing, corporations in the Seoul overconcentration zone, head office or factory construction, luxury property) and return the rate formula.\n\n취득세 중과 판정 — 법인·다주택의 주택 유상취득, 조정대상지역 주택 무상취득, 대도시 법인의 부동산 취득, 과밀억제권역 본점·공장 신증설, 사치성재산과 그 동시 적용에 사실을 대어 중과 대상인지와 세율 식을 돌려준다(지방세법 제13조·제13조의2·제13조의3·제16조).\n언제: 취득세가 표준세율인지 중과세율인지 가를 때, 주택 수·일시적 2주택·저가주택 예외를 따질 때, 대도시 법인 중과와 사치성재산이 겹칠 때의 세율 식이 필요할 때.\n입력: acquisition_date(취득일), case(중과 유형), standard_rate(표준세율 %), house_count, adjusted_area, temporary_two_home, official_price, in_capital_area, donor_one_home_family, corp_event, years_since_event, excluded_industry, is_housing, luxury_kind, city_factory.\n반환: {기준일, 적용 기준, 유형, 결론, 판정: [{항목, 판정(해당·해당 없음·확인 필요), 사유, 근거}], 확인 필요, 세율: {식, 값, 중과기준세율, 안내}, 추징, 주택 수 판단?, 계산 다음 단계, 다음 단계, 한계, 확인 시행본}. 날짜·유형을 생략하면 {유형, 요소, 중과기준세율, 주택 수 판단, 적용 기준, 안내, 한계, 확인 시행본}.\n취득일에 따라 다름: 주택 중과(제13조의2)는 2020.8.12. 시행본부터, 별장 중과는 2023.3.14. 삭제, 저가주택 예외는 시행본에 따라 1억원 이하 또는 수도권 1억원·수도권 밖 2억원 이하, 일시적 2주택 기간은 시행본에 따라 3년 또는 3년(둘 다 조정대상지역이면 2년), 주택 수에서 빼는 소형주택 특례는 2024.1.10. 이후 취득 — 갈리는 곳은 '확인 필요'로 돌려준다.\n판정하지 않는 것: 과밀억제권역·대도시·조정대상지역 해당 여부, 대도시 중과 제외 업종, 고급주택·고급오락장의 면적·가액 기준은 넣은 사실을 그대로 쓴다. 세액은 계산하지 않음(2025년 이후 개인 주택 매매는 계산 MCP calc_acquisition_house). 감면은 local_tax_relief_guide. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
@@ -9529,6 +9697,7 @@
     "execution_standards",
     "family_business_succession_guide",
     "find_article",
+    "foreign_pass_through_entity_guide",
     "get_tax_ruling",
     "get_tribunal_decision",
     "global_minimum_tax_scope",
@@ -9580,9 +9749,9 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "ad8dab95dcdd27e6cc94a2d359fef7d371b06c76a3fe9f3eeb2a1dfcf965222f",
+    "tools_list": "8160448226e8760d9e225e220e0460cd362a3ed57fca7f4856f2a63b1919bbda",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
-    "evaluator_tools": "900d8a56b9722ac3398641f4164e46ea890a80633c89aed723e61569514d7716",
+    "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },
