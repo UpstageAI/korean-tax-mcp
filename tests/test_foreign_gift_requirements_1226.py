@@ -69,6 +69,24 @@ def test_routes_to_other_laws():
     assert "사인증여" in F.guide("2025-06-01", donor_resident=True, recipient_resident=False, property_abroad=True, effective_on_death=True)["결론"]
 
 
+@pytest.mark.parametrize("resident,abroad", [(True, True), (False, False), (False, True)])
+def test_death_effective_gift_is_inheritance_first(resident, abroad):
+    # 사인증여는 상속(상증법 제2조제1호나목) — 수증자 거주 여부·재산 소재지와 상관없이 증여세 경로·인자를 내지 않음
+    r = F.guide("2025-06-01", donor_resident=True, recipient_resident=resident, property_abroad=abroad, effective_on_death=True)
+    assert r["결론"].startswith("이 특례 대상 아님 — 사인증여") and "상속세" in r["결론"] and "계산 다음 단계" not in r
+
+
+def test_gift_routes_note_edition_and_death_gift():
+    r = F.guide("2018-06-01", donor_resident=True, recipient_resident=True, property_abroad=True)
+    assert any("제4조의2는 2026.12.24. 시행본" in c and "as_of='20180601'" in c for c in r["확인 필요"])
+    assert any("사인증여" in c and "상속세" in c for c in r["확인 필요"])
+
+
+def test_article_boundary_2020_12_31():
+    assert _row(F.guide("2020-12-31", **BASE, related_party=True), "적용 조문")["근거"].startswith("구 ")
+    assert _row(F.guide("2021-01-01", **BASE, related_party=True), "적용 조문")["근거"].startswith("국제조세조정")
+
+
 def test_missing_facts_are_not_concluded():
     r = F.guide("2025-06-01", donor_resident=True)
     assert r["결론"].startswith("확인 필요") and "계산 다음 단계" not in r
