@@ -443,3 +443,30 @@ def test_interest_insurance_change_addenda_in_limits():
     # 대통령령 제25193호 부칙 제3조제2항(2014.2.21. 이후 변경 계약분), 제24356호 부칙 제5조 단서(2013.2.15. 이후 변경분), 제35608호 부칙 제3조
     assert "제25193호 부칙 제3조제2항" in lim and "제24356호 부칙 제5조 단서" in lim and "제35608호 부칙 제3조" in lim
     assert "2025.6.30.까지 체결" in lim and "종신형 연금보험에는 적용하지 않음" in lim
+def test_acquisition_surcharge_2020_transition_addenda():
+    from korean_tax_mcp import acquisition_surcharge as A
+    for case in ("법인 주택", "다주택"):
+        out = A.guide("2021-03-02", case, house_count=2, adjusted_area=True)
+        joined = " ".join(out["확인 필요"])
+        # 법률 제17473호 부칙 제6조: 2020.7.10. 이전 매매계약(계약금 증빙)은 종전 규정
+        assert "2020.7.10." in joined and "법률 제17473호 부칙 제6조" in joined
+    rules = " ".join(A.guide("2021-03-02", "다주택", house_count=2)["주택 수 판단"])
+    # 같은 부칙 제3조·제7조: 2020.8.12. 전 계약한 입주권·분양권·오피스텔은 주택 수에서 제외
+    assert "법률 제17473호 부칙 제3조·제7조" in rules
+    gift = A.guide("2021-03-02", "주택 무상취득", official_price=500_000_000, adjusted_area=True)
+    assert "부칙 제6조" not in " ".join(gift.get("확인 필요", []))
+    city = A.guide("2021-03-02", "대도시 법인", is_housing=True, corp_event="설립", years_since_event=1)
+    assert "제13조제2항·제13조의2" in " ".join(city["확인 필요"])
+    land = A.guide("2021-03-02", "대도시 법인", is_housing=False, corp_event="설립", years_since_event=1)
+    assert "부칙 제6조" not in " ".join(land.get("확인 필요", []))
+    both = A.guide("2021-03-02", "주택 중과+사치성재산", luxury_kind="고급주택")
+    assert "부칙 제6조" in " ".join(both.get("확인 필요", []))
+
+
+def test_acquisition_surcharge_addenda_do_not_change_verdicts():
+    from korean_tax_mcp import acquisition_surcharge as A
+    # 부칙 줄은 확인 필요·주택 수 판단에만 더함 — 결론·세율은 그대로(시행일 2020.8.12. 이후 취득분 기준)
+    out = A.guide("2021-03-02", "다주택", standard_rate=4, house_count=3, adjusted_area=True)
+    assert out["세율"]["값"] == "12%" and out["결론"].startswith("중과 대상")
+    corp = A.guide("2024-05-02", "법인 주택", standard_rate=4)
+    assert corp["세율"]["값"] == "12%"
