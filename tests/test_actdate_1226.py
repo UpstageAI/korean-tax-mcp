@@ -455,3 +455,18 @@ def test_acquisition_surcharge_2020_transition_addenda():
     assert "법률 제17473호 부칙 제3조·제7조" in rules
     gift = A.guide("2021-03-02", "주택 무상취득", official_price=500_000_000, adjusted_area=True)
     assert "부칙 제6조" not in " ".join(gift.get("확인 필요", []))
+    city = A.guide("2021-03-02", "대도시 법인", is_housing=True, corp_event="설립", years_since_event=1)
+    assert "제13조제2항·제13조의2" in " ".join(city["확인 필요"])
+    land = A.guide("2021-03-02", "대도시 법인", is_housing=False, corp_event="설립", years_since_event=1)
+    assert "부칙 제6조" not in " ".join(land.get("확인 필요", []))
+    both = A.guide("2021-03-02", "주택 중과+사치성재산", luxury_kind="고급주택")
+    assert "부칙 제6조" in " ".join(both.get("확인 필요", []))
+
+
+def test_acquisition_surcharge_addenda_do_not_change_verdicts():
+    from korean_tax_mcp import acquisition_surcharge as A
+    # 부칙 줄은 확인 필요·주택 수 판단에만 더함 — 결론·세율은 그대로(시행일 2020.8.12. 이후 취득분 기준)
+    out = A.guide("2021-03-02", "다주택", standard_rate=4, house_count=3, adjusted_area=True)
+    assert out["세율"]["값"] == "12%" and out["결론"].startswith("중과 대상")
+    corp = A.guide("2024-05-02", "법인 주택", standard_rate=4)
+    assert corp["세율"]["값"] == "12%"
