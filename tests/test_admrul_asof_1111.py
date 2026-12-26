@@ -34,12 +34,12 @@ def _fake_get(path, query):
     raise AssertionError(f"unexpected call {path} {query}")
 
 
-def test_versions_exact_name_sorted(drf, monkeypatch):
+def test_versions_exact_name_sorted(drf):
     drf.fallback = _fake_get
     vs = admrul.versions(NAME)
     assert [v["시행일자"] for v in vs] == ["20161005", "20191008", "20261102"]      # 비슷한 이름('… 시행세칙')은 섞이지 않음
 
-def test_article_as_of_picks_version_in_force(drf, monkeypatch):
+def test_article_as_of_picks_version_in_force(drf):
     drf.fallback = _fake_get
     a = admrul.article(NAME, "제9-5조", as_of="20171231")
     assert a["적용 시행일"] == "20161005" and a["발령번호"] == "2016-26" and a["현행 여부"] == "연혁(다음 판 시행일 20191008)"
@@ -50,17 +50,17 @@ def test_article_as_of_picks_version_in_force(drf, monkeypatch):
     c = admrul.article(NAME, "제9-5조", as_of="20261111")
     assert c["현행 여부"] == "현행" and "3개월" in c["본문"] and "제9-6조" not in c["본문"]
 
-def test_article_before_first_version_is_error(drf, monkeypatch):
+def test_article_before_first_version_is_error(drf):
     drf.fallback = _fake_get
     a = admrul.article(NAME, "제9-5조", as_of="20100101")
     assert "error" in a and "20161005" in a["error"]
 
-def test_article_without_as_of_is_current(drf, monkeypatch):
+def test_article_without_as_of_is_current(drf):
     drf.fallback = _fake_get
     a = admrul.article(NAME, "제9-5조")
     assert a["적용 시행일"] == "20261102" and "기준일" not in a and "현행본만" in a["주의"]
 
-def test_law_article_fallback_applies_as_of(drf, monkeypatch):
+def test_law_article_fallback_applies_as_of(drf):
     drf.fallback = _fake_get
     fn = getattr(server.law_article, "fn", server.law_article)
     r = fn(NAME, "제9-5조", as_of="2017-12-31")
@@ -69,14 +69,14 @@ def test_law_article_fallback_applies_as_of(drf, monkeypatch):
     assert r2.get("적용 시행일") == "20261102", r2
 
 
-def test_as_of_is_normalized(drf, monkeypatch):
+def test_as_of_is_normalized(drf):
     """'2017-12-31'처럼 구분자가 있어도 같은 판을 고른다(문자열 비교가 깨지지 않게)."""
     drf.fallback = _fake_get
     v, nxt, n = admrul.version_as_of(NAME, "2017-12-31")
     assert v["시행일자"] == "20161005" and nxt == "20191008" and n == 3
     assert admrul.article(NAME, "제9-5조", as_of="2019.12.31")["적용 시행일"] == "20191008"
 
-def test_find_article_before_first_version_does_not_use_current(drf, monkeypatch):
+def test_find_article_before_first_version_does_not_use_current(drf):
     drf.fallback = _fake_get
     fn = getattr(server.find_article, "fn", server.find_article)
     r = fn("사후보고", law_name=NAME, as_of="20100101")

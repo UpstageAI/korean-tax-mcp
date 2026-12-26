@@ -97,13 +97,13 @@ def test_tax_crime_limits_point_to_calc_tool():
     assert "tax_crime_settlement_amount" in tax_crime._LIMITS[0] and "대조하지 않음" not in tax_crime._LIMITS[0]
 
 
-def test_admrul_search_single_row(drf, monkeypatch):
+def test_admrul_search_single_row(drf):
     row = {"행정규칙일련번호": "1", "행정규칙명": "상속세 및 증여세 사무처리규정", "행정규칙종류": "훈령", "시행일자": "20260803", "소관부처명": "국세청"}
     drf.fallback = lambda path, query: {"AdmRulSearch": {"admrul": row}}
     assert admrul.search("상속세 및 증여세 사무처리규정")["시행일자"] == "20260803"
 
 
-def test_english_law_search_strips_highlight_tags(drf, monkeypatch):
+def test_english_law_search_strips_highlight_tags(drf):
     row = {"법령일련번호": "283631", "시행일자": "20260227", "법령명영문": "ENFORCEMENT DECREE OF THE INCOME TAX ACT",
            "법령명한글": '<strong class="tbl_tx_type"><strong class="tbl_tx_type">소득세법</strong> 시행령</strong>'}
     drf.fallback = lambda path, query: {"LawSearch": {"law": row}}
@@ -111,7 +111,7 @@ def test_english_law_search_strips_highlight_tags(drf, monkeypatch):
     assert law._en_versions("소득세법") == []
 
 
-def test_english_article_new_response_format(drf, monkeypatch):
+def test_english_article_new_response_format(drf):
     row = {"법령일련번호": "280389", "시행일자": "20260101", "법령명한글": '<strong class="tbl_tx_type">국제조세조정에 관한 법률</strong>'}
     full = {"Law": {"JoSection": {"Jo": [{"joNo": "0016", "joYn": "N", "joBrNo": "00", "joCts": "Subsection 3 ..."},
                                         {"joNo": "0016", "joYn": "Y", "joBrNo": "00", "joCts": "Article 16 (Obligation to Submit Data on International Transactions)"},

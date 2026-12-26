@@ -24,10 +24,16 @@ def _clock_calls(path):
     time.strftime·time.asctime, fromtimestamp(time.time()), getattr(date, 'today')까지."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     allowed = set()
-    if path in (PKG / "law.py", PKG / "lawsource.py"):
-        for node in ast.walk(tree):
+    if path == PKG / "law.py":
+        for node in tree.body:
             if isinstance(node, ast.FunctionDef) and node.name in ("today", "today_date"):
-                allowed |= {id(n) for n in ast.walk(node)}
+                allowed.update(id(n) for n in ast.walk(node))
+    if path == PKG / "lawsource.py":
+        for cls in tree.body:
+            if isinstance(cls, ast.ClassDef) and cls.name == "SystemClock":
+                for method in cls.body:
+                    if isinstance(method, ast.FunctionDef) and method.name == "today":
+                        allowed.update(id(n) for n in ast.walk(method))
     found = []
 
     def hit(node):
@@ -77,7 +83,7 @@ def test_the_scanner_catches_the_shapes(tmp_path, monkeypatch):
     assert _clock_calls(p) == []
 
 
-def test_today_date_is_korean_date(law_today, monkeypatch):
+def test_today_date_is_korean_date(law_today):
     law_today("20270101")
     assert law.today_date() == date(2027, 1, 1)
     law_today(None)

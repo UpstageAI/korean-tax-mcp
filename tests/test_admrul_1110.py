@@ -23,7 +23,7 @@ def test_normalize_variants():
     assert admrul.normalize("제12조") == "제12조" and admrul.normalize("제12조의2") == "제12조의2"
 
 
-def test_article_lookup_with_fake_network(drf, monkeypatch):
+def test_article_lookup_with_fake_network(drf):
     from korean_tax_mcp import admrul, law
     drf.admrul()
     r = admrul.article("외국환거래규정", "제9-5조")
@@ -35,7 +35,7 @@ def test_article_lookup_with_fake_network(drf, monkeypatch):
     assert r2["본문"].startswith("조문 없음")
 
 
-def test_law_article_falls_back_to_admrul(drf, monkeypatch):
+def test_law_article_falls_back_to_admrul(drf):
     from korean_tax_mcp import server, law
     drf.admrul()
     law.clear_caches() if hasattr(law, "clear_caches") else None
@@ -45,7 +45,7 @@ def test_law_article_falls_back_to_admrul(drf, monkeypatch):
     assert any("as_of" in str(v) or "현행본" in str(v) for v in [r.get("주의", "")])
 
 
-def test_law_article_unknown_name_still_errors(drf, monkeypatch):
+def test_law_article_unknown_name_still_errors(drf):
     from korean_tax_mcp import server, law
     drf.fallback = lambda path, query: {"LawSearch": {"totalCnt": "0", "law": []}} if "admrul" not in query else {"AdmRulSearch": {"totalCnt": "0", "admrul": []}}
     law.clear_caches() if hasattr(law, "clear_caches") else None
@@ -53,7 +53,7 @@ def test_law_article_unknown_name_still_errors(drf, monkeypatch):
     assert "error" in r and "행정규칙" in r["error"]
 
 
-def test_find_article_in_admrul(drf, monkeypatch):
+def test_find_article_in_admrul(drf):
     from korean_tax_mcp import server, law
     drf.admrul()
     law.clear_caches() if hasattr(law, "clear_caches") else None

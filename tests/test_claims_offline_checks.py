@@ -19,7 +19,7 @@ def test_2024_68_unrelated_antonym_is_not_contradiction():
     assert out["다음 단계"]["도구"] == "find_article"
 
 
-def test_2024_60_embedded_condition_and_unnumbered_paragraph(monkeypatch):
+def test_2024_60_embedded_condition_and_unnumbered_paragraph(drf):
     clause = "식사 기타 음식물을 제공받지 아니하는 근로자가 받는 식사대"
     units = [("제12조", "", "3.", clause)]
     out = claims.compare("식사 기타 음식물을 제공받는 근로자가 받는 식사대", units)
@@ -27,15 +27,15 @@ def test_2024_60_embedded_condition_and_unnumbered_paragraph(monkeypatch):
     assert any(d["종류"] == "조건부정" for d in out["대조"])
 
     body = "제12조(비과세소득)\n1. " + "본문" * 2050 + "\n5. 골동품의 양도로 발생하는 소득"
-    monkeypatch.setattr(law, "article", lambda *args: {"본문": body, "조": "제12조"})
+    drf.statute("소득세법", "제12조", body)
     result = law._article_body_with_scope("소득세법", "제12조", None, DAY, "5", "")
     assert result["반환 범위"] == "제5호"
     assert "골동품" in result["본문"]
 
 
-def test_2025_79_labels_and_noun_phrase_polarity(monkeypatch):
+def test_2025_79_labels_and_noun_phrase_polarity(drf):
     unit = "국외 과세당국에 신고한 중간모기업에 해당하는 자"
-    monkeypatch.setattr(law, "_full_units", lambda *args: [("제22조", "②", "", unit)])
+    drf.structured("국제조세조정에 관한 법률", [("제22조", "②", "", unit)])
     result = server.judge_options(
         ["ㄱ. 국외 과세당국에 신고한 중간모기업에 해당하지 아니한다.",
          {"id": "custom", "text": "③ 국외 과세당국에 신고한 중간모기업에 해당한다."}],
@@ -47,18 +47,18 @@ def test_2025_79_labels_and_noun_phrase_polarity(monkeypatch):
     assert "error" in server.judge_options(["ㄷ"], "국제조세조정에 관한 법률", ["제22조"], DAY)
 
 
-def test_2025_68_verify_passes_requested_paragraph(monkeypatch):
+def test_2025_68_verify_passes_requested_paragraph(drf):
     text = "휴대용 전화기와 개인용 컴퓨터"
-    monkeypatch.setattr(law, "_full_units", lambda *args: [
+    drf.structured("법인세법 시행령", [
         ("제31조", "④", "1.", text), ("제31조", "⑥", "4.", text),
     ])
     result = server.verify_statement(text, "법인세법 시행령", "제31조⑥4호", DAY)
     assert result["근거"]["위치"] == "제31조 ⑥ 4호"
 
 
-def test_2025_77_embedded_scope_and_table_padding(monkeypatch):
+def test_2025_77_embedded_scope_and_table_padding(drf):
     body = "제28조(공급시기)\n① 첫 항\n│위탁" + " " * 4100 + "반출│\n⑥ 위탁판매수출\n1. 첫 호\n2. 둘째 호\n3. 셋째 호\n⑦ 다음 항"
-    monkeypatch.setattr(law, "article", lambda *args: {"본문": body, "조": "제28조"})
+    drf.statute("부가가치세법 시행령", "제28조", body)
     whole = law._article_body_with_scope("부가가치세법 시행령", "제28조", None, DAY, "", "")
     assert "⑥ 위탁판매수출" in whole["본문"]
     assert "│위탁 반출│" in whole["본문"]
@@ -72,7 +72,7 @@ def test_2025_77_embedded_scope_and_table_padding(monkeypatch):
 
 
 @pytest.fixture
-def search_corpus(monkeypatch):
+def search_corpus(drf):
     rows = {
         "국세징수법": [
             ("제1조", "목적", "이 법은 체납과 압류 절차에 관한 사항을 정한다."),
@@ -84,12 +84,11 @@ def search_corpus(monkeypatch):
         "국제조세조정에 관한 법률 시행령": [("제18조", "국외 지배주주", "국외 지배주주 판단")],
         "지방세법": [("제7조", "취득세 납세의무자", "취득세를 납부하여야 한다")],
     }
-    monkeypatch.setattr(law, "version", lambda name, day: ("1", "20250101") if name in rows else (None, None))
-    monkeypatch.setattr(law, "_fetch_law_articles", lambda name, day: [
-        {"조": jo, "제목": title, "본문": body, "적용 시행일": "20250101"}
-        for jo, title, body in rows.get(name, [])
-    ])
-    monkeypatch.setattr(law, "_fetch_law_articles_with_addenda", lambda *args: ([], []))
+    for mst, (name, articles) in enumerate(rows.items(), 1):
+        drf.edition(name, mst, "20250101")
+        for jo, title, body in articles:
+            drf.article(mst, jo, body, title)
+        drf.document(mst, [drf.articles[str(mst), jo] for jo, _, _ in articles])
 
 
 def test_development_search_miss_rate_at_five(search_corpus):
@@ -144,7 +143,7 @@ def test_2024_62_and_63_guidance_accepts_decree_and_as_of(monkeypatch):
         assert "기준일 안내" in result
 
 
-def test_rulings_shorten_query_and_fall_back_to_drf(recorded_drf, monkeypatch):
+def test_rulings_shorten_query_and_fall_back_to_drf(drf, recorded_drf, monkeypatch):
     query = "관할 세무서장이 체납자의 재산을 압류하는 경우 참가압류의 효력"
     assert "참가압류" in ntis._keywords(query, 4)
     attempted = []
@@ -189,7 +188,7 @@ def test_tribunal_pages_and_exact_number(monkeypatch, tmp_path):
     assert tribunal._number_for("2", "") == "조심 2024지1234"
 
 
-def test_2025_41_integer_calendar_and_same_effective_date(recorded_drf, monkeypatch):
+def test_2025_41_integer_calendar_and_same_effective_date(recorded_drf):
     assert law.as_of_or_today(20250426) == DAY
     response = asyncio.run(server.mcp.call_tool("law_article", {
         "law_name": "국세기본법", "article": "제81조의13", "as_of": 20250230,

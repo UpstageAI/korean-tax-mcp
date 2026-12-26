@@ -22,34 +22,24 @@ UNITS = [
 ]
 
 
-class FakeDRF:
-    """법제처 DRF 대역 — 어떤 법령명이든 시행본 1건(20240101), 조문·전문·3단비교는 고정 응답."""
+def _payloads():
+    from drf_fake import FakeDrf
 
-    def __init__(self): self.calls = []
-
-    def __call__(self, path, query):
-        self.calls.append((path, query))
-        q = dict(kv.split("=", 1) for kv in query.split("&"))
-        if path == "lawSearch.do":
-            name = urllib.parse.unquote(q.get("query", ""))
-            return {"LawSearch": {"law": [{"법령명한글": name, "법령일련번호": str(sum(map(ord, name)) % 10**6),
-                                           "시행일자": "20240101", "현행연혁코드": "현행"}], "totalCnt": "1"}}
-        if path == "lawService.do" and q.get("target") == "thdCmp":
-            return {"LspttnThdCmpLawXService": {"위임조문삼단비교": {"법률조문": []}}}
-        if path == "lawService.do" and "JO" in q:
-            u = next((u for u in UNITS if law.jo6(law._jo_str(u["조문번호"], u["조문가지번호"])) == q["JO"]), None)
-            return {"법령": {"조문": {"조문단위": [u] if u else []}}}
-        if path == "lawService.do":
-            return {"법령": {"조문": {"조문단위": UNITS}, "부칙": {"부칙단위": []}}}
-        raise AssertionError(f"예상 못 한 호출 {path}?{query}")
+    recorded = FakeDrf()
+    def search(name):
+        mst = str(sum(map(ord, name)) % 10**6)
+        recorded.document(mst, UNITS, 부칙={"부칙단위": []})
+        return [{"법령명한글": name, "법령일련번호": mst, "시행일자": "20240101", "현행연혁코드": "현행"}]
+    recorded.history(search)
+    return recorded
 
 
 @pytest.fixture
 def drf(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
     law.clear_caches()
-    f = FakeDRF()
-    recorded_drf.fallback = f
+    f = _payloads()
+    recorded_drf.fallback = f.get
     yield f
     law.clear_caches()
 
@@ -90,7 +80,7 @@ def test_concurrent_same_key_downloads_once(recorded_drf, drf, monkeypatch):
     def fetch(path, query):
         if path == "lawSearch.do":
             concurrent.wait()
-        return drf(path, query)
+        return drf.get(path, query)
 
     monkeypatch.setattr(net, "wait", wait_for_response)
     recorded_drf.fallback = fetch
@@ -124,13 +114,13 @@ def _saved_tool_responses(recorded_drf, law_today):
         }
 
         def drf(path, query):
-            data = fake(path, query)
+            data = fake.get(path, query)
             if "부칙" in data.get("법령", {}):
                 data["법령"]["부칙"]["부칙단위"] = [{"부칙공포일자": "20240101",
                                                     "부칙내용": "부칙 <제1호,2024.1.1>\n제12조 개정규정은 즉시 적용한다."}]
             return data
 
-        fake = FakeDRF()
+        fake = _payloads()
         recorded_drf.fallback = drf
         law_today(AS_OF)
         monkeypatch.setattr(ntis, "CACHE", tmp_path)
@@ -182,13 +172,13 @@ def request_error(request):
     return request.param
 
 
-def test_find_article_keeps_results_when_one_request_fails(recorded_drf, drf, monkeypatch, request_error):
+def test_find_article_keeps_results_when_one_request_fails(recorded_drf, drf, request_error):
     from korean_tax_mcp import server
 
     def get(path, query):
         if urllib.parse.unquote(query).endswith("법인세법"):
             raise request_error
-        return drf(path, query)
+        return drf.get(path, query)
 
     recorded_drf.fallback = get
     result = server.find_article("비과세소득", as_of=AS_OF)
@@ -196,13 +186,13 @@ def test_find_article_keeps_results_when_one_request_fails(recorded_drf, drf, mo
     assert result["부분 결과"]["법인세법"] == str(request_error)
 
 
-def test_find_article_propagates_unexpected_error(recorded_drf, drf, monkeypatch):
+def test_find_article_propagates_unexpected_error(recorded_drf, drf):
     error = ValueError("조문 처리 오류")
 
     def get(path, query):
         if urllib.parse.unquote(query).endswith("법인세법"):
             raise error
-        return drf(path, query)
+        return drf.get(path, query)
 
     recorded_drf.fallback = get
     with pytest.raises(ValueError) as raised:
@@ -231,24 +221,24 @@ def test_research_keeps_statutes_when_rulings_request_fails(drf, monkeypatch, re
     ("exec_standards", law.NoKey),
     ("registration_date", ValueError),
 ])
-def test_research_propagates_unexpected_error(drf, monkeypatch, source, error_type):
+def test_research_propagates_unexpected_error(drf, recorded_drf, monkeypatch, source, error_type):
     error = error_type("조회 처리 오류")
     registration_date = "20250101"
-    article = law.article
-
     def fail(*args):
         raise error
-
-    def lookup(law_name, article_no, as_of):
-        if as_of == registration_date:
-            raise error
-        return article(law_name, article_no, as_of)
 
     monkeypatch.setattr(ntis, "basic_rules", lambda *args: {})
     monkeypatch.setattr(ntis, "exec_standards", lambda *args: {})
     monkeypatch.setattr(ntis, "search", lambda *args: [{"일자": registration_date}])
     if source == "registration_date":
-        monkeypatch.setattr(law, "article", lookup)
+        # 등록일에만 선택되는 시행본의 조문 요청이 실패한다.
+        recorded_drf.edition("소득세법", "100", "20240101")
+        recorded_drf.edition("소득세법", "101", registration_date)
+        recorded_drf.edition("소득세법", "102", "20250201")
+        for mst in ("100", "102"):
+            recorded_drf.document(mst, UNITS)
+        key = recorded_drf.key("lawService.do", f"target=eflaw&MST=101&efYd={registration_date}&JO=001200")
+        recorded_drf.responses[key] = error
     else:
         monkeypatch.setattr(ntis, source, fail)
 

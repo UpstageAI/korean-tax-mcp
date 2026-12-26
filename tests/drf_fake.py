@@ -48,6 +48,26 @@ class FakeDrf(RecordedSource):
     def article(self, mst, number, body, title=""):
         self.articles[str(mst), number] = article_unit(number, body, title)
 
+    def statute(self, name, number, body, *, mst="1", effective="20200101"):
+        self.edition(name, mst, effective)
+        self.article(mst, number, body)
+        self.document(mst, [self.articles[str(mst), number]])
+
+    def structured(self, name, passages, *, mst="1", effective="20200101"):
+        """(조, 항, 호, 본문)으로 받은 줄을 DRF의 항·호 순서로 담는다."""
+        self.edition(name, mst, effective)
+        units = []
+        for number, paragraph, item, text in passages:
+            unit = article_unit(number, "")
+            if item:
+                unit["항"] = [{"항번호": paragraph, "호": [{"호번호": item, "호내용": text}]}]
+            elif paragraph:
+                unit["항"] = [{"항번호": paragraph, "항내용": text}]
+            else:
+                unit["조문내용"] = text
+            units.append(unit)
+        self.document(mst, units)
+
     def load_articles(self, records, effective=None):
         """조문 녹화 파일의 법령·날짜별로 연혁 행과 전문을 만든다."""
         editions = {}
@@ -60,7 +80,11 @@ class FakeDrf(RecordedSource):
                 self.edition(name, mst, day, 현행연혁코드="현행")
                 self.document(mst)
             mst = editions[name, day]
-            self.documents[mst]["조문"]["조문단위"].append(article_unit(number, row["본문"]))
+            # 제목과 항은 별도 내용 칸이다. 개정 표시 제거는 조 제목에만 적용된다.
+            head, *lines = row["본문"].split("\n")
+            unit = article_unit(number, head)
+            unit["항"] = [{"항내용": line} for line in lines]
+            self.documents[mst]["조문"]["조문단위"].append(unit)
 
     def recorded_target(self, target, search, service):
         self.targets["lawSearch.do", target] = search
@@ -82,7 +106,7 @@ class FakeDrf(RecordedSource):
         if path == "lawSearch.do" and target in ("eflaw", "elaw"):
             name = q.get("query", "")
             if target == "eflaw" and self.search_rows is not None:
-                rows = [dict({"법령명한글": name}, **row) for row in self.search_rows(name)]
+                rows = [{"법령명한글": name, **row} for row in self.search_rows(name)]
             elif target == "eflaw" and name in self.editions:
                 rows = self.editions[name]
             elif target == "elaw" and name in self.english_editions:

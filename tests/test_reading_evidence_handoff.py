@@ -2,7 +2,7 @@
 
 import pytest
 
-from korean_tax_mcp import law, server
+from korean_tax_mcp import server
 
 
 ACT = "예시법"
@@ -15,30 +15,24 @@ ERROR = "조문 미확인 — 법제처 조문 조회 오류"
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {})
     monkeypatch.setattr(server.solar, "available", lambda: False)
 
 
 @pytest.mark.parametrize(("body", "evidence"), [
     ("제1조(대상) ① 예시 본문이다.", {}),
-    (MISSING_BODY, {"원문 위치": ACT_URL}),
-    (MISSING_BODY, {"확인 범위": UNCONFIRMED}),
     ("제1조(대상) ① 예시 본문이다.", {"원문 위치": ACT_URL, "확인 범위": "제1조 본문"}),
     ("제1조(대상)", {"원문 위치": ACT_URL, "확인 범위": "제1조 제목"}),
     ("제1조 삭제", {"원문 위치": ACT_URL, "확인 범위": "제1조 삭제 표시"}),
     (MISSING_BODY, {"원문 위치": ACT_URL, "확인 범위": UNCONFIRMED}),
 ])
-def test_english_original_keeps_only_its_own_evidence(monkeypatch, body, evidence):
-    def korean_article(name, article, as_of):
-        assert (name, article, as_of) == (ACT, "제1조", "20241231")
-        return {"적용 시행일": "20240101", "본문": body,
-                "링크": "https://www.law.go.kr/법령/예시법/제1조", **evidence}
-
-    monkeypatch.setattr(law, "article", korean_article)
-    monkeypatch.setattr(law, "article_en", lambda *args: {"적용 시행일": "20230101", "본문": "Article 1"})
+def test_english_original_keeps_only_its_own_evidence(drf, body, evidence):
+    drf.edition(ACT, "101", "20240101", **({"법령상세링크": ACT_URL} if evidence else {}))
+    drf.article("101", "제1조", body)
+    drf.document("101")
+    drf.english_editions[ACT] = [{"법령명한글": ACT, "법령일련번호": "90", "시행일자": "20230101"}]
+    drf.english_articles["90", "000100"] = "Article 1"
     result = server.law_article(ACT, "제1조", as_of="2024-12-31", lang="en")
-
+    assert ("lawService.do", "target=eflaw&MST=101&efYd=20240101&JO=000100") in drf.calls
     assert result["as_of_date"] == "2024년 12월 31일"
     assert result["effective_date"] == "20230101"
     assert result["text"] == "Article 1"
@@ -51,20 +45,53 @@ def test_english_original_keeps_only_its_own_evidence(monkeypatch, body, evidenc
     assert not {"원문 위치", "확인 범위", "source_location", "verification_scope"}.intersection(result)
 
 
-def test_original_evidence_survives_missing_translation(monkeypatch):
-    monkeypatch.setattr(law, "article_en", lambda *args: {"error": "Translation unavailable"})
-    monkeypatch.setattr(law, "article", lambda *args: {
-        "error": ERROR, "본문": MISSING_BODY, "적용 시행일": "20240101",
-        "원문 위치": ACT_URL, "확인 범위": UNCONFIRMED,
-    })
+@pytest.mark.parametrize(("missing", "expected"), [
+    ("확인 범위", {"source_location": ACT_URL}),
+    ("원문 위치", {"verification_scope": UNCONFIRMED}),
+])
+def test_archived_original_keeps_a_single_evidence_field(drf, monkeypatch, missing, expected):
+    drf.edition(ACT, "101", "20240101", 법령상세링크=ACT_URL)
+    drf.document("101")
+    drf.english_editions[ACT] = [{"법령명한글": ACT, "법령일련번호": "90", "시행일자": "20230101"}]
+    drf.english_articles["90", "000100"] = "Article 1"
+    attach = server._with_korean_original
+
+    def attach_archived_row(translation, korean):
+        # 현재 파서는 두 근거를 함께 만든다. 결합 직전의 입력만 이전 한 칸 형식으로 전달한다.
+        assert korean["원문 위치"] == ACT_URL and korean["확인 범위"] == UNCONFIRMED
+        return attach(translation, {key: value for key, value in korean.items() if key != missing})
+
+    monkeypatch.setattr(server, "_with_korean_original", attach_archived_row)
     result = server.law_article(ACT, "제1조", as_of="20241231", lang="en")
-    assert result["error"] == "Translation unavailable"
-    assert result["original_korean"] == {
-        "error": ERROR, "source_location": ACT_URL, "verification_scope": UNCONFIRMED,
-    }
+    assert result["as_of_date"] == "2024년 12월 31일"
+    assert result["effective_date"] == "20230101"
+    assert result["text"] == "Article 1"
+    assert result["original_korean"] == {"effective_date": "20240101", "text": MISSING_BODY, **expected}
+    assert not {"원문 위치", "확인 범위", "source_location", "verification_scope"}.intersection(result)
 
 
-def test_delegation_keeps_evidence_with_each_original(monkeypatch):
+@pytest.mark.parametrize("source", ["edition_link", "article_metadata", None])
+def test_original_evidence_survives_missing_translation(drf, source):
+    metadata = {"법령상세링크": ACT_URL} if source == "edition_link" else {}
+    drf.edition(ACT, "101", "20240101", **metadata)
+    drf.document("101")
+    drf.english_editions[ACT] = []
+    request = ("lawService.do", "target=eflaw&MST=101&efYd=20240101&JO=000100")
+    payload = {"error": "조회 오류"}
+    if source == "article_metadata":
+        payload["기본정보"] = {"시행일자": "20240101"}
+    drf.responses[drf.key(*request)] = {"법령": payload}
+    result = server.law_article(ACT, "제1조", as_of="20241231", lang="en")
+    assert request in drf.calls
+    assert result["error"].startswith("No official English translation found")
+    expected = {"error": ERROR}
+    if source:
+        expected.update(source_location=ACT_URL, verification_scope=UNCONFIRMED)
+    assert result["original_korean"] == expected
+    assert not {"원문 위치", "확인 범위", "source_location", "verification_scope"}.intersection(result)
+
+
+def test_delegation_keeps_evidence_with_each_original(drf):
     act = {"단계": "법률", "법령": ACT, "조": "제1조", "적용 시행일": "20240101",
            "본문": "제1조(대상) 예시 본문이다.", "원문 위치": ACT_URL, "확인 범위": "제1조 본문"}
     decree = {"단계": "시행령", "법령": ACT + " 시행령", "조": "제2조", "적용 시행일": "20240601",
@@ -72,12 +99,15 @@ def test_delegation_keeps_evidence_with_each_original(monkeypatch):
     rule = {"단계": "시행규칙", "법령": ACT + " 시행규칙", "조": "제3조", "적용 시행일": "20240301",
             "본문": "제3조(대상) 예시 본문이다."}
 
-    def tiers(name, article, as_of, notes):
-        assert (name, article, as_of) == (ACT, "제1조", "20241231")
-        return [act, decree, rule]
-
-    monkeypatch.setattr(law, "tiers", tiers)
+    for mst, row in (("101", act), ("202", decree), ("303", rule)):
+        drf.edition(row["법령"], mst, row["적용 시행일"], **({"법령상세링크": row["원문 위치"]} if "원문 위치" in row else {}))
+        drf.article(mst, row["조"], row["본문"])
+        drf.document(mst)
+    drf.delegations["101"] = [{"조번호": "0001", "시행령조문": {"조번호": "0002"}, "시행규칙조문": {"조번호": "0003"}}]
+    key = drf.key("lawService.do", "target=eflaw&MST=202&efYd=20240601&JO=000200")
+    drf.responses[key] = {"error": ERROR}
     result = server.law_article(ACT, "제1조", as_of="20241231", with_delegation=True)
+    assert ("lawService.do", "target=thdCmp&MST=101&knd=2") in drf.calls
     assert result["적용 기준일"] == "2024년 12월 31일"
     assert result["위임체계"] == [act, {
         "단계": "시행령", "법령": ACT + " 시행령", "조": "제2조", "error": ERROR,
@@ -95,9 +125,10 @@ def test_delegation_keeps_evidence_with_each_original(monkeypatch):
 
 
 @pytest.mark.parametrize("evidence", [{}, {"원문 위치": ACT_URL, "확인 범위": UNCONFIRMED}])
-def test_whole_delegation_error_preserves_only_available_evidence(monkeypatch, evidence):
+def test_whole_delegation_error_preserves_only_available_evidence(drf, evidence):
     tier = {"단계": "법률", "법령": ACT, "조": "제1조", "error": ERROR, **evidence}
-    monkeypatch.setattr(law, "tiers", lambda *args, **kwargs: [tier])
+    drf.edition(ACT, "101", "20240101", **({"법령상세링크": ACT_URL} if evidence else {}))
+    drf.article_response = lambda *_: {"error": ERROR}
     result = server.law_article(ACT, "제1조", as_of="20241231", with_delegation=True)
     expected = {"error": ERROR}
     if evidence:

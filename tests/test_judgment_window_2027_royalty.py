@@ -38,7 +38,7 @@ ROWS = {
 
 
 @pytest.fixture
-def history(drf, law_today, monkeypatch):
+def history(drf, law_today):
     rows = {name: [dict(row) for row in editions] for name, editions in ROWS.items()}
     drf.history(lambda name: rows.get(name, []))
     law_today("20280105")
@@ -57,7 +57,7 @@ def test_every_law_in_scope_has_rows():
     assert set(ROWS) == set(royalty_withholding.LAWS)
 
 
-def test_range_end_and_new_year_day(drf, history, monkeypatch):
+def test_range_end_and_new_year_day(drf, history):
     first = ask("2027-01-01")
     assert "error" not in first and first["연혁 재확인"]["확인 끝일"] == "2027-01-01"
     reviewed = {(x["법령"], x["시행일"]): x["공포번호"] for x in first["연혁 재확인"]["반영한 개정"]}
@@ -94,7 +94,7 @@ def test_unreviewed_effective_dates_block(history):
     assert set(result) == {"error"} and "확인되지 않았습니다" in result["error"]
 
 
-def test_future_new_amendment_and_lookup_failure_block(drf, law_today, history, monkeypatch):
+def test_future_new_amendment_and_lookup_failure_block(drf, law_today, history):
     law_today("20261224")
     ahead = ask("2027-01-01")["연혁 재확인"]
     assert ahead["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준") and ahead["확인한 날"] == "2026-12-24"

@@ -96,7 +96,6 @@ def install_offline_fixture():
     patch("socket.socket.connect", no_network).start()
     patch("socket.socket.connect_ex", no_network).start()
     lawsource.install(source=drf, clock=lawsource.FixedClock("20201231"))
-    patch.object(law, "links", lambda *args: {"상위": [], "하위": []}).start()
     patch.object(server.admrul, "article", lambda *args, **kwargs: {"error": "시험 자료 없음"}).start()
     return server
 

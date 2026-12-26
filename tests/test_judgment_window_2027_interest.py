@@ -35,7 +35,7 @@ def test_unreviewed_year_and_new_amendment_stay_blocked(history):
     assert "error" in ask("2027-03-01")
 
 
-def test_failed_history_lookup_is_not_an_answer(drf, history, monkeypatch):
+def test_failed_history_lookup_is_not_an_answer(drf, history):
     def fail(name): raise RuntimeError("조회 실패")
     drf.history(fail)
     assert "error" in ask("2027-01-01") and "error" not in ask("2026-12-31")

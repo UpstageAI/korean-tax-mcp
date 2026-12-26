@@ -126,8 +126,6 @@ def _vs_base(then_row, then_body, row):
 def research(law_name, article, period, tax=None, n=8, event=None, registered=None):
     day, why = base_date(period, tax, event, registered)
     today = law.today()
-    out = {"기준일": day, "기준일 근거": why, "법령": law_name, "조": article}
-    partial = {}
     tier_notes = []
     jobs = {
         "그 해 조문(3단)": lambda: law.tiers(law_name, article, day, tier_notes),
@@ -136,6 +134,19 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
         "집행기준": lambda: ntis.exec_standards(law_name, article),
         "해석·판례": lambda: ntis.search(law_name.split()[0], ("해석", "판례"), tax, "최신", n, "", "", article, law_name),
     }
+
+    results = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
+
+    def dated_articles(dates):
+        return net.batch(lambda d: law.article(law_name, article, d), dates)
+
+    return _research_result(law_name, article, day, why, results, tier_notes, dated_articles)
+
+
+def _research_result(law_name, article, day, why, results, tier_notes, dated_articles):
+    """조사한 자료를 비교한다. 등록일 조문은 기준일 본문을 확보한 경우에만 읽는다."""
+    out = {"기준일": day, "기준일 근거": why, "법령": law_name, "조": article}
+    partial = {}
 
     def recover(result, key, default):
         value, error = result
@@ -146,7 +157,6 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
         partial[key] = _mask_oc(str(error))
         return default
 
-    results = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
     tier_result = results["그 해 조문(3단)"]
     now_result = results["현행과 비교"]
     tier_error, now_error = tier_result[1], now_result[1]
@@ -195,7 +205,7 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
         dates = [re.sub(r"\D", "", r.get("일자", ""))[:8] for r in rulings]
         # 기준일 본문을 확보하지 못했으면 등록일 조문을 받아도 비교할 수 없다.
         unique_dates = list(dict.fromkeys(d for d in dates if d)) if then_body else []
-        versions = dict(zip(unique_dates, net.batch(lambda d: law.article(law_name, article, d), unique_dates)))
+        versions = dict(zip(unique_dates, dated_articles(unique_dates)))
         for r, d in zip(rulings, dates):
             if not d:
                 r["기준일 조문과"] = "등록일 미상"

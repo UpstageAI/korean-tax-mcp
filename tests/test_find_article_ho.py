@@ -29,12 +29,11 @@ VAT_70 = f"""제70조({TITLE})
     ],
     ids=["return-date", "return-with-tax-type", "cancellation-with-tax-type", "literal-return"],
 )
-def test_find_article_reserves_excerpt_for_matching_ho(monkeypatch, keyword, expected):
+def test_find_article_reserves_excerpt_for_matching_ho(drf, keyword, expected):
     day = "20260401"
-    monkeypatch.setattr(law, "version", lambda name, ef: ("1", day))
-    monkeypatch.setattr(law, "_fetch_law_articles_with_addenda", lambda name, ef: (
-        [{"조": "제70조", "제목": TITLE, "본문": VAT_70, "적용 시행일": day}], [],
-    ))
+    drf.edition("부가가치세법 시행령", "1", day)
+    drf.article("1", "제70조", VAT_70, TITLE)
+    drf.document("1", [drf.articles["1", "제70조"]])
 
     response = asyncio.run(mcp.call_tool("find_article", {
         "keyword": keyword, "law_name": "부가가치세법 시행령", "as_of": day, "n": 1,

@@ -33,3 +33,7 @@ def scrub_oc(obj):
     if isinstance(obj, dict): return {(_mask_oc(k, literal=False) if isinstance(k, str) else k): scrub_oc(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)): return type(obj)(scrub_oc(v) for v in obj)
     return obj
+
+
+# 패키지에서 lawsource만 가져와도 세법 기본 조회원 공장과 시계가 등록되어 있어야 한다.
+from . import law as law

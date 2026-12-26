@@ -13,7 +13,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
-def archives(drf, monkeypatch):
+def archives(drf):
     paragraphs = json.loads((FIXTURES / "local_tax_art7_law_articles.json").read_text(encoding="utf-8"))
     rows = []
     documents = {}
@@ -35,9 +35,7 @@ def archives(drf, monkeypatch):
         return {"법령": documents[mst, effective]}
 
     drf.history(lambda name: rows if name == "지방세법" else [])
-    monkeypatch.setattr(law, "_jo", fetch)
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {})
+    drf.article_response = fetch
     return rows, documents, paragraphs
 
 
@@ -101,8 +99,8 @@ def test_only_the_text_provided_is_confirmed(archives, text, scope):
     assert result["확인 범위"] == scope
 
 
-def test_empty_service_response_preserves_only_the_edition_location(archives, monkeypatch):
-    monkeypatch.setattr(law, "_jo", lambda *args: {})
+def test_empty_service_response_preserves_only_the_edition_location(drf, archives):
+    drf.article_response = lambda *args: {}
     result = server.law_article("지방세법", "제7조", "20251231")
     assert result["확인 범위"] == "시행본 목록 (조문 미확인)"
     assert result["본문"] == "조문 없음 — 조번호 확인"
@@ -132,20 +130,20 @@ def test_wrong_edition_cannot_supply_a_quote(archives):
     assert citation["이유"] == result["error"]
 
 
-def test_lookup_failure_has_no_verified_body(archives, monkeypatch):
+def test_lookup_failure_has_no_verified_body(drf, archives):
     def unavailable(*args):
         raise TimeoutError("조회 시간 초과")
 
-    monkeypatch.setattr(law, "_jo", unavailable)
+    drf.article_response = unavailable
     result = server.law_article("지방세법", "제7조", "20251231")
     assert result["error"]
     assert "원문 위치" not in result and "확인 범위" not in result
     assert "error" in law.article("지방세법", "제7조", "20000101")
 
 
-def test_error_response_cannot_certify_attached_text(archives, monkeypatch):
-    fetch = law._jo
-    monkeypatch.setattr(law, "_jo", lambda *args: {"error": "응답 오류", **fetch(*args)})
+def test_error_response_cannot_certify_attached_text(drf, archives):
+    fetch = drf.article_response
+    drf.article_response = lambda *args: {"error": "응답 오류", **fetch(*args)}
     result = server.law_article("지방세법", "제7조", "20251231")
     assert result["error"] == "조문 미확인 — 법제처 조문 조회 오류"
     assert result["확인 범위"] == "시행본 목록 (조문 미확인)"

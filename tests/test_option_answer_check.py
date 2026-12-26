@@ -11,9 +11,9 @@ from korean_tax_mcp import law, server
 DAY = "20240501"
 
 
-def test_meal_allowance_condition_is_checked_against_quoted_text(monkeypatch):
+def test_meal_allowance_condition_is_checked_against_quoted_text(drf):
     sentence = "식사를 제공받지 아니하는 근로자에게 지급하는 식사대"
-    monkeypatch.setattr(law, "_full_units", lambda *_: [("제12조", "", "3.", sentence)])
+    drf.structured("소득세법", [("제12조", "", "3.", sentence)])
     result = server.judge_options(
         ["식사를 제공받는 근로자에게 지급하는 식사대", sentence],
         "소득세법", ["제12조"], DAY, selected_answer="1",
@@ -27,9 +27,9 @@ def test_meal_allowance_condition_is_checked_against_quoted_text(monkeypatch):
     assert result["최종 답 검증"]["상태"] == "불일치"
 
 
-def test_selected_number_disagrees_with_wrong_deadline_option(monkeypatch):
+def test_selected_number_disagrees_with_wrong_deadline_option(drf):
     sentence = "신고기한은 3개월 이내로 한다."
-    monkeypatch.setattr(law, "_full_units", lambda *_: [("제4조", "①", "", sentence)])
+    drf.structured("법인세법 시행령", [("제4조", "①", "", sentence)])
     for answer, expected in [("⑤", "불일치"), ("③", "일치")]:
         result = server.judge_options(
             ["③ 신고기한은 2개월 이내로 한다.", "⑤ " + sentence],
@@ -39,9 +39,9 @@ def test_selected_number_disagrees_with_wrong_deadline_option(monkeypatch):
         assert result["최종 답 검증"]["상태"] == expected
 
 
-def test_profit_definition_omitting_reserve_remains_undetermined(monkeypatch):
+def test_profit_definition_omitting_reserve_remains_undetermined(drf):
     sentence = "배당가능이익은 당기순이익에서 이익준비금을 차감한 금액으로 한다."
-    monkeypatch.setattr(law, "_full_units", lambda *_: [("제86조의3", "①", "", sentence)])
+    drf.structured("법인세법 시행령", [("제86조의3", "①", "", sentence)])
     result = server.judge_options(
         ["배당가능이익은 당기순이익으로 한다."],
         "법인세법 시행령", ["제86조의3"], DAY, selected_answer="①",
@@ -53,8 +53,8 @@ def test_profit_definition_omitting_reserve_remains_undetermined(monkeypatch):
     assert result["최종 답 검증"]["상태"] == "판단 불가"
 
 
-def test_no_matching_sentence_returns_no_quote(monkeypatch):
-    monkeypatch.setattr(law, "_full_units", lambda *_: [
+def test_no_matching_sentence_returns_no_quote(drf):
+    drf.structured("법인세법", [
         ("제18조", "", "", "해당 배당금은 익금에 산입한다."),
     ])
     result = server.judge_options(
@@ -66,10 +66,10 @@ def test_no_matching_sentence_returns_no_quote(monkeypatch):
     assert result["최종 답 검증"]["상태"] == "판단 불가"
 
 
-def test_specific_item_wins_over_general_asset_rule(monkeypatch):
+def test_specific_item_wins_over_general_asset_rule(drf):
     sentence = "휴대용 전화기와 개인용 컴퓨터는 장부에 계상한 경우 손금에 산입한다."
     statement = "대량으로 취득한 휴대용 전화기와 개인용 컴퓨터는 장부에 계상한 경우 손금에 산입한다."
-    monkeypatch.setattr(law, "_full_units", lambda *_: [
+    drf.structured("법인세법 시행령", [
         ("제31조", "④", "1.", "고유업무에 대량으로 보유하는 자산은 제외한다."),
         ("제31조", "⑥", "4.", sentence + " 다음 사업연도에도 같다."),
     ])
@@ -83,8 +83,8 @@ def test_specific_item_wins_over_general_asset_rule(monkeypatch):
     assert "최종 답 검증" not in result
 
 
-def test_missing_article_has_undetermined_rows(monkeypatch):
-    monkeypatch.setattr(law, "_full_units", lambda *_: [])
+def test_missing_article_has_undetermined_rows(drf):
+    drf.structured("법인세법 시행령", [])
     result = server.judge_options(
         ["해당 자산은 손금에 산입한다."], "법인세법 시행령", ["제31조"], DAY,
         check_options=True, selected_answer="①",
@@ -169,7 +169,7 @@ def test_option_evidence_preserves_source_context_without_verdict(option_source)
     assert calls == ["search", ("200", "20260102")]
 
 
-def test_option_evidence_returns_partial_when_reference_is_unverified(option_source, monkeypatch):
+def test_option_evidence_returns_partial_when_reference_is_unverified(option_source, drf):
     args, _, expected, first_item = option_source
     first_item["목"][0]["목내용"] *= 100
     args["statements"].extend([
@@ -180,14 +180,9 @@ def test_option_evidence_returns_partial_when_reference_is_unverified(option_sou
     missing = {**args["references"]["ㄴ"][0], "article": "제46조 제1항 제99호"}
     args["references"]["ㄷ"] = [failed]
     args["references"]["ㄹ"] = [args["references"]["ㄴ"][0], missing]
-    select_version = law.evidence_version
-
-    def lookup(name, as_of):
-        if name == failed["law_name"]:
-            raise TimeoutError
-        return select_version(name, as_of)
-
-    monkeypatch.setattr(law, "evidence_version", lookup)
+    from urllib.parse import urlencode
+    query = urlencode({"target": "eflaw", "display": 100, "page": 1, "nw": "1,2,3", "query": failed["law_name"]})
+    drf.responses[drf.key("lawSearch.do", query)] = TimeoutError()
     success, clipped, failed_row, mixed = server.judge_options(**args)["보기별"]
     assert success["상태"] == "원문 확인"
     assert success["근거"][0]["원문"] == expected["ㄴ"]
@@ -201,13 +196,19 @@ def test_option_evidence_returns_partial_when_reference_is_unverified(option_sou
     assert mixed["근거"] == success["근거"]
 
 
-def test_option_evidence_counts_unicode_characters_per_statement(option_source, monkeypatch):
+def test_option_evidence_counts_unicode_characters_per_statement(option_source, drf):
     args, _, _, _ = option_source
     first = args["references"]["ㄴ"][0]
     second = args["references"]["ㄱ"][0]
     args["references"]["ㄴ"] = [first, second]
     excerpts = {first["article"]: "가" * 12000, second["article"]: "나"}
-    monkeypatch.setattr(law, "evidence_excerpt", lambda units, article: excerpts[article])
+    from drf_fake import article_unit
+    unit = article_unit("제46조", "")
+    unit["항"] = [{"항번호": "①", "호": [
+        {"호번호": "1.", "호내용": excerpts[second["article"]]},
+        {"호번호": "3.", "호내용": excerpts[first["article"]]},
+    ]}]
+    drf.document("200", [unit])
 
     full, fresh = server.judge_options(**args)["보기별"]
     assert full["상태"] == "원문 미확인"
@@ -217,22 +218,14 @@ def test_option_evidence_counts_unicode_characters_per_statement(option_source, 
     assert [item["원문"] for item in fresh["근거"]] == [excerpts[second["article"]]]
 
 
-def test_option_evidence_validates_date_and_keeps_version_pinned(option_source, monkeypatch):
+def test_option_evidence_validates_date_and_keeps_version_pinned(option_source, drf):
     args, calls, expected, _ = option_source
-    select = law.version_row
-    selections = []
-
-    def select_once(name, day):
-        selections.append(day)
-        return select(name, day)
-
-    monkeypatch.setattr(law, "version_row", select_once)
     undated = {key: value for key, value in args.items() if key != "as_of"}
     assert "error" in server.judge_options(**undated)
     for day in (" ", "20260230", "2026-01"):
         assert "error" in server.judge_options(**{**args, "as_of": day})
     assert calls == []
-    assert selections == []
+    assert drf.calls == []
 
     before, after = [
         server.judge_options(**{**args, "as_of": day})["보기별"]
@@ -245,7 +238,9 @@ def test_option_evidence_validates_date_and_keeps_version_pinned(option_source, 
         assert (evidence["시행본"], evidence["적용 시행일"]) == (mst, day)
         assert evidence["출처"].endswith(f"efYd={day}&lsiSeq={mst}")
     assert after[0]["근거"][0]["원문"] == expected["ㄴ"]
-    assert selections == ["20260101", "20260102"]
+    assert [query for path, query in drf.calls if path == "lawService.do"] == [
+        "target=eflaw&MST=100&efYd=20260101", "target=eflaw&MST=200&efYd=20260102",
+    ]
     assert calls == ["search", ("100", "20260101"), ("200", "20260102")]
 
 
