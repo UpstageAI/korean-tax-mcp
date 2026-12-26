@@ -265,7 +265,7 @@ def test_offshore_pre2021_account_sanctions():
     assert "100분의 20 이하" in d(2019) and "90일" in d(2019) and "구 제35조제4항" in d(2019)
     assert "부칙 제29조" in d(2017) and "조세범 처벌법 제16조(구 제34조의2는 2018.12.31. 삭제)" in d(2018)
     assert "2018.12.31. 개정 전 문언" in d(2018) and "2018.12.31. 개정 전 문언" not in d(2019)
-    assert "대조하지 않음" not in d(2020) and "제90조·제56조" in d(2020) and "부칙 제16조" in d(2020)
+    assert "대조하지 않음" not in d(2020) and "과태료(제90조)와 소명 요건(제56조제1항)" in d(2020) and "부칙 제16조" in d(2020)
     assert "부칙 제27조" in d(2019) and "2019.1.1. 전 위반행위에 적용되는지는 대조하지 않음" in d(2016) and "구 제35조제4항, 2019.1.1." not in d(2016)
 
 
