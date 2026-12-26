@@ -82,6 +82,32 @@ def test_five_year_boundary_continuous_by_calendar(start, verdict):
     assert (yrs >= 5) == (verdict == "충족")      # 계산 MCP가 판정과 같은 쪽으로 계산
 
 
+def test_continuous_from_feb_29_ends_feb_28():
+    # 2020-02-29부터 5년 — 2025년에 2월 29일이 없어 그 달 말일 2025-02-28에 만료(민법 제160조제3항)
+    assert E._years_end(E._d("2020-02-29", "d"), 5).isoformat() == "2025-02-28"
+    assert E._years_end(E._d("2021-07-01", "d"), 5).isoformat() == "2026-06-30"
+    short = E.guide("2025-02-27", [{"kind": "주소", "start": "2020-02-29"}], None, True)
+    assert short["거주기간 계산"]["합계 일수"] == 1826 and _row(short, "거주기간")["판정"] == "미충족"
+    assert short["계산 다음 단계"]["인자"]["residence_years_in_10"] < 5
+    assert _row(E.guide("2025-02-28", [{"kind": "주소", "start": "2020-02-29"}], None, True), "거주기간")["판정"] == "충족"
+
+
+def test_worker_edge_inputs():
+    base = dict(major_shareholder=True, foreign_worker=True, daily_worker=False)
+    # 출국이 근로 종료 전 — 6개월 판정을 하지 않고 확인 필요
+    periods = [{"kind": "거소", "start": "2020-03-01"}]
+    total = E.guide("2027-03-01", periods)["거주기간 계산"]["합계 일수"]
+    r = E.guide("2027-03-01", periods, work_end_date="2027-06-30", work_days_in_korea=total, **base)
+    assert _row(r, "외국인근로자")["판정"] == "확인 필요" and "foreign_worker_exempt" not in r["계산 다음 단계"]["인자"]
+    # 80%에 하루 모자라면 표시도 80.0%가 아님
+    need = -(-total * 4 // 5)
+    r = E.guide("2027-03-01", periods, work_end_date="2027-01-31", work_days_in_korea=need - 1, **base)
+    assert "= 80.0%" not in _row(r, "외국인근로자")["사유"]
+    # 2018년 1~3월 출국은 시행본 추정을 확인 필요에, 2027년 5억원 판정 안내
+    assert any("2018.1.1.~3.31." in c for c in E.guide("2018-02-01", LONG, None, True)["확인 필요"])
+    assert any("5억원 이하 제외" in c for c in E.guide("2027-03-01", LONG, None, True)["확인 필요"])
+
+
 def test_leap_day_departure_and_bad_period():
     r = E.guide("2024-02-29", LONG, None, True)
     assert r["거주기간 계산"]["창"].startswith("2014-02-28") and any("2월 29일 출국" in c for c in r["확인 필요"])

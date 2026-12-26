@@ -75,6 +75,14 @@ def _months_after(d, n):
     return date(y, m, last) if start.day > last else date(y, m, start.day) - timedelta(days=1)
 
 
+def _years_end(first, n):
+    """first(넣는 첫날)부터 n년이 되는 날 — 기산일에 해당한 날의 전날, 그 달에 해당일이 없으면(2월 29일) 그 달 말일(민법 제160조제2항·제3항)."""
+    y = first.year + n
+    if first.month == 2 and first.day == 29 and not calendar.isleap(y):
+        return date(y, 2, 28)
+    return date(y, first.month, first.day) - timedelta(days=1)
+
+
 def residence_days(departure, periods):
     """출국일 10년 창 안의 주소·거소 날짜를 센다 → (창 첫날, 구간 표, 합계 일수)."""
     start, rows, days = _count(departure, periods)
@@ -146,7 +154,7 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
             v1, why = "충족", f"합계 {total:,}일(약 {years}년) — 5년 이상"
         elif max(dayset) - min(dayset) == timedelta(days=total - 1):    # 겹친 날을 합치면 끊김 없는 한 구간 — 역(曆)으로 5년을 셈
             lo, hi = min(dayset), max(dayset)
-            five = add_years(lo, 5) - timedelta(days=1)
+            five = _years_end(lo, 5)
             v1 = "충족" if hi >= five else "미충족"
             why = f"끊김 없는 한 구간 {lo}~{hi}({total:,}일) — 첫날부터 역으로 5년이 되는 날 {five}{'까지 채움' if v1 == '충족' else '에 못 미침'}"
         else:
@@ -164,6 +172,8 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
     else:
         v1, why = "확인 필요", "residence_periods(주소·거소 구간) 또는 residence_years_in_10이 필요"
         check.append("출국일 10년 전부터 출국일까지 국내에 주소·거소를 둔 구간(residence_periods)")
+    if date(2018, 1, 1) <= d <= date(2018, 3, 31):
+        check.append("2018.1.1.~3.31. 출국분 — 그 기간 시행본은 대조하지 않고 2018.4.1. 시행본 문언으로 봄(추정)")
     if d.month == 2 and d.day == 29:
         check.append(f"2월 29일 출국 — 10년 전 같은 날이 없어 창 첫날을 {win}로 잡음(3월 1일로 볼지는 확인)")
     J.append(_j("거주기간 5년(제118조의9제1항제1호)", v1, why, f"{REQ_BASIS}제1호, 시행령 제2조의2·제4조"))
@@ -191,7 +201,9 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
         fw = _foreign_worker(d, total, foreign_worker, work_days_in_korea, wend, daily_worker, family_of_foreign_worker_acquired_before_work, J, check)
         if fw is not None:
             args["foreign_worker_exempt"] = fw
-        if foreign_shares_value is not None:
+        if foreign_shares_value is None:
+            check.append("국외주식등 5억원 이하 제외(시행령 제178조의8제2항제1호) — foreign_shares_value로 여기서 보거나, 계산 MCP holdings의 foreign 종목 출국일 시가 합계로 계산 MCP가 봄")
+        else:
             out = foreign_shares_value <= FOREIGN_FLOOR
             J.append(_j("국외주식등 5억원 이하 제외(시행령 제178조의8제2항제1호)", "해당" if out else "해당 없음",
                         f"출국 당시 국외주식등 양도가액 합계 {foreign_shares_value:,}원 — 5억원 {'이하라 국외주식등은 대상에서 뺌' if out else '초과라 국외주식등도 대상'}",
@@ -244,14 +256,17 @@ def _foreign_worker(d, total, foreign_worker, work_days, wend, daily, family_bef
         miss.append("국내 근로 제공 일수(work_days_in_korea)와 주소·거소 구간(residence_periods) — 거주기간의 80% 이상 근로인지")
         ratio = None
     else:
-        ratio = 1 if int(work_days) * 5 >= total * 4 else 0     # 100분의 80 이상(정수로 비교)
-        why.append(f"근로 {int(work_days):,}일 ÷ 주소·거소 {total:,}일 = {int(work_days) / total if total else 0:.1%}")
+        ratio = 1 if total and int(work_days) * 5 >= total * 4 else 0     # 100분의 80 이상(정수로 비교), 주소·거소 0일이면 해당 없음
+        pct = int(work_days) * 1000 // total / 10 if total else 0         # 표시도 버림(79.96%를 80.0%로 보이지 않게)
+        why.append(f"근로 {int(work_days):,}일 ÷ 주소·거소 {total:,}일 = {pct}%")
     if wend is None:
         miss.append("국내 근로 제공이 끝난 날(work_end_date) — 그날부터 6개월 안에 출국했는지")
         in6 = None
     else:
         last6 = _months_after(wend, 6)
-        in6 = d <= last6
+        in6 = d <= last6 if d >= wend else None
+        if in6 is None:
+            miss.append(f"출국일 {d}이 넣은 국내 근로 종료일 {wend}보다 앞섬 — 근로 제공이 끝난 날 확인")
         why.append(f"근로 종료 {wend} → 6개월이 되는 날 {last6}(국세기본법 제4조, 민법 제157조·제160조) → 출국 {d}: 6개월 {'안' if in6 else '뒤'}")
     if ratio == 0 or in6 is False:
         J.append(_j("외국인근로자 국외주식등 제외(시행령 제178조의8제2항제2호)", "해당 없음", "; ".join(why), basis))
