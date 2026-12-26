@@ -242,3 +242,11 @@ def test_family_business_asset_only_assessment_keeps_five_year_rule():
     yes = row(True)
     assert yes["판정"] == "추징 사유" and "자산 처분만" in yes["사유"] and "2023-05-01" in yes["사유"]
     assert "자산 처분만" not in row(None)["사유"]
+
+
+# ── timing_rules: 지적재조사 증가 면적 취득시기(대통령령 제36129호 부칙 제9조, 12/26 대조) ──
+def test_timing_cadastral_area_addenda():
+    import json
+    from korean_tax_mcp import timing_rules as T
+    rows = [r for r in json.load(open(T._DATA_PATH))["규칙"] if r.get("근거", "").endswith("제9호·제9호의2")]
+    assert rows and "대통령령 제36129호 부칙 제9조" in rows[0]["예외"] and "신고하거나 결정·경정하는 경우부터" in rows[0]["예외"]
