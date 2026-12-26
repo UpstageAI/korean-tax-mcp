@@ -407,3 +407,21 @@ def test_interest_thin_cap_by_fiscal_year_start():
     assert "대조하지 않음" in row(I.guide("2016-03-01", fiscal_start_month=4, **kw))["사유"]
     assert row(I.guide("2021-03-01", fiscal_start_month=1, **kw)) == row(I.guide("2021-03-01", **kw))
     assert "error" in I.guide("2021-03-01", fiscal_start_month=0, **kw) and "error" in I.guide("2021-03-01", fiscal_start_month=True, **kw)
+
+
+def test_royalty_transfer_pricing_by_fiscal_year_start():
+    from korean_tax_mcp import royalty_withholding as G
+    kw = dict(recipient_country="독일", licensed=["특허"], related_party=True, amount_krw=50_000_000)
+    tp = lambda o: [x for x in o["판정"] if x["항목"] == "이전가격"][0]
+    # 법률 제17651호 부칙 제2조: 2021.1.1. 이후 개시 과세연도분부터 — 7월 시작 법인의 2021.3. 지급은 구 제4조·제9조·제11조
+    assert tp(G.guide(payment_date="2021-03-01", **kw))["근거"].startswith("국제조세조정에 관한 법률 제7조")
+    old = tp(G.guide(payment_date="2021-03-01", fiscal_start_month=7, **kw))
+    assert old["근거"].startswith("구 국제조세조정에 관한 법률 제4조") and "2020-07-01 개시 사업연도" in old["사유"]
+    # 법률 제19191호 부칙 제2조: 국제거래명세서 금액 면제는 2023.1.1. 이후 개시 — 2022.7.1. 개시 사업연도 중 2023.3. 지급은 면제 없음
+    assert "충족(경계값" in tp(G.guide(payment_date="2023-03-01", **kw))["사유"]
+    r = tp(G.guide(payment_date="2023-03-01", fiscal_start_month=7, **kw))
+    assert "충족(경계값" not in r["사유"] and "금액 면제 기준이 없음" in r["사유"]
+    assert "충족(경계값" in tp(G.guide(payment_date="2023-08-01", fiscal_start_month=7, **kw))["사유"]
+    assert "대조하지 않음" in tp(G.guide(payment_date="2016-03-01", fiscal_start_month=4, **kw))["사유"]
+    assert G.guide(payment_date="2021-03-01", fiscal_start_month=1, **kw) == G.guide(payment_date="2021-03-01", **kw)
+    assert "error" in G.guide(payment_date="2021-03-01", fiscal_start_month=13, **kw)

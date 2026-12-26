@@ -2135,6 +2135,7 @@ def royalty_withholding_guide(
     amount_krw: Annotated[int | None, Field(description="지급액(원, 선택) — 국제거래명세서 면제 기준(무형자산거래 1억원 이하)과 지급명세서 가산세 안내에만 씀. 세액은 계산하지 않음", ge=0)] = None,
     settled_by_setoff: Annotated[bool | None, Field(description="사용료를 송금하지 않고 상대방에게서 받을 채권과 상계·차감 정산했는지(선택) — 상계해도 사용료 총액을 원천징수")] = None,
     services_provided_on: Annotated[str | None, Field(description="국외 용역을 제공한 날(YYYY-MM-DD, 선택, 기간이면 마친 날) — 국외 제공 인적용역 3%(2017.1.1. 시행) 경과조치는 제공일 기준(법률 제14386호 부칙 제11조). 없으면 지급일로 나눔")] = None,
+    fiscal_start_month: Annotated[int | None, Field(description="지급자 사업연도가 시작하는 달 1~12(선택, 없으면 1월) — 이전가격(국제조세조정에 관한 법률) 조문과 국제거래명세서 면제는 개시하는 과세연도 기준(법률 제17651호·제19191호 부칙 제2조)이라 지급일이 속한 사업연도의 개시일로 고름")] = None,
 ) -> dict:
     """Requirement guide for cross-border royalties paid from Korea to a foreign corporation or nonresident, in the order a tax examiner checks them — characterization (royalty, know-how, software, services, sale of the right), Korean source (Corporate Tax Act Article 93 item 8, including sub-item (c) for payments from 1 January 2020, and the treaty source rule), domestic rate of 20 percent, treaty cap (for the Korea-US treaty 15 percent under Article 14(1) or 10 percent under Article 14(2); other countries from the treaty text), local income tax, procedure (reduced-rate application before payment, filing duty from 2026, refund claim within five years, payment by the 10th of the following month, payment statement), gross-up for net-of-tax clauses, transfer pricing, VAT reverse charge and customs value. It returns a decision path to 0, 10, 15, 20 percent or other, the Supreme Court en banc decision of 18 September 2025 (2021Du59908) on patents not registered in Korea, and confidence labels. It does not compute tax.
 
@@ -2151,7 +2152,8 @@ def royalty_withholding_guide(
     return _royalty.guide(payment_date, recipient_country, recipient_type, licensed, allocation, patent_registered_in_korea, used_in_korea,
                           services_performed_in_korea, sale_price_contingent, attributable_to_korean_pe, application_before_payment, application_date,
                           beneficial_owner_confirmed, related_party, net_of_tax, accrued_unpaid, payer_vat_exempt_business, related_to_imported_goods,
-                          amount_krw, treaty_lookup=lambda c: ntis.withholding_rates(c, "사용료"), settled_by_setoff=settled_by_setoff, services_provided_on=services_provided_on)
+                          amount_krw, treaty_lookup=lambda c: ntis.withholding_rates(c, "사용료"), settled_by_setoff=settled_by_setoff, services_provided_on=services_provided_on,
+                          fiscal_start_month=fiscal_start_month)
 
 
 @mcp.tool(annotations=RO)
