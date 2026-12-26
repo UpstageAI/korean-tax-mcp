@@ -250,6 +250,9 @@ KEYS = {
     "외국법인": "foreign_corporation", "내국법인": "domestic_corporation", "비거주자": "nonresident",
     # foreign_gift_requirements_guide(2026-12-26)
     "수증자가 거주자": "resident_recipient", "수증자가 비거주자·국내 재산": "nonresident_recipient_domestic_property",
+    # foreign_asset_transfer_guide(2026-12-26)
+    "5년이 되는 날": "five_year_mark_date", "과세 방식": "taxation_method", "기본공제": "basic_deduction", "소득 구분": "income_category",
+    "예정신고": "preliminary_return", "이어진 첫날": "continuous_since", "자산 종류": "asset_kind", "확정신고": "final_return", "장기보유 특별공제": "long_term_holding_deduction",
     # exit_tax_requirements_guide(2026-12-26)
     "출국일": "departure_date", "거주기간 계산": "residence_period_count", "창": "window", "구간별 일수": "days_by_segment", "셈법": "counting_method",
     "합계 일수": "total_days", "합계 연수": "total_years", "대상 주식등": "shares_in_scope", "넣은 구간": "input_period", "센 구간": "counted_period",

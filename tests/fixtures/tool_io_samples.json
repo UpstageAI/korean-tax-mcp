@@ -567,5 +567,32 @@
     "월금액": 300000
    }
   ]
- }
+ },
+ "foreign_asset_transfer_guide": [
+  {
+   "transfer_date": "2026-05-01",
+   "asset_kind": "국외주식",
+   "resident": true,
+   "residence_periods": [
+    {
+     "kind": "주소",
+     "start": "2019-03-01"
+    }
+   ],
+   "foreign_tax": true,
+   "fx_loan": true,
+   "sme": false,
+   "transfer_price": 120000000,
+   "acquisition_price": 80000000
+  },
+  {
+   "transfer_date": "2025-03-15",
+   "asset_kind": "토지·건물",
+   "resident": true,
+   "residence_start": "2015-01-01",
+   "house": true,
+   "foreigner": true
+  },
+  {}
+ ]
 }
