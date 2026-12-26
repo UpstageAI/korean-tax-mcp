@@ -383,7 +383,9 @@ def test_royalty_service_date_for_3pct_transition():
     o = G.guide(payment_date="2017-03-01", **kw)
     assert o["결정"]["구분"] == "확인 필요" and any("services_provided_on" in p for p in o["결정"]["전제"])
     assert G.guide(payment_date="2017-03-01", services_provided_on="2017-01-15", **kw)["결정"]["구분"] == "확인 필요"
-    # 선급(2016.12. 지급, 2017.2. 제공)은 제공일 기준으로 새 규정
-    assert G.guide(payment_date="2016-12-01", services_provided_on="2017-02-01", **kw)["결정"]["구분"] == "확인 필요"
+    # 선급(2016.12. 지급, 2017.2. 제공)은 부칙이 정하지 않음 — 두 해석을 적고 확인 필요
+    pre = G.guide(payment_date="2016-12-01", services_provided_on="2017-02-01", **kw)["결정"]
+    assert pre["구분"] == "확인 필요" and any("두 해석" in p for p in pre["전제"])
+    assert G.guide(payment_date="2017-03-01", services_provided_on="", **kw)["결정"]["구분"] == "확인 필요"
     assert G.guide(payment_date="2016-12-01", **kw)["결정"]["구분"] == "0%"
     assert "error" in G.guide(payment_date="2017-03-01", services_provided_on="2017/01/15", **kw)
