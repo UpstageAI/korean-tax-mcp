@@ -363,3 +363,15 @@ def test_employment_fiscal_year_not_calendar():
     assert "신고일이 2021.1.1. 이후면 10년" in carry(E.guide(2020, credit="고용증대", fiscal_start_month=12))
     assert "error" in E.guide(2018, fiscal_start_month=7) and "error" not in E.guide(2018)
     assert any("2027년에 끝나는" in x for x in E.guide(2026, fiscal_start_month=7)["한계"])
+
+
+def test_employment_fiscal_year_review_points():
+    from korean_tax_mcp import employment_requirements as E
+    # 2022.7.1.~2023.6.30.은 2022년 개시 — 통합고용 전(법률 제19199호 부칙 제2조)
+    assert "error" in E.guide(2023, credit="통합고용", fiscal_start_month=7) and "error" not in E.guide(2023, credit="통합고용")
+    # 창업감면 배제 확대는 창업일 기준(법률 제20617호 부칙 제2조) — 2024.7.1.~2025.6.30. 중 2025.2.1. 창업
+    o = E.guide(2025, credit="고용증대", fiscal_start_month=7, startup_reduction=True, founded="2025-02-01")
+    assert [r for r in o["판정"] if r["항목"] == "창업감면과의 관계"][0]["판정"] == "함께 적용하지 않음"
+    assert "2025.1.1. 이후 창업한 경우" in [r for r in o["요건"] if r["요건"] == "다른 감면·공제와의 관계"][0]["내용"]
+    o = E.guide(2025, credit="고용증대", fiscal_start_month=7, startup_reduction=True)
+    assert [r for r in o["판정"] if r["항목"] == "창업감면과의 관계"][0]["판정"] == "확인 필요"

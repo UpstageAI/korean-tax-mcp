@@ -313,6 +313,8 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
     if fiscal_start_month not in (None, 1):
         fy_start, fy_end = date(year - 1, fiscal_start_month, 1), date(year, fiscal_start_month, 1) - timedelta(days=1)
         year = year - 1
+        if credit == "통합고용" and year <= 2022:
+            return {"error": "입력 확인 필요", "문제": [f"{fy_start.isoformat()}~{fy_end.isoformat()} 사업연도는 {year}년에 개시 — 통합고용세액공제는 2023.1.1. 이후 개시하는 과세연도부터(법률 제19199호 부칙 제2조)"]}
     else:
         fy_start, fy_end = date(year, 1, 1), date(year, 12, 31)
     usable, usable_text = available(year)
@@ -329,9 +331,9 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
         basis = f"{_L} 제127조제4항 단서"
         if not startup_reduction:
             판정.append({"항목": "창업감면과의 관계", "판정": "해당 없음", "사유": "제6조 감면을 받지 않음", "근거": basis})
-        elif year >= 2025 and fd is None:
+        elif fy_end >= date(2025, 1, 1) and fd is None:
             판정.append({"항목": "창업감면과의 관계", "판정": "확인 필요", "사유": "2025.1.1. 이후 창업이면 제6조 감면 전체와 함께 적용하지 않고, 그 전 창업이면 제6조제7항 감면만 배제 — 창업일(founded) 확인", "근거": basis + ", 법률 제20617호 부칙 제2조"})
-        elif year >= 2025 and fd >= date(2025, 1, 1):
+        elif fy_end >= date(2025, 1, 1) and fd >= date(2025, 1, 1):
             판정.append({"항목": "창업감면과의 관계", "판정": "함께 적용하지 않음", "사유": f"{fd} 창업 — 2025.1.1. 이후 창업분은 제6조 감면을 받는 과세연도에 고용증대·통합고용을 함께 적용하지 않음", "근거": basis + ", 법률 제20617호 부칙 제2조"})
         elif extra_reduction_for_employment is None:
             판정.append({"항목": "창업감면과의 관계", "판정": "확인 필요", "사유": "제6조제7항(고용 증가에 따른 추가 감면)을 받으면 함께 적용하지 않음. 제6조의 다른 항 감면만 받으면 함께 적용 — extra_reduction_for_employment 확인", "근거": basis})
@@ -339,7 +341,7 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
             target = "고용증대" if year <= 2022 else "고용증대와 통합고용(제29조의8제1항)"
             판정.append({"항목": "창업감면과의 관계", "판정": "함께 적용하지 않음", "사유": f"제6조제7항 감면을 받는 과세연도에는 {target}을 함께 적용하지 않음", "근거": basis})
         else:
-            판정.append({"항목": "창업감면과의 관계", "판정": "함께 적용", "사유": "제6조제7항 감면을 받지 않으면 제6조 감면과 함께 적용" + ("(2024.12.31.까지 창업한 기업)" if year >= 2025 else ""), "근거": basis + (", 법률 제20617호 부칙 제2조" if year >= 2025 else "")})
+            판정.append({"항목": "창업감면과의 관계", "판정": "함께 적용", "사유": "제6조제7항 감면을 받지 않으면 제6조 감면과 함께 적용" + ("(2024.12.31.까지 창업한 기업)" if fy_end >= date(2025, 1, 1) else ""), "근거": basis + (", 법률 제20617호 부칙 제2조" if fy_end >= date(2025, 1, 1) else "")})
     if took_employment_increase is not None and chosen == "통합고용":
         판정.append({"항목": "고용증대와의 관계", "판정": "대상 아님" if took_employment_increase else "충족",
                    "사유": "고용증대(제29조의7) 공제를 받은 경우 통합고용(제29조의8제1항)을 적용하지 않음" if took_employment_increase else "고용증대 공제를 받지 않음", "근거": f"{_L} 제127조제11항"})
@@ -375,6 +377,9 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
     if year != year_end:
         out["사업연도"] = (f"{fy_start.isoformat()}~{fy_end.isoformat()} — {year}년에 시작한 사업연도라 {year} 과세연도 규정으로 판정"
                        f"('{year}.12.31.이 속하는 과세연도'·'{year}.1.1. 이후 개시하는 과세연도'가 이 사업연도). 이월공제 기간만 신고일 기준")
+        if year == 2024:
+            dup_row = next(x for x in out["요건"] if x["요건"] == "다른 감면·공제와의 관계")
+            dup_row["내용"] += " 이 사업연도 중 2025.1.1. 이후 창업한 경우는 제6조 감면 전체와 함께 적용하지 않음(법률 제20617호 부칙 제2조 — 창업일 기준)"
         carry_row = next(x for x in out["요건"] if x["요건"] == "이월공제")
         filed_by = date(fy_end.year + (fy_end.month + 3 >= 12), (fy_end.month + 3) % 12 + 1, 1) - timedelta(days=1)   # 법정신고기한: 종료일이 속하는 달의 말일부터 3개월
         if fy_end >= date(2020, 12, 31):
@@ -385,7 +390,7 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
             carry = "신고일이 2021.1.1. 이후면 10년, 그 전이면 5년"
         carry_row["내용"] = f"납부할 세액이 없거나 최저한세 때문에 공제받지 못한 금액은 다음 과세연도부터 {carry} 이내에 이월 — 10년은 2021.1.1. 이후 과세표준을 신고하는 경우부터"
         carry_row["근거"] = f"{_L} 제144조제1항, 법률 2020.12.29. 개정 부칙 제35조"
-        out["한계"].append("사업연도가 역년이 아닐 때 법률 제16009호 부칙 제13조·제16835호 부칙 제17조(신고일 기준)는 시작한 해의 규정 문구로 두었음 — 신고일로 다시 확인. "
+        out["한계"].append("사업연도는 12개월이고 시작 달의 1일에 시작한다고 봄. 사업연도가 역년이 아닐 때 법률 제16009호 부칙 제13조·제16835호 부칙 제17조(신고일 기준)는 시작한 해의 규정 문구로 두었음 — 신고일로 다시 확인. "
                          "일반적 적용례가 가리키는 법률·시행령의 시행일은 1월 1일로 봄")
         if year_end == YEAR_MAX:
             out["한계"].append(f"{YEAR_MAX}년에 개시해 {YEAR_MAX + 1}년에 끝나는 사업연도('{YEAR_MAX}.12.31.이 속하는 과세연도' — 개정 제29조의8)는 이 도구의 연도 범위 밖이라 넣을 수 없음")
