@@ -277,7 +277,7 @@ def _cand_evidence(quote, tested, pat, others=None):
 # '사람 확인'을 유지하고, 선별에서 기본으로 빠진다는 것과 되살릴 때 확인할 것을 신호에 적는다.
 # 같은 날: 1층(제조·유통 가르기)은 매출 구성 자료가 없어도 조용히 건너뛰지 않는다 — 결과 맨 위 '못 한 검사'와 후보별 이유에 '못 함'을 적는다
 # (권고는 그대로 — 판례 정답 세트의 후보는 매출 구성 숫자가 없음. 가르지 못한 후보는 선별의 기능 대분류에서 미확인으로 남는다).
-REL_REVIVE = ("특수관계 거래 합산(수익+비용) ÷ 매출 25% 이상은 선별(계산 MCP tp_comparable_screen S9c)에서 기본으로 빠짐 — 25%는 해외 통례(인도 판례: 합산 15%, 비교대상 부족 시 25%)를 따른 것이고 법령 기준이 아님. "
+REL_REVIVE = ("특수관계 거래 합산(수익+비용) ÷ 매출 25% 이상은 선별(계산 MCP tp_comparable_screen S9c)에서 기본으로 빠짐 — 25%는 해외 통례(인도 판례: 합산 15%, 비교대상 부족 시 25% — 대표 사건 U.L. India Pvt. Ltd. v. Dy. CIT, 인도 소득세 항소심판소(ITAT) 방갈로르 지부, (2022) 96 ITR 191)를 따른 것이고 법령 기준이 아님. "
               "OECD 이전가격지침에는 숫자 문턱이 없고 국내 관행은 확인하지 못함. "
               "되살리려면 그 상대방이 사업방침을 실질적으로 결정하는 관계가 아니고 거래 조건이 독립 거래와 같다는 사유를 달아 manual_decisions에 accept")
 NO_MAJOR = "1층 기능 대분류(제조·유통)를 못 함 — 매출 구성 자료(mix·goods_merch_ratio)를 넘기지 않음"
@@ -1045,10 +1045,27 @@ REL_OTHER_COLS = tuple(REL_DIRS.values())
 # 손익 거래가 아닌 이름(잔액·자금·자산 거래) — 이름에 손익 표시(이자·수익·비용·이익·손실·수수료·료)가 없으면 받지 않음
 _REL_BS = re.compile(r"차입|대여|채권|채무|미수|미지급|선급|선수|보증금|취득|처분|매각|배당금\s*지급|배당|출자|증자|상환|보증|담보|자금|잔액|매도가능|투자")
 _REL_PL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|매출|매입|원가|용역|외주|판관비|판매비")
-# 이름에 손익 낱말이 붙어도 잔액인 것(매출채권·매입채무·미지급비용·미수수익·선급비용·선수수익 등) — 늘 받지 않음
-_REL_BAL = re.compile(r"채권|채무|미수|미지급|선급|선수|잔액|보증금")
-# 매출·매입 거래(상품매출·용역매출·원재료매입·매출 등) — '특수관계 매출·매입 금액'으로 넣어야 함, 그 밖의 거래로 넣으면 두 번 더해짐
-_REL_SP = re.compile(r".*(매출|매입)(액|등|거래|합계)?")
+# 잔액 계정 낱말 — 이 낱말을 뺀 나머지에 손익 표시(이자·수익·비용·손실·수수료 등, 매출·매입은 빼고 봄)가 없으면 잔액(매출채권·매입채무·미지급비용·미수수익·선급비용·선수수익 등)이라 받지 않음.
+# 나머지에 손익 표시가 있으면(채권이자수익·매출채권처분손실·미수금 연체이자·임차보증금 이자) 손익이라 받음. 긴 낱말부터 지워 '미지급비용'이 통째로 빠지게.
+_REL_BAL = re.compile(r"미지급비용|미수수익|선급비용|선수수익|미지급금|미수금|선급금|선수금|미지급|미수|선급|선수|채권|채무|잔액|보증금")
+_REL_PL_BAL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|원가|용역|외주|판관비|판매비|상각")
+# 매출·매입 거래(상품매출·용역매출·원재료매입·매출액 합계·상품매출(국내) 등) — '특수관계 매출·매입 금액'으로 넣어야 함, 그 밖의 거래로 넣으면 두 번 더해짐.
+# 괄호 안 말과 띄어쓰기를 빼고, 끝이 매출·매입(+액·등·거래·합계·계)이면 매출·매입으로 봄.
+_REL_SP = re.compile(r".*(매출|매입)(액|등|거래|합계|계)*")
+
+
+# 합산에 넣었지만 영업 거래 조건과 거리가 있어 사람이 넣을지 정할 것 — 기부금(대가 없는 지출)·이자(자금 거래의 대가)
+_REL_CHOICE = re.compile(r"기부|이자")
+REL_CHOICE_NOTE = ("기부금·이자는 손익이라 합산에 넣었음(도구의 선택) — 기부금은 대가 없는 지출, 이자는 자금 거래의 대가라 영업 거래 조건과 거리가 있음. "
+                   "빼야 한다고 보면 그 사실을 빼고 다시 불러 합산을 다시 냄(뺀 만큼 비중이 내려감)")
+
+
+def _rel_is_balance(label):
+    return bool(_REL_BAL.search(label)) and not _REL_PL_BAL.search(_REL_BAL.sub("", label))
+
+
+def _rel_is_sales_purchase(label):
+    return bool(_REL_SP.fullmatch(_norm(re.sub(r"[(（][^)）]*[)）]", "", label))))
 REL_KEY, REL_ASK_KEY = "선별에 넘길 특수관계 값", "특수관계 사실 요청"
 _REL_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")              # 소수점까지 한 숫자로 — 소수 부분만 따로 맞추지 못하게
 _REL_UNIT_WORD = r"(?:[십백천만억조]+(?:\s*원)?|원)"        # 띄어 쓴 '백만 원', '원' 없이 '12억'도 숫자에 붙은 단위
@@ -1178,9 +1195,9 @@ def _related_facts(facts, cand_by):
                 drop(why)
             elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote + "\n" + _rel_table_above(text, span))):
                 drop("그 밖의 거래는 '이름'(인용문이나 그 표의 위쪽 줄(제목 줄)에 적힌 거래 이름 그대로)이 있어야 함")
-            elif item == REL_OTHER and _REL_BAL.search(label):
+            elif item == REL_OTHER and _rel_is_balance(label):
                 drop("잔액·자금·자산 거래(채권·채무·미수·미지급·선급·선수·보증금 같은 잔액)는 손익 거래가 아니어서 합산에 넣지 않음")
-            elif item == REL_OTHER and _REL_SP.fullmatch(_norm(label)):
+            elif item == REL_OTHER and _rel_is_sales_purchase(label):
                 drop("매출·매입은 '특수관계 매출 금액'·'특수관계 매입 금액'으로 넣음 — 그 밖의 거래로 넣으면 두 번 더해짐")
             elif item == REL_OTHER and _REL_BS.search(label) and not _REL_PL.search(_REL_BS.sub("", label)):
                 drop("잔액·자금·자산 거래(차입·대여·채권·채무·보증금·자산 취득·처분·배당 지급·출자 등)는 손익 거래가 아니어서 합산에 넣지 않음")
@@ -1257,8 +1274,9 @@ def _rel_total(c, rf):
         return {"합산": rs, "매출 쪽": rs, "비용 쪽": None, "방향 모름": None, "매출액": None,
                 "빠진 갈래": ["특수관계 매입", "그 밖의 수익·비용"], "안내": "매출액(related_amounts)을 몰라 매출 쪽 비율만 봄 — 매입 비율은 ÷ 매출원가라 더하지 않음"}
     o_ = other or {}
-    sales = None if amt["매출"] is None and o_.get("수익") is None else (amt["매출"] or 0) + (o_.get("수익") or 0)
-    cost = None if amt["매입"] is None and o_.get("비용") is None else (amt["매입"] or 0) + (o_.get("비용") or 0)
+    # 특수관계 매출(매입)을 모르면 그 밖의 수익(비용)이 0일 때 '매출 쪽 0.0%'처럼 보이지 않게 모름(None)으로 둠 — 0보다 크면 아는 것만 더한 값
+    sales = None if amt["매출"] is None and not o_.get("수익") else (amt["매출"] or 0) + (o_.get("수익") or 0)
+    cost = None if amt["매입"] is None and not o_.get("비용") else (amt["매입"] or 0) + (o_.get("비용") or 0)
     unk = o_.get("모름")
     known = [x for x in (sales, cost, unk) if x is not None]
     return {"합산": sum(known) / rev if known else None, "매출 쪽": None if sales is None else sales / rev, "비용 쪽": None if cost is None else cost / rev,
@@ -1287,7 +1305,10 @@ def _related_out(c, rf):
             else:
                 for d, v in e["금액"].items():
                     out[REL_DIRS[d]] = v
-                ev.append({"항목": item, "방향별 금액(원)": e["금액"], "근거": e["근거"]})
+                pick = [x for x in e["근거"] if _REL_CHOICE.search(x.get("이름") or "")]
+                ev.append({"항목": item, "방향별 금액(원)": e["금액"], "근거": e["근거"],
+                           **({"사람이 볼 선택": {"거래": [{"이름": x["이름"], "방향": x["방향"], "금액(원)": x["금액(원)"]} for x in pick], "금액(원)": sum(x["금액(원)"] for x in pick),
+                                              "안내": REL_CHOICE_NOTE}} if pick else {})})
             continue
         col, word = REL_ITEMS[item]
         if e["상태"] == REL_PARTIAL:

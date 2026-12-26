@@ -146,3 +146,24 @@ def test_total_off_with_user_review_line_no_crash():
     assert r["판정"] == "다름" and "사용자 검토선" in r["이유"] and "선별에서" not in r
     r = TR._r5(0.1, None, None, {**TR.DEFAULT_RULES, "related_total_max": None}, None)
     assert r["판정"] == "가까움" and "꺼짐" in r["이유"]
+
+
+
+def test_india_case_named_and_unknown_sales_side_not_zero():
+    # 인도 판례 대표 사건(재판소·연도)을 결과에 — 실무자가 바로 찾게. 수익·비용 양쪽 합산의 대표 사건은 미확인이라고 적음
+    tot = RS.DATA["합산 기준"]
+    case = tot["대표 사건"]
+    assert case["사건"].startswith("U.L. India") and case["연도"] == 2022 and "ITAT" in case["재판소"] and "96 ITR 191" in case["인용"]
+    assert "원문은 보지 못함" in case["확인"] and "미확인" in case["수익·비용 양쪽 합산"]
+    assert "U.L. India" in tot["출처"] and "U.L. India" in TR.REL_REVIVE
+    a = RS.assess(0.3, None, None, None, None)
+    assert a["합산 기준"]["대표 사건"]["연도"] == 2022
+    g = T.selection_criteria("재화", {"role": "판매", "limited_risk": True})
+    assert "U.L. India" in json.dumps(g, ensure_ascii=False)
+    # 특수관계 매출을 모르고 그 밖의 수익이 0이면 '매출 쪽 0.0%'로 보이지 않게 모름
+    c = {"name": "가", "related_amounts": {"매출액": 1_000_000, "특수관계 매입": 300_000}}
+    rf = {"특수관계 그 밖의 거래": {"금액": {"비용": 10_000}, "상태": "금액", "근거": []}}
+    t = TR._rel_total(c, rf)
+    assert t["매출 쪽"] is None and "특수관계 매출" in t["빠진 갈래"] and abs(t["합산"] - 0.31) < 1e-9
+    rf = {"특수관계 그 밖의 거래": {"금액": {"수익": 20_000, "비용": 10_000}, "상태": "금액", "근거": []}}
+    assert abs(TR._rel_total(c, rf)["매출 쪽"] - 0.02) < 1e-9          # 0보다 크면 아는 것만 더한 값

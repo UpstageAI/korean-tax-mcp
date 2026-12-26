@@ -1339,6 +1339,18 @@ def test_related_party_amount_facts_1226():
                 ob2("대여금이자수익", "1,900", "수익"), ob2("지급보증수수료", "2,000", "비용"), ob2("배당금수익", "2,100", "수익")], bs2)
     assert [z["버린 까닭"].split("(")[0].split("'")[0] for z in d] == ["잔액·자금·자산 거래"] * 5 + ["매출·매입은 "] * 3   # 손익 낱말이 붙은 잔액·접두어 붙은 매출·매입도 받지 않음
     assert x["related_party_other_income"] == 1_900 + 2_100 and x["related_party_other_expense"] == 2_000 and "data_gaps" not in x   # 이자수익·지급보증수수료·배당금수익은 손익이라 받음
+    # 검토 반영(2026-12-26 2차): 괄호·띄어쓰기가 붙은 매출·매입 이름도 막고, 잔액 낱말이 든 손익(채권이자수익 등)은 받음. 기부금·이자는 '사람이 볼 선택'
+    bs3 = {**none, "name": "가나", "related_note": {"text": "(단위: 원)\n특수관계자 | 상품매출(국내) | 매출액 합계 | 원재료 매입(국내) | 채권이자수익 | 매출채권처분손실 | 임차보증금 이자 | 기부금 | 외주비\n가상물류 | 3,100 | 3,200 | 3,300 | 3,400 | 3,500 | 3,600 | 3,700 | 3,800", "need": ["그 밖의 수익·비용"]}}
+    qb3 = "가상물류 | 3,100 | 3,200 | 3,300 | 3,400 | 3,500 | 3,600 | 3,700 | 3,800"
+    ob3 = lambda nm, v, dr="모름": {**ob(nm, v, dr), "인용문": qb3}
+    x, d = got([ob3("상품매출(국내)", "3,100", "수익"), ob3("매출액 합계", "3,200", "수익"), ob3("원재료 매입(국내)", "3,300", "비용"),
+                ob3("채권이자수익", "3,400", "수익"), ob3("매출채권처분손실", "3,500", "비용"), ob3("임차보증금 이자", "3,600", "비용"), ob3("기부금", "3,700", "비용"), ob3("외주비", "3,800", "비용")], bs3)
+    assert [z["버린 까닭"].split("'")[0] for z in d] == ["매출·매입은 "] * 3 and "data_gaps" not in x
+    assert x["related_party_other_income"] == 3_400 and x["related_party_other_expense"] == 3_500 + 3_600 + 3_700 + 3_800
+    pick = next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["사람이 볼 선택"]
+    assert sorted(z["이름"] for z in pick["거래"]) == ["기부금", "임차보증금 이자", "채권이자수익"] and pick["금액(원)"] == 3_400 + 3_600 + 3_700 and "다시 불러" in pick["안내"]
+    x, _ = got([ob3("외주비", "3,800", "비용")], bs3)
+    assert "사람이 볼 선택" not in next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")
     x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
     assert "항목 없음" in x["data_gaps"]["related_party_other"] and not any(k in x for k in ("related_party_other_income", "related_party_other_expense"))   # 0으로 보지 않음
     x, _ = got([f("특수관계 그 밖의 거래", "거래 없음 명시", q0, "", "", "바")], none)
