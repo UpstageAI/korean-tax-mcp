@@ -197,13 +197,13 @@ def test_guards_closed_by_addenda_1226():
     assert any("67㎡" in c and "부칙 제1조 단서·제5조" in c for c in h)
     # 저가주택 예외(시행령 제28조의2제1호): 대조한 시행본 기간만 판정
     low = lambda d: [x for x in A.guide(d, "다주택", house_count=2, adjusted_area=True, official_price=150_000_000, in_capital_area=False)["판정"] if x["항목"] == "저가주택 예외"][0]["판정"]
-    assert low("2024-10-01") == "해당 없음" and low("2025-09-01") == "해당" and low("2025-03-01") == "확인 필요" and low("2026-03-01") == "확인 필요" and low("2026-06-01") == "해당"
+    assert low("2024-10-01") == "해당 없음" and low("2025-09-01") == "해당" and low("2025-03-01") == "해당" and low("2025-01-01") == "확인 필요" and low("2026-03-01") == "확인 필요" and low("2026-06-01") == "해당"
 
 
 def test_low_price_window_boundaries_1226():
     from korean_tax_mcp import acquisition_surcharge as A
     low = lambda d: [x for x in A.guide(d, "다주택", house_count=2, adjusted_area=True, official_price=150_000_000, in_capital_area=False)["판정"] if x["항목"] == "저가주택 예외"][0]["판정"]
-    exp = {"2024-12-31": "해당 없음", "2025-01-01": "확인 필요", "2025-08-27": "확인 필요", "2025-08-28": "해당", "2026-01-01": "해당",
+    exp = {"2024-12-31": "해당 없음", "2025-01-01": "확인 필요", "2025-01-02": "해당", "2025-08-27": "해당", "2025-08-28": "해당", "2026-01-01": "해당",
            "2026-01-02": "확인 필요", "2026-05-31": "확인 필요", "2026-06-01": "해당"}
     assert {d: low(d) for d in exp} == exp
     h = lambda d: [c for c in A.guide(d, "사치성재산", luxury_kind="고급주택")["확인 필요"] if "부칙 제1조 단서·제5조" in c][0]
@@ -500,3 +500,21 @@ def test_timing_local_tax_2024_addenda():
     fix = T.lookup(tax="지방", kind="납세의무 확정")
     frow = [r for r in (fix.get("규칙") or fix.get("결과") or []) if r.get("근거", "") == "지방세기본법 제35조제2항"]
     assert frow and "부칙 제8조" in frow[0]["예외 적용"] and "제1호(특별징수하는 지방소득세)는 이 부칙들과 무관" in frow[0]["예외 적용"]
+
+
+def test_acquisition_surcharge_decree_addenda_2025_2026():
+    from korean_tax_mcp import acquisition_surcharge as A
+    # 대통령령 제35477호 부칙 제2조: 수도권 밖 2억원 이하 저가주택 예외는 2025.1.2. 이후 취득분부터
+    early = A._low_price(150_000_000, False, A.date(2025, 2, 3))
+    assert early[0] == "예외" and "제35477호" in early[1] and "부칙 제2조" in early[1]
+    later = A._low_price(150_000_000, False, A.date(2025, 9, 1))
+    assert later[0] == "예외" and "제35477호" not in later[1]
+    assert A._low_price(150_000_000, False, A.date(2025, 1, 1))[0] == "확인 필요"
+    assert A._low_price(150_000_000, True, A.date(2025, 2, 3))[0] == "아님"
+    # 대통령령 제36736호 부칙 제2조: 2026.10.1. 이후 성립분은 개정 제28조의5제1항, 2026.8.26. 이전 계약은 종전
+    new = " ".join(A.guide("2026-10-05", "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
+    assert "제36736호 부칙 제2조제1항" in new and "2026.8.26." in new
+    old = " ".join(A.guide("2026-09-15", "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
+    assert "제36736호" not in old
+    edge = lambda d: "제36736호" in " ".join(A.guide(d, "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
+    assert not edge("2026-09-30") and edge("2026-10-01")
