@@ -390,7 +390,7 @@
       },
       {
         "name": "tax_appeal_path",
-        "description": "Guide national tax appeals and local tax objections, including filing authorities and deadlines.\n\n언제 청구해야 하는지와 행정소송 전치 여부를 2026-10-02 국세 시행본으로 확인합니다. 2026-07-01·2026-08-11 시행본에서는\n고지의 직접·이의신청 후 심판청구, 경정청구 거부의 통상 불복, 과세예고·세무조사 결과 서면통지의 과세전적부심사를 다룹니다.\n이의신청 뒤에는 decision_received_on에 결정 통지 수령일을 입력합니다. 6월 2~30일 국세는 시행본 본문 확인이 필요합니다.\n지방세는 2026-02-05부터 고지·경정청구 거부에 대한 최초 이의신청의 접수처와 90일 기한을 안내합니다.\n서울 취득세는 tax_system=지방세, local_jurisdiction=서울특별시, local_tax_item=취득세로 조회합니다.\n주말과 2026·2027년의 음력·대체공휴일, 표에 수록한 선거일은 자동 반영합니다. 새로 지정된 휴일은 extra_holidays에 더합니다.\n과거 국세와 지방세는 이를 생략하면 예상일만 표시합니다. 확인한 추가 휴일이 없으면 []를 입력합니다.\n결과의 '확인 기준일' 뒤 기준일은 법제처 연혁에 새 시행본이 없을 때만 답하고 '연혁 재확인'을 붙입니다(LAW_OC 필요).\n오늘보다 뒤의 기준일은 오늘 공포된 개정까지만 반영하고 '연혁 재확인'에 '앞날 기준일'을 적습니다.\n새 시행본이 있거나 조회하지 못하면 시행본과 부칙을 다시 확인하라고 안내합니다.\n확인 범위 밖의 시행본·부칙이나 휴일 자료가 없는 연도는 추가 확인이 필요합니다.\n반환: {기준일, 법령 시행본, 경로: [{경로, 상태, 근거, 기산사실일?, 마지막 날?, 다음 단계?, 필요 사실?}], 확인 기준일?, 연혁 재확인?, 다시 조회?}.",
+        "description": "Guide national tax appeals and local tax objections, including filing authorities and deadlines.\n\n언제 청구해야 하는지와 행정소송 전치 여부를 2026-10-02 국세 시행본으로 확인합니다. 2026-07-01·2026-08-11 시행본에서는\n고지의 직접·이의신청 후 심판청구, 경정청구 거부의 통상 불복, 과세예고·세무조사 결과 서면통지의 과세전적부심사를 다룹니다.\n이의신청 뒤에는 decision_received_on에 결정 통지 수령일을 입력합니다. 6월 2~30일 국세는 시행본 본문 확인이 필요합니다.\n지방세는 2026-02-05부터 고지·경정청구 거부에 대한 최초 이의신청의 접수처와 90일 기한을 안내합니다.\n서울 취득세는 tax_system=지방세, local_jurisdiction=서울특별시, local_tax_item=취득세로 조회합니다.\n주말과 2026·2027년의 음력·대체공휴일, 표에 수록한 선거일은 자동 반영합니다. 새로 지정된 휴일은 extra_holidays에 더합니다.\n과거 국세와 지방세는 이를 생략하면 예상일만 표시합니다. 확인한 추가 휴일이 없으면 []를 입력합니다.\n결과의 '확인 기준일' 뒤 기준일은 법제처 연혁에 새 시행본이 없을 때만 답하고 '연혁 재확인'을 붙입니다(LAW_OC 필요).\n오늘보다 뒤의 기준일은 오늘 공포된 개정까지만 반영하고 '연혁 재확인'에 '앞날 기준일'을 적습니다.\n새 시행본이 있거나 조회하지 못하면 시행본과 부칙을 다시 확인하라고 안내합니다.\n확인 범위 밖의 시행본·부칙이나 휴일 자료가 없는 연도는 추가 확인이 필요합니다.\n반환: {기준일, 법령 시행본, 경로: [{경로, 상태, 근거, 기산사실일?, 마지막 날?, 다음 단계?, 필요 사실?}], 기간 계산 근거, 기간 계산 안내, 받은 날 안내?, 접수처 안내?, 그 밖의 경로?, 제출 특례?, 행정소송 안내?, 우편 제출?, 확인 기준일?, 연혁 재확인?, 다시 조회?}(국세).\n지방세 이의신청은 {기준일, 법령 시행본, 경로(이의신청), 상태, 접수처, 마지막 날, 기산사실일, 기한 일수, 기한 근거, 접수처 근거, 부칙 근거, 필요 사실, 기간 계산 안내, 다른 경로, 다른 경로 안내, 확인 기준일}.",
         "inputSchema": {
           "properties": {
             "disposition": {
@@ -5442,7 +5442,7 @@
       },
       {
         "name": "transfer_pricing_far",
-        "description": "Functions-assets-risks analysis for a related-party transaction under the Korean rules — risk allocation steps, tested party candidate, method suitability and profit level indicators by statutory wording.\n\n기능·자산·위험 분석 — 거래 당사자의 사실관계를 시행규칙 제6조·제10조의 틀로 정리. 위험은 계약상 부담자 → 손익의 실제 귀속 → 관리·통제 기능과 재정적 능력 순으로 부담자를 정함(제10조).\n언제: 본사와 해외법인 중 누가 어떤 기능·위험을 지는지 정리해 분석대상 당사자, 산출방법, 이익 지표의 논거를 세울 때(개별기업보고서 Ⅱ-7·Ⅱ-8·Ⅱ-9).\n반환: {당사자별 기능·자산·위험, 위험 분석: [{위험, 부담자, 결론, 재배분?, 경로}], 분석대상 당사자: {후보, 이유, 근거, OECD 지침 문단}, 산출방법 적합성: [{방법, 적합성, 이유, 근거}], 거래순이익률 지표?, 쟁점?, 보고서 항목, 비교대상 선정, 계산 다음 단계, 한계}(parties를 줄 때). parties 없이 부르면 {질문지(비교가능성 일곱 요소별), 위험 분석 순서, 입력 형식, 비교대상 선정, 계산 다음 단계}.\n  비교대상 선정: 거래의 독립성(국조법 기본통칙 8-0…1 — 특수관계기업 간 거래 자료는 비교대상거래로 못 씀, OECD 지침 3.24-3.26), 실질 지배 기준(시행령 제2조제2항: 임원 절반·거래 의존 50%·자금 50%·지식재산 50% 등), 사분위(기본통칙 8-15…1: 위치 (n+2)/4·(3n+2)/4, 소수면 관례상 인접 두 값 평균), 기능 유사성 판례.\n  계산 다음 단계: 계산 MCP kr_comparable_candidates → kr_comparable_profile_compare → tp_comparable_screen → arm_length_range.\n'문언상 맞음'은 시행규칙 제6조제2항의 적합성 평가 문언에 맞는다는 뜻일 뿐 — 가장 합리적인 방법은 시행령 제14조제1항 기준으로 판단. 입력한 사실이 맞는지, 정상가격인지는 판정하지 않는다. 읽기 전용, 외부 호출 없음.",
+        "description": "Functions-assets-risks analysis for a related-party transaction under the Korean rules — risk allocation steps, tested party candidate, method suitability and profit level indicators by statutory wording.\n\n기능·자산·위험 분석 — 거래 당사자의 사실관계를 시행규칙 제6조·제10조의 틀로 정리. 위험은 계약상 부담자 → 손익의 실제 귀속 → 관리·통제 기능과 재정적 능력 순으로 부담자를 정함(제10조).\n언제: 본사와 해외법인 중 누가 어떤 기능·위험을 지는지 정리해 분석대상 당사자, 산출방법, 이익 지표의 논거를 세울 때(개별기업보고서 Ⅱ-7·Ⅱ-8·Ⅱ-9).\n반환: {당사자별 기능·자산·위험, 위험 분석: [{위험, 부담자, 결론, 재배분?, 경로}], 분석대상 당사자: {후보, 이유, 근거, OECD 지침 문단}, 산출방법 적합성: [{방법, 적합성, 이유, 근거}], 거래순이익률 지표?, 쟁점?, 보고서 항목, 비교대상 선정, 계산 다음 단계, 근거, OECD 지침, 한계}(parties를 줄 때). parties 없이 부르면 {질문지(비교가능성 일곱 요소별), 위험 분석 순서, 입력 형식, 근거, OECD 지침 문단, 보고서 항목, 비교대상 선정, 계산 다음 단계}.\n  비교대상 선정: 거래의 독립성(국조법 기본통칙 8-0…1 — 특수관계기업 간 거래 자료는 비교대상거래로 못 씀, OECD 지침 3.24-3.26), 실질 지배 기준(시행령 제2조제2항: 임원 절반·거래 의존 50%·자금 50%·지식재산 50% 등), 사분위(기본통칙 8-15…1: 위치 (n+2)/4·(3n+2)/4, 소수면 관례상 인접 두 값 평균), 기능 유사성 판례.\n  계산 다음 단계: 계산 MCP kr_comparable_candidates → kr_comparable_profile_compare → tp_comparable_screen → arm_length_range.\n'문언상 맞음'은 시행규칙 제6조제2항의 적합성 평가 문언에 맞는다는 뜻일 뿐 — 가장 합리적인 방법은 시행령 제14조제1항 기준으로 판단. 입력한 사실이 맞는지, 정상가격인지는 판정하지 않는다. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
           "properties": {
             "parties": {
@@ -5679,7 +5679,7 @@
       },
       {
         "name": "oecd_tp_guidelines",
-        "description": "OECD Transfer Pricing Guidelines 2022 — paragraph text by number, keyword search, chapter outline, and a crosswalk to the Korean statute.\n\nOECD 이전가격지침(2022) 문단 조회·검색·국조법령 대응표. 본문 제1장~제10장 문단 1,391개(영문 원문, 쪽 번호·절 제목 포함).\n언제: 국조법령에 규정이 없거나 해석이 갈리는 대목(분석 대상 당사자 선정, 판매법인의 기능·위험, 정상가격 범위 안의 지점, 손실 비교대상, 다년도 자료, 시장 침투 전략 등)에서 정상가격 논거를 세울 때.\n쓰는 법: crosswalk로 조문에 대응하는 문단 범위를 찾고 → paragraph로 전문을 읽는다. 조문을 모르면 keyword로 찾는다. 아무것도 안 주면 장 목록.\n반환: {결과: [{문단, 장, 절, 쪽, 본문}], 더 있음?, 없는 문단?, 출처, 지위, 주의}(paragraph). keyword → {전체건수, 결과: [{문단, 장, 절, 쪽, 발췌}], 검색어} / chapter → {절: [{절, 시작 문단, 쪽}]} / crosswalk → {대응표: [{주제, 국내, 문단, 핵심?}]} / 인자 없음 → {장}. 모두 출처·지위·주의 포함.\n지위: 지침은 국내에서 법적 효력이 있는 규정이 아니다(대법원 2012두1969) — 국조법령과 다르면 국조법령이 우선하고, 지침은 해석·논거 자료로 쓴다.\n읽기 전용, 외부 호출 없음. 출처: OECD (2022), OECD Transfer Pricing Guidelines for Multinational Enterprises and Tax Administrations 2022, https://doi.org/10.1787/0e655865-en (PDF 추출문 — 인용 전에 쪽 번호로 원문 확인, 부속서는 없음).",
+        "description": "OECD Transfer Pricing Guidelines 2022 — paragraph text by number, keyword search, chapter outline, and a crosswalk to the Korean statute.\n\nOECD 이전가격지침(2022) 문단 조회·검색·국조법령 대응표. 본문 제1장~제10장 문단 1,391개(영문 원문, 쪽 번호·절 제목 포함).\n언제: 국조법령에 규정이 없거나 해석이 갈리는 대목(분석 대상 당사자 선정, 판매법인의 기능·위험, 정상가격 범위 안의 지점, 손실 비교대상, 다년도 자료, 시장 침투 전략 등)에서 정상가격 논거를 세울 때.\n쓰는 법: crosswalk로 조문에 대응하는 문단 범위를 찾고 → paragraph로 전문을 읽는다. 조문을 모르면 keyword로 찾는다. 아무것도 안 주면 장 목록.\n반환: {문단 수, 결과: [{문단, 장, 절, 쪽, 본문}], 더 있음?, 없는 문단?, 출처, 지위, 주의}(paragraph). keyword → {전체건수, 결과: [{문단, 장, 절, 쪽, 발췌}], 검색어, 다음 단계?} / chapter → {장, 제목, 한국어, 절: [{절, 시작 문단, 쪽}]} / crosswalk → {대응표: [{주제, 국내, 문단, 핵심?}], 전체건수} / 인자 없음 → {장}. 모두 출처·주의 포함, chapter 밖은 지위도.\n지위: 지침은 국내에서 법적 효력이 있는 규정이 아니다(대법원 2012두1969) — 국조법령과 다르면 국조법령이 우선하고, 지침은 해석·논거 자료로 쓴다.\n읽기 전용, 외부 호출 없음. 출처: OECD (2022), OECD Transfer Pricing Guidelines for Multinational Enterprises and Tax Administrations 2022, https://doi.org/10.1787/0e655865-en (PDF 추출문 — 인용 전에 쪽 번호로 원문 확인, 부속서는 없음).",
         "inputSchema": {
           "properties": {
             "paragraph": {
@@ -6498,7 +6498,7 @@
       },
       {
         "name": "residency_report",
-        "description": "Write a residency review report from the residency_check result (Solar if a key is set, otherwise returns the result for your AI). residency_check 결과 + rules.md를 Solar Pro 4에 넣어 판정 검토 보고서(마크다운) 작성.\n\n언제: residency_check 결과를 더 상세한 서술형 판정 검토 보고서(report_template.md 형식)로 만들 때.\nSolar 선택 구조(기존 korean-tax-mcp와 동일): UPSTAGE_API_KEY(클라우드) 또는 KOREAN_TAX_MCP_SOLAR_BASE_URL(온프렘) 설정 시 Solar가 보고서 작성,\n키 없으면 친절한 안내 + residency_check 결과만 반환.\n반환: {mode, residency_check 결과, 보고서?, 오류?, 안내?, 주의?}.\n결론: 보고서 결론은 residency_check 결과를 바꾸지 못함(Solar는 서술만, 판정은 코드).\n읽기 전용, 외부 호출: tax_treaty·rules.md 읽기·Solar 호출(키 있을 때만).",
+        "description": "Write a residency review report from the residency_check result (Solar if a key is set, otherwise returns the result for your AI). residency_check 결과 + rules.md를 Solar Pro 4에 넣어 판정 검토 보고서(마크다운) 작성.\n\n언제: residency_check 결과를 더 상세한 서술형 판정 검토 보고서(report_template.md 형식)로 만들 때.\nSolar 선택 구조(기존 korean-tax-mcp와 동일): UPSTAGE_API_KEY(클라우드) 또는 KOREAN_TAX_MCP_SOLAR_BASE_URL(온프렘) 설정 시 Solar가 보고서 작성,\n키 없으면 친절한 안내 + residency_check 결과만 반환.\n반환: {mode, residency_check 결과, 보고서?, 오류?, 안내?, Solar 설정 방법?, 주의?, AI 생성 표시?, AI 생성 표시 안내?}.\n결론: 보고서 결론은 residency_check 결과를 바꾸지 못함(Solar는 서술만, 판정은 코드).\n읽기 전용, 외부 호출: tax_treaty·rules.md 읽기·Solar 호출(키 있을 때만).",
         "inputSchema": {
           "properties": {
             "judgment_year": {
@@ -10150,7 +10150,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "d64ada724622b0a1aa2610ba166bf56299a7dae63e9b8141bdb0f2d510c4e51e",
+    "tools_list": "ef06bcc6f4086a86a9632bd1f572358a5c7b75367ba66bdaa9ff78cba6707871",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "c68b6761bb4fe55f60f240088724124e95d632d042b247d4b0c9a647443c1e32",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",

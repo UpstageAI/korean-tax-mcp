@@ -189,7 +189,7 @@
   "filing_deadline": "2024-03-31",
   "filing": "기한 내",
   "reason": "과다 신고",
-  "as_of": "2026-12-26"
+  "as_of": "2026-12-01"
  },
  "dividend_income_guide": {
   "date": "2025-06-01",
@@ -249,9 +249,20 @@
   "agreement": "합의",
   "origin": "무상주"
  },
- "oecd_tp_guidelines": {
-  "paragraph": "1.36"
- },
+ "oecd_tp_guidelines": [
+  {
+   "paragraph": "1.36"
+  },
+  {
+   "keyword": "comparable"
+  },
+  {
+   "chapter": 1
+  },
+  {
+   "crosswalk": "제8조"
+  }
+ ],
  "offshore_case_guide": {
   "year": 2025,
   "actor": "개인",
@@ -391,20 +402,28 @@
   "cross_border": true,
   "tax_burden_ratio": 0.1
  },
- "tax_appeal_path": {
-  "disposition": "고지",
-  "as_of": "2026-06-11",
-  "received_on": "2026-06-10",
-  "tax_system": "지방세",
-  "local_jurisdiction": "서울특별시",
-  "local_tax_item": "취득세"
- },
+ "tax_appeal_path": [
+  {
+   "disposition": "고지",
+   "as_of": "2026-12-21",
+   "received_on": "2026-12-01",
+   "extra_holidays": []
+  },
+  {
+   "disposition": "고지",
+   "as_of": "2026-06-11",
+   "received_on": "2026-06-10",
+   "tax_system": "지방세",
+   "local_jurisdiction": "서울특별시",
+   "local_tax_item": "취득세"
+  }
+ ],
  "tax_audit_procedure_check": {
   "issues": [
    "사전통지"
   ],
   "facts": {},
-  "as_of": "2026-12-26"
+  "as_of": "2026-12-01"
  },
  "tax_crime_guide": {
   "act_date": "2024-05-01",
@@ -460,21 +479,24 @@
   "issue": "비교대상",
   "outcome": "일부"
  },
- "transfer_pricing_far": {
-  "parties": {
-   "본사": {
-    "functions": [
-     "연구개발"
-    ]
+ "transfer_pricing_far": [
+  {
+   "parties": {
+    "본사": {
+     "functions": [
+      "연구개발"
+     ]
+    },
+    "자회사": {
+     "functions": [
+      "판매"
+     ]
+    }
    },
-   "자회사": {
-    "functions": [
-     "판매"
-    ]
-   }
+   "tested_party": "자회사"
   },
-  "tested_party": "자회사"
- },
+  {}
+ ],
  "transfer_pricing_guide": {
   "transaction": "재화",
   "comparable": {

@@ -95,18 +95,18 @@ KEYS = {
     "7호 사업전략": "item7_business_strategy", "AI 생성 표시 안내": "ai_generated_notice_guidance", "AI 판정": "ai_verdict", "OECD 지침": "oecd_guidelines",
     "OECD 지침 문단": "oecd_guideline_paragraphs", "Solar 설정 방법": "solar_setup", "facts 키": "facts_keys", "income_item 값": "income_item_values",
     "reason(부득이한 인출 사유)": "reason_unavoidable_withdrawal", "residency_check 결과": "residency_check_result",
-    "source(연금계좌 재원)": "source_pension_account_funds", "가목": "item_ga", "가산율(%)": "surcharge_rate_pct", "각하·기타": "dismissed_other",
+    "source(연금계좌 재원)": "source_pension_account_funds", "가목": "item_ga", "가산율(%)": "gross_up_rate_pct", "각하·기타": "dismissed_other",
     "갈린 신호": "split_signals", "감면기간": "relief_period", "감면율": "relief_rate", "같은 것(2016~2026)": "same_2016_2026_items", "개정": "amendment",
     "개정 식별 정보": "amendment_identifiers", "거래 내용(제2항)": "transaction_content_para2", "거래 유형": "transaction_type",
     "거래 유형 특칙": "transaction_type_special_rules", "거래단계 관련 문장": "trade_level_sentences", "거래에 수반되는 위험(3호, 제10조)": "risks_item3",
-    "거래의 독립성": "transaction_independence", "거주지국": "residence_country", "건설현장": "construction_site", "검색 문맥": "search_context",
+    "거래의 독립성": "transaction_independence", "거주지국": "country_of_residence", "검색 문맥": "search_context",
     "검색 종류": "search_kind", "검색 표시": "search_label", "게시 약정 없음": "no_posting_agreement", "게시 약정 있음": "posting_agreement",
     "결손금 소급공제": "loss_carryback", "결정": "decision", "결정 수령일": "decision_received_date", "결정 이유(판단 끝부분)": "decision_reasoning",
-    "결정 트리": "decision_tree", "결정일": "decision_date", "겹침": "overlap", "경과조치": "transitional_measures", "경로": "path",
+    "결정 트리": "decision_tree", "결정일": "decided_on", "겹침": "overlap", "경과조치": "transitional_measures", "경로": "path",
     "경제 여건(6호)": "economic_circumstances_item6", "계약 조건(5호)": "contract_terms_item5", "고발 때 압수물건 인계처": "seized_items_handover_on_referral",
     "고유무형자산": "unique_intangibles", "고정된 장소": "fixed_place", "고지 수령일 시행본": "edition_at_notice_receipt", "공급일": "supply_date",
-    "공적연금": "public_pension", "공통 규정": "common_provisions", "과밀억제권역 본점·공장(제13조제1항)": "overcrowded_area_hq_factory_art13_1", "과세 범위": "taxable_scope",
-    "과세(월)": "taxable_monthly", "과세관청 승": "tax_authority_won", "과세기간": "tax_period", "과세기간별 변화": "changes_by_tax_period", "과세연도": "tax_year",
+    "공통 규정": "common_provisions", "과밀억제권역 본점·공장(제13조제1항)": "overcrowded_area_hq_factory_art13_1", "과세 범위": "taxable_scope",
+    "과세(월)": "taxable_monthly", "과세기간": "tax_period", "과세기간별 변화": "changes_by_tax_period", "과세연도": "tax_year",
     "과세이연": "tax_deferral", "과세전적부심사": "pre_assessment_review", "관련 결정례": "related_decisions", "관련 문단": "related_paragraphs",
     "관련 해석": "related_rulings", "관행(근거 약함, 바꿀 수 있음)": "practice_weak_basis", "구간": "period", "구절 다름": "wording_differs", "국내": "domestic",
     "국내개인": "domestic_individual", "국내과세사업자": "domestic_taxable_business", "국내면세사업자": "domestic_exempt_business",
@@ -118,9 +118,9 @@ KEYS = {
     "기록": "record", "기산사실일": "start_event_date", "기업 구분": "enterprise_type", "기업 규모 구분": "enterprise_size_type",
     "기준 금액(2016~2026 같음)": "threshold_amounts_2016_2026", "기준일 조문과 상세": "base_date_article_detail", "기타소득금액": "other_income_amount",
     "기타소득금액 합계": "other_income_amount_total", "기한": "deadline", "기한 경과": "deadline_passed", "기한 근거": "deadline_basis", "기한 일수": "deadline_days",
-    "까닭": "why", "깔때기": "funnel", "나목": "item_na", "날짜": "date", "날짜별 규정": "rules_by_date", "날짜에 따라 달라지는 것": "changes_by_date",
-    "남은 불확실성": "remaining_uncertainty", "납세자": "taxpayer", "납세자 승": "taxpayer_won", "납세자 승(인용·취소)": "taxpayer_won_granted",
-    "납세자 주장": "taxpayer_claim", "납세자 패(기각)": "taxpayer_lost_rejected", "내국법인": "domestic_corporation", "넘기는 키": "passed_key", "다른 경로": "other_path",
+    "까닭": "why", "깔때기": "funnel", "나목": "item_na", "날짜": "on_date", "날짜별 규정": "rules_by_date", "날짜에 따라 달라지는 것": "changes_by_date",
+    "남은 불확실성": "remaining_uncertainty", "납세자": "taxpayer", "납세자 승(인용·취소)": "taxpayer_won_granted",
+    "납세자 주장": "taxpayer_claim", "납세자 패(기각)": "taxpayer_lost_rejected", "넘기는 키": "passed_key", "다른 경로": "other_path",
     "다른 경로 안내": "other_path_guidance", "다른 조문 확인": "check_other_article", "다목": "item_da", "다음에 부를 도구": "next_tools", "단계별 근거": "basis_by_step",
     "단서": "proviso", "단순경비율(직전 수입금액 미만)": "simple_expense_rate_below", "달라지는 것": "changes", "달력상 말일": "calendar_last_day",
     "당사자별 기능·자산·위험": "far_by_party", "대기업 보조선": "large_enterprise_reference_line", "대도시 법인(제13조제2항)": "metropolitan_corporation_art13_2",
@@ -128,36 +128,36 @@ KEYS = {
     "대통령령으로 정하는 자": "persons_prescribed_by_decree", "도구 규칙": "tool_rule", "도구가 못 정한 핵심 신호": "core_signals_undecided_by_tool",
     "동시 적용": "concurrent_application", "마지막 날": "last_day", "맞는 상황": "suitable_when", "맞음": "consistent", "매출 쪽": "revenue_side",
     "먼저 볼 방법": "method_to_check_first", "면세 유형": "exempt_categories", "면제": "exemption", "모순": "contradiction", "못 한 검사": "checks_not_done",
-    "못 함": "undecided", "문단": "paragraph", "문단 수": "paragraph_count", "문서": "document", "미등록 특허 판례": "unregistered_patent_cases",
+    "못 함": "undecided", "문단": "para", "문단 수": "paragraph_count", "문서": "document", "미등록 특허 판례": "unregistered_patent_cases",
     "미용 목적 의료 과세 범위": "cosmetic_medical_taxable_scope", "미확인": "unconfirmed", "받는 쪽별로 쓰는 도구": "tools_by_recipient",
     "받으면_풀리는_것": "resolved_if_received", "받은 날 안내": "receipt_date_guidance", "발령번호": "issuance_number", "방법": "method", "방향 모름": "direction_unknown",
-    "배당 유형": "dividend_types", "번호": "number", "범위": "scope", "범칙행위": "tax_offense", "범칙행위 범위": "tax_offense_scope", "법령 시행본": "statute_edition",
+    "배당 유형": "dividend_types", "번호": "number", "범위": "coverage", "범칙행위": "tax_offense", "범칙행위 범위": "tax_offense_scope", "법령 시행본": "statute_edition",
     "법인·다주택 주택(제13조의2제1항)": "corporate_multi_home_art13_2_1", "법인세율(%)": "corporate_tax_rate_pct", "법정": "statutory",
     "법정(준용)": "statutory_by_reference", "변경 범위": "scope_of_change", "변경된 판례": "overruled_cases",
     "변동 공휴일 확인 전 예상 마지막 날": "expected_last_day_before_holiday_check", "변화": "change", "별표": "annex", "별표 목록": "annex_list", "보고서": "report",
     "보고서 항목": "report_items", "보고서에 반영할 점": "points_for_report", "보기별": "by_option", "복식부기(직전 수입금액 이상)": "double_entry_at_or_above",
     "부담 위험": "risks_borne", "부칙 근거": "addenda_basis", "부칙 적용례": "addenda_application", "분석대상 근거": "tested_party_basis", "분석대상 당사자": "tested_party",
     "분석대상 제조": "tested_party_manufactures", "분석대상 제품군 낱말": "tested_product_words", "분석대상 쪽 서술": "tested_party_description",
-    "분석요소 대응": "comparability_factor_mapping", "분석절차": "analysis_procedure", "비거주자": "nonresident", "비과세 업종": "nontaxable_business",
+    "분석요소 대응": "comparability_factor_mapping", "분석절차": "analysis_procedure", "비과세 업종": "nontaxable_business",
     "비과세(월)": "nontaxable_monthly", "비교가능 거래": "comparable_transactions", "비교가능성 분석요소": "comparability_factors",
     "비교대상 독립성": "comparable_independence", "비용 구분": "expense_type", "비용 쪽": "expense_side", "빠진 갈래": "missing_branches", "뽑은 주체": "extracted_by",
-    "사건": "case", "사건 판단": "case_holding", "사건일": "event_date", "사람 확인": "human_review", "사례": "examples", "사실": "facts",
+    "사건": "case_ref", "사건 판단": "case_holding", "사건일": "event_date", "사람 확인": "human_review", "사례": "examples", "사실": "facts_found",
     "사실 규칙 판정(도구)": "fact_rule_verdicts_tool", "사실 요청": "fact_request", "사업소득 아님": "not_business_income", "사업자에게 준 견본품": "samples_to_businesses",
-    "사업전략(7호)": "business_strategy_item7", "사업활동의 기능(2호)": "functions_item2", "사용되는 자산(4호)": "assets_used_item4", "사유": "reason",
+    "사업전략(7호)": "business_strategy_item7", "사업활동의 기능(2호)": "functions_item2", "사용되는 자산(4호)": "assets_used_item4", "사유": "grounds",
     "사유 구분": "reason_type", "사적연금(연금계좌)": "private_pension_account", "사치성재산(제13조제5항)": "luxury_property_art13_5", "사후 관리": "post_management",
-    "사후관리 사유": "post_management_triggers", "사후관리 적용": "post_management_application", "산식": "formula", "산출방법": "pricing_methods",
+    "사후관리 사유": "post_management_triggers", "사후관리 적용": "post_management_application", "산식": "computation", "산출방법": "pricing_methods",
     "산출방법 적합성": "method_suitability", "상반 근거": "conflicting_basis", "상속개시일": "inheritance_date", "상속개시일별 변화": "changes_by_inheritance_date",
     "선": "line", "선별에 넘길 값": "values_for_screen", "선별에 넘길 막는 사유": "blockers_for_screen", "선정": "selection", "선정 기준값": "selection_thresholds",
     "선택 기준": "selection_criteria", "선택 답": "chosen_answer", "세무공무원 지명권자": "official_designation_authority", "세분화 방지": "anti_fragmentation",
     "세율 확신도": "rate_confidence", "소득 유형": "income_types", "소득세율(%)": "income_tax_rate_pct", "송달 근거": "service_basis", "수록 연도": "published_year",
-    "수익·비용 양쪽 합산": "revenue_and_expense_combined", "시작 문단": "start_paragraph", "시행령 개정(2020~2025)": "decree_amendments_2020_2025", "시행본": "edition",
+    "수익·비용 양쪽 합산": "revenue_and_expense_combined", "시작 문단": "start_paragraph", "시행령 개정(2020~2025)": "decree_amendments_2020_2025", "시행본": "edition_used",
     "시행일·일반 적용례": "effective_date_general_application", "시행일과 비교": "compared_with_effective_date", "실질 지배 기준(특수관계)": "de_facto_control_test",
     "실질적 관리장소": "place_of_effective_management", "심사청구·심판청구": "review_or_tribunal_appeal", "알면 바뀔 수 있는 권고": "recommendations_that_may_change",
     "약정 없이 준 현금": "cash_without_agreement", "양도일": "transfer_date", "양도일별 변화": "changes_by_transfer_date", "업종": "industry",
     "업종 구분": "industry_classification", "업종 팩": "industry_pack", "업종코드": "industry_code", "없는조": "missing_articles",
     "연금소득공제": "pension_income_deduction", "연도 기준": "year_basis", "연도별 변화": "changes_by_year", "연도별로 달라지는 것": "changes_by_year_items",
     "연락사무소": "liaison_office", "영세율 유형": "zero_rate_categories", "영장 없는 압수·수색 2호": "warrantless_search_item2", "예로 확인한 사건": "example_cases_checked",
-    "예외 근거": "exception_basis", "예외 유형": "exception_types", "오류": "errors", "왜 합산인가": "why_combined", "외국법인": "foreign_corporation",
+    "예외 근거": "exception_basis", "예외 유형": "exception_types", "오류": "errors", "왜 합산인가": "why_combined",
     "외국법인 기준": "foreign_corporation_test", "요구 판정": "required_verdict", "요청 법령": "requested_statute", "용역 PE": "service_pe", "우편 제출": "postal_filing",
     "우회·다단계 거래(제3항)": "indirect_multistep_para3", "우회거래 추정(제4항)": "indirect_presumption_para4", "원문 대조": "source_comparison",
     "원문 대조 기준일": "source_comparison_date", "원문 발췌": "source_excerpt", "원문 위치": "source_location", "원문 위치(미열람)": "source_location_unread",
@@ -165,9 +165,9 @@ KEYS = {
     "위원회 정원": "committee_size", "위촉위원": "appointed_members", "위탁 기관 구분": "agency_type", "위탁제조 요건": "contract_manufacturing_requirements",
     "위험 분석": "risk_analysis", "위험 분석 순서": "risk_analysis_steps", "의존 신호": "dependence_signal", "이 상속개시일": "this_inheritance_date",
     "이 조 관련": "related_to_this_article", "이유들": "reasons", "이의신청": "objection", "이의신청 후 심판청구": "tribunal_after_objection", "일반": "general",
-    "일반 적용례": "general_application", "일부": "partial", "일부 인용": "partially_granted", "일자 기준": "date_basis", "일치 수준": "match_level",
+    "일반 적용례": "general_application", "일부 인용": "partially_granted", "일자 기준": "date_basis", "일치 수준": "match_level",
     "읽는 법": "how_to_read", "읽은 범위": "scope_read", "입력 사실": "input_facts", "입력 안내": "input_guidance", "입력 형식": "input_format", "입력값": "input_values",
-    "자산": "assets", "작성방법": "how_to_prepare", "장": "chapter", "장애인 등 구분": "disability_type", "재판소": "court",
+    "자산": "assets", "작성방법": "how_to_prepare", "장": "chapter", "장애인 등 구분": "disability_type", "재판소": "tribunal",
     "재화·용역의 특성(시행규칙 제6조①1호)": "goods_services_characteristics_item1", "쟁점 목록": "issue_list", "쟁점별": "by_issue", "적용": "application",
     "적용 규정": "applicable_provisions", "적용 기준": "applicable_basis", "적용 시행본": "applied_edition", "적용 절차": "application_steps", "적용값": "applied_value",
     "적용례": "application_rule", "적합성": "suitability", "전문": "full_text", "전원합의체 판결": "en_banc_decision", "전제": "premise", "전체": "all", "절": "section",
@@ -182,7 +182,7 @@ KEYS = {
     "중소기업 특별세액감면": "sme_special_tax_reduction", "지급 대상": "payment_subject", "지급일": "payment_date", "지급일별 변화": "changes_by_payment_date_list",
     "지급일별로 달라지는 것": "changes_by_payment_date_items", "지급일에 따라 달라지는 것": "changes_depending_on_payment_date", "지급자": "payer",
     "지방소득세율(%)": "local_income_tax_rate_pct", "지원 범위": "supported_range", "지원 시기 밖 날짜": "dates_outside_supported_range", "지원 시작일": "supported_from",
-    "지위": "status", "직원 구분": "employee_type", "직접 심판청구": "direct_tribunal_appeal", "진술": "statement", "질문지": "questionnaire",
+    "지위": "legal_status", "직원 구분": "employee_type", "직접 심판청구": "direct_tribunal_appeal", "진술": "statement", "질문지": "questionnaire",
     "차이 없음": "no_difference", "차이 조정": "comparability_adjustment", "참고선": "reference_lines", "창업 시기": "startup_period",
     "창업 시기별 감면율": "relief_rate_by_startup_period", "창업 초기 회사": "early_stage_company", "창업벤처중소기업": "startup_venture_sme",
     "창업중소기업 세액감면": "startup_sme_tax_reduction", "처분 수령일": "disposition_received_date", "처분 없는 종결 심의": "closure_without_disposition_review",
@@ -190,15 +190,15 @@ KEYS = {
     "추가 정보 확인 필요": "more_information_needed", "출처": "source", "층": "layer", "통고처분과 공소시효": "notice_disposition_and_limitation",
     "통상 청구(제1항)": "ordinary_claim", "퇴직일별 변화": "changes_by_retirement_date", "특례 구분": "special_rule_type", "특수관계 거래 비중": "related_party_share",
     "특수관계 매입 비중": "related_purchase_share", "특수관계 매출 비중": "related_sales_share", "특칙": "special_rule", "틀림": "inconsistent",
-    "판단 필요": "judgment_needed", "판매연동수수료": "sales_linked_commission", "판시": "holding", "판정 갈림 후보": "candidates_with_split_verdicts",
+    "판단 필요": "judgment_needed", "판매연동수수료": "sales_linked_commission", "판시": "court_holding", "판정 갈림 후보": "candidates_with_split_verdicts",
     "판정 반복": "repeated_verdicts", "판정 방식": "verdict_method", "판정 범위": "verdict_scope", "판정 재사용": "verdict_reuse", "판정들": "verdicts",
     "판정하지 않는 것": "not_judged", "판정하지 않는 부분": "not_judged_parts", "판정하지 않는 사유의 문언": "wording_of_not_judged_reason", "포함": "include",
     "포함 장소": "included_places", "표": "table", "필요 사실": "required_facts", "필요 자료": "required_documents", "필요경비": "necessary_expenses",
     "필터후건수": "filtered_count", "한계": "limits", "한국어": "korean", "한도": "cap", "한시 특례": "temporary_special_rule", "함께 볼 것": "see_also",
     "함께 확인": "check_together", "합계": "total", "합계(%)": "total_pct", "합산": "combined", "합산 기준": "combination_basis", "항목 구분": "item_type",
     "해당": "applies", "해당 보기": "matching_options", "해석·판례 안내": "rulings_guidance", "해외 무상 발송": "free_overseas_shipment",
-    "해외개인·해외법인": "overseas_individual_or_corporation", "해외금융계좌": "overseas_financial_accounts", "해외부동산": "overseas_real_estate",
-    "해외신탁": "overseas_trusts", "해외현지법인": "overseas_subsidiaries", "핵심": "key_point", "행위일에 따라 달라지는 것": "changes_by_act_date",
+    "해외개인·해외법인": "overseas_individual_or_corporation",
+    "핵심": "key_point", "행위일에 따라 달라지는 것": "changes_by_act_date",
     "행정소송 안내": "litigation_guidance", "현재 규칙": "current_rule", "현행 여부": "is_current", "형식": "format", "호": "item_no", "호 목록": "item_list",
     "호출": "call", "확인 범위": "checked_scope", "확인 상태": "check_status", "확인 필요": "to_confirm", "확인일": "checked_date", "확인할 것": "to_check",
     "확인할 부칙": "addenda_to_check", "확인할 조": "articles_to_check", "확인할 조문": "provisions_to_check", "환급세액": "refund_amount", "환산": "annualized",
@@ -226,7 +226,7 @@ KEYS = {
     "미확인 참조": "unverified_references", "2029 시행 예정본": "edition_scheduled_2029", "판정함": "judged", "판정하지 않음": "not_judged_rows", "행": "rows",
     "답에 따라 바뀌는 것": "changes_by_answer", "수령일": "receipt_date", "연금 구분": "pension_type", "계좌": "account",
     "원천징수세율(연금수령)": "withholding_rate_pension_receipt", "분리과세 기준": "separate_taxation_threshold",
-    "세액공제 받은 납입액·운용수익": "credited_contributions_and_earnings", "이연퇴직소득": "deferred_retirement_income", "비율": "rate",
+    "세액공제 받은 납입액·운용수익": "credited_contributions_and_earnings", "비율": "rate",
     "연금외수령 원천징수세율": "non_pension_withdrawal_rate", "연금 실제 수령연차": "actual_receipt_year",
     "연금외수령(세액공제분·운용수익)": "non_pension_withdrawal_credited_and_earnings", "기준금액": "threshold_amount", "선택 특례": "elective_rule", "처리": "handling",
     "퇴직일": "retirement_date", "기간별 배수": "multiplier_by_period", "배수": "multiplier", "한도액": "cap_amount", "한도 대상 금액": "amount_subject_to_cap",
@@ -313,6 +313,9 @@ DATA_KEYED = {"income_item 값": 1, "facts 키": 1, "배당 유형": 1, "소득 
 DATA_KEYED_UNDER = {("사실 요청", "항목"): 1}   # 그 부모 아래에서만 데이터 키인 것
 # 키 일부가 데이터인 표 — 번역표에 있는 키는 영어로, 없는 키(받지 못한 법령 이름 등)는 그대로
 OPEN_KEYED = {"부분 결과"}
+# 도구 입력의 고를 수 있는 값이 결과에서 키로 쓰이는 것 — 영어 결과에서도 그대로(그 값을 다시 넣으므로). 번역표에 넣지 않는다
+INPUT_VALUE_KEYS = {"해외금융계좌", "해외현지법인", "해외부동산", "해외신탁", "공적연금", "이연퇴직소득", "건설현장",
+                    "납세자 승", "과세관청 승", "일부", "외국법인", "비거주자", "내국법인"}
 KEY_PATTERNS = [(re.compile(r"^(\d{8}) 등록일 조문$"), r"article_as_of_registration_\1")]
 
 
@@ -328,9 +331,9 @@ def localize(obj, keep=0, parent=None):
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
-            name = k if keep or (parent in OPEN_KEYED and k not in KEYS) else _key(k)
+            name = k if keep else _key(k)
             dk = isinstance(v, dict) and not keep   # 데이터 키 표는 값이 사전일 때만
-            sub = max(keep - 1, DATA_KEYED.get(k, 0) if dk else 0, DATA_KEYED_UNDER.get((parent, k), 0) if dk else 0)
+            sub = keep if keep >= 99 else max(keep - 1, DATA_KEYED.get(k, 0) if dk else 0, DATA_KEYED_UNDER.get((parent, k), 0) if dk else 0)
             if not keep and k in DATA_MAPS and isinstance(v, dict):
                 a, b = DATA_MAPS[k]
                 out[name] = [{a: localize(x), b: localize(y)} for x, y in v.items()]
@@ -338,7 +341,7 @@ def localize(obj, keep=0, parent=None):
                 out[name] = localize(v, sub, k)
         return out
     if isinstance(obj, list): return [localize(v, keep, parent) for v in obj]
-    if isinstance(obj, str): return obj if keep >= 99 else _val(obj)
+    if isinstance(obj, str): return obj if keep >= 99 else _val(obj)   # 99: 되돌려 넣는 형식 — 아래 모든 층의 키·값 그대로
     return obj
 
 
@@ -356,11 +359,11 @@ def untranslated_keys(obj, keep=0, parent=None, found=None):
         for k, v in obj.items():
             if not keep:
                 name = _key(k)
-                if isinstance(name, str) and _HANGUL.search(name) and not (ko(parent) in OPEN_KEYED and k not in KEYS): found.add(k)
+                if isinstance(name, str) and _HANGUL.search(name) and k not in INPUT_VALUE_KEYS and not (ko(parent) in OPEN_KEYED and name == k): found.add(k)
                 if name in names: found.add(f"충돌: {names[name]} / {k} → {name}")
                 names[name] = k
             dk = isinstance(v, dict) and not keep
-            sub = max(keep - 1, DATA_KEYED.get(ko(k), 0) if dk else 0, DATA_KEYED_UNDER.get((ko(parent), ko(k)), 0) if dk else 0)
+            sub = keep if keep >= 99 else max(keep - 1, DATA_KEYED.get(ko(k), 0) if dk else 0, DATA_KEYED_UNDER.get((ko(parent), ko(k)), 0) if dk else 0)
             if not (not keep and k in DATA_MAPS and isinstance(v, dict)):
                 untranslated_keys(v, sub, k, found)
     elif isinstance(obj, list):

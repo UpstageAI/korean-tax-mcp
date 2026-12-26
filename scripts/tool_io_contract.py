@@ -38,8 +38,16 @@ def declared_outputs(desc):
     if not m:
         return None
     j = m.end() - 1
-    depth, buf, keys = 0, "", []
+    depth, buf, keys, quote = 0, "", [], None
     for ch in desc[j + 1:]:
+        if quote:                       # 맨 위 칸의 따옴표 안 — 괄호·쉼표도 이름의 일부
+            quote = None if ch == quote else quote
+            buf += ch
+            continue
+        if depth == 0 and ch in "'\"" and not buf.strip():
+            quote = ch
+            buf += ch
+            continue
         if ch in "{[(":
             depth += 1
         elif ch in "}])":
@@ -56,14 +64,15 @@ def declared_outputs(desc):
     for k in keys:
         q = re.match(r"\s*(['\"])(.+?)\1", k)   # 괄호가 칸 이름의 일부면 설명에 따옴표로 적는다: '그 해 조문(3단)'
         if q:
-            k = q.group(2) + ("?" if k[q.end():].lstrip().startswith("?") else "")
+            name, rest = q.group(2), k[q.end():]
         else:
-            raw = k.strip()
-            k = re.split(r"[:(\[{]", raw)[0].strip().strip("'\"")
-            if raw.endswith("?") and not k.endswith("?"):   # '시기 규칙[]?'처럼 꼴 표시 뒤에 붙은 ?
-                k += "?"
-        if k and k.strip(".…"):
-            out.append(k)
+            name = re.split(r"[:(\[{]", k.strip())[0].strip()
+            rest = k.strip()[len(name):]
+        # 있을 때만(?): 이름 끝, 또는 꼴·설명 괄호 바로 뒤('시기 규칙[]?', "'a'(설명)?") — '칸: 설명?'의 ?는 설명의 것
+        if not name.endswith("?") and (rest.lstrip().startswith("?") or re.search(r"[\])}]\s*\?\s*$", rest)):
+            name += "?"
+        if name and name.strip(".…?"):
+            out.append(name)
     return out
 
 
