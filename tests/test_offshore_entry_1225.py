@@ -80,7 +80,8 @@ def test_residence_unknown_formal_seat():
 def test_residence_foreign_entity_criteria_by_year():
     kw = dict(**ABROAD, **ALL_OUT, foreign_entity_criteria=["독립한 권리·의무 주체"])
     assert C.guide(2018, **kw)["결론"].startswith("외국법인")              # 2018 시행령 제1조제2항제3호
-    assert J(C.guide(2019, **kw))["외국법인 기준"]["판정"] == "확인 필요"      # 2019.2.12. 삭제 — 부칙 미확인
+    r = C.guide(2019, **kw)                                                  # 제3호 삭제는 2020.1.1. 시행(대통령령 제29529호 부칙 제1조 단서)
+    assert J(r)["외국법인 기준"]["판정"] == "충족" and any("2020년에 걸치면" in c for c in r["확인 필요"])
     r = C.guide(2020, **kw)
     assert J(r)["외국법인 기준"]["판정"] == "해당 없음" and "외국법인 기준 미충족" in r["결론"]
     r = C.guide(2020, **dict(kw, foreign_entity_criteria=["독립한 권리·의무 주체", "유한책임사원만으로 구성"]))
@@ -90,8 +91,9 @@ def test_residence_foreign_entity_criteria_by_year():
     assert not any("다시 호출" in s for s in r["다음 단계"])
     # 삭제된 기준을 겹쳐 넣어도 유효 기준이 없으면 충족이 아님
     twice = dict(kw, foreign_entity_criteria=["독립한 권리·의무 주체", "독립한 권리·의무 주체"])
-    assert J(C.guide(2020, **twice))["외국법인 기준"]["판정"] == "해당 없음" and J(C.guide(2019, **twice))["외국법인 기준"]["판정"] == "확인 필요"
+    assert J(C.guide(2020, **twice))["외국법인 기준"]["판정"] == "해당 없음" and J(C.guide(2019, **twice))["외국법인 기준"]["판정"] == "충족"
     assert C.guide(2018, **twice)["결론"].startswith("외국법인")
+    assert any("부칙 제14조" in c for c in C.guide(2020, **kw)["확인 필요"])        # 삭제 뒤 사업자등록 다시(경과조치)
     assert any("foreign_entity_criteria" in c for c in C.guide(2024, **ABROAD, **ALL_OUT)["확인 필요"])
 
 
