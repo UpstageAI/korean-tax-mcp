@@ -435,3 +435,10 @@ def test_business_income_asset_sale_by_submission_date():
     assert r["판정"] == "대상" and "기한후신고" in r["사유"] and "부칙 제12조" in r["근거"]
     r = row(B.guide(2019, "제조업", revenue_curr=800_000_000, asset_sale_curr=100_000_000))
     assert r["판정"] == "대상 아님" and "부칙 제12조" in r["근거"]
+
+
+def test_interest_insurance_change_addenda_in_limits():
+    from korean_tax_mcp import interest_income as I
+    lim = " ".join(I.guide(payment_date="2024-03-01", income_type="저축성보험 보험차익", facts={})["한계"])
+    # 대통령령 제25193호 부칙 제3조제2항(2014.2.21. 이후 변경 계약분), 제24356호 부칙 제5조 단서(2013.2.15. 이후 변경분), 제35608호 부칙 제3조
+    assert "제25193호 부칙 제3조제2항" in lim and "제24356호 부칙 제5조 단서" in lim and "제35608호 부칙 제3조" in lim
