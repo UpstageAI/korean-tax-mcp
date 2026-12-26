@@ -154,3 +154,17 @@ def test_transfer_pricing_fiscal_year_start_note():
     assert fy not in T.guide("재화", as_of="20201231")["기준일 주의"]  # 2020년 이전은 원래 안내
     assert "기준일 주의" not in T.guide("재화", as_of="20220101")
     assert "기준일 주의" not in T.guide("재화")
+
+
+# ── local_tax_relief_guide: 생애최초 감면 추징은 추징사유가 생긴 날로 신·구 규정을 가름(법률 제21309호 부칙 제5조제2항) ──
+def test_first_home_recapture_by_event_date():
+    from korean_tax_mcp import local_tax_relief as L
+    kw = dict(acquisition_price=300_000_000, no_prior_home=True, paid_transfer=True, minor=False)
+    r = L.guide("2025-06-01", **kw)["추징"]
+    assert r[0].startswith("2026.1.1. 전에 추징사유가 생긴 경우") and "3개월 이내에 상시 거주" in r[0]
+    assert r[-1].startswith("2026.1.1. 이후에 추징사유가 생기면 이 취득분에도 개정 제36조의3제4항") and len(r) == 4
+    r = L.guide("2026-03-01", citizen=True, live_in=True, **kw)["추징"]
+    assert len(r) == 1 and "부칙 제5조제2항" not in r[0]
+    assert len(L.guide("2025-09-30", **kw)["추징"]) == 5 and len(L.guide("2025-09-29", **kw)["추징"]) == 4   # 3개월 시한이 2026.1.1. 이후에 끝나는 취득분
+    c = lambda x: [y for y in L.guide(x, citizen=True, live_in=True, **kw)["확인 필요"] if "부칙 제5조제1항" in y]
+    assert c("2026-06-01") and not c("2026-06-02")                                                        # 대조한 2026.6.2. 시행본부터는 문언 확인 안내 없음
