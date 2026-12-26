@@ -1,0 +1,3518 @@
+{
+ "_출처": "계산 MCP 0.105.0 뒤 main(2026-12-26, #451까지)",
+ "tools": {
+  "acquisition_tax": {
+   "properties": {
+    "acquired_on": {
+     "type": "string"
+    },
+    "asset": {
+     "type": "string",
+     "enum": [
+      "농지",
+      "농지 외 부동산",
+      "주택"
+     ]
+    },
+    "burdened_gift": {
+     "type": "boolean",
+     "default": false
+    },
+    "cause": {
+     "type": "string",
+     "enum": [
+      "매매·교환",
+      "상속",
+      "증여",
+      "원시취득",
+      "합병·분할",
+      "공유물·합유물 분할",
+      "개수·지목변경"
+     ]
+    },
+    "disappearance_declared_on": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "heir_abroad": {
+     "type": "boolean",
+     "default": false
+    },
+    "nonprofit": {
+     "type": "boolean",
+     "default": false
+    },
+    "one_house_inheritance": {
+     "type": "boolean",
+     "default": false
+    },
+    "qualified_merger": {
+     "type": "boolean",
+     "default": false
+    },
+    "registered_on": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "rural_exempt": {
+     "type": "boolean",
+     "default": false
+    },
+    "special_case": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "환매",
+        "공유물 분할",
+        "건축물 이전",
+        "재산분할",
+        "형식적 취득"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tax_base": {
+     "type": "integer"
+    },
+    "total_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "acquired_on",
+    "asset",
+    "cause",
+    "tax_base"
+   ]
+  },
+  "arm_length_range": {
+   "properties": {
+    "base_amount": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "comparables": {
+     "type": "array",
+     "items": {}
+    },
+    "higher_is_more_income": {
+     "type": "boolean",
+     "default": true
+    },
+    "point": {
+     "type": "string",
+     "enum": [
+      "중위값",
+      "평균값",
+      "직접입력"
+     ],
+     "default": "중위값"
+    },
+    "point_value": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "quartile_method": {
+     "type": "string",
+     "enum": [
+      "nts",
+      "nts_rule_8_15",
+      "excel_inc",
+      "inclusive",
+      "exclusive",
+      "us"
+     ],
+     "default": "nts"
+    },
+    "range_type": {
+     "type": "string",
+     "enum": [
+      "사분위",
+      "전체"
+     ],
+     "default": "사분위"
+    },
+    "tested_is_resident": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tested_value": {
+     "type": "number"
+    },
+    "year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "comparables",
+    "tested_value"
+   ]
+  },
+  "assessment_limitation": {
+   "properties": {
+    "accrual_base": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "accrued_on": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "case": {
+     "type": "string",
+     "enum": [
+      "일반",
+      "무신고",
+      "부정행위",
+      "거짓·누락신고"
+     ],
+     "default": "일반"
+    },
+    "due_date": {
+     "type": "string"
+    },
+    "inheritance_gift": {
+     "type": "boolean",
+     "default": false
+    },
+    "offshore": {
+     "type": "boolean",
+     "default": false
+    },
+    "offshore_kind": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "국제거래",
+        "국외자산·용역"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "start": {
+     "type": "string",
+     "enum": [
+      "신고기한",
+      "성립일",
+      "추징사유발생일"
+     ],
+     "default": "신고기한"
+    },
+    "tax": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "withholding": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "due_date"
+   ]
+  },
+  "branch_profits_tax": {
+   "properties": {
+    "capital_begin": {
+     "type": "integer",
+     "default": 0
+    },
+    "capital_end": {
+     "type": "integer",
+     "default": 0
+    },
+    "corporate_tax": {
+     "type": "integer"
+    },
+    "credits_reductions": {
+     "type": "integer",
+     "default": 0
+    },
+    "local_income_tax": {
+     "type": "integer",
+     "default": 0
+    },
+    "pe_closed": {
+     "type": "boolean",
+     "default": false
+    },
+    "pe_income": {
+     "type": "integer"
+    },
+    "penalties_additional": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_year_taxable": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "remitted_profit": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "residence_country_taxes_korean_branches": {
+     "type": "boolean",
+     "default": true
+    },
+    "thin_cap_disallowed": {
+     "type": "integer",
+     "default": 0
+    },
+    "treaty_allows_branch_tax": {
+     "type": "boolean"
+    },
+    "treaty_basis": {
+     "type": "string",
+     "enum": [
+      "소득금액",
+      "송금액"
+     ],
+     "default": "소득금액"
+    },
+    "treaty_branch_rate": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "untaxed_retained_prior": {
+     "type": "integer",
+     "default": 0
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "corporate_tax",
+    "pe_income",
+    "treaty_allows_branch_tax",
+    "year"
+   ]
+  },
+  "calc_acquisition_house": {
+   "properties": {
+    "acquisition_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "acquisition_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "acquisition_type": {
+     "type": "string",
+     "enum": [
+      "개인 주택 매매",
+      "법인",
+      "상속",
+      "증여",
+      "원시취득",
+      "기타"
+     ],
+     "default": "개인 주택 매매"
+    },
+    "adjusted_area": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "childbirth_eligible": {
+     "type": "boolean",
+     "default": false
+    },
+    "contract_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "filing_start_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "first_home_eligible": {
+     "type": "boolean",
+     "default": false
+    },
+    "first_home_special": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "house_count": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "over_85sqm": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "presale": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "registration_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "rural_exempt": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "surcharge_exception": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": []
+  },
+  "capital_gains_income": {
+   "properties": {
+    "acquisition_brokerage": {
+     "type": "integer",
+     "default": 0
+    },
+    "acquisition_date": {
+     "type": "string"
+    },
+    "acquisition_price": {
+     "type": "integer",
+     "default": 0
+    },
+    "acquisition_standard_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "acquisition_tax": {
+     "type": "integer",
+     "default": 0
+    },
+    "adjusted_area": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "apply_basic_deduction": {
+     "type": "boolean",
+     "default": false
+    },
+    "asset_type": {
+     "type": "string"
+    },
+    "burdened_gift": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "capital_expenditure": {
+     "type": "integer",
+     "default": 0
+    },
+    "designated_area": {
+     "type": "boolean",
+     "default": false
+    },
+    "exclusion_basis": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "exclusion_reason": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "exempt_met": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "heavy_multi_home": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "holding_tax_paid": {
+     "type": "integer",
+     "default": 0
+    },
+    "houses_count": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "non_business_land": {
+     "type": "boolean",
+     "default": false
+    },
+    "one_house": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "presale_flat_rate_excluded": {
+     "type": "boolean",
+     "default": false
+    },
+    "registered": {
+     "type": "boolean",
+     "default": true
+    },
+    "residence_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "residence_periods": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "residence_start": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "residence_years": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "transfer_date": {
+     "type": "string"
+    },
+    "transfer_expenses": {
+     "type": "integer",
+     "default": 0
+    },
+    "transfer_price": {
+     "type": "integer",
+     "default": 0
+    },
+    "transfer_standard_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "acquisition_date",
+    "asset_type",
+    "transfer_date"
+   ]
+  },
+  "capital_gains_tax": {
+   "properties": {
+    "acquisition_date": {
+     "type": "string"
+    },
+    "adjusted_area": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "asset_type": {
+     "type": "string",
+     "enum": [
+      "토지",
+      "건물",
+      "주택",
+      "분양권"
+     ]
+    },
+    "base": {
+     "type": "integer"
+    },
+    "designated_area": {
+     "type": "boolean",
+     "default": false
+    },
+    "exclusion_basis": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "exclusion_reason": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "heavy_multi_home": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "houses_count": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "non_business_land": {
+     "type": "boolean",
+     "default": false
+    },
+    "presale_flat_rate_excluded": {
+     "type": "boolean",
+     "default": false
+    },
+    "registered": {
+     "type": "boolean",
+     "default": true
+    },
+    "transfer_date": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "acquisition_date",
+    "asset_type",
+    "base",
+    "transfer_date"
+   ]
+  },
+  "cfc_actual_dividend": {
+   "properties": {
+    "actual_dividend": {
+     "type": "integer"
+    },
+    "cfc_name": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "entity": {
+     "type": "string",
+     "enum": [
+      "법인",
+      "개인"
+     ],
+     "default": "법인"
+    },
+    "intermediate": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ledger": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": true
+     }
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "actual_dividend",
+    "ledger",
+    "year"
+   ]
+  },
+  "cfc_deemed_dividend": {
+   "properties": {
+    "current_year_income": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "distributable": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "filing_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fixed_facility_active_business": {
+     "type": "boolean",
+     "default": false
+    },
+    "fy_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "holding_company_exemption": {
+     "type": "boolean",
+     "default": false
+    },
+    "listed_industry": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "listed_industry_related_share": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "listed_industry_share": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "months": {
+     "type": "integer",
+     "default": 12
+    },
+    "ownership_chains": {
+     "type": "array",
+     "items": {}
+    },
+    "ownership_with_related_ratio": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "passive_excluded_dividends": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "passive_income": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "passive_main_business": {
+     "type": "boolean",
+     "default": false
+    },
+    "pretax_incomes": {
+     "type": "array",
+     "items": {}
+    },
+    "related_party": {
+     "type": "boolean",
+     "default": true
+    },
+    "same_country_unrelated_sales_share": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "taxes_paid": {
+     "type": "array",
+     "items": {}
+    },
+    "total_revenue": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "ownership_chains",
+    "pretax_incomes",
+    "taxes_paid",
+    "year"
+   ]
+  },
+  "corporate_tax": {
+   "properties": {
+    "accounting_correction": {
+     "default": null,
+     "anyOf": [
+      {
+       "$ref": "#/$defs/AccountingCorrection"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "base": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "months": {
+     "type": "integer",
+     "default": 12
+    },
+    "small_rental_corp": {
+     "type": "boolean",
+     "default": false
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "base",
+    "year"
+   ]
+  },
+  "daily_worker_withholding": {
+   "properties": {
+    "daily_wage": {
+     "type": "integer"
+    },
+    "work_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "work_days": {
+     "type": "integer",
+     "default": 1
+    },
+    "year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "daily_wage"
+   ]
+  },
+  "dividend_tax_credit": {
+   "properties": {
+    "financial_14": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "financial_25": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "grossup": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "items": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "other_base": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "partner_dividend": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "taxable_base": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "year"
+   ]
+  },
+  "earned_income_gross_pay": {
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {}
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "year"
+   ]
+  },
+  "emigration_exit_tax": {
+   "properties": {
+    "departure_date": {
+     "type": "string"
+    },
+    "foreign_worker_exempt": {
+     "type": "boolean",
+     "default": false
+    },
+    "holdings": {
+     "type": "array",
+     "items": {}
+    },
+    "holdings_reported": {
+     "type": "boolean",
+     "default": true
+    },
+    "major_shareholder": {
+     "type": "boolean"
+    },
+    "manager_reported": {
+     "type": "boolean",
+     "default": false
+    },
+    "residence_years_in_10": {
+     "type": "number"
+    },
+    "unreported_face_value": {
+     "type": "integer",
+     "default": 0
+    }
+   },
+   "required": [
+    "departure_date",
+    "holdings",
+    "major_shareholder",
+    "residence_years_in_10"
+   ]
+  },
+  "employment_increase_credit": {
+   "properties": {
+    "carryforward_left": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "credits_taken": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fy_start": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "headcounts": {
+     "type": "array",
+     "items": {}
+    },
+    "only_first_years": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "outside_capital_area": {
+     "type": "boolean",
+     "default": false
+    },
+    "size": {
+     "type": "string"
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "headcounts",
+    "size",
+    "year"
+   ]
+  },
+  "estimated_business_income": {
+   "properties": {
+    "base_rate": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "number"
+      }
+     ]
+    },
+    "expenses": {
+     "type": "array",
+     "items": {}
+    },
+    "industry_group": {
+     "type": "string",
+     "enum": [
+      "가",
+      "나",
+      "다"
+     ]
+    },
+    "multiplier": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "new_business": {
+     "type": "boolean",
+     "default": false
+    },
+    "personal_service": {
+     "type": "boolean",
+     "default": false
+    },
+    "prior_year_revenue": {
+     "type": "integer"
+    },
+    "revenues": {
+     "type": "array",
+     "items": {}
+    },
+    "simple_rate": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "number"
+      }
+     ]
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "base_rate",
+    "expenses",
+    "industry_group",
+    "prior_year_revenue",
+    "revenues",
+    "simple_rate",
+    "year"
+   ]
+  },
+  "excess_interest_limits": {
+   "properties": {
+    "depreciation": {
+     "type": "integer"
+    },
+    "financial": {
+     "type": "boolean",
+     "default": false
+    },
+    "hybrid_untaxed": {
+     "type": "integer",
+     "default": 0
+    },
+    "income": {
+     "type": "integer"
+    },
+    "interest_paid": {
+     "type": "integer"
+    },
+    "interest_received": {
+     "type": "integer"
+    },
+    "thin_cap_disallowed": {
+     "type": "integer",
+     "default": 0
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "depreciation",
+    "income",
+    "interest_paid",
+    "interest_received",
+    "year"
+   ]
+  },
+  "financial_income_aggregate": {
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {}
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "year"
+   ]
+  },
+  "foreign_exchange_reporting": {
+   "properties": {
+    "amount_usd": {
+     "type": "number",
+     "default": 0
+    },
+    "counterparty_resident": {
+     "type": "boolean",
+     "default": false
+    },
+    "cumulative_usd": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "event": {
+     "type": "string"
+    },
+    "event_date": {
+     "type": "string",
+     "default": ""
+    },
+    "financial_business": {
+     "type": "boolean",
+     "default": false
+    },
+    "fiscal_year_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "largest_shareholder": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "loan_term_months": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "main_bank_type": {
+     "type": "string",
+     "default": "지정은행"
+    },
+    "ownership_ratio_after": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "paid_in": {
+     "type": "boolean",
+     "default": true
+    },
+    "recovered_usd": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "event"
+   ]
+  },
+  "foreign_tax_credit": {
+   "properties": {
+    "base": {
+     "type": "integer"
+    },
+    "base_includes_grossup": {
+     "type": "boolean"
+    },
+    "countries": {
+     "type": "array",
+     "items": {}
+    },
+    "method": {
+     "type": "string",
+     "enum": [
+      "세액공제",
+      "손금산입"
+     ]
+    },
+    "months": {
+     "type": "integer",
+     "default": 12
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "base",
+    "base_includes_grossup",
+    "countries",
+    "method",
+    "year"
+   ]
+  },
+  "income_tax": {
+   "properties": {
+    "base": {
+     "type": "integer"
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "base",
+    "year"
+   ]
+  },
+  "individual_foreign_tax_credit": {
+   "properties": {
+    "calculated_tax": {
+     "type": "integer"
+    },
+    "carryforward": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "countries": {
+     "type": "array",
+     "items": {}
+    },
+    "income_kind": {
+     "type": "string",
+     "default": "종합"
+    },
+    "total_income": {
+     "type": "integer"
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "calculated_tax",
+    "countries",
+    "total_income",
+    "year"
+   ]
+  },
+  "kr_comparable_candidates": {
+   "properties": {
+    "as_of": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "build_index_only": {
+     "type": "boolean",
+     "default": false
+    },
+    "fs_pref": {
+     "type": "string",
+     "enum": [
+      "별도",
+      "연결"
+     ],
+     "default": "별도"
+    },
+    "industry_codes": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "limit": {
+     "type": "integer",
+     "default": 30
+    },
+    "listed": {
+     "type": "string",
+     "enum": [
+      "상장",
+      "비상장",
+      "둘 다"
+     ],
+     "default": "둘 다"
+    },
+    "max_calls": {
+     "type": "integer",
+     "default": 300
+    },
+    "max_solar_calls": {
+     "type": "integer",
+     "default": 60
+    },
+    "product_keywords": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "revenue_max": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "revenue_min": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "short_code_keywords": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "short_code_subclass": {
+     "type": "string",
+     "enum": [
+      "거름",
+      "표시만",
+      "끔"
+     ],
+     "default": "표시만"
+    },
+    "tested_function": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "제조",
+        "유통",
+        "도매",
+        "소매",
+        "서비스",
+        "판매",
+        "용역"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "unlisted_window": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "years": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": []
+  },
+  "kr_comparable_profile_compare": {
+   "properties": {
+    "candidates": {
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "array",
+       "items": {}
+      }
+     ]
+    },
+    "rules": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tested": {
+     "type": "object",
+     "additionalProperties": true
+    }
+   },
+   "required": [
+    "candidates",
+    "tested"
+   ]
+  },
+  "loss_carryback_refund": {
+   "properties": {
+    "carryback": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "loss": {
+     "type": "integer"
+    },
+    "prior_base": {
+     "type": "integer"
+    },
+    "prior_credits": {
+     "type": "integer",
+     "default": 0
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "loss",
+    "prior_base",
+    "year"
+   ]
+  },
+  "minimum_tax_adjustment": {
+   "properties": {
+    "credits": {
+     "type": "array",
+     "default": null,
+     "items": {}
+    },
+    "donation_carryover": {
+     "type": "integer",
+     "default": 0
+    },
+    "donation_excess": {
+     "type": "integer",
+     "default": 0
+    },
+    "exclusion_mt": {
+     "type": "integer",
+     "default": 0
+    },
+    "exclusion_order": {
+     "type": "array",
+     "default": null,
+     "items": {}
+    },
+    "filing_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fy_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fy_start": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "grace_year": {
+     "type": "integer",
+     "default": 0
+    },
+    "income_add": {
+     "type": "integer"
+    },
+    "income_deduct": {
+     "type": "integer"
+    },
+    "income_deduction": {
+     "type": "integer",
+     "default": 0
+    },
+    "income_deduction_mt": {
+     "type": "integer",
+     "default": 0
+    },
+    "loss_carryforward": {
+     "type": "integer",
+     "default": 0
+    },
+    "months": {
+     "type": "integer",
+     "default": 12
+    },
+    "net_income": {
+     "type": "integer"
+    },
+    "nontaxable": {
+     "type": "integer",
+     "default": 0
+    },
+    "nontaxable_mt": {
+     "type": "integer",
+     "default": 0
+    },
+    "reductions": {
+     "type": "array",
+     "default": null,
+     "items": {}
+    },
+    "reserve": {
+     "type": "integer",
+     "default": 0
+    },
+    "sme": {
+     "type": "boolean",
+     "default": true
+    },
+    "special_depreciation": {
+     "type": "integer",
+     "default": 0
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "income_add",
+    "income_deduct",
+    "net_income",
+    "year"
+   ]
+  },
+  "nominee_gift_tax": {
+   "properties": {
+    "acquisition_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "appraisal_fee": {
+     "type": "integer",
+     "default": 0
+    },
+    "asset_value": {
+     "type": "integer"
+    },
+    "deemed_gift_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "filed": {
+     "type": "boolean",
+     "default": true
+    },
+    "no_shareholder_register": {
+     "type": "boolean",
+     "default": false
+    },
+    "nominee_kind": {
+     "type": "string",
+     "enum": [
+      "개인",
+      "영리법인",
+      "비영리법인"
+     ],
+     "default": "개인"
+    },
+    "prior_gift_tax_paid": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_deduction": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_same_donor": {
+     "type": "integer",
+     "default": 0
+    },
+    "share_appraisal_count": {
+     "type": "integer",
+     "default": 1
+    },
+    "share_appraisal_fee": {
+     "type": "integer",
+     "default": 0
+    },
+    "trust_type": {
+     "type": "string",
+     "enum": [
+      "타인명의",
+      "명의개서해태"
+     ],
+     "default": "타인명의"
+    }
+   },
+   "required": [
+    "asset_value"
+   ]
+  },
+  "nonresident_capital_gains_withholding": {
+   "properties": {
+    "acquisition_cost": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "asset_kind": {
+     "type": "string",
+     "enum": [
+      "부동산등",
+      "주식",
+      "기타유가증권"
+     ]
+    },
+    "attributable_to_pe": {
+     "type": "boolean",
+     "default": false
+    },
+    "gross_price": {
+     "type": "integer"
+    },
+    "has_domestic_pe": {
+     "type": "boolean",
+     "default": false
+    },
+    "listed_via_exchange": {
+     "type": "boolean",
+     "default": false
+    },
+    "max_ownership_ratio": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "normal_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "payer_is_individual": {
+     "type": "boolean",
+     "default": false
+    },
+    "residence_country": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "seller_type": {
+     "type": "string",
+     "enum": [
+      "개인",
+      "법인"
+     ]
+    },
+    "transfer_expenses": {
+     "type": "integer",
+     "default": 0
+    },
+    "treaty_exempt": {
+     "type": "boolean",
+     "default": false
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "asset_kind",
+    "gross_price",
+    "seller_type",
+    "year"
+   ]
+  },
+  "nonresident_withholding": {
+   "properties": {
+    "amount": {
+     "type": "integer"
+    },
+    "bond_interest": {
+     "type": "boolean",
+     "default": false
+    },
+    "income_kind": {
+     "type": "string",
+     "enum": [
+      "이자",
+      "배당",
+      "사용료",
+      "인적용역",
+      "기타"
+     ]
+    },
+    "net_of_tax": {
+     "type": "boolean",
+     "default": false
+    },
+    "payer_bears_local_tax": {
+     "type": "boolean",
+     "default": false
+    },
+    "recipient_type": {
+     "type": "string",
+     "enum": [
+      "개인",
+      "법인"
+     ]
+    },
+    "related_party": {
+     "type": "boolean",
+     "default": false
+    },
+    "residence_country": {
+     "type": "string"
+    },
+    "service_location": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "국내",
+        "국외"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "treaty_covered_taxes_article": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "treaty_includes_local_tax": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "treaty_rate": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "amount",
+    "income_kind",
+    "recipient_type",
+    "residence_country"
+   ]
+  },
+  "other_income_aggregate": {
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {}
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "year"
+   ]
+  },
+  "overseas_account_reporting": {
+   "properties": {
+    "accounts": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "assessed_on": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "corrected_on": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "foreigner_resident_years_in_korea_last10": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "holder": {
+     "type": "string",
+     "enum": [
+      "거주자",
+      "내국법인"
+     ],
+     "default": "거주자"
+    },
+    "month_end_totals_krw": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "overseas_korean_days_in_korea": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "reported_amount_krw": {
+     "type": "integer",
+     "default": 0
+    },
+    "treaty_resident_of_other_country": {
+     "type": "boolean",
+     "default": false
+    },
+    "unexplained_amount_krw": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "year"
+   ]
+  },
+  "overseas_reporting_obligations": {
+   "properties": {
+    "explanation_for": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "해외금융계좌",
+        "취득자금"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "explanation_notice": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "filings": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "해외금융계좌 신고",
+         "해외직접투자명세등",
+         "해외부동산등명세",
+         "해외신탁명세"
+        ]
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fiscal_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "request_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "requested_amount": {
+     "type": "integer",
+     "default": 0
+    },
+    "tax_case": {
+     "type": "string",
+     "enum": [
+      "일반",
+      "무신고",
+      "부정행위"
+     ],
+     "default": "일반"
+    },
+    "tax_due_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "trust_value": {
+     "type": "integer",
+     "default": 0
+    },
+    "unexplained_amount": {
+     "type": "integer",
+     "default": 0
+    },
+    "violation_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": []
+  },
+  "overseas_subsidiary_statement": {
+   "properties": {
+    "equity_investment": {
+     "type": "integer",
+     "default": 0
+    },
+    "filer": {
+     "type": "string",
+     "enum": [
+      "법인",
+      "개인"
+     ],
+     "default": "법인"
+    },
+    "financials": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fy_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "loan_investment": {
+     "type": "integer",
+     "default": 0
+    },
+    "loss_cumulative_5y": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "loss_single_year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ownership_direct": {
+     "type": "number",
+     "default": 0.0
+    },
+    "ownership_indirect": {
+     "type": "number",
+     "default": 0.0
+    },
+    "provisional": {
+     "type": "boolean",
+     "default": false
+    },
+    "related_party": {
+     "type": "boolean",
+     "default": false
+    },
+    "subsidiary": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "year"
+   ]
+  },
+  "religious_income": {
+   "properties": {
+    "actual_expense": {
+     "type": "integer",
+     "default": 0
+    },
+    "amount": {
+     "type": "integer"
+    },
+    "childcare_allowance": {
+     "type": "integer",
+     "default": 0
+    },
+    "childcare_children": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "childcare_months": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "expense_reimbursement": {
+     "type": "integer",
+     "default": 0
+    },
+    "housing_benefit": {
+     "type": "integer",
+     "default": 0
+    },
+    "meal_allowance": {
+     "type": "integer",
+     "default": 0
+    },
+    "meal_months": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "meal_provided": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "meals_in_kind": {
+     "type": "integer",
+     "default": 0
+    },
+    "religious_activity_fund": {
+     "type": "integer",
+     "default": 0
+    },
+    "route": {
+     "type": "string",
+     "enum": [
+      "기타소득",
+      "근로소득"
+     ],
+     "default": "기타소득"
+    },
+    "scholarship": {
+     "type": "integer",
+     "default": 0
+    },
+    "vehicle": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "본인소유",
+        "본인명의임차",
+        "기타"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "vehicle_allowance": {
+     "type": "integer",
+     "default": 0
+    },
+    "vehicle_months": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "withheld": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "amount",
+    "year"
+   ]
+  },
+  "retirement_income_tax": {
+   "properties": {
+    "income": {
+     "type": "integer"
+    },
+    "retire_year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "years_before_2013": {
+     "type": "integer",
+     "default": 0
+    },
+    "years_of_service": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "income",
+    "years_of_service"
+   ]
+  },
+  "rural_special_tax": {
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {}
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "items",
+    "year"
+   ]
+  },
+  "sme_special_tax_reduction": {
+   "properties": {
+    "eligible_income": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "employees_now": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "employees_prev": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "hq_in_capital_area": {
+     "type": "boolean"
+    },
+    "industry_group": {
+     "type": "string"
+    },
+    "size": {
+     "type": "string"
+    },
+    "tax": {
+     "type": "integer"
+    },
+    "taxable_base": {
+     "type": "integer"
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "hq_in_capital_area",
+    "industry_group",
+    "size",
+    "tax",
+    "taxable_base",
+    "year"
+   ]
+  },
+  "sme_status": {
+   "properties": {
+    "domestic_affiliates": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {}
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "excluded_business": {
+     "type": "boolean",
+     "default": false
+    },
+    "first_exceeded_year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "founded_on": {
+     "type": "string",
+     "default": ""
+    },
+    "in_disclosure_group": {
+     "type": "boolean",
+     "default": false
+    },
+    "industry_code": {
+     "type": "string"
+    },
+    "large_corp_owner": {
+     "type": "boolean",
+     "default": false
+    },
+    "revenue": {
+     "type": "integer"
+    },
+    "small_under_pre2016_rule": {
+     "type": "boolean",
+     "default": false
+    },
+    "total_assets": {
+     "type": "integer"
+    },
+    "year": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "industry_code",
+    "revenue",
+    "total_assets",
+    "year"
+   ]
+  },
+  "startup_tax_reduction": {
+   "properties": {
+    "business_started_on": {
+     "type": "string",
+     "default": ""
+    },
+    "eligible_income": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "first_income_year": {
+     "type": "integer"
+    },
+    "founded_on": {
+     "type": "string"
+    },
+    "industry": {
+     "type": "string",
+     "default": "제조업"
+    },
+    "oem": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "region": {
+     "type": "string"
+    },
+    "tax": {
+     "type": "integer"
+    },
+    "taxable_base": {
+     "type": "integer"
+    },
+    "venture_confirmed_on": {
+     "type": "string",
+     "default": ""
+    },
+    "year": {
+     "type": "integer"
+    },
+    "youth": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "first_income_year",
+    "founded_on",
+    "region",
+    "tax",
+    "taxable_base",
+    "year"
+   ]
+  },
+  "thin_capitalization": {
+   "properties": {
+    "borrowings": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "days_in_year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "dividend_treaty_rate": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "equity": {
+     "type": "integer"
+    },
+    "interest_treaty_rate": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "loans": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/ThinCapLoan"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ratio": {
+     "default": 2,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "integer"
+      }
+     ]
+    },
+    "recipient_residence_country": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "recipient_type": {
+     "type": "string",
+     "enum": [
+      "개인",
+      "법인"
+     ],
+     "default": "개인"
+    },
+    "total_interest": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "equity"
+   ]
+  },
+  "tp_comparable_screen": {
+   "properties": {
+    "analysis_years": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "averaging": {
+     "type": "string",
+     "enum": [
+      "weighted",
+      "simple"
+     ],
+     "default": "weighted"
+    },
+    "column_map": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "file_path": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fx": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "internal_comparable": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "manual_decisions": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": true
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "multi_year_reason": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "op_source": {
+     "type": "string",
+     "enum": [
+      "reported",
+      "recalc"
+     ],
+     "default": "reported"
+    },
+    "pli": {
+     "type": "string",
+     "enum": [
+      "OM",
+      "ROA",
+      "NCP",
+      "BERRY"
+     ],
+     "default": "OM"
+    },
+    "quartile_method": {
+     "type": "string",
+     "enum": [
+      "nts",
+      "nts_rule_8_15",
+      "excel_inc",
+      "inclusive",
+      "exclusive",
+      "us"
+     ],
+     "default": "nts"
+    },
+    "rows": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": true
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "screens": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "search_log": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "sensitivity": {
+     "type": "boolean",
+     "default": true
+    },
+    "tested_party": {
+     "type": "object",
+     "additionalProperties": true
+    },
+    "tested_year": {
+     "type": "integer"
+    },
+    "tested_years": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "wca": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": true
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "analysis_years",
+    "tested_party",
+    "tested_year"
+   ]
+  },
+  "vat_deemed_supply_items": {
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {}
+    },
+    "period": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "items",
+    "period"
+   ]
+  },
+  "withholding_late_payment_penalty": {
+   "properties": {
+    "accrued_on": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "due": {
+     "type": "string"
+    },
+    "dunning_fee": {
+     "type": "integer",
+     "default": 0
+    },
+    "notice_amount": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "notice_due": {
+     "type": "string",
+     "default": ""
+    },
+    "paid_on": {
+     "type": "string",
+     "default": ""
+    },
+    "tax": {
+     "type": "string",
+     "enum": [
+      "national",
+      "local"
+     ],
+     "default": "national"
+    },
+    "unpaid_tax": {
+     "type": "integer"
+    },
+    "until": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "due",
+    "unpaid_tax",
+    "until"
+   ]
+  },
+  "withholding_tax": {
+   "properties": {
+    "amount": {
+     "type": "integer"
+    },
+    "continuous_personal_service": {
+     "type": "boolean",
+     "default": false
+    },
+    "contract_over_3_years": {
+     "type": "boolean",
+     "default": false
+    },
+    "kind": {
+     "type": "string"
+    },
+    "paid_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "amount",
+    "kind"
+   ]
+  }
+ }
+}

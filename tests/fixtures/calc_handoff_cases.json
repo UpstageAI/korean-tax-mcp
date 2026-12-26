@@ -1,0 +1,581 @@
+[
+ {
+  "모듈": "domestic_source_income",
+  "입력": {
+   "year": 2020,
+   "recipient": "비거주자",
+   "income_kind": "부동산등양도"
+  }
+ },
+ {
+  "모듈": "local_tax_relief",
+  "입력": {
+   "acquisition_date": "2025-06-01",
+   "acquisition_price": 300000000,
+   "no_prior_home": true,
+   "paid_transfer": true,
+   "minor": false
+  }
+ },
+ {
+  "모듈": "acquisition_surcharge",
+  "입력": {
+   "acquisition_date": "2025-09-01",
+   "case": "다주택",
+   "house_count": 2,
+   "adjusted_area": true,
+   "official_price": 150000000,
+   "in_capital_area": false
+  }
+ },
+ {
+  "모듈": "acquisition_surcharge",
+  "입력": {
+   "acquisition_date": "2025-01-01",
+   "case": "다주택",
+   "house_count": 2,
+   "adjusted_area": true,
+   "official_price": 150000000,
+   "in_capital_area": false
+  }
+ },
+ {
+  "모듈": "interest_withholding",
+  "입력": {
+   "payment_date": "2021-03-01",
+   "recipient_type": "법인",
+   "payment_kind": "차입금 이자",
+   "payer_type": "domestic",
+   "related_party": true,
+   "english": false
+  }
+ },
+ {
+  "모듈": "other_income",
+  "입력": {
+   "date": "2016-06-01",
+   "income_item": "복권",
+   "amount": 10000000.0,
+   "facts": {}
+  }
+ },
+ {
+  "모듈": "other_income",
+  "입력": {
+   "date": "2018-06-01",
+   "income_item": "종교인소득",
+   "amount": 10000000.0,
+   "facts": {}
+  }
+ },
+ {
+  "모듈": "other_income",
+  "입력": {
+   "date": "2018-06-01",
+   "income_item": "종교인소득",
+   "facts": {}
+  }
+ },
+ {
+  "모듈": "interest_withholding",
+  "입력": {
+   "payment_date": "2026-06-01",
+   "recipient_country": "미국",
+   "recipient_type": "법인",
+   "payment_kind": "차입금 이자",
+   "payer_type": "외국법인·비거주자의 국내사업장",
+   "related_party": true,
+   "english": false
+  }
+ },
+ {
+  "모듈": "interest_withholding",
+  "입력": {
+   "payment_date": "2026-06-01",
+   "recipient_country": "미국",
+   "recipient_type": "법인",
+   "payment_kind": "지급보증수수료",
+   "payer_type": "내국법인·거주자·국가 등",
+   "related_party": true,
+   "english": false
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2019,
+   "burden_ratio": 0.149,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "months": 12
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2021,
+   "filing_date": "2022-03-31",
+   "burden_ratio": 0.149,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "months": 12
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2021,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 200000000,
+   "months": 12
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2024,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 100000000,
+   "months": 6
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2022,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "months": 12,
+   "holding_main_business": true,
+   "subsidiaries_held_6_months": true,
+   "subsidiary_requirements_met": true,
+   "holding_income_ratio": 0.95
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2024,
+   "filing_date": "2026-03-31",
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "months": 12,
+   "holding_main_business": true,
+   "subsidiaries_held_6_months": true,
+   "subsidiary_requirements_met": true,
+   "holding_income_ratio": 0.89
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2024,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "passive_main_business": true
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "listed_industry": "도매업",
+   "listed_industry_share": 0.8,
+   "listed_industry_related_share": 0.9,
+   "same_country_unrelated_sales_share": 0.6
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "listed_industry": "부동산업",
+   "listed_industry_share": 0.51,
+   "listed_industry_related_share": 0.5
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2021,
+   "filing_date": "2022-03-31",
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "passive_main_business": false,
+   "passive_income": 60,
+   "total_revenue": 1000,
+   "passive_excluded_dividends": 10
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2021,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "passive_main_business": false,
+   "passive_income": 60,
+   "total_revenue": 1000,
+   "passive_excluded_dividends": 10
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2024,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "passive_main_business": false,
+   "passive_income": 60,
+   "total_revenue": 1000,
+   "passive_excluded_dividends": 10
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2021,
+   "filing_date": "2022-03-31",
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 11,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "holding_main_business": true,
+   "subsidiaries_held_6_months": true,
+   "subsidiary_requirements_met": true,
+   "holding_income_ratio": 0.5,
+   "listed_industry": "도매업",
+   "listed_industry_share": 0.6,
+   "listed_industry_related_share": 0.6,
+   "same_country_unrelated_sales_share": 0.1,
+   "passive_main_business": false,
+   "passive_income": 1,
+   "total_revenue": 10,
+   "passive_excluded_dividends": 0
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2024,
+   "months": 12
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "passive_income": 100,
+   "total_revenue": 1000
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "listed_industry": "해당 없음",
+   "passive_main_business": false,
+   "passive_income": 100,
+   "total_revenue": 1000
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "listed_industry": "부동산업",
+   "listed_industry_share": 0.4,
+   "listed_industry_related_share": 0.9,
+   "passive_income": 0,
+   "total_revenue": 10
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2026,
+   "burden_ratio": 0.1,
+   "related_party": true,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12,
+   "has_fixed_facility": true,
+   "self_managed": true,
+   "mainly_local_business": true,
+   "listed_industry": "부동산업",
+   "listed_industry_share": 0.4,
+   "listed_industry_related_share": 0.9,
+   "passive_main_business": false,
+   "passive_income": 0,
+   "total_revenue": 10
+  }
+ },
+ {
+  "모듈": "exit_tax_requirements",
+  "입력": {
+   "departure_date": "2018-01-01",
+   "residence_periods": [
+    {
+     "kind": "주소",
+     "start": "2000-01-01"
+    }
+   ],
+   "major_shareholder": true
+  }
+ },
+ {
+  "모듈": "exit_tax_requirements",
+  "입력": {
+   "departure_date": "2026-06-30",
+   "residence_periods": [
+    {
+     "kind": "주소",
+     "start": "2017-01-01",
+     "end": "2017-12-31"
+    },
+    {
+     "kind": "주소",
+     "start": "2022-07-02"
+    }
+   ],
+   "major_shareholder": true
+  }
+ },
+ {
+  "모듈": "exit_tax_requirements",
+  "입력": {
+   "departure_date": "2027-03-01",
+   "residence_periods": [
+    {
+     "kind": "거소",
+     "start": "2020-03-01"
+    }
+   ]
+  }
+ },
+ {
+  "모듈": "exit_tax_requirements",
+  "입력": {
+   "departure_date": "2027-03-01",
+   "residence_periods": [
+    {
+     "kind": "거소",
+     "start": "2020-03-01"
+    }
+   ],
+   "major_shareholder": true,
+   "foreign_worker": true,
+   "work_days_in_korea": 2044,
+   "work_end_date": "2027-01-31",
+   "daily_worker": false
+  }
+ },
+ {
+  "모듈": "interest_withholding",
+  "입력": {
+   "payment_date": "2026-06-30",
+   "recipient_type": "법인",
+   "english": false
+  }
+ },
+ {
+  "모듈": "interest_withholding",
+  "입력": {
+   "payment_date": "2018-12-31",
+   "recipient_type": "법인",
+   "payment_kind": "채권 이자",
+   "english": false
+  }
+ },
+ {
+  "모듈": "acquisition_surcharge",
+  "입력": {
+   "acquisition_date": "2025-05-01",
+   "case": "다주택",
+   "house_count": 4
+  }
+ },
+ {
+  "모듈": "acquisition_surcharge",
+  "입력": {
+   "acquisition_date": "2025-05-01",
+   "case": "다주택"
+  }
+ },
+ {
+  "모듈": "acquisition_surcharge",
+  "입력": {
+   "acquisition_date": "2025-05-01",
+   "case": "다주택",
+   "house_count": 2,
+   "temporary_two_home": true,
+   "official_price": 90000000
+  }
+ },
+ {
+  "모듈": "local_tax_relief",
+  "입력": {
+   "acquisition_date": "2025-05-01",
+   "acquisition_price": 500000000,
+   "no_prior_home": true,
+   "paid_transfer": true,
+   "minor": false,
+   "small_home": false,
+   "computed_tax": 5000000
+  }
+ },
+ {
+  "모듈": "nominee_trust",
+  "입력": {
+   "trust_type": "타인명의",
+   "asset_type": "비상장주식",
+   "registration_date": "2018-03-01",
+   "nominee_kind": "영리법인"
+  }
+ },
+ {
+  "모듈": "nominee_trust",
+  "입력": {
+   "trust_type": "타인명의",
+   "asset_type": "비상장주식",
+   "registration_date": "2019-03-01",
+   "filed": false
+  }
+ },
+ {
+  "모듈": "nominee_trust",
+  "입력": {
+   "trust_type": "타인명의",
+   "asset_type": "비상장주식",
+   "registration_date": "2020-05-01",
+   "no_shareholder_register": true,
+   "filed": false,
+   "asset_value": 300000000
+  }
+ },
+ {
+  "모듈": "domestic_source_income",
+  "입력": {
+   "year": 2025,
+   "recipient": "외국법인",
+   "income_kind": "사용료",
+   "used_in_korea": true,
+   "has_pe": false,
+   "treaty_country": "일본"
+  }
+ },
+ {
+  "모듈": "related_party_interest",
+  "입력": {
+   "year": 2020,
+   "borrower": "내국법인",
+   "from_controlling_shareholder": true,
+   "from_foreign_related": true,
+   "financial": false,
+   "arm_length_proven": false,
+   "hybrid_instrument": true,
+   "taxed_by_counterpart": false
+  }
+ },
+ {
+  "모듈": "related_party_interest",
+  "입력": {
+   "year": 2020,
+   "borrower": "내국법인",
+   "from_controlling_shareholder": true,
+   "arm_length_proven": true
+  }
+ },
+ {
+  "모듈": "cfc_requirements",
+  "입력": {
+   "year": 2025,
+   "burden_ratio": 0.1,
+   "ownership_with_related_ratio": 0.5,
+   "actual_income": 1000000000,
+   "months": 12
+  }
+ }
+]
