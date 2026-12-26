@@ -218,3 +218,4 @@ def test_residency_temporary_exit_and_diaspora_notes():
     assert not any("제35349호" in x for x in p(judgment_year=2024, domestic_stay_days=200, temporary_exit_days=10))
     assert not any("§4④" in x for x in p(judgment_year=2024, domestic_stay_days=100))       # 183일 미만이면 뺄 기간이 판정을 바꾸지 않음
     assert not any("§4④" in x for x in p(judgment_year=2015, domestic_stay_days=200))       # 2016.2.17. 신설 전
+    assert not any("§4④" in x for x in p(judgment_year=2025, domestic_stay_days=200, family_in_korea=True))   # 주소 있음이면 거소 일수가 판정을 가르지 않음
