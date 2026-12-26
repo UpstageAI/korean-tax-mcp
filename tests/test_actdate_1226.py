@@ -208,3 +208,13 @@ def test_low_price_window_boundaries_1226():
     assert {d: low(d) for d in exp} == exp
     h = lambda d: [c for c in A.guide(d, "사치성재산", luxury_kind="고급주택")["확인 필요"] if "부칙 제1조 단서·제5조" in c][0]
     assert "67㎡" in h("2024-03-01") and "67㎡" not in h("2021-03-01") and "대조하지 않았으니" in h("2021-03-01")
+# ── residency: 시행령 제4조②(2025.2.28. 개정 — 2025년 출국분부터) 사유 한정, 제4조④ 재외동포 일시 입국 기간 제외 ──
+def test_residency_temporary_exit_and_diaspora_notes():
+    from korean_tax_mcp.residency.models import ResidencyInput
+    from korean_tax_mcp.residency.judgment import stage1
+    p = lambda **k: stage1(ResidencyInput(**k)).pending_items
+    a = p(judgment_year=2025, domestic_stay_days=200, temporary_exit_days=10)
+    assert any("제35349호 부칙 제2조①" in x for x in a) and any("§4④" in x for x in a)
+    assert not any("제35349호" in x for x in p(judgment_year=2024, domestic_stay_days=200, temporary_exit_days=10))
+    assert not any("§4④" in x for x in p(judgment_year=2024, domestic_stay_days=100))       # 183일 미만이면 뺄 기간이 판정을 바꾸지 않음
+    assert not any("§4④" in x for x in p(judgment_year=2015, domestic_stay_days=200))       # 2016.2.17. 신설 전
