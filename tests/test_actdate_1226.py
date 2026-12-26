@@ -283,3 +283,18 @@ def test_offshore_addenda_16_27_read_together():
         assert "부칙 제16조에 따라 새 조문(제56조)이 적용되는 것은 요구 주체(과세당국) 부분뿐" in t
     assert "2019.1.1. 전부터 보유한 계좌를 신고하는 경우" in O._duties(2020)["해외금융계좌"]["미이행"]
     assert "2019.1.1. 전부터 보유한 계좌" not in O._duties(2017)["해외금융계좌"]["미이행"]
+
+
+def test_rnd_grant_purpose_limit_by_year():
+    from korean_tax_mcp import rnd_requirements as R
+    def req(y):
+        o = R.guide(y, grant_funded=True)
+        return [r for r in o["요건"] if r["요건"].startswith("정부")][0]["내용"], [r for r in o["판정"] if r["항목"] == "정부 출연금 등"][0]["사유"]
+    for y in (2020, 2021, 2022):          # 시행령 제9조제1항제2호 2020.2.11. 신설 문언 — 목적 한정
+        text, why = req(y)
+        assert "연구개발 또는 인력개발 등을 목적으로 받은" in text and "목적으로 받은 것만" in why
+    text, why = req(2023)                 # 2023.2.28. 개정, 그 전 발생분은 종전(대통령령 제33264호 부칙 제11조)
+    assert "부칙 제11조" in text and "2023.2.28. 전 발생분" in why
+    for y in (2019, 2024, 2026):
+        text, why = req(y)
+        assert "목적으로" not in text and "목적으로" not in why
