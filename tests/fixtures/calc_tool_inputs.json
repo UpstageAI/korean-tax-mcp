@@ -1,5 +1,5 @@
 {
- "_출처": "계산 MCP 0.105.0 뒤 main(2026-12-26, #451까지)",
+ "_출처": "계산 MCP 0.106.0 main(2026-12-26)",
  "tools": {
   "acquisition_tax": {
    "properties": {
@@ -1619,6 +1619,100 @@
     "event"
    ]
   },
+  "foreign_gift_tax": {
+   "properties": {
+    "appraisal_fee": {
+     "type": "integer",
+     "default": 0
+    },
+    "assumed_debt": {
+     "type": "integer",
+     "default": 0
+    },
+    "exempt": {
+     "type": "boolean",
+     "default": false
+    },
+    "filed": {
+     "type": "boolean",
+     "default": true
+    },
+    "foreign_tax_base": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "foreign_tax_paid": {
+     "type": "integer",
+     "default": 0
+    },
+    "generation_skip": {
+     "type": "boolean",
+     "default": false
+    },
+    "gift_date": {
+     "type": "string"
+    },
+    "gift_value": {
+     "type": "integer"
+    },
+    "prior_deduction_same_donor": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "prior_gift_tax_paid": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_same_donor": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_tax_base_same_donor": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "recipient_minor": {
+     "type": "boolean",
+     "default": false
+    },
+    "relation": {
+     "type": "string",
+     "enum": [
+      "배우자",
+      "직계존속",
+      "직계비속",
+      "기타친족",
+      "기타"
+     ],
+     "default": "기타"
+    }
+   },
+   "required": [
+    "gift_date",
+    "gift_value"
+   ]
+  },
   "foreign_tax_credit": {
    "properties": {
     "base": {
@@ -1652,6 +1746,162 @@
     "countries",
     "method",
     "year"
+   ]
+  },
+  "gift_tax": {
+   "properties": {
+    "appraisal_fee": {
+     "type": "integer",
+     "default": 0
+    },
+    "assumed_debt": {
+     "type": "integer",
+     "default": 0
+    },
+    "excluded": {
+     "type": "integer",
+     "default": 0
+    },
+    "filed": {
+     "type": "boolean",
+     "default": true
+    },
+    "foreign_tax_base": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "foreign_tax_imposed": {
+     "type": "integer",
+     "default": 0
+    },
+    "generation_skip": {
+     "type": "boolean",
+     "default": false
+    },
+    "gift_date": {
+     "type": "string"
+    },
+    "gift_value": {
+     "type": "integer"
+    },
+    "kin_degree": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "kin_type": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "혈족",
+        "인척"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "marriage_birth": {
+     "type": "boolean",
+     "default": false
+    },
+    "marriage_birth_used": {
+     "type": "integer",
+     "default": 0
+    },
+    "nontaxable": {
+     "type": "integer",
+     "default": 0
+    },
+    "other_credits": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_deduction_same_donor": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "prior_deduction_used": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gift_tax_paid": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_before_2016": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "prior_gifts_same_donor": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_surcharge_before_2016": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_tax_base_same_donor": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "recipient_minor": {
+     "type": "boolean",
+     "default": false
+    },
+    "relation": {
+     "type": "string"
+    },
+    "share_appraisal_count": {
+     "type": "integer",
+     "default": 1
+    },
+    "share_appraisal_fee": {
+     "type": "integer",
+     "default": 0
+    }
+   },
+   "required": [
+    "gift_date",
+    "gift_value",
+    "relation"
    ]
   },
   "income_tax": {
@@ -2246,6 +2496,130 @@
     "gross_price",
     "seller_type",
     "year"
+   ]
+  },
+  "nonresident_inheritance_gift": {
+   "properties": {
+    "appraisal_fee": {
+     "type": "integer",
+     "default": 0
+    },
+    "assumed_debt": {
+     "type": "integer",
+     "default": 0
+    },
+    "bequest_to_non_heirs": {
+     "type": "integer",
+     "default": 0
+    },
+    "debts": {
+     "type": "integer",
+     "default": 0
+    },
+    "deemed_estate": {
+     "type": "integer",
+     "default": 0
+    },
+    "event_date": {
+     "type": "string"
+    },
+    "excluded": {
+     "type": "integer",
+     "default": 0
+    },
+    "filed": {
+     "type": "boolean",
+     "default": true
+    },
+    "foreign_address": {
+     "type": "boolean",
+     "default": true
+    },
+    "generation_skip": {
+     "type": "boolean",
+     "default": false
+    },
+    "generation_skip_surcharge": {
+     "type": "integer",
+     "default": 0
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "상속",
+      "증여"
+     ]
+    },
+    "nontaxable": {
+     "type": "integer",
+     "default": 0
+    },
+    "other_credits": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gift_deductions": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gift_tax_paid": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_heirs": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_others": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_gifts_same_donor": {
+     "type": "integer",
+     "default": 0
+    },
+    "prior_tax_base_same_donor": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "public_charges": {
+     "type": "integer",
+     "default": 0
+    },
+    "recipient_minor": {
+     "type": "boolean",
+     "default": false
+    },
+    "relation": {
+     "type": "string",
+     "enum": [
+      "배우자",
+      "직계존속",
+      "직계비속",
+      "기타친족",
+      "기타"
+     ],
+     "default": "기타"
+    },
+    "renounced_to_next": {
+     "type": "integer",
+     "default": 0
+    },
+    "value": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "event_date",
+    "kind",
+    "value"
    ]
   },
   "nonresident_withholding": {

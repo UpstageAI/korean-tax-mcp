@@ -233,6 +233,28 @@
   "company_size": "중소기업",
   "years_managed": 15
  },
+ "foreign_gift_requirements_guide": [
+  {
+   "gift_date": "2025-06-01",
+   "donor_resident": true,
+   "recipient_resident": false,
+   "property_abroad": true,
+   "effective_on_death": false,
+   "related_party": true,
+   "foreign_gift_tax_imposed": false,
+   "relation": "직계비속",
+   "gift_value": 300000000
+  },
+  {
+   "gift_date": "2025-06-01",
+   "donor_resident": true,
+   "recipient_resident": false,
+   "property_abroad": false,
+   "relation": "직계비속",
+   "gift_value": 100000000
+  },
+  {}
+ ],
  "foreign_pass_through_entity_guide": {
   "date": "2025-06-01",
   "investor": "거주자",

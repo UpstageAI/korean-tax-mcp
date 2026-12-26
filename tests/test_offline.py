@@ -59,7 +59,7 @@ def test_tools():
                 "residency_check", "residency_report", "find_article", "verify_statement", "judge_options", "timing_rules",
                 "search_rulings_by_issue", "search_tribunal_decisions", "get_tribunal_decision", "tax_appeal_path", "transfer_pricing_guide", "oecd_tp_guidelines", "transfer_pricing_report", "transfer_pricing_far", "transfer_pricing_cases", "tp_comparability_review", "sme_tax_incentives_guide", "rnd_credit_requirements_guide", "employment_credit_requirements_guide", "tax_crime_guide", "tax_crime_procedure_guide", "tax_audit_procedure_check", "nominee_trust_guide", "one_house_exemption_guide", "family_business_succession_guide", "vat_exempt_zero_rate_guide", "interest_income_guide", "dividend_income_guide", "wage_income_guide", "business_income_guide", "pension_income_guide", "other_income_guide", "retirement_income_guide", "permanent_establishment_guide", "tax_memo_guide", "build_tax_memo", "royalty_withholding_guide", "interest_withholding_guide", "correction_claim_deadline", "sponsorship_payment_guide",
                 "corporate_residence_guide", "domestic_source_income_guide", "substance_attribution_guide", "offshore_case_guide", "treaty_benefit_guide", "global_minimum_tax_scope", "related_party_interest_guide", "foreign_pass_through_entity_guide",
-                "acquisition_surcharge_guide", "local_tax_relief_guide", "cfc_requirements_guide", "exit_tax_requirements_guide"}
+                "acquisition_surcharge_guide", "local_tax_relief_guide", "cfc_requirements_guide", "exit_tax_requirements_guide", "foreign_gift_requirements_guide"}
     assert names == expected, f"도구 목록 불일치: Extra={names-expected}, Missing={expected-names}"
 
 

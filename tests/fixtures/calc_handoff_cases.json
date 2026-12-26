@@ -577,5 +577,46 @@
    "actual_income": 1000000000,
    "months": 12
   }
+ },
+ {
+  "모듈": "foreign_gift_requirements",
+  "입력": {
+   "gift_date": "2025-06-01",
+   "donor_resident": true,
+   "recipient_resident": false,
+   "property_abroad": true,
+   "effective_on_death": false,
+   "related_party": true,
+   "foreign_gift_tax_imposed": true,
+   "relation": "직계비속",
+   "recipient_minor": true,
+   "generation_skip": true,
+   "gift_value": 300000000,
+   "foreign_tax_paid": 1000000,
+   "foreign_tax_base": 200000000
+  }
+ },
+ {
+  "모듈": "foreign_gift_requirements",
+  "입력": {
+   "gift_date": "2027-03-01",
+   "donor_resident": true,
+   "recipient_resident": false,
+   "property_abroad": true,
+   "effective_on_death": false,
+   "related_party": false
+  }
+ },
+ {
+  "모듈": "foreign_gift_requirements",
+  "입력": {
+   "gift_date": "2025-06-01",
+   "donor_resident": true,
+   "recipient_resident": false,
+   "property_abroad": false,
+   "relation": "배우자",
+   "gift_value": 100000000,
+   "recipient_minor": false
+  }
  }
 ]

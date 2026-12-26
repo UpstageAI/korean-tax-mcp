@@ -97,7 +97,7 @@ def test_named_calc_tools_exist():
 def test_case_table_reaches_every_handoff_module():
     mods = {c["모듈"] for c in CASES}
     assert {"acquisition_surcharge", "cfc_requirements", "domestic_source_income", "exit_tax_requirements", "interest_withholding",
-            "local_tax_relief", "nominee_trust", "other_income", "related_party_interest"} <= mods
+            "local_tax_relief", "nominee_trust", "other_income", "related_party_interest", "foreign_gift_requirements"} <= mods
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["모듈"])
