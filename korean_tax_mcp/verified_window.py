@@ -375,3 +375,17 @@ def span(rechecked: dict | None) -> tuple[date, date] | None:
 def used(result: dict) -> bool:
     """재확인으로 답한 결과인지 — 여전히 막힌 결과에는 재확인 기록을 붙이지 않는다."""
     return result.get("상태") not in ("판단 불가", "미지원 시행본")
+
+
+def extended_through(verified: date, rechecked: tuple[date, date] | None) -> date:
+    """손으로 대조한 확인 기준일을, 그 날에서 끊김 없이 이어지는 재확인 구간의 끝일까지 넓힌다."""
+    if rechecked and rechecked[0] <= verified < rechecked[1]:
+        return rechecked[1]
+    return verified
+
+
+def attach_recheck(out: dict, rechecked: dict | None) -> dict:
+    """재확인 기록이 있으면 결과에 붙이고 그 결과를 돌려준다."""
+    if rechecked:
+        out["연혁 재확인"] = rechecked
+    return out

@@ -18,7 +18,9 @@
 import calendar
 from datetime import date, timedelta
 
-from .exit_tax_requirements import _d, _years_end
+from .exit_tax_requirements import _years_end
+from .periods import iso_date_prefix as _d
+from .periods import residence_period_dates
 from .rows import row as _j
 
 L = "소득세법"
@@ -70,13 +72,7 @@ def _run_start(transfer, periods):
     """양도일까지 끊김 없이 이어진 주소·거소의 첫날 → (첫날 또는 None, 구간 표)."""
     days, rows = set(), []
     for i, p in enumerate(periods):
-        if not isinstance(p, dict) or p.get("kind") not in ("주소", "거소") or not p.get("start"):
-            raise ValueError(f"residence_periods[{i}]는 {{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}}")
-        a = _d(p["start"], f"residence_periods[{i}].start")
-        b = _d(p["end"], f"residence_periods[{i}].end") if p.get("end") else transfer
-        if b < a:
-            raise ValueError(f"residence_periods[{i}]의 end({b})가 start({a})보다 앞섬")
-        first = a + timedelta(days=1) if p["kind"] == "거소" else a     # 거소는 입국한 날의 다음 날부터(시행령 제4조제1항)
+        a, b, first = residence_period_dates(p, i, transfer)
         hi = min(b, transfer)
         n = (hi - first).days + 1 if hi >= first else 0
         rows.append({"구분": p["kind"], "넣은 구간": f"{a.isoformat()}~{b.isoformat()}",

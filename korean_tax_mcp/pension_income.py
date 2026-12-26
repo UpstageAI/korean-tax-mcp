@@ -489,6 +489,4 @@ def guide(receipt_date=None, pension_type=None, age=None, join_date=None, source
     out["다음 단계"] = [nxt_calc, f"원문: {law} — 부칙 적용례는 article_addenda",
                     "해석례: search_tax_rulings(query='연금계좌 연금수령', tax='소득') / get_tax_ruling(id)로 위 관련 해석 전문"]
     out["확인 시행본"] = VERIFIED
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)

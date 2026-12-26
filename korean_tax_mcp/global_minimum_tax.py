@@ -8,7 +8,7 @@
 """
 import datetime as _dt
 
-from .periods import HOLIDAY_TABLE_NOTE, roll_deadline
+from .periods import HOLIDAY_TABLE_NOTE, iso_date_or_none as _parse, roll_deadline
 from .rows import row as _j
 
 THRESHOLD_EUR = 750_000_000                 # 제62조제1항: 직전 4개 사업연도 중 2개 이상이 각각 7억5천만유로 이상
@@ -36,15 +36,6 @@ LIMITS = (
     "신고기한은 민법의 기간 계산(초일 불산입, 월 단위 역산)으로 이 도구가 계산한 날 — 그날이 토·일요일, 공휴일, 노동절이면 그 다음 날(국세기본법 제5조제1항)",
 )
 APPLICATION = "fiscal_year_start는 최종모기업이 연결재무제표를 작성하는 회계기간(사업연도)의 개시일. 규칙별 시행 경계는 그 개시일로 가른다. 연결매출액 조정사항은 2025.1.1. 이후 신고분부터(부칙 제20612호 제6조제1호)라 2024년 개시 사업연도분에도 적용."
-
-
-def _parse(s):
-    if isinstance(s, _dt.date):
-        return s
-    try:
-        return _dt.date.fromisoformat(str(s))
-    except ValueError:
-        return None
 
 
 def _due(end, months):

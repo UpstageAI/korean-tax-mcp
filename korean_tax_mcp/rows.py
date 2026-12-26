@@ -9,3 +9,13 @@ def row(item, verdict, reason, basis, **extra):
 def won(x):
     """원 단위로 반올림한 금액 표기(예: 1,234,500원)."""
     return f"{int(round(x)):,}원"
+
+
+def won_fixed(x):
+    """금액을 고정소수점 형식의 소수 0자리로 표시한다."""
+    return f"{x:,.0f}원"
+
+
+def percent(x):
+    """비율을 백분율로 표시한다(유효숫자 10자리)."""
+    return f"{x * 100:.10g}%"

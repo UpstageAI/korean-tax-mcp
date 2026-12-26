@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from . import periods
+from .verified_window import extended_through as _extended
 
 Disposition = Literal["고지", "경정청구 거부", "과세예고 통지", "세무조사 결과 서면통지", "기타"]
 Stage = Literal[
@@ -204,13 +205,6 @@ def _notice_tribunal(
         "송달 근거": [basis("제12조제1항", "송달받아야 할 자에게 도달한 때부터 효력이 발생한다.")],
         "기간 계산 안내": f"{trigger}의 다음 날을 제1일로 셉니다. 말일이 법정 휴일이면 다음 평일까지 미룹니다.",
     }
-
-
-def _extended(verified: date, rechecked: tuple[date, date] | None) -> date:
-    """손으로 대조한 확인 기준일을, 그 날에서 끊김 없이 이어지는 재확인 구간의 끝일까지 넓힌다."""
-    if rechecked and rechecked[0] <= verified < rechecked[1]:
-        return rechecked[1]
-    return verified
 
 
 def _local_rules_on(day: date) -> dict:

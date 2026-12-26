@@ -600,6 +600,4 @@ def guide(date=None, income_item=None, amount=None, facts=None):
             {"항목": "가상자산소득", "내용": "과세 시작이 2029.1.1. 이후 양도·대여분으로 늦춰짐 — 2027·2028년 양도·대여분은 과세 안 함", "근거": "법률 제17757호 부칙 제5조제1항(법률 제22151호로 개정)"}]
         if item == "종교인소득":
             out["2027.1.1. 달라진 것"].append({"항목": "종교인 자녀 보육 금액 비과세", "내용": "6세 이하 자녀에 위탁아동(제50조제1항제3호마목)을 포함 — 2027.1.1. 이후 지급받는 분부터", "근거": "소득세법 제12조제5호아목4), 법률 제22151호 부칙 제2조제2항"})
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)

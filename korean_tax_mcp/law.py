@@ -72,7 +72,7 @@ from .law_text import (  # noqa: F401 — 글 가공 함수는 law_text에 있�
     hang_num,
     ho_text,
     normalize_article,
-    requested_ho,
+    requested_ho as requested_ho,
 )
 
 DRF = "https://www.law.go.kr/DRF"

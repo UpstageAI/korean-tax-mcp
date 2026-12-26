@@ -12,7 +12,7 @@ import datetime as _dt
 
 from . import law as _law
 from . import royalty_withholding as _rw
-from .periods import HOLIDAY_TABLE_NOTE, roll_deadline
+from .periods import HOLIDAY_TABLE_NOTE, iso_date_or_none as _parse, roll_deadline
 from .rows import row as _j
 
 DATE_MIN, DATE_MAX = _dt.date(2016, 1, 1), _dt.date(2026, 12, 31)
@@ -68,15 +68,6 @@ def _claim(d, benefit, A):
     else:
         period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내(2018.11. 이전 원천징수분 — 늦어도 2023.11.30.에 끝남)"
     return f"{A['법']} {art}{para}", period
-
-
-def _parse(s):
-    if isinstance(s, _dt.date):
-        return s
-    try:
-        return _dt.date.fromisoformat(str(s))
-    except ValueError:
-        return None
 
 
 def _claim_deadline(d):

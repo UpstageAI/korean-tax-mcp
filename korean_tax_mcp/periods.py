@@ -6,6 +6,7 @@
 """
 import datetime as _dt
 import json
+from calendar import monthrange
 from pathlib import Path
 
 _CALENDAR = json.loads((Path(__file__).with_name("data") / "appeal_holidays.json").read_text(encoding="utf-8"))
@@ -101,6 +102,17 @@ def add_years(d, n):
         return d.replace(year=d.year + n, day=28)
 
 
+def last_day_after_months(anchor: _dt.date, months: int) -> _dt.date:
+    """초일 불산입 — 다음 날부터 n개월을 세어 해당일 전날, 해당일이 없으면 그 달 말일."""
+    start = anchor + _dt.timedelta(days=1)
+    year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
+    month += 1
+    last = monthrange(year, month)[1]
+    if start.day > last:
+        return _dt.date(year, month, last)
+    return _dt.date(year, month, start.day) - _dt.timedelta(days=1)
+
+
 def last_day_counting_first_day(start, n):
     """start를 넣어 세어(초일 산입) n년이 되는 날 — start의 n년 뒤 같은 날의 전날(해당일이 없으면 그 달 말일).
     보유기간·거주기간처럼 '취득일부터 양도일까지'로 세는 기간에 쓴다."""
@@ -149,3 +161,52 @@ def dotted_date(s):
         return s
     y, m, d = (int(x) for x in str(s).strip().replace(".", "-").split("-")[:3])
     return _dt.date(y, m, d)
+
+
+def iso_date_or_none(s):
+    """날짜 객체는 그대로 두고 ISO 문자열을 읽는다. 읽을 수 없으면 None."""
+    if isinstance(s, _dt.date):
+        return s
+    try:
+        return _dt.date.fromisoformat(str(s))
+    except ValueError:
+        return None
+
+
+def iso_date_prefix(s, name):
+    """앞 10글자를 날짜로 읽고, 틀리면 입력 이름을 담아 오류를 낸다."""
+    try:
+        return _dt.date.fromisoformat(str(s)[:10])
+    except (TypeError, ValueError):
+        raise ValueError(f"{name}는 YYYY-MM-DD")
+
+
+def residence_period_dates(period, index, end):
+    """주소·거소 한 구간의 입력 시작일, 종료일, 일수에 넣는 첫날을 돌려준다."""
+    if not isinstance(period, dict) or period.get("kind") not in ("주소", "거소") or not period.get("start"):
+        raise ValueError(f"residence_periods[{index}]는 {{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}}")
+    start = iso_date_prefix(period["start"], f"residence_periods[{index}].start")
+    stop = iso_date_prefix(period["end"], f"residence_periods[{index}].end") if period.get("end") else end
+    if stop < start:
+        raise ValueError(f"residence_periods[{index}]의 end({stop})가 start({start})보다 앞섬")
+    # 거소는 입국한 날의 다음 날부터 센다(소득세법 시행령 제4조제1항).
+    first = start + _dt.timedelta(days=1) if period["kind"] == "거소" else start
+    return start, stop, first
+
+
+def residence_days_in_ten_years(end, periods):
+    """기준일로 끝나는 10년 동안의 주소·거소를 세어 창 첫날, 구간 표, 겹침을 뺀 날짜 집합을 돌려준다."""
+    window_start = add_years(end, -10)
+    days, rows = set(), []
+    for i, period in enumerate(periods):
+        start, stop, first = residence_period_dates(period, i, end)
+        lo, hi = max(first, window_start), min(stop, end)
+        count = (hi - lo).days + 1 if hi >= lo else 0
+        rows.append({
+            "구분": period["kind"],
+            "넣은 구간": f"{start.isoformat()}~{stop.isoformat()}",
+            "센 구간": f"{lo.isoformat()}~{hi.isoformat()}" if count else "창 밖",
+            "일수": count,
+        })
+        days.update(lo + _dt.timedelta(days=k) for k in range(count))
+    return window_start, rows, days

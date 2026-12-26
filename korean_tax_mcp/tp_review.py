@@ -259,14 +259,6 @@ _R4_OTHERS = re.compile(r"\d+\s*여?\s*개(?:의)?\s*[^.]{0,15}브랜드|브랜�
 _R2_CHANNEL = re.compile(r"도매|소매|직영|직접\s*판매|직판|온라인|쇼핑몰|자사몰|플랫폼|면세|유통\s*업체|유통\s*채널|대리점|총판|홈쇼핑|드럭\s*스토어|H&B|백화점|할인점|마트|편의점|수출|B2B|B2C|채널|방문\s*판매|다단계|(?:OEM|ODM)|매출처|거래처|리셀러|도·소매|도소매", re.I)
 
 
-def _cand_evidence(quote, tested, pat, others=None):
-    """근거 문장에서 분석대상 입력을 옮긴 조각을 빼고, 후보 쪽 조각에 pat 서술이 있는지 — 반환 (있음 여부, 후보 쪽 조각)."""
-    tv = _tested_values(tested)
-    cand = [p for p in _parts(quote) if not (_norm(p) and any(_norm(p) in v for v in tv)) and not _from_tested(p, tv)]
-    txt = " ".join(cand)
-    return bool(pat.search(others.sub(" ", txt) if others else txt)), txt
-
-
 # 깔때기(2026-11-19 결정): 0층 숫자 거르기 → 1층 기능 대분류 → 2층 세부 유형 → 3층 제품군(R1) → 4층 거래단계(R2) → 5층 그 밖.
 # 끊는 선: 1층 다름 제외 / 2층(숫자 차이) 사람 확인 / 품목·거래단계·마케팅·연구개발(R1~R4) 가운데 둘 이상 다름 제외, 하나 사람 확인 / 5층은 제외 사유 아님(보고서에 차이만).
 # 판례 정답 세트로 고친 두 곳(2026-11-19): 특수관계 거래 비중(R5)은 의존도만으로 특수관계가 아니어서(2009두24122) 0층 제외가 아니라 사람 확인,
@@ -1045,7 +1037,6 @@ REL_NOITEM = "항목 없음"
 REL_NONE_STATED = "거래 없음 명시"      # 원문이 문장으로 거래가 없다고 적음 — 모델이 인용문과 함께 넣으면 0으로 계산(뜻은 낱말로 판정하지 않고 인용문 대조만)
 REL_OTHER = "특수관계 그 밖의 거래"       # 매출·매입 줄이 아닌 손익 거래(외주비·지급수수료·로열티·임차료·이자 등) — 2026-12-26부터 방향(수익·비용·모름)별로 더해 합산에 넣음
 REL_DIRS = {"수익": "related_party_other_income", "비용": "related_party_other_expense", "모름": "related_party_other"}   # 방향 → 선별 후보 행의 열
-REL_OTHER_COLS = tuple(REL_DIRS.values())
 # 손익 거래가 아닌 이름(잔액·자금·자산 거래) — 이름에 손익 표시(이자·수익·비용·이익·손실·수수료·료)가 없으면 받지 않음
 _REL_BS = re.compile(r"차입|대여|채권|채무|미수|미지급|선급|선수|보증금|취득|처분|매각|배당금\s*지급|배당|출자|증자|상환|보증|담보|자금|잔액|매도가능|투자")
 _REL_PL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|매출|매입|원가|용역|외주|판관비|판매비")
@@ -1337,9 +1328,6 @@ def _related_facts(facts, cand_by):
                                               else {"금액": {d: amt(d) for d in REL_DIRS if any(e.get("방향") == d for e in lst)}, "상태": "금액", "근거": lst} if item == REL_OTHER
                                               else {"금액": sum(e["금액(원)"] for e in lst), "상태": "금액", "근거": lst})
     return out, dropped
-
-
-REL_TOTAL_PARTS = (("특수관계 매출", "매출 쪽"), ("특수관계 매입", "비용 쪽"), ("그 밖의 수익·비용", None))
 
 
 def _rel_amounts(c):
@@ -2222,7 +2210,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                     gtodo.append(c)
             for i in range(0, len(gtodo), SOLAR_CHUNK):   # 후보가 많으면 답이 길어져 JSON이 잘림 — 묶음을 작게 나눠 부르고, 실패한 묶음만 불명
                 part = gtodo[i:i + SOLAR_CHUNK]
-                for attempt in range(2):                  # Solar가 가끔 깨진 JSON을 냄 — 한 번 다시 부름
+                for _ in range(2):                  # Solar가 가끔 깨진 JSON을 냄 — 한 번 다시 부름
                     try:
                         raw = solar.chat_json(_prompt(tested, part, tg, group), max_tokens=SOLAR_MAX_TOKENS)
                         j, d = _verify(raw, tested, cand_by, tg)

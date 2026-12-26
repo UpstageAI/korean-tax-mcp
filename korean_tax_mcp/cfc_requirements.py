@@ -8,7 +8,7 @@
 """
 from datetime import date
 
-from .rows import row as _j
+from .rows import percent as _pct, row as _j
 
 YEAR_MIN, YEAR_MAX = 2016, 2027
 INDUSTRIES = ("도매업", "금융 및 보험업", "부동산업", "전문·과학·기술 서비스업", "사업시설관리·사업지원·임대서비스업")   # 계산 MCP engine이 받는 글자 그대로(가운뎃점)
@@ -50,10 +50,6 @@ ADDENDA = [
 
 def _d(s):
     return None if s in (None, "") else date.fromisoformat(str(s)[:10])
-
-
-def _pct(x):
-    return f"{x * 100:.10g}%"
 
 
 def _filing(year, filed):

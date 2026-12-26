@@ -19,11 +19,11 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 # claims는 여기서 직접 쓰지 않지만 시험이 server.claims로 바꿔 끼우므로 이름을 남긴다
-from . import __version__, _mask_oc, admrul, casebook, cite, claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, solar, timeline, tribunal
+from . import __version__, _mask_oc, admrul, casebook, cite, claims as claims, i18n, law, localdocs, localtax, net, ntis, outcome, reading, solar, timeline, tribunal
 from . import tax_appeal
 from . import option_check
 from .errors import err as _err
-from .option_check import OptionReference, _split_options   # 도구 서명과 시험이 쓰는 이름
+from .option_check import OptionReference, _split_options as _split_options   # 도구 서명과 시험이 쓰는 이름
 from . import correction_claim as _correction_claim
 from . import timing_rules as _timing_rules_data
 from . import acquisition_surcharge as _acq_surcharge

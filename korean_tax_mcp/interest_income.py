@@ -385,7 +385,7 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
                        "근거": f"{_L} 제19조제1항제11호, 기본통칙 16-26…1"})
             out["판정"] = 판정
             out.update(_tail(d, kind))
-            return _rechecked(out, rechecked)
+            return verified_window.attach_recheck(out, rechecked)
         if kind == "비영업대금의 이익":
             why = "금전 대여를 사업목적으로 하지 않는 자의 일시적·우발적 대여 이자·수수료" + (
                 "" if f.get("lending_business") is False else " — 대금업 표방·불특정다수 대여(lending_business)면 사업소득")
@@ -413,13 +413,7 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
         out["판정"] = 판정
     out["요건"] = _requirements(d)
     out.update(_tail(d, kind))
-    return _rechecked(out, rechecked)
-
-
-def _rechecked(out, rechecked):
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)
 
 
 def _requirements(d):

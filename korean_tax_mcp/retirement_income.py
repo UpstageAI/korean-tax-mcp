@@ -405,6 +405,4 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
     out["다음 단계"] = (f"원문: law_article(law_name='{_L}', article='22', as_of=퇴직일) · 제48조·제146조 · {_D} 제42조의2·제43조 · 부칙: article_addenda · "
                     "해석: search_tax_rulings('임원 퇴직소득 한도') · 세액: 계산 MCP retirement_income_tax(income=퇴직소득금액, years_of_service, retire_year)")
     out["확인 시행본"] = VERIFIED
-    if rechecked:
-        out["연혁 재확인"] = rechecked
-    return out
+    return verified_window.attach_recheck(out, rechecked)
