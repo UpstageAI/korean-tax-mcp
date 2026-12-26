@@ -93,7 +93,7 @@ def selection_criteria(transaction="재화", comparable=None):
                      "tp_comparable_screen": {"screens": scr, "quartile_method": qm, **({"tested_party": {"function": fn}} if fn else {})},
                      **({"kr_comparable_candidates": {"tested_function": fn}} if fn else {})},     # 실제 인자만 — 안내 글은 주의에
            "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 선별(tp_comparable_screen)에 related_total_max로 넘김 — 뺀 회사는 manual_decisions accept(사유)로 되살림",
-                            "합산 기준": {k: tot[k] for k in ("값", "뜻", "성격", "출처", "왜 합산인가")} | {"넘기는 키": "tp_comparable_screen screens.related_total_max · kr_comparable_profile_compare rules.related_total_max"},
+                            "합산 기준": {k: tot[k] for k in ("값", "뜻", "성격", "출처", "예로 확인한 사건", "왜 합산인가")} | {"넘기는 키": "tp_comparable_screen screens.related_total_max · kr_comparable_profile_compare rules.related_total_max"},
                             "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence(실질 지배 신호 — 표시만)"},
                             "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "뜻", "성격", "출처", "대기업 보조선")} | {"넘기는 키": "없음 — tp_comparability_review가 후보마다 표시(company_size)"},
                             "20% 사례": _rel.DATA["20% 사례"]}}

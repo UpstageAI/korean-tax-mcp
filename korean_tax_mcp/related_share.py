@@ -47,7 +47,7 @@ def assess(sales=None, purchase=None, size=None, review=None, total=None, total_
             **{k: (None if t.get(k) is None else round(t[k], 4)) for k in ("매출 쪽", "비용 쪽", "방향 모름")},
             "빠진 갈래": t.get("빠진 갈래") or [],
             "해당": True if over else (False if over is False and not t.get("빠진 갈래") else None),
-            "성격": DATA["합산 기준"]["성격"] if total_max == TOTAL else "사용자 입력", "출처": DATA["합산 기준"]["출처"]}
+            "성격": DATA["합산 기준"]["성격"] if total_max == TOTAL else "사용자 입력", "출처": DATA["합산 기준"]["출처"], "예로 확인한 사건": DATA["합산 기준"]["예로 확인한 사건"]}
     if over:
         comb["처리"] = "검토 도구는 사람 확인 · 선별(계산 MCP tp_comparable_screen S9c)은 기본 제외 — 해외 통례를 따른 선(법령 기준 아님), 사유와 함께 되살릴 수 있음"
     elif comb["빠진 갈래"] and lb is not None and total_max is not None:
