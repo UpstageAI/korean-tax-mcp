@@ -1075,8 +1075,13 @@ def _rel_is_balance(label):
 
 # 물건값(상품대금·물품대금·원재료 대금·자재대금·제품대금·매출대금·판매대금) — 매입·매출이라 그 밖의 거래로 넣으면 두 번 더해짐. 띄어 써도 이름 전체로 봄
 _REL_GOODS_PRICE = re.compile(r".*(상품|물품|원재료|원자재|자재|제품|재료|부품|매입|구입|구매|매출|판매)대금")
-# 합계·소계 줄 — 어느 거래인지 몰라 더하지 않음(합계·기타 합계·비용 합계·수익 소계·합계액·당기 합계·특수관계자 합계·총액·누계·Total 등)
-_REL_TOTAL = re.compile(r"(당기|전기|특수관계자|영업외|기타|수익|비용|거래|손익)*(총합계|합계|소계|총계|계|합|총액|누계|total|subtotal|sum)(액|금액)?", re.I)
+# 합계·소계 줄 — 어느 거래인지 몰라 더하지 않음. 이름을 합계 판정용으로 고른 뒤(_rel_total_key) 이름 전체가 합계 꼴일 때만 버림:
+# [당기·전기·특수관계자·영업외·기타·수익·비용·거래·손익·전체·총·grand·sub]* + 합계말 + [액·금액·amount·s]?, 합계말끼리 '및'·and로 이어도 합계
+# (합계·소계·합계액·당기 합계·전체 합계·합산액·총합·Grand Total·Sub-total·total amount·Totals·'합계:'·'합계 1'·합계 및 소계)
+# 합계말 뒤나 앞에 거래 말이 붙으면(합병수수료·총액 기준 수수료·합계 수수료·이자 계) 받음
+_REL_TOTAL_HEAD = r"(?:당기|전기|특수관계자|영업외|기타|수익|비용|거래|손익|전체|총|grand|sub)*"
+_REL_TOTAL_WORD = r"(?:총합계|합계|소계|총계|계|합|총액|누계|합산|총합|전체|total|sum)(?:액|금액|amount|s)?"
+_REL_TOTAL = re.compile(rf"{_REL_TOTAL_HEAD}{_REL_TOTAL_WORD}(?:(?:및|and)?{_REL_TOTAL_HEAD}{_REL_TOTAL_WORD})*")
 
 
 def _rel_core(label):
@@ -1093,14 +1098,19 @@ def _rel_is_sales_purchase(label):
     return bool(_REL_GOODS_PRICE.fullmatch(_norm(x))) or any(_REL_SP.fullmatch(_norm(seg)) for seg in _REL_SEP.split(x) if _norm(seg))
 
 
+def _rel_total_key(label):
+    """합계 판정용 이름: 괄호·각주를 지우고(_rel_core) 소문자로 바꾼 뒤 한글·영문 글자만 남김 — 끝 기호(합계: · 합계 -)·번호(합계 1)·공백·하이픈(Sub-total)이 사라짐."""
+    return re.sub(r"[^가-힣a-z]", "", _rel_core(label).lower())
+
+
 def _rel_is_total(label):
-    return bool(_REL_TOTAL.fullmatch(_norm(_rel_core(label))))
+    return bool(_REL_TOTAL.fullmatch(_rel_total_key(label)))
 
 
 # 합산에 넣었지만 영업 거래 조건과 거리가 있어 사람이 넣을지 정할 것 — 기부금(대가 없는 지출)·이자(자금 거래의 대가)
 _REL_CHOICE = re.compile(r"기부|이자")
 # 매출(영업수익)인지 그 밖의 수익인지 이름만으로 갈리지 않는 수익 — 회사 매출에 이미 들어 있으면 두 번 더해짐. 그 밖의 수익으로 받되 사람이 볼 선택
-_REL_AMBIG = re.compile(r"수출|용역수익|공사수익|서비스수익|임대수익|임대료수익|수수료수익|로열티수익|기술료수익|용역수입|용역료수입|로열티수입|기술료수입|임대료수입|수입수수료|수입임대료|수입로열티|^수입$")
+_REL_AMBIG = re.compile(r"수출|용역수익|공사수익|서비스수익|임대수익|임대료수익|수수료수익|로열티수익|기술료수익|용역수입|용역료수입|로열티수입|기술료수입|임대료수입|수입수수료|수입임대료|수입로열티|수입용역|수입금액|^수입금?$")
 REL_AMBIG_NOTE = ("이름만으로는 회사 매출(영업수익)에 이미 들어 있는지 알 수 없는 수익이라 그 밖의 수익으로 더했음(도구의 선택) — 손익계산서 매출이나 특수관계 매출 금액에 이미 들어 있으면 두 번 더해짐. "
                   "겹친다고 보면 그 사실을 빼고 다시 불러 합산을 다시 냄(뺀 만큼 비중이 내려감)")
 REL_CHOICE_NOTE = ("기부금·이자는 손익이라 합산에 넣었음(도구의 선택) — 기부금은 대가 없는 지출, 이자는 자금 거래의 대가라 영업 거래 조건과 거리가 있음. "
