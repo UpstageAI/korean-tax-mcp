@@ -155,6 +155,7 @@ def test_india_case_named_and_unknown_sales_side_not_zero():
     case = tot["예로 확인한 사건"]
     assert case["사건"].startswith("U.L. India") and case["수록 연도"] == 2022 and "ITAT" in case["재판소"] and "96 ITR 191" in case["인용"] and "없음" in case["결정일"]
     assert "원문은 보지 못함" in case["확인"] and "미확인" in case["수익·비용 양쪽 합산"]
+    assert "확인하지 못함" in case["원문 위치(미열람)"] and "651" in case["원문 위치(미열람)"]       # 원문을 찾은 곳은 적되 열어 보지 못했다고
     for txt in (tot["출처"], TR.REL_REVIVE):                    # 결과 문구에도: 사건은 15%/25% 문턱의 예, 원문 미확인, 합산은 2차 요약뿐
         assert "U.L. India" in txt and "필터 문턱 15%" in txt and "결정문 원문은 보지 못함" in txt and "2차 요약에서만" in txt and "합산 15%" not in txt
     a = RS.assess(0.3, None, None, None, None)

@@ -1347,7 +1347,8 @@ def test_related_party_amount_facts_1226():
                 ob3("채권이자수익", "3,400", "수익"), ob3("매출채권처분손실", "3,500", "비용"), ob3("임차보증금 이자", "3,600", "비용"), ob3("기부금", "3,700", "비용"), ob3("외주비", "3,800", "비용")], bs3)
     assert [z["버린 까닭"].split("'")[0] for z in d] == ["매출·매입은 "] * 3 and "data_gaps" not in x
     assert x["related_party_other_income"] == 3_400 and x["related_party_other_expense"] == 3_500 + 3_600 + 3_700 + 3_800
-    pick = next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["사람이 볼 선택"]
+    picks = next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["사람이 볼 선택"]
+    pick = next(g for g in picks if g["종류"] == "기부금·이자")
     assert sorted(z["이름"] for z in pick["거래"]) == ["기부금", "임차보증금 이자", "채권이자수익"] and pick["금액(원)"] == 3_400 + 3_600 + 3_700 and "다시 불러" in pick["안내"]
     x, _ = got([ob3("외주비", "3,800", "비용")], bs3)
     assert "사람이 볼 선택" not in next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")
@@ -1371,6 +1372,30 @@ def test_related_party_amount_facts_1226():
                "판매수수료", "판매장려금", "유형자산처분이익", "자산수증이익", "건물임차료", "기타의 비용", "법인세비용",
                "손실충당금 환입", "대손상각비", "판매비", "영업외수익", "기타(*1) 수익"):
         assert not T._rel_is_balance(nm) and not T._rel_is_sales_purchase(nm), nm
+    # 2026-12-26 3차: 윗첨자 각주·물건값(○○대금)은 매입, 합계·소계 단독 이름은 더하지 않음(일부 버림), 예금·예치금·금융상품은 잔액
+    for nm in ("매출¹", "매입²", "상품대금", "물품대금", "원재료 대금", "자재대금", "제품대금", "부품 대금(주1)", "매출대금", "판매대금", "상품 판매대금"):
+        assert T._rel_is_sales_purchase(nm), nm
+    for nm in ("합계", "합 계", "소계", "기타 합계", "비용 합계", "수익 소계", "합계(주1)", "총계",
+               "합계액", "합계금액", "당기 합계", "전기 합계", "특수관계자 합계", "영업외 합계", "총액", "누계", "Total", "Subtotal"):
+        assert T._rel_is_total(nm), nm
+    for nm in ("정기예금", "보통예금", "예치금", "단기금융상품", "장기금융상품", "지분증권", "출자금"):
+        assert T._rel_is_balance(nm), nm
+    for nm in ("예금이자", "예치금 이자수익", "공사대금이자", "용역수익", "수출", "임대수익", "지급수수료(주1)", "기타수익", "기타비용", "판매대행수수료"):
+        assert not T._rel_is_balance(nm) and not T._rel_is_sales_purchase(nm) and not T._rel_is_total(nm), nm
+    bs4 = {**none, "name": "가나", "related_note": {"text": "(단위: 원)\n특수관계자 | 용역수익 | 수출 | 임대수익 | 이자수익 | 합계\n가상물류 | 4,100 | 4,200 | 4,300 | 4,400 | 17,000", "need": ["그 밖의 수익·비용"]}}
+    qb4 = "가상물류 | 4,100 | 4,200 | 4,300 | 4,400 | 17,000"
+    ob4 = lambda nm, v, dr="모름": {**ob(nm, v, dr), "인용문": qb4}
+    x, d = got([ob4("용역수익", "4,100", "수익"), ob4("수출", "4,200", "수익"), ob4("임대수익", "4,300", "수익"), ob4("이자수익", "4,400", "수익")], bs4)
+    assert x["related_party_other_income"] == 4_100 + 4_200 + 4_300 + 4_400 and d == []
+    picks = {g["종류"]: g for g in next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["사람이 볼 선택"]}
+    assert sorted(z["이름"] for z in picks["매출과 겹칠 수 있는 수익"]["거래"]) == ["수출", "용역수익", "임대수익"] and picks["매출과 겹칠 수 있는 수익"]["금액(원)"] == 12_600
+    assert "두 번 더해짐" in picks["매출과 겹칠 수 있는 수익"]["안내"] and picks["기부금·이자"]["금액(원)"] == 4_400
+    for nm in ("용역수입", "로열티수입", "임대료수익", "판매수수료수익"):
+        assert T._REL_AMBIG.search(T._norm(T._rel_core(nm))), nm
+    pv = T._related_out({"name": "가나", "related_amounts": {"매출액": 100_000}}, T._related_facts({"사실": [ob4("용역수익", "4,100", "수익"), ob4("이자수익", "4,400", "수익")]}, {"가나": bs4})[0]["가나"])
+    assert pv["특수관계 거래 비중(미리 보기)"]["사람이 볼 선택(원)"] == {"기부금·이자": 4_400, "매출과 겹칠 수 있는 수익": 4_100}
+    x, d = got([ob4("용역수익", "4,100", "수익"), ob4("합계", "17,000", "수익")], bs4)      # 합계 줄은 버리고 그 갈래는 합계를 내지 않음
+    assert "related_party_other_income" not in x and "합계를 내지 않음" in x["data_gaps"]["related_party_other"] and "합계·소계" in d[0]["버린 까닭"]
     x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
     assert "항목 없음" in x["data_gaps"]["related_party_other"] and not any(k in x for k in ("related_party_other_income", "related_party_other_expense"))   # 0으로 보지 않음
     x, _ = got([f("특수관계 그 밖의 거래", "거래 없음 명시", q0, "", "", "바")], none)
