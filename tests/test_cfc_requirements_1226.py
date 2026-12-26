@@ -175,6 +175,51 @@ def test_calc_argument_names_match_calc_tool():
     assert bare == ["related_party=True", "fixed_facility_active_business=False", "holding_company_exemption=False", "passive_main_business=False"]
 
 
+def test_conclusion_does_not_run_ahead_of_rows():
+    full = dict(burden_ratio=0.1, actual_income=10**9, **FIXED, **BASE)
+    # 제29조제1항이 미판정이면 수동소득만 '해당'이어도 '수동소득에만'으로 단정하지 않음
+    r = C.guide(2026, **full, passive_income=100, total_revenue=1000)
+    assert _v(r, "수동소득") == "해당" and r["결론"].startswith("확인 필요")
+    r = C.guide(2026, **full, passive_main_business=False, listed_industry="해당 없음", passive_income=100, total_revenue=1000)
+    assert r["결론"].startswith("수동소득에만")
+    # 제28조제1호·제3호 배제는 제29조로 되살아나지 않음 — 미판정이면 확인 필요
+    r = C.guide(2026, burden_ratio=0.1, **FIXED, **BASE, passive_main_business=True)
+    assert _v(r, "예외적 적용(주된 사업)") == "해당" and r["결론"].startswith("확인 필요")
+    r = C.guide(2026, **full, passive_main_business=True, holding_main_business=True)
+    assert _v(r, "해외지주회사") == "확인 필요" and r["결론"].startswith("확인 필요")
+    # 업종만 넣고 주된 사업을 안 넣으면 제29조제1항제2호를 아직 안 본 것 — 배제로 끝내지 않음
+    r = C.guide(2026, **full, listed_industry="부동산업", listed_industry_share=0.4, listed_industry_related_share=0.9, passive_income=0, total_revenue=10)
+    assert r["결론"].startswith("확인 필요") and any("passive_main_business" in c for c in r["확인 필요"])
+    r = C.guide(2026, **full, passive_main_business=False, listed_industry="부동산업", listed_industry_share=0.4, listed_industry_related_share=0.9, passive_income=0, total_revenue=10)
+    assert r["결론"].startswith("배당간주 적용 배제") and "제28조제2호" in r["결론"]
+    assert "listed_industry" not in C.guide(2026, **full, listed_industry="해당 없음")["계산 다음 단계"]["인자"]
+
+
+def test_professional_services_exclusion_text():
+    r = C.guide(2026, burden_ratio=0.1, actual_income=10**9, **FIXED, **BASE, listed_industry="전문·과학·기술 서비스업", listed_industry_share=0.6, listed_industry_related_share=0.6)
+    assert "건축 기술, 엔지니어링 및 관련 기술 서비스업은 제외" in _why(r, "예외적 적용(업종)")
+
+
+def test_old_years_do_not_conclude_from_unverified_rows():
+    r = C.guide(2019, burden_ratio=0.1, related_party=False, ownership_with_related_ratio=0.05)
+    assert _v(r, "특수관계") == "확인 필요" and _v(r, "10% 보유") == "확인 필요" and r["결론"].startswith("확인 필요")
+    assert C.guide(2019, burden_ratio=0.2, **BASE)["결론"].startswith("배당간주 대상 아님")      # 15% 이하 문구는 대조함
+
+
+def test_more_boundaries():
+    assert _v(C.guide(2024, related_party=True, ownership_with_related_ratio=0.10), "10% 보유") == "해당"
+    # 해외지주회사 개정 문언: 2023.1.1. 이후 신고분
+    old = lambda d: any("2023.1.1. 전 신고분은 개정 전 제28조제3호" in c for c in C.guide(2021, filing_date=d, holding_income_ratio=0.95, **HOLD, **BASE)["확인 필요"])
+    assert old("2022-12-31") and not old("2023-01-01")
+    # 소득금액비율 90%: 2024.2.29. 시행
+    hv = lambda d: _v(C.guide(2022, filing_date=d, holding_income_ratio=0.95, **HOLD, **BASE), "해외지주회사")
+    assert hv("2024-02-28") == "확인 필요" and hv("2024-02-29") == "해당"
+    # 도매업 단서: 50% 초과여야
+    w = lambda x: _v(C.guide(2026, burden_ratio=0.1, actual_income=10**9, **FIXED, **BASE, listed_industry="도매업", listed_industry_share=0.8,
+                             listed_industry_related_share=0.9, same_country_unrelated_sales_share=x), "예외적 적용(업종)")
+    assert w(0.5) == "해당" and w(0.5001) == "해당 없음"
+
+
 def test_listed_industry_values_match_calc_engine():
     # 계산 MCP engine은 가운뎃점(·) 글자만 받는다 — 쉼표 표기는 '허용값 밖' 오류
     assert C.INDUSTRIES == ("도매업", "금융 및 보험업", "부동산업", "전문·과학·기술 서비스업", "사업시설관리·사업지원·임대서비스업")

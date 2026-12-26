@@ -2367,7 +2367,7 @@ def cfc_requirements_guide(
     subsidiaries_held_6_months: Annotated[bool | None, Field(description="모든 자회사 주식을 배당기준일 현재 6개월 이상 보유했는지(선택)")] = None,
     subsidiary_requirements_met: Annotated[bool | None, Field(description="자회사가 40% 이상 보유·제27조 미적용 요건을 갖췄는지(선택)")] = None,
     holding_income_ratio: Annotated[float | None, Field(description="해외지주회사 소득금액비율 A/(B-C-D)(0~1, 선택)", ge=0, le=1)] = None,
-    listed_industry: Annotated[Literal["도매업", "금융 및 보험업", "부동산업", "전문·과학·기술 서비스업", "사업시설관리·사업지원·임대서비스업"] | None, Field(description="제29조제1항제1호 업종(선택)")] = None,
+    listed_industry: Annotated[Literal["도매업", "금융 및 보험업", "부동산업", "전문·과학·기술 서비스업", "사업시설관리·사업지원·임대서비스업", "해당 없음"] | None, Field(description="제29조제1항제1호 업종(선택, 전문·과학·기술은 건축 기술·엔지니어링 등 제외) — 아니면 '해당 없음'")] = None,
     listed_industry_share: Annotated[float | None, Field(description="그 업종 수입금액·매입원가 비중(0~1, 선택)", ge=0, le=1)] = None,
     listed_industry_related_share: Annotated[float | None, Field(description="그 업종 거래 중 특수관계자 비중(0~1, 선택)", ge=0, le=1)] = None,
     same_country_unrelated_sales_share: Annotated[float | None, Field(description="도매업의 같은 국가등 비특수관계자 판매 비중(0~1, 선택)", ge=0, le=1)] = None,

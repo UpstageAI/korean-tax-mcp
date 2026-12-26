@@ -92,7 +92,7 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
     if year is None:
         return {"요건": ["저세율(제27조제1항제1호)", "내국인과 특수관계(제27조제1항제2호)", "내국인이 10% 이상 직접·간접 보유(제27조제2항, 친족 등 포함)"],
                 "적용 배제": ["제28조제1호 소액(실제발생소득 2억원 이하, 시행령 제64조제1항)", "제28조제2호 고정시설·자체 관리·현지 사업", "제28조제3호 해외지주회사"],
-                "예외적 적용": ["제29조제1항 — 제28조제2호로 빠져도 업종(도매·금융보험·부동산·전문과학기술·사업지원임대)이나 주된 사업(주식·채권 보유, 지식재산 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자)이면 적용",
+                "예외적 적용": ["제29조제1항 — 제28조제2호로 빠져도 업종(도매·금융보험·부동산·전문과학기술(건축 기술·엔지니어링 등 제외)·사업지원임대)이나 주된 사업(주식·채권 보유, 지식재산 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자)이면 적용",
                              "제29조제2항 — 수동소득이 총수입금액의 5% 초과면 그 소득에 적용(시행령 제65조제4항)"],
                 "적용 시점(부칙)": ADDENDA, "적용 기준": APPLICATION,
                 "안내": "year(2016~2027)와 사실을 넣으면 요건별 판정과 계산 MCP 인자를 돌려줍니다.", "다음 단계": ["사업연도(year)와 사실을 넣어 다시 부름"], "한계": LIMITS, "확인 시행본": VERIFIED}
@@ -103,8 +103,8 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
         return {"error": "year는 2016~2027 정수, filing_date는 YYYY-MM-DD"}
     if not YEAR_MIN <= year <= YEAR_MAX:
         return {"error": "year는 2016~2027"}
-    if listed_industry is not None and listed_industry not in INDUSTRIES:
-        return {"error": f"listed_industry는 {' | '.join(INDUSTRIES)}"}
+    if listed_industry is not None and listed_industry not in INDUSTRIES + ("해당 없음",):
+        return {"error": f"listed_industry는 {' | '.join(INDUSTRIES)} | 해당 없음"}
     for k, v in (("burden_ratio", burden_ratio), ("ownership_with_related_ratio", ownership_with_related_ratio), ("holding_income_ratio", holding_income_ratio),
                  ("listed_industry_share", listed_industry_share), ("listed_industry_related_share", listed_industry_related_share),
                  ("same_country_unrelated_sales_share", same_country_unrelated_sales_share)):
@@ -128,12 +128,18 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
     b2 = f"{L} 제27조제1항제2호, 시행령 제63조제1항" if not old else f"{L} 제17조(2020년까지)"
     if related_party is None:
         J.append(_j("특수관계", "확인 필요", "출자한 내국인과 특수관계(법 제2조제1항제3호 — 지분 판단에 친족 등 국세기본법 제2조제20호가목·나목 관계자 보유분 포함)인지", b2))
+    elif old:
+        J.append(_j("특수관계", "확인 필요", f"입력: {'특수관계 있음' if related_party else '특수관계 없음'} — 구 제17조의 특수관계 범위는 대조하지 않음", b2))
+        args["related_party"] = bool(related_party)
     else:
         J.append(_j("특수관계", "해당" if related_party else "해당 없음", "입력" + ("" if related_party else " — 특수관계가 없으면 특정외국법인이 아님"), b2))
         args["related_party"] = bool(related_party)
     b3 = f"{L} 제27조제2항" if not old else f"{L} 제17조(2020년까지)"
     if ownership_with_related_ratio is None:
         J.append(_j("10% 보유", "확인 필요", "각 사업연도 말 현재 발행주식 총수·출자총액의 10% 이상을 직접·간접 보유했는지 — 국세기본법 제2조제20호가목·나목 특수관계인이 직접 보유한 것을 더함", b3))
+    elif old:
+        J.append(_j("10% 보유", "확인 필요", f"입력 비율 {_pct(ownership_with_related_ratio)} — 구 제17조의 보유 기준·더하는 범위는 대조하지 않음", b3))
+        args["ownership_with_related_ratio"] = ownership_with_related_ratio
     else:
         J.append(_j("10% 보유", "해당" if ownership_with_related_ratio >= 0.10 else "해당 없음", f"특수관계인 직접 보유분을 더한 비율 {_pct(ownership_with_related_ratio)}", b3))
         args["ownership_with_related_ratio"] = ownership_with_related_ratio
@@ -145,7 +151,7 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
     # 2. 적용 배제(제28조)
     small = SMALL * int(months) // 12
     if actual_income is not None:
-        how = "최근 3개 사업연도 연평균(시행령 제61조, 2022.1.1. 이후 개시 과세연도 — 대통령령 제32423호 부칙 제2조)" if year >= 2022 else "해당 사업연도의 조정 세전이익(시행령 제61조 2021.2.17. 시행본)"
+        how = "최근 3개 사업연도 연평균(시행령 제61조 — 제29조제1항 각 호의 업종·주된 사업을 한 사업연도만 넣고, 3개에 못 미치면 그 사업연도만으로. 2022.1.1. 이후 개시 과세연도 — 대통령령 제32423호 부칙 제2조)" if year >= 2022 else "해당 사업연도의 조정 세전이익(시행령 제61조 2021.2.17. 시행본)"
         if old:
             J.append(_j("소액 배제", "확인 필요", "2020년까지 개시한 사업연도는 구 시행령 문언을 대조하지 않음", f"{L} 제18조(2020년까지)"))
         else:
@@ -205,43 +211,56 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
             args["holding_company_exemption"] = hold
 
     # 3. 예외적 적용(제29조) — 제28조제2호로 빠진 경우만
+    reapply = passive = None
     if fixed:
         b7 = f"{L} 제29조제1항, 시행령 제65조제1항~제3항"
-        reapply = None
-        if passive_main_business is True:
-            reapply = True
-            J.append(_j("예외적 적용(주된 사업)", "해당", "주식·채권 보유, 지식재산권 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자가 총수입금액의 50% 초과 — 제27조 적용", f"{L} 제29조제1항제2호, 시행령 제65조제3항"))
+        # 제1항제2호 주된 사업
+        if passive_main_business is not None:
+            J.append(_j("예외적 적용(주된 사업)", "해당" if passive_main_business else "해당 없음",
+                        "주식·채권 보유, 지식재산권 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자가 총수입금액의 50% 초과" + ("" if passive_main_business else "가 아니라고 입력"),
+                        f"{L} 제29조제1항제2호, 시행령 제65조제3항"))
+            args["passive_main_business"] = bool(passive_main_business)
+        else:
+            check.append("주식·채권 보유, 지식재산 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자가 주된 사업(총수입금액 50% 초과)인지(passive_main_business)")
+        # 제1항제1호 업종과 단서
+        ind = None
+        if listed_industry == "해당 없음":
+            ind = False
+            J.append(_j("예외적 적용(업종)", "해당 없음", "제29조제1항제1호 각 목의 업종이 아니라고 입력", b7))
         elif listed_industry:
+            name = listed_industry + ("(건축 기술, 엔지니어링 및 관련 기술 서비스업은 제외)" if listed_industry == INDUSTRIES[3] else "")
             if listed_industry == "도매업" and same_country_unrelated_sales_share is not None and same_country_unrelated_sales_share > 0.5:
-                reapply = False
-                J.append(_j("예외적 적용(업종)", "해당 없음", f"도매업으로 같은 국가등의 특수관계 없는 자에게 판매한 금액이 {_pct(same_country_unrelated_sales_share)} — 50% 초과라 제1항 단서로 제27조 적용 안 함", b7))
+                ind = False
+                J.append(_j("예외적 적용(업종)", "해당 없음", f"도매업으로 같은 국가등의 특수관계 없는 자에게 판매한 금액이 총수입금액의 {_pct(same_country_unrelated_sales_share)} — 50% 초과라 제1항 단서로 제27조 적용 안 함", b7))
             elif listed_industry_share is not None and listed_industry_related_share is not None:
-                reapply = listed_industry_share > 0.5 and listed_industry_related_share > 0.5
-                J.append(_j("예외적 적용(업종)", "해당" if reapply else "해당 없음",
-                            f"{listed_industry} 수입금액(또는 매입원가) 비중 {_pct(listed_industry_share)}" + ("(도매업은 최근 3개 사업연도 평균)" if listed_industry == "도매업" else "")
+                ind = listed_industry_share > 0.5 and listed_industry_related_share > 0.5
+                J.append(_j("예외적 적용(업종)", "해당" if ind else "해당 없음",
+                            f"{name} 수입금액(또는 매입원가) 비중 {_pct(listed_industry_share)}" + ("(도매업은 최근 3개 사업연도 평균)" if listed_industry == "도매업" else "")
                             + f", 그중 특수관계자 거래 {_pct(listed_industry_related_share)} — 둘 다 50% 초과여야 제27조 적용", b7))
+                if ind and listed_industry == "도매업" and same_country_unrelated_sales_share is None:
+                    ind = None
+                    J[-1]["판정"] = "확인 필요"
             else:
-                J.append(_j("예외적 적용(업종)", "확인 필요", "업종 비중(listed_industry_share)과 그중 특수관계자 거래 비중(listed_industry_related_share)을 넣어야 판정", b7))
+                J.append(_j("예외적 적용(업종)", "확인 필요", f"{name} — 업종 비중(listed_industry_share)과 그중 특수관계자 거래 비중(listed_industry_related_share)을 넣어야 판정", b7))
             if listed_industry == "도매업" and same_country_unrelated_sales_share is None:
                 check.append("도매업이면 같은 국가등의 특수관계 없는 자에게 판매한 금액이 총수입금액의 50%를 넘는지(same_country_unrelated_sales_share) — 넘으면 제27조 적용 안 함(제29조제1항 단서)")
-        elif passive_main_business is False:
-            reapply = False
-            J.append(_j("예외적 적용", "해당 없음", "제29조제1항 각 호의 업종·주된 사업이 아니라고 입력", b7))
+            if listed_industry != "해당 없음":
+                args["listed_industry"] = listed_industry
         else:
-            check.append("업종(listed_industry)이 도매·금융보험·부동산·전문과학기술·사업지원임대인지, 주식·채권 보유 등이 주된 사업(passive_main_business)인지")
-        for k, v in (("listed_industry", listed_industry), ("listed_industry_share", listed_industry_share), ("listed_industry_related_share", listed_industry_related_share),
+            check.append("업종(listed_industry)이 도매업·금융 및 보험업·부동산업·전문·과학·기술 서비스업(건축 기술·엔지니어링 등 제외)·사업시설관리·사업지원·임대서비스업인지 — 아니면 '해당 없음'")
+        for k, v in (("listed_industry_share", listed_industry_share), ("listed_industry_related_share", listed_industry_related_share),
                      ("same_country_unrelated_sales_share", same_country_unrelated_sales_share)):
-            if v is not None:
+            if v is not None and listed_industry and listed_industry != "해당 없음":
                 args[k] = v
-        if passive_main_business is not None:
-            args["passive_main_business"] = bool(passive_main_business)
+        reapply = True if (passive_main_business is True or ind is True) else False if (passive_main_business is False and ind is False) else None
         # 제29조제2항 — 제28조제2호 또는 제1항 단서로 빠진 경우 수동소득
         if reapply is not True:
             b8 = f"{L} 제29조제2항, 시행령 제65조제4항"
             if passive_income is not None and total_revenue:
                 base = passive_income - (passive_excluded_dividends or 0)
                 share = base / total_revenue
-                J.append(_j("수동소득", "해당" if share > 0.05 else "해당 없음", f"수동소득 {base:,}원 ÷ 총수입금액 {total_revenue:,}원 = {_pct(share)} — 5% 초과면 그 소득에만 제27조 적용", b8))
+                passive = share > 0.05
+                J.append(_j("수동소득", "해당" if passive else "해당 없음", f"수동소득 {base:,}원 ÷ 총수입금액 {total_revenue:,}원 = {_pct(share)} — 5% 초과면 그 소득에만 제27조 적용", b8))
                 args.update({"passive_income": passive_income, "total_revenue": total_revenue})
                 if passive_excluded_dividends:
                     args["passive_excluded_dividends"] = passive_excluded_dividends
@@ -250,26 +269,32 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
             check.append("수동소득의 관련 자산 매각손익 — " + ("2023.1.1. 이후 신고분은 금융·보험업 법인이 그 업으로 보유한 주식·채권 자산과 사업에 직접 쓰는 임대 자산을 뺌(법률 제19191호 부칙 제4조)"
                                                   if when >= HOLD_NEW else "2023.1.1. 전 신고분은 사업에 직접 쓰는 임대 자산만 뺌(개정 전 제29조제2항제2호, 2022.1.1. 시행본). 신고일이 2023.1.1. 이후면 금융·보험업 자산도 뺌(법률 제19191호 부칙 제4조)"))
 
-    # 결론
+    # 결론 — 제28조제1호·제3호 배제는 제29조로 되살아나지 않는다
     verdicts = {x["항목"]: x["판정"] for x in J}
     req = [verdicts.get(k) for k in ("저세율", "특수관계", "10% 보유")]
+    small_ok = old or verdicts.get("소액 배제") == "해당 없음"
+    hold_ok = verdicts.get("해외지주회사") in (None, "해당 없음")
+    ready = req == ["해당"] * 3 and small_ok and hold_ok and not old
     if "해당 없음" in req:
         concl = "배당간주 대상 아님(입력 사실 기준) — 특정외국법인 요건 중 없는 것이 있음"
     elif verdicts.get("소액 배제") == "해당" or verdicts.get("해외지주회사") == "해당":
         concl = "배당간주 적용 배제(입력 사실 기준) — " + ("소액(제28조제1호)" if verdicts.get("소액 배제") == "해당" else "해외지주회사(제28조제3호)")
-    elif fixed and any(verdicts.get(k) == "해당" for k in ("예외적 적용(주된 사업)", "예외적 적용(업종)")):
-        concl = ("배당간주 대상(입력 사실 기준) — 고정시설·실제 사업이 있어도 제29조제1항으로 다시 적용" if req == ["해당"] * 3
-                 else "요건 확인 필요 — 요건이 채워지면 제29조제1항으로 배당간주 대상")
-    elif fixed and verdicts.get("수동소득") == "해당":
-        concl = "수동소득에만 배당간주(입력 사실 기준, 제29조제2항)" if req == ["해당"] * 3 else "요건 확인 필요 — 요건이 채워지면 수동소득에만 배당간주"
-    elif fixed and any(verdicts.get(k) == "해당 없음" for k in ("예외적 적용", "예외적 적용(업종)")) and verdicts.get("수동소득") == "해당 없음":
-        concl = "배당간주 적용 배제(입력 사실 기준) — 고정시설·실제 사업(제28조제2호)"
-    elif req == ["해당"] * 3 and fixed is False and verdicts.get("소액 배제") == "해당 없음" and verdicts.get("해외지주회사") in (None, "해당 없음"):
+    elif fixed and reapply is False and passive is False:
+        concl = "배당간주 적용 배제(입력 사실 기준) — 고정시설·실제 사업(제28조제2호), 제29조 예외에도 해당하지 않음"
+    elif old:
+        concl = "확인 필요 — 2020년까지 개시한 사업연도는 구 제17조~제18조의2로 요건·적용 배제를 확인"
+    elif not ready:
+        concl = "확인 필요 — 아래 사항을 채우면 다시 판정"
+    elif fixed is False:
         concl = "배당간주 대상(입력 사실 기준) — 계산 MCP cfc_deemed_dividend로 배당간주금액"
+    elif fixed and reapply is True:
+        concl = "배당간주 대상(입력 사실 기준) — 고정시설·실제 사업이 있어도 제29조제1항으로 다시 적용"
+    elif fixed and reapply is False and passive is True:
+        concl = "수동소득에만 배당간주(입력 사실 기준, 제29조제2항)"
     else:
         concl = "확인 필요 — 아래 사항을 채우면 다시 판정"
-    if verdicts.get("해외지주회사") is None and not old and fixed is not True and "해당 없음" not in req and verdicts.get("소액 배제") != "해당":
-        check.append("주식 보유가 주된 사업이면 해외지주회사 적용 배제(제28조제3호) 요건 — holding_main_business 등")
+    if verdicts.get("해외지주회사") is None and not old and "해당 없음" not in req and verdicts.get("소액 배제") != "해당":
+        check.append("주식 보유가 주된 사업이면 해외지주회사 적용 배제(제28조제3호) 요건 — holding_main_business 등을 넣지 않으면 해당하지 않는 것으로 봄")
 
     nxt = {"도구": "계산 MCP cfc_deemed_dividend", "인자": args,
            "채울 인자": ["pretax_incomes", "taxes_paid", "ownership_chains"] + [k for k in ("filing_date",) if k not in args and 2022 <= year <= 2026]}
