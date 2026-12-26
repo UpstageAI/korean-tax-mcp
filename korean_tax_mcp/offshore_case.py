@@ -269,6 +269,7 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
         tools3.append({"도구": "nominee_trust_guide", "용도": "주식 등 명의신탁이면 증여의제 요건"})
         facts3.append("명의자와 실제 자금 출처, 명의를 빌린 이유")
     if ("기지회사" in structures or "해외현지법인" in holdings) and not (status and not inside):     # 배당간주는 내국인이 출자한 경우만(제27조제1항)
+        tools3.append({"도구": "cfc_requirements_guide", "인자": {"year": ly}, "용도": "특정외국법인 요건·적용 배제·예외적 적용 판정 — 결과 인자를 계산 MCP에 그대로 넘김"})
         tools3.append({"도구": "계산 MCP cfc_deemed_dividend", "용도": "저세율국 법인에 유보한 소득의 배당간주(지분 10% 이상)"})
         facts3.append("외국법인 소재지의 실제 부담세액, 지분율(10%는 내국인의 특수관계인이 직접 보유한 지분을 합쳐 판단), 그 외국법인이 내국인과 특수관계인지, 현지의 인적·물적 시설과 사업 내용")
     if "해외신탁" in holdings and ly >= 2022 and not (status and not inside):

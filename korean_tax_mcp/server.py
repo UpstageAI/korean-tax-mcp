@@ -39,6 +39,7 @@ from . import one_house_exemption as _one_house
 from . import tax_crime as _tax_crime
 from . import permanent_establishment as _pe
 from . import corporate_residence as _corp_res
+from . import cfc_requirements as _cfc_req
 from . import domestic_source_income as _dsi
 from . import substance_attribution as _substance
 from . import offshore_case as _offshore
@@ -2347,6 +2348,44 @@ def substance_attribution_guide(
     """
     return _substance.guide(year, scenario, cross_border, nominee_lacks_control, real_controller_exists, avoidance_purpose, multi_step,
                             tax_burden_ratio, transaction_amount, tax_reduction, business_purpose_proven, treaty_country)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def cfc_requirements_guide(
+    year: Annotated[int | None, Field(description="특정외국법인 사업연도 개시연도(2016~2027). 생략하면 요건과 부칙별 적용 시점")] = None,
+    filing_date: Annotated[str | None, Field(description="배당간주금액을 넣는 내국인의 과세표준 신고일 YYYY-MM-DD(선택) — 없으면 둘 다 역년으로 보고 year+2년 신고")] = None,
+    burden_ratio: Annotated[float | None, Field(description="실제부담세액 ÷ 실제발생소득(0~1, 선택)", ge=0, le=1)] = None,
+    related_party: Annotated[bool | None, Field(description="출자한 내국인과 특수관계인지(선택)")] = None,
+    ownership_with_related_ratio: Annotated[float | None, Field(description="친족 등 보유분을 더한 내국인 보유비율(0~1, 선택)", ge=0, le=1)] = None,
+    actual_income: Annotated[int | None, Field(description="실제발생소득 원화 환산액(원, 선택) — 2022 개시부터 3개 사업연도 연평균", ge=0)] = None,
+    months: Annotated[int, Field(description="사업연도 개월 수(1~12)", ge=1, le=12)] = 12,
+    has_fixed_facility: Annotated[bool | None, Field(description="현지에 사무소·점포·공장 등 고정시설이 있는지(선택)")] = None,
+    self_managed: Annotated[bool | None, Field(description="스스로 사업을 관리·지배·운영하는지(선택)")] = None,
+    mainly_local_business: Annotated[bool | None, Field(description="그 국가·지역에서 주로 사업하는지(선택)")] = None,
+    holding_main_business: Annotated[bool | None, Field(description="주식 보유가 주된 사업(총수입금액 50% 초과)인지(선택)")] = None,
+    subsidiaries_held_6_months: Annotated[bool | None, Field(description="모든 자회사 주식을 배당기준일 현재 6개월 이상 보유했는지(선택)")] = None,
+    subsidiary_requirements_met: Annotated[bool | None, Field(description="자회사가 40% 이상 보유·제27조 미적용 요건을 갖췄는지(선택)")] = None,
+    holding_income_ratio: Annotated[float | None, Field(description="해외지주회사 소득금액비율 A/(B-C-D)(0~1, 선택)", ge=0, le=1)] = None,
+    listed_industry: Annotated[Literal["도매업", "금융 및 보험업", "부동산업", "전문·과학·기술 서비스업", "사업시설관리·사업지원·임대서비스업"] | None, Field(description="제29조제1항제1호 업종(선택)")] = None,
+    listed_industry_share: Annotated[float | None, Field(description="그 업종 수입금액·매입원가 비중(0~1, 선택)", ge=0, le=1)] = None,
+    listed_industry_related_share: Annotated[float | None, Field(description="그 업종 거래 중 특수관계자 비중(0~1, 선택)", ge=0, le=1)] = None,
+    same_country_unrelated_sales_share: Annotated[float | None, Field(description="도매업의 같은 국가등 비특수관계자 판매 비중(0~1, 선택)", ge=0, le=1)] = None,
+    passive_main_business: Annotated[bool | None, Field(description="주식·채권 보유, 지식재산 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자가 주된 사업인지(선택)")] = None,
+    passive_income: Annotated[int | None, Field(description="수동소득 합계(원, 선택)", ge=0)] = None,
+    total_revenue: Annotated[int | None, Field(description="총수입금액(원, 선택)", gt=0)] = None,
+    passive_excluded_dividends: Annotated[int | None, Field(description="수동소득에서 빼는 배당금(원, 선택 — 시행령 제65조제4항 단서)", ge=0)] = None,
+) -> dict:
+    """Controlled foreign corporation (CFC) rule check — low-tax test, related-party and 10% ownership, exemptions (small income, active business, overseas holding company) and re-application (listed industries, passive income), by business year and filing date.
+
+    특정외국법인 유보소득 배당간주 요건 판정 — 국제조세조정에 관한 법률 제27조~제29조(2020년까지 제17조~)를 사업연도·신고일로 갈라 요건별로 판정하고, 결과를 계산 MCP cfc_deemed_dividend의 같은 이름 인자로 돌려준다.
+    언제: 저세율국 자회사의 유보소득이 내국인 배당으로 간주되는지, 계산 MCP cfc_deemed_dividend에 넣을 요건 칸(고정시설·해외지주회사·수동소득)을 정할 때.
+    시점: 2022 개시분부터 최고세율 70% 이하, 2023.1.1. 신고분부터 해외지주회사·수동소득 개정, 2027.1.1. 신고분부터 15% 미만. 금액 계산은 하지 않음. 읽기 전용, 외부 호출 없음.
+    """
+    return _cfc_req.guide(year, filing_date, burden_ratio, related_party, ownership_with_related_ratio, actual_income, months,
+                          has_fixed_facility, self_managed, mainly_local_business, holding_main_business, subsidiaries_held_6_months,
+                          subsidiary_requirements_met, holding_income_ratio, listed_industry, listed_industry_share, listed_industry_related_share,
+                          same_country_unrelated_sales_share, passive_main_business, passive_income, total_revenue, passive_excluded_dividends)
 
 
 @mcp.tool(annotations=RO)
