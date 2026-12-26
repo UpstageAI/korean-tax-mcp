@@ -535,7 +535,9 @@ def test_substance_cfc_threshold_2027_filing():
     for y in (2021, 2022, 2024, 2026):
         t = S._cfc(y)[1]
         assert "제22146호 부칙 제2조" in t and "신고일로 가름" in t and "2026.12.31.까지 신고했으면 위 기준" in t
-    assert "역년이면 신고가 대개 2027년" in S._cfc(2026)[1] and "기한후신고·수정신고" not in S._cfc(2026)[1]
-    assert "기한후신고·수정신고" in S._cfc(2024)[1] and "역년이면" not in S._cfc(2024)[1]
+    # 제31조: 배당간주금액은 사업연도 종료일 다음 날부터 60일이 되는 날이 속하는 내국인 과세연도 — 역년 2025 사업연도는 2026 과세연도분, 신고 2027년
+    assert "신고가 대개 2027년이어서 15% 미만" in S._cfc(2025)[1] and "기한후신고·수정신고" not in S._cfc(2025)[1]
+    assert "신고가 대개 2028년이어서 15% 미만" in S._cfc(2026)[1]
+    assert "신고가 대개 2026년 — 제31조" in S._cfc(2024)[1] and "기한후신고·수정신고" in S._cfc(2024)[1]
     assert "15% 이하" in S._cfc(2021)[1] and "70%" in S._cfc(2022)[1]
     assert "제22146호" not in S._cfc(2020)[1] and "제22146호" not in S._cfc(2016)[1]
