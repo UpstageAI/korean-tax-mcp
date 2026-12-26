@@ -43,6 +43,7 @@ from . import cfc_requirements as _cfc_req
 from . import exit_tax_requirements as _exit_req
 from . import foreign_gift_requirements as _fgift_req
 from . import foreign_asset_transfer as _fat
+from . import foreign_resident_scope as _frs
 from . import domestic_source_income as _dsi
 from . import substance_attribution as _substance
 from . import offshore_case as _offshore
@@ -2498,6 +2499,26 @@ def foreign_asset_transfer_guide(
     """
     return _fat.guide(transfer_date, asset_kind, resident, residence_periods, residence_start, foreigner, house, fx_loan, foreign_tax, sme,
                       transfer_price, acquisition_price, expenses)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def foreign_resident_scope_guide(
+    tax_year: Annotated[int | None, Field(description="과세기간(연도, 2016~2027). 생략하면 요건·효과·함께 바뀌는 것")] = None,
+    foreigner: Annotated[bool | None, Field(description="외국인인지(대한민국 국적이 없음, 선택)")] = None,
+    resident: Annotated[bool | None, Field(description="그 과세기간에 거주자인지(소득세법 제1조의2, residency_check 결과, 선택)")] = None,
+    residence_periods: Annotated[list[dict] | None, Field(description="국내에 주소·거소를 둔 구간 [{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}] — end를 비우면 과세기간 종료일까지. 거소는 입국일을 start로(선택)")] = None,
+    residence_years_in_10: Annotated[float | None, Field(description="과세기간 종료일 10년 전부터 국내 주소·거소 합계 연수 — residence_periods 대신(선택)", ge=0, le=10)] = None,
+    departure_date: Annotated[str | None, Field(description="그해 출국해 비거주자가 됐으면 출국일 YYYY-MM-DD — 과세기간 종료일이 됨(소득세법 제5조제3항, 선택)")] = None,
+) -> dict:
+    """Short-term foreign resident check (Income Tax Act Art. 3(1) proviso) — whether a foreign resident has had a domicile or residence in Korea for 5 years or less in the 10 years to the end of the tax year, so that foreign-source income is taxed only when paid in or remitted to Korea, with the linked overseas account and overseas investment reporting exemptions by year.
+
+    외국인 거주자의 과세 범위 판정 — 소득세법 제3조제1항 단서: 과세기간 종료일 10년 전부터 국내에 주소·거소를 둔 기간의 합계가 5년 이하인 외국인 거주자는 국외에서 발생한 소득을 국내에서 지급받거나 국내로 송금한 것만 과세. 구간을 날짜로 세어 판정하고, 같은 기준을 쓰는 해외금융계좌 신고 면제(국제조세조정에 관한 법률 제54조)와 해외현지법인·해외부동산·해외신탁 자료 제출 의무자 제외(제58조제1항)를 연도별로 함께 준다.
+    언제: 한국에 파견 온 외국인 임직원의 해외 급여·해외 이자·배당이 과세되는지, 해외 계좌를 신고해야 하는지 볼 때.
+    반환: {과세기간, 적용 기준, 결론, 과세 범위, 판정, 거주기간 계산, 함께 볼 것, 확인 필요, 계산 다음 단계?, 다음 단계, 한계, 확인 시행본}.
+    시점: 과세기간 종료일(출국한 해는 출국일)로 10년 창을 잡음. 해외금융계좌 면제는 2024.1.1. 시행본부터 제54조제1호가목으로 따로 서고 그 전은 재외국민과 한 호에 묶인 문언이라 확인 필요로 둠. 2024년분부터 계산 MCP overseas_account_reporting에 연수를 넘김. 읽기 전용.
+    """
+    return _frs.guide(tax_year, foreigner, resident, residence_periods, residence_years_in_10, departure_date)
 
 
 @mcp.tool(annotations=RO)
