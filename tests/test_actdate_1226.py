@@ -443,3 +443,15 @@ def test_interest_insurance_change_addenda_in_limits():
     # 대통령령 제25193호 부칙 제3조제2항(2014.2.21. 이후 변경 계약분), 제24356호 부칙 제5조 단서(2013.2.15. 이후 변경분), 제35608호 부칙 제3조
     assert "제25193호 부칙 제3조제2항" in lim and "제24356호 부칙 제5조 단서" in lim and "제35608호 부칙 제3조" in lim
     assert "2025.6.30.까지 체결" in lim and "종신형 연금보험에는 적용하지 않음" in lim
+def test_acquisition_surcharge_2020_transition_addenda():
+    from korean_tax_mcp import acquisition_surcharge as A
+    for case in ("법인 주택", "다주택"):
+        out = A.guide("2021-03-02", case, house_count=2, adjusted_area=True)
+        joined = " ".join(out["확인 필요"])
+        # 법률 제17473호 부칙 제6조: 2020.7.10. 이전 매매계약(계약금 증빙)은 종전 규정
+        assert "2020.7.10." in joined and "법률 제17473호 부칙 제6조" in joined
+    rules = " ".join(A.guide("2021-03-02", "다주택", house_count=2)["주택 수 판단"])
+    # 같은 부칙 제3조·제7조: 2020.8.12. 전 계약한 입주권·분양권·오피스텔은 주택 수에서 제외
+    assert "법률 제17473호 부칙 제3조·제7조" in rules
+    gift = A.guide("2021-03-02", "주택 무상취득", official_price=500_000_000, adjusted_area=True)
+    assert "부칙 제6조" not in " ".join(gift.get("확인 필요", []))
