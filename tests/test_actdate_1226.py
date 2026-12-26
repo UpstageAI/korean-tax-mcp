@@ -375,3 +375,17 @@ def test_employment_fiscal_year_review_points():
     assert "2025.1.1. 이후 창업한 경우" in [r for r in o["요건"] if r["요건"] == "다른 감면·공제와의 관계"][0]["내용"]
     o = E.guide(2025, credit="고용증대", fiscal_start_month=7, startup_reduction=True)
     assert [r for r in o["판정"] if r["항목"] == "창업감면과의 관계"][0]["판정"] == "확인 필요"
+def test_royalty_service_date_for_3pct_transition():
+    from korean_tax_mcp import royalty_withholding as G
+    kw = dict(recipient_country="독일", licensed=["용역"], services_performed_in_korea=False)
+    # 법률 제14386호 부칙 제11조: 2017.1.1. 전에 국외에서 제공한 인적용역은 종전(국내원천 아님) — 지급일이 2017년이어도 0%
+    assert G.guide(payment_date="2017-03-01", services_provided_on="2016-11-30", **kw)["결정"]["구분"] == "0%"
+    o = G.guide(payment_date="2017-03-01", **kw)
+    assert o["결정"]["구분"] == "확인 필요" and any("services_provided_on" in p for p in o["결정"]["전제"])
+    assert G.guide(payment_date="2017-03-01", services_provided_on="2017-01-15", **kw)["결정"]["구분"] == "확인 필요"
+    # 선급(2016.12. 지급, 2017.2. 제공)은 부칙이 정하지 않음 — 두 해석을 적고 확인 필요
+    pre = G.guide(payment_date="2016-12-01", services_provided_on="2017-02-01", **kw)["결정"]
+    assert pre["구분"] == "확인 필요" and any("두 해석" in p for p in pre["전제"])
+    assert G.guide(payment_date="2017-03-01", services_provided_on="", **kw)["결정"]["구분"] == "확인 필요"
+    assert G.guide(payment_date="2016-12-01", **kw)["결정"]["구분"] == "0%"
+    assert "error" in G.guide(payment_date="2017-03-01", services_provided_on="2017/01/15", **kw)
