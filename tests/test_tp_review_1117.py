@@ -1373,9 +1373,10 @@ def test_related_party_amount_facts_1226():
                "손실충당금 환입", "대손상각비", "판매비", "영업외수익", "기타(*1) 수익"):
         assert not T._rel_is_balance(nm) and not T._rel_is_sales_purchase(nm), nm
     # 2026-12-26 3차: 윗첨자 각주·물건값(○○대금)은 매입, 합계·소계 단독 이름은 더하지 않음(일부 버림), 예금·예치금·금융상품은 잔액
-    for nm in ("매출¹", "매입²", "상품대금", "물품대금", "원재료 대금", "자재대금", "제품대금", "부품 대금(주1)"):
+    for nm in ("매출¹", "매입²", "상품대금", "물품대금", "원재료 대금", "자재대금", "제품대금", "부품 대금(주1)", "매출대금", "판매대금", "상품 판매대금"):
         assert T._rel_is_sales_purchase(nm), nm
-    for nm in ("합계", "합 계", "소계", "기타 합계", "비용 합계", "수익 소계", "합계(주1)", "총계"):
+    for nm in ("합계", "합 계", "소계", "기타 합계", "비용 합계", "수익 소계", "합계(주1)", "총계",
+               "합계액", "합계금액", "당기 합계", "전기 합계", "특수관계자 합계", "영업외 합계", "총액", "누계", "Total", "Subtotal"):
         assert T._rel_is_total(nm), nm
     for nm in ("정기예금", "보통예금", "예치금", "단기금융상품", "장기금융상품", "지분증권", "출자금"):
         assert T._rel_is_balance(nm), nm
@@ -1389,6 +1390,10 @@ def test_related_party_amount_facts_1226():
     picks = {g["종류"]: g for g in next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["사람이 볼 선택"]}
     assert sorted(z["이름"] for z in picks["매출과 겹칠 수 있는 수익"]["거래"]) == ["수출", "용역수익", "임대수익"] and picks["매출과 겹칠 수 있는 수익"]["금액(원)"] == 12_600
     assert "두 번 더해짐" in picks["매출과 겹칠 수 있는 수익"]["안내"] and picks["기부금·이자"]["금액(원)"] == 4_400
+    for nm in ("용역수입", "로열티수입", "임대료수익", "판매수수료수익"):
+        assert T._REL_AMBIG.search(T._norm(T._rel_core(nm))), nm
+    pv = T._related_out({"name": "가나", "related_amounts": {"매출액": 100_000}}, T._related_facts({"사실": [ob4("용역수익", "4,100", "수익"), ob4("이자수익", "4,400", "수익")]}, {"가나": bs4})[0]["가나"])
+    assert pv["특수관계 거래 비중(미리 보기)"]["사람이 볼 선택(원)"] == {"기부금·이자": 4_400, "매출과 겹칠 수 있는 수익": 4_100}
     x, d = got([ob4("용역수익", "4,100", "수익"), ob4("합계", "17,000", "수익")], bs4)      # 합계 줄은 버리고 그 갈래는 합계를 내지 않음
     assert "related_party_other_income" not in x and "합계를 내지 않음" in x["data_gaps"]["related_party_other"] and "합계·소계" in d[0]["버린 까닭"]
     x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
