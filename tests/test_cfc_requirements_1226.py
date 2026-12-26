@@ -151,7 +151,7 @@ def test_requirements_fail_and_pass():
 
 def test_overview_and_errors():
     o = C.guide()
-    assert len(o["적용 시점(부칙)"]) == 6 and "확인 시행본" in o
+    assert len(o["부칙별 적용 시점"]) == 6 and "확인 시행본" in o
     assert "error" in C.guide(2015) and "error" in C.guide(2028)
     assert "error" in C.guide(2024, filing_date="2024-13-01")
     assert "error" in C.guide(2024, listed_industry="제조업")

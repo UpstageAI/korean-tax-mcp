@@ -1,0 +1,5187 @@
+{
+ "acquisition_surcharge_guide": {
+  "입력": {
+   "acquisition_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "case": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인 주택",
+     "다주택",
+     "주택 무상취득",
+     "대도시 법인",
+     "본점·공장 신증설",
+     "사치성재산",
+     "본점·공장 신증설+대도시 법인",
+     "대도시 법인+사치성재산",
+     "주택 중과+사치성재산"
+    ],
+    "기본값": null
+   },
+   "standard_rate": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "house_count": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "adjusted_area": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "temporary_two_home": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "official_price": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "in_capital_area": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "donor_one_home_family": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "corp_event": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "설립",
+     "지점 설치",
+     "전입"
+    ],
+    "기본값": null
+   },
+   "years_since_event": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "excluded_industry": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "is_housing": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "luxury_kind": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "골프장",
+     "고급주택",
+     "고급오락장",
+     "고급선박",
+     "별장"
+    ],
+    "기본값": null
+   },
+   "city_factory": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "적용 기준",
+   "유형",
+   "결론",
+   "판정",
+   "확인 필요",
+   "세율",
+   "추징",
+   "주택 수 판단?",
+   "계산 다음 단계",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "article_addenda": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "promulgated": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "since": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 8
+   },
+   "event_date": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "line_offset": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 0
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "조",
+   "부칙",
+   "읽는 법",
+   "주의"
+  ]
+ },
+ "article_history": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": true
+   },
+   "last": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 8
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "조",
+   "연혁",
+   "요약",
+   "주의"
+  ]
+ },
+ "basic_rules": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "as_of": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "기준",
+   "통칙",
+   "링크"
+  ]
+ },
+ "build_tax_memo": {
+  "입력": {
+   "structure": {
+    "꼴": "object|string",
+    "필수": true
+   },
+   "output_dir": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": "."
+   },
+   "filename": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "",
+     "en",
+     "ko"
+    ],
+    "기본값": ""
+   },
+   "check_only": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "target_pages": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 0
+   },
+   "english": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "",
+     "US",
+     "GB"
+    ],
+    "기본값": ""
+   },
+   "audience": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "",
+     "adviser",
+     "owner",
+     "both"
+    ],
+    "기본값": ""
+   },
+   "payment_review": {
+    "꼴": "object|string|null",
+    "필수": false,
+    "기본값": null
+   }
+  },
+  "출력": [
+   "path",
+   "ok",
+   "lang",
+   "errors",
+   "warnings",
+   "length",
+   "english",
+   "footnotes",
+   "next"
+  ]
+ },
+ "business_income_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "industry": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "revenue_prev": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "revenue_curr": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "new_business": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "professional": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "business_service": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "asset_sale_prev": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "asset_sale_curr": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "exempt_income": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "house_count": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "house_prices": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "overseas_house": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "small_house_count": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "deposit_total": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "rental_revenue": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "registered_rental": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "other_income": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "과세기간",
+   "업종",
+   "업종 구분",
+   "판정",
+   "그 해 기준",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "casebook_search": {
+  "입력": {
+   "query": {
+    "꼴": "string",
+    "필수": true
+   },
+   "area": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "상증",
+     "양도",
+     "국기",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "k": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 5
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "결과",
+   "안내?",
+   "사례집에 없는 말?"
+  ]
+ },
+ "cfc_requirements_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "filing_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "burden_ratio": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_party": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "ownership_with_related_ratio": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "actual_income": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "months": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 12
+   },
+   "has_fixed_facility": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "self_managed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "mainly_local_business": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "holding_main_business": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "subsidiaries_held_6_months": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "subsidiary_requirements_met": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "holding_income_ratio": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "listed_industry": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "도매업",
+     "금융 및 보험업",
+     "부동산업",
+     "전문·과학·기술 서비스업",
+     "사업시설관리·사업지원·임대서비스업",
+     "해당 없음"
+    ],
+    "기본값": null
+   },
+   "listed_industry_share": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "listed_industry_related_share": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "same_country_unrelated_sales_share": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "passive_main_business": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "passive_income": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "total_revenue": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "passive_excluded_dividends": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 기준",
+   "결론",
+   "판정",
+   "확인 필요",
+   "계산 다음 단계",
+   "다음 단계",
+   "부칙별 적용 시점",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "compare_outcomes": {
+  "입력": {
+   "issue": {
+    "꼴": "string",
+    "필수": true
+   },
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 12
+   },
+   "explain": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "쟁점",
+   "집계",
+   "납세자 승",
+   "일부 인용",
+   "납세자 패",
+   "각하·기타",
+   "갈린 지점?",
+   "mode?",
+   "주의"
+  ]
+ },
+ "compare_with_case": {
+  "입력": {
+   "facts": {
+    "꼴": "string",
+    "필수": true
+   },
+   "our_view": {
+    "꼴": "string",
+    "필수": true
+   },
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "corporate_residence_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "head_office_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "main_office_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "board_meeting_place": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "혼재"
+    ],
+    "기본값": null
+   },
+   "executive_work_place": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "혼재"
+    ],
+    "기본값": null
+   },
+   "senior_management_place": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "혼재"
+    ],
+    "기본값": null
+   },
+   "accounting_records_place": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "혼재"
+    ],
+    "기본값": null
+   },
+   "foreign_entity_criteria": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "설립지 법상 법인격",
+     "유한책임사원만으로 구성",
+     "독립한 권리·의무 주체",
+     "국내 동종 단체가 법인"
+    ],
+    "기본값": null
+   },
+   "treaty_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 기준",
+   "결론",
+   "판정",
+   "효과",
+   "확인 필요",
+   "요소",
+   "다음 단계",
+   "계산 다음 단계",
+   "해석·판례",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "correction_claim_deadline": {
+  "입력": {
+   "tax": {
+    "꼴": "string",
+    "필수": true
+   },
+   "filing_deadline": {
+    "꼴": "string",
+    "필수": true
+   },
+   "filing": {
+    "꼴": "string",
+    "필수": true,
+    "값": [
+     "기한 내",
+     "기한후",
+     "미신고"
+    ]
+   },
+   "reason": {
+    "꼴": "string",
+    "필수": true,
+    "값": [
+     "과다 신고",
+     "결손금·환급 과소",
+     "세액공제 과소",
+     "부칙 제6조제3항 이월세액공제 과소",
+     "판결 등 확정",
+     "불복 결정 확정",
+     "제3자 귀속 변경",
+     "조세조약 상호합의",
+     "다른 과세기간 연동",
+     "다른 세목 연동",
+     "관청 처분 취소",
+     "계약 해제·취소",
+     "계산 불능 사유 소멸",
+     "시행령상 유사 사유"
+    ]
+   },
+   "known_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "as_of": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "event_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "tax_determined": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "increased_assessment": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "additional_holidays": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "jurisdiction": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국세",
+     "지방세"
+    ],
+    "기본값": "국세"
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "dividend_income_guide": {
+  "입력": {
+   "date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "dividend_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "이익배당",
+     "법인으로보는단체",
+     "법인과세신탁재산",
+     "의제배당_감자",
+     "의제배당_자기주식취득",
+     "의제배당_자본전입",
+     "의제배당_해산",
+     "의제배당_합병",
+     "의제배당_자기주식지분증가",
+     "의제배당_분할",
+     "인정배당",
+     "집합투자기구",
+     "파생결합증권",
+     "수익증권·투자계약증권",
+     "외국법인배당",
+     "국조법간주배당",
+     "출자공동사업자",
+     "유사배당"
+    ],
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "accrual_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "지급일",
+   "귀속연도?",
+   "배당 유형?",
+   "요건",
+   "판정?",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "domestic_source_income_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "외국법인",
+     "비거주자"
+    ],
+    "기본값": "외국법인"
+   },
+   "income_kind": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "이자",
+     "배당",
+     "부동산소득",
+     "선박등임대",
+     "사업",
+     "인적용역",
+     "근로",
+     "퇴직",
+     "연금",
+     "부동산등양도",
+     "사용료",
+     "유가증권양도",
+     "기타"
+    ],
+    "기본값": null
+   },
+   "payer_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "performed_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "asset_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "used_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "paid_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "has_pe": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "attributable_to_pe": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "payer_is_individual": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "treaty_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 기준",
+   "수취인",
+   "소득",
+   "결론",
+   "판정",
+   "확인 필요",
+   "기준",
+   "연도별로 달라지는 것",
+   "다음 단계",
+   "계산 다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "employment_credit_requirements_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "credit": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "size": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "consumer_service": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "workers": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "startup_reduction": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "founded": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "extra_reduction_for_employment": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "took_employment_increase": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "increase": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_start_month": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "과세연도",
+   "제도",
+   "그 해에 쓸 수 있는 제도",
+   "요건",
+   "판정?",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "execution_standards": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "as_of": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "기준",
+   "항목",
+   "링크",
+   "주의"
+  ]
+ },
+ "family_business_succession_guide": {
+  "입력": {
+   "inheritance_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "company_size": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "avg_revenue": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prior_year_revenue": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "cross_shareholding_group": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "listed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "years_managed": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "decedent_share_pct": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "share_holding_years": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "ceo_ratio": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "ceo_years": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "ceo_years_in_last10": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "heir_succeeded_ceo": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "decedent_age_at_death": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "unavoidable_death": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "heir_age": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "heir_years_in_business": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "heir_officer_by_deadline": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "heir_ceo_within_2y": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "spouse_qualifies": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "business_property_value": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "other_property_exceeds_twice_tax": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "assessed_before_2023": {
+    "꼴": "boolean|string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "post_events": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "상속개시일",
+   "조문",
+   "요건",
+   "공제액",
+   "판정?",
+   "사후관리 적용",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "find_article": {
+  "입력": {
+   "keyword": {
+    "꼴": "string",
+    "필수": true
+   },
+   "law_name": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "as_of": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 5
+   },
+   "include_subordinate": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": true
+   },
+   "hybrid": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": true
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "조",
+   "제목",
+   "적용 시행일",
+   "일치 문장"
+  ]
+ },
+ "foreign_pass_through_entity_guide": {
+  "입력": {
+   "date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "investor": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "거주자",
+     "내국법인",
+     "투자신탁등",
+     "비거주자·외국법인"
+    ],
+    "기본값": null
+   },
+   "entity_form": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "외국법인",
+     "국외투자기구",
+     "법인 아닌 단체와 유사한 단체",
+     "해당 없음"
+    ],
+    "기본값": null
+   },
+   "established_abroad": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "investors_directly_liable": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "no_tax_on_anyone": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "applied": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "still_meets_requirements": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "tiered": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "exclusion_filed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "적용 기준",
+   "결론",
+   "판정",
+   "확인 필요",
+   "효과",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "get_tax_ruling": {
+  "입력": {
+   "id": {
+    "꼴": "string",
+    "필수": true
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "문서번호",
+   "제목",
+   "요지",
+   "등록일",
+   "관련조문",
+   "본문",
+   "링크"
+  ]
+ },
+ "get_tribunal_decision": {
+  "입력": {
+   "id": {
+    "꼴": "string",
+    "필수": true
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "구분",
+   "문서번호",
+   "제목",
+   "일자",
+   "세목",
+   "주문",
+   "요지",
+   "본문",
+   "관련법령",
+   "참조결정",
+   "id",
+   "링크",
+   "출처",
+   "문서번호 확인?"
+  ]
+ },
+ "global_minimum_tax_scope": {
+  "입력": {
+   "fiscal_year_start": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prior_revenues_eur": {
+    "꼴": "array[number]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "multinational": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "located_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "excluded_entity": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "정부기업",
+     "국제기구",
+     "비영리기구",
+     "연금펀드",
+     "최종모기업인 투자펀드",
+     "최종모기업인 부동산투자기구",
+     "제외기업이 소유한 기업",
+     "해당 없음"
+    ],
+    "기본값": null
+   },
+   "role": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "최종모기업",
+     "중간모기업",
+     "부분소유모기업",
+     "그 밖의 구성기업"
+    ],
+    "기본값": null
+   },
+   "holds_low_taxed_entity": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_year_end": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "first_year": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "적용 기준",
+   "결론",
+   "판정",
+   "확인 필요",
+   "적용 규칙",
+   "역할별 과세?",
+   "신고?",
+   "최저한세율",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "interest_income_guide": {
+  "입력": {
+   "payment_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "income_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "채권·증권 이자",
+     "예금 이자",
+     "신용계·신용부금",
+     "환매조건부 매매차익",
+     "저축성보험 보험차익",
+     "직장공제회 초과반환금",
+     "비영업대금의 이익",
+     "유사 이자",
+     "파생결합 이익",
+     "법원 보증금·경락대금 이자"
+    ],
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "interest_withholding_guide": {
+  "입력": {
+   "payment_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient_type": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "법인",
+     "개인",
+     "corporation",
+     "individual"
+    ],
+    "기본값": "법인"
+   },
+   "payment_kind": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "차입금 이자",
+     "채권 이자",
+     "지급보증수수료",
+     "loan_interest",
+     "bond_interest",
+     "guarantee_fee"
+    ],
+    "기본값": null
+   },
+   "payer_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "내국법인·거주자·국가 등",
+     "외국법인·비거주자의 국내사업장",
+     "국외 지급·국내사업장 손금 산입",
+     "국외(국내사업장과 무관)",
+     "domestic",
+     "korean_pe",
+     "foreign_payer_pe_deductible",
+     "foreign"
+    ],
+    "기본값": null
+   },
+   "for_overseas_branch": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "attributable_to_korean_pe": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "beneficial_owner_confirmed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "application_before_payment": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "application_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "application_changed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_party": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "net_of_tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "없음",
+     "법인세",
+     "법인세+지방소득세",
+     "none",
+     "corporate_tax",
+     "corporate_and_local_tax"
+    ],
+    "기본값": null
+   },
+   "accrued_unpaid": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "capitalized_to_principal": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "interest_waived": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "remitted_to_third_party": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pass_through_obligation": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_start_month": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "지급일",
+   "수취인",
+   "지급 대상",
+   "지급자",
+   "결정",
+   "판정",
+   "확인할 사실",
+   "결정 트리",
+   "다음에 부를 도구",
+   "계산 다음 단계",
+   "근거 없음",
+   "미확인",
+   "한계",
+   "확인 시행본",
+   "지급보증수수료 회신?",
+   "실질귀속자 해석?",
+   "기준일 주의?",
+   "조약 조회?"
+  ]
+ },
+ "judge_options": {
+  "입력": {
+   "statements": {
+    "꼴": "array[string]|array[object]|string",
+    "필수": true
+   },
+   "law_name": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "articles": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "as_of": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "also_decree": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "check_options": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "selected_answer": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "answer_target": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "correct",
+     "incorrect"
+    ],
+    "기본값": null
+   },
+   "mode": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "auto",
+     "evidence"
+    ],
+    "기본값": "auto"
+   },
+   "references": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "law_article": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": true
+   },
+   "as_of": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "with_delegation": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "with_rules": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "paragraph": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "with_addenda": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "event_date": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "local_tax_relief_guide": {
+  "입력": {
+   "acquisition_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "acquisition_price": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "no_prior_home": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "paid_transfer": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "minor": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "small_home": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "computed_tax": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "citizen": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "live_in": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "적용 기준",
+   "감면",
+   "결론",
+   "판정",
+   "확인 필요",
+   "감면 한도",
+   "감면 계산",
+   "최소납부",
+   "추징",
+   "공통 규칙",
+   "계산 다음 단계",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "nominee_trust_guide": {
+  "입력": {
+   "trust_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "asset_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "registration_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "acquisition_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "agreement": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "exception": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "origin": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "nominee_kind": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "avoided_taxes": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "non_tax_purposes": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "inheritance_return_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "inheritance_return_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "foreknown": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "no_shareholder_register": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "restored_to": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "restored_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "filed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "asset_value": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "transfer_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "additional_holidays": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "증여의제일",
+   "적용 규정",
+   "증여의제",
+   "증여시기",
+   "납세의무",
+   "세액 계산 요소",
+   "부과제척기간",
+   "판정",
+   "실명 환원?",
+   "법인 연계?",
+   "계산 다음 단계?",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "oecd_tp_guidelines": {
+  "입력": {
+   "paragraph": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "chapter": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "crosswalk": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 6
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "offshore_case_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "actor": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "개인",
+     "법인"
+    ],
+    "기본값": null
+   },
+   "status": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "거주자·내국법인",
+     "비거주자·외국법인"
+    ],
+    "기본값": null
+   },
+   "structures": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "차명재산",
+     "명의위장 사업자",
+     "기지회사",
+     "도관회사",
+     "우회거래",
+     "특수관계 거래"
+    ],
+    "기본값": null
+   },
+   "holdings": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "해외금융계좌",
+     "해외현지법인",
+     "해외부동산",
+     "해외신탁"
+    ],
+    "기본값": null
+   },
+   "unreported": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "해외금융계좌",
+     "해외현지법인",
+     "해외부동산",
+     "해외신탁"
+    ],
+    "기본값": null
+   },
+   "unreported_account_amount": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "no_return": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fraud": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "treaty_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 기준",
+   "대상",
+   "고리",
+   "신고·자료 제출 판정",
+   "신고·자료 제출",
+   "계산 다음 단계",
+   "드러날 가능성",
+   "드러날 가능성 안내",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "one_house_exemption_guide": {
+  "입력": {
+   "transfer_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "acquisition_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "adjusted_area_at_acquisition": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "residence_periods": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "contract_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "homeless_at_contract": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "contract_before_designation": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "transfer_price": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "other_houses_disposed_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "new_house_acquisition_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "new_house_contract_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "both_adjusted_at_new_acquisition": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "moved_in_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "special": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "상속주택",
+     "동거봉양",
+     "혼인",
+     "농어촌주택"
+    ],
+    "기본값": null
+   },
+   "special_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "rental_registered_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "rental_rule_kept": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "existing_tenant_lease_end": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "양도일",
+   "요건",
+   "판정?",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "other_income_guide": {
+  "입력": {
+   "date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "income_item": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "amount": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "과세기간",
+   "소득",
+   "판정",
+   "원천징수세액?",
+   "계산 다음 단계?",
+   "관련 해석",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "pension_income_guide": {
+  "입력": {
+   "receipt_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pension_type": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "공적연금",
+     "연금저축계좌",
+     "퇴직연금계좌"
+    ],
+    "기본값": null
+   },
+   "age": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "join_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "source": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "이연퇴직소득",
+     "세액공제 받은 납입액",
+     "운용수익",
+     "세액공제 받지 않은 납입액",
+     "그 밖의 이연소득"
+    ],
+    "기본값": null
+   },
+   "amount": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "annual_private_total": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "start_requested": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "account_value": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pension_year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "reason": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "천재지변",
+     "사망",
+     "해외이주",
+     "3개월 이상 요양",
+     "재난 15일 이상 입원",
+     "파산·개인회생",
+     "연금계좌취급자 영업정지 등",
+     "본인 의료비"
+    ],
+    "기본값": null
+   },
+   "docs_within_6m": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lifetime_contract": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "actual_receipt_year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "deposit_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "emigration_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "public_benefit": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "노령·퇴직연금",
+     "유족연금",
+     "장애·장해·상이연금",
+     "산업재해보상보험 연금",
+     "국군포로 연금",
+     "일시금"
+    ],
+    "기본값": null
+   },
+   "public_fund": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "국민연금",
+     "그 밖의 공적연금"
+    ],
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "수령일",
+   "과세기간",
+   "연금 구분",
+   "구분",
+   "판정",
+   "원천징수세율",
+   "분리과세 기준?",
+   "연금소득공제",
+   "관련 해석",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "permanent_establishment_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "taxpayer": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "외국법인",
+     "비거주자"
+    ],
+    "기본값": "외국법인"
+   },
+   "fixed_place": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "place_types": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "지점·사무소·영업소",
+     "상점·판매장소",
+     "작업장·공장·창고",
+     "건설현장",
+     "용역 제공 장소",
+     "광산·천연자원 장소"
+    ],
+    "기본값": null
+   },
+   "construction_months": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "service_months_in_12": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "similar_service_years": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "specific_activities": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "자산 구입",
+     "판매 목적 아닌 저장·보관",
+     "광고·선전·정보·시장조사",
+     "타인에게 가공"
+    ],
+    "기본값": null
+   },
+   "preparatory_or_auxiliary": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_pe_complementary": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "combined_not_preparatory": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "agent_contract_authority": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "agent_principal_role": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "agent_types": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "자산 상시 보관·배달",
+     "주로 특정 외국법인만을 위한 독립대리인",
+     "특수관계 외국법인을 위한 독립대리인",
+     "보험료 징수·보험 인수"
+    ],
+    "기본값": null
+   },
+   "treaty_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 시행본",
+   "적용 기준",
+   "납세자",
+   "결론",
+   "판정",
+   "확인 필요",
+   "요소",
+   "조세조약",
+   "다음 단계",
+   "계산 다음 단계",
+   "해석·판례",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "related_party_interest_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "borrower": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "내국법인",
+     "외국법인 국내사업장"
+    ],
+    "기본값": "내국법인"
+   },
+   "from_controlling_shareholder": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "from_shareholder_related": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "guaranteed_by_controlling_shareholder": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "from_foreign_related": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "financial": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "arm_length_proven": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "hybrid_instrument": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "taxed_by_counterpart": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 기준",
+   "차입 법인",
+   "결론",
+   "판정",
+   "적용 순서",
+   "확인 필요",
+   "계산 다음 단계",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "research_issue": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": true
+   },
+   "period": {
+    "꼴": "string",
+    "필수": true
+   },
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 8
+   },
+   "event": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "양도",
+     "상속",
+     "증여",
+     "원천"
+    ],
+    "기본값": null
+   },
+   "registered": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "기준일 근거",
+   "그 해 조문",
+   "현행과 비교",
+   "기본통칙",
+   "집행기준",
+   "해석·판례",
+   "시기 규칙",
+   "주의"
+  ]
+ },
+ "residency_check": {
+  "입력": {
+   "judgment_year": {
+    "꼴": "integer",
+    "필수": true
+   },
+   "domestic_stay_days": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "entry_dates": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "exit_dates": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "temporary_exit_days": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 0
+   },
+   "temporary_exit_reason": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "family_in_korea": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "family_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "domestic_assets": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "asset_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "job_needs_183_days": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "domestic_business_activity": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "economic_activity_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "foreign_nationality": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "foreign_permanent_residency": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "foreign_nationality_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "dispatched_by_korean_company": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "local_hire_not_dispatch": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "dispatch_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "public_official_overseas": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "overseas_job_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "treaty_country": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "treaty_country_is_resident": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "treaty_country_resident_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "permanent_home": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국내만",
+     "국외만",
+     "양쪽",
+     "없음"
+    ],
+    "기본값": "없음"
+   },
+   "permanent_home_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "center_of_vital_interests": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "판단 보류"
+    ],
+    "기본값": "판단 보류"
+   },
+   "habitual_abode": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "양쪽",
+     "판단 보류"
+    ],
+    "기본값": "판단 보류"
+   },
+   "nationality": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "대한민국",
+     "외국",
+     "복수국적",
+     "미입력"
+    ],
+    "기본값": "미입력"
+   },
+   "notes": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "입력",
+   "법리",
+   "1단계",
+   "2단계",
+   "3단계",
+   "최종 판정",
+   "유사 판례 top3",
+   "판단이 갈리는 지점·추가 확인 사항",
+   "주의"
+  ]
+ },
+ "residency_report": {
+  "입력": {
+   "judgment_year": {
+    "꼴": "integer",
+    "필수": true
+   },
+   "domestic_stay_days": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "entry_dates": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "exit_dates": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "temporary_exit_days": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 0
+   },
+   "temporary_exit_reason": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "family_in_korea": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "family_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "domestic_assets": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "asset_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "job_needs_183_days": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "domestic_business_activity": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "economic_activity_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "foreign_nationality": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "foreign_permanent_residency": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "foreign_nationality_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "dispatched_by_korean_company": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "local_hire_not_dispatch": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "dispatch_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "public_official_overseas": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "overseas_job_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "treaty_country": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "treaty_country_is_resident": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "treaty_country_resident_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "permanent_home": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국내만",
+     "국외만",
+     "양쪽",
+     "없음"
+    ],
+    "기본값": "없음"
+   },
+   "permanent_home_desc": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "center_of_vital_interests": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "판단 보류"
+    ],
+    "기본값": "판단 보류"
+   },
+   "habitual_abode": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국내",
+     "국외",
+     "양쪽",
+     "판단 보류"
+    ],
+    "기본값": "판단 보류"
+   },
+   "nationality": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "대한민국",
+     "외국",
+     "복수국적",
+     "미입력"
+    ],
+    "기본값": "미입력"
+   },
+   "notes": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "retirement_income_guide": {
+  "입력": {
+   "retirement_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "executive": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "event": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "퇴직",
+     "종업원이 임원",
+     "조직변경·전출",
+     "상근임원이 비상근임원",
+     "비정규직이 정규직",
+     "중간정산"
+    ],
+    "기본값": null
+   },
+   "benefit_paid": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "interim_reason": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "근로자퇴직급여보장법 시행령 제3조제1항 사유",
+     "퇴직연금제도 폐지",
+     "그 밖의 사유"
+    ],
+    "기본값": null
+   },
+   "service_start_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "retirement_income": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "salary_3y_to_2019": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "salary_3y_before_retirement": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pre2012_retirement_income": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "years_of_service": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "deferral": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "퇴직일 현재 연금계좌",
+     "연금계좌로 지급",
+     "지급 후 연금계좌 입금",
+     "이연 안 함"
+    ],
+    "기본값": null
+   },
+   "paid_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pension_deposit_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "퇴직일",
+   "사유",
+   "요건",
+   "판정?",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "rnd_credit_requirements_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lab": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "sme": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": true
+   },
+   "staff": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "costs": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "outsourced_to": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "grant_funded": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "activities": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_start_month": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "과세연도",
+   "요건",
+   "판정?",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "royalty_withholding_guide": {
+  "입력": {
+   "payment_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient_type": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "법인",
+     "개인",
+     "corporation",
+     "individual"
+    ],
+    "기본값": "법인"
+   },
+   "licensed": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "특허",
+     "노하우",
+     "상표",
+     "저작권",
+     "소프트웨어",
+     "용역",
+     "권리 양도",
+     "patent",
+     "know-how",
+     "trademark",
+     "copyright",
+     "software",
+     "services",
+     "sale of the right"
+    ],
+    "기본값": null
+   },
+   "allocation": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "patent_registered_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "used_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "services_performed_in_korea": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "sale_price_contingent": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "attributable_to_korean_pe": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "application_before_payment": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "application_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "beneficial_owner_confirmed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_party": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "net_of_tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "없음",
+     "법인세",
+     "법인세+지방소득세",
+     "none",
+     "corporate_tax",
+     "corporate_and_local_tax"
+    ],
+    "기본값": null
+   },
+   "accrued_unpaid": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "payer_vat_exempt_business": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_to_imported_goods": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "amount_krw": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "settled_by_setoff": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "services_provided_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_start_month": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "지급일",
+   "수취인",
+   "지급 대상",
+   "결정",
+   "판정",
+   "확인할 사실",
+   "미등록 특허 판례",
+   "결정 트리",
+   "다음에 부를 도구",
+   "근거 없음",
+   "미확인",
+   "한계",
+   "확인 시행본",
+   "기준일 주의?"
+  ]
+ },
+ "rulings_by_article": {
+  "입력": {
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": true
+   },
+   "kinds": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "해석",
+     "판례"
+    ],
+    "기본값": null
+   },
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "sort": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "최신",
+     "정확도"
+    ],
+    "기본값": "정확도"
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 10
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "조",
+   "결과"
+  ]
+ },
+ "search_forms": {
+  "입력": {
+   "query": {
+    "꼴": "string",
+    "필수": true
+   },
+   "kind": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "별표",
+     "서식"
+    ],
+    "기본값": null
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 10
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "결과"
+  ]
+ },
+ "search_local_documents": {
+  "입력": {
+   "query": {
+    "꼴": "string",
+    "필수": true
+   },
+   "k": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 5
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "결과",
+   "색인"
+  ]
+ },
+ "search_nts_publications": {
+  "입력": {
+   "query": {
+    "꼴": "string",
+    "필수": true
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 8
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "결과"
+  ]
+ },
+ "search_rulings_by_issue": {
+  "입력": {
+   "issues": {
+    "꼴": "array[string]",
+    "필수": true
+   },
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "kinds": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "해석",
+     "판례"
+    ],
+    "기본값": null
+   },
+   "n_per": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 5
+   },
+   "recent_years": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 3
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "쟁점별",
+   "주의"
+  ]
+ },
+ "search_tax_rulings": {
+  "입력": {
+   "query": {
+    "꼴": "string",
+    "필수": true
+   },
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부"
+    ],
+    "기본값": null
+   },
+   "kinds": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "해석",
+     "판례"
+    ],
+    "기본값": null
+   },
+   "sort": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "최신",
+     "정확도"
+    ],
+    "기본값": "정확도"
+   },
+   "since": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "until": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 10
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "결과",
+   "주의"
+  ]
+ },
+ "search_tribunal_decisions": {
+  "입력": {
+   "query": {
+    "꼴": "string",
+    "필수": true
+   },
+   "n": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 10
+   },
+   "local_only": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "sort": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "최신",
+     "정확도"
+    ],
+    "기본값": "정확도"
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "결과",
+   "전체건수",
+   "검색 방식",
+   "출처",
+   "주의"
+  ]
+ },
+ "sme_tax_incentives_guide": {
+  "입력": {
+   "founded_on": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "region": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "youth": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "industry": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "oem": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "venture_confirmed_on": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "size": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "소기업",
+     "중기업",
+     ""
+    ],
+    "기본값": ""
+   },
+   "hq_in_capital_area": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "입력",
+   "창업중소기업 세액감면",
+   "창업벤처중소기업?",
+   "중소기업 특별세액감면",
+   "선택?",
+   "함께 볼 것",
+   "결손금 소급공제",
+   "한계",
+   "다음 단계",
+   "계산 다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "sponsorship_payment_guide": {
+  "입력": {
+   "payment_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "rows": {
+    "꼴": "array[object]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "payer_vat_exempt_business": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "지급일",
+   "요약",
+   "행",
+   "질문 목록",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "substance_attribution_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "scenario": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "차명재산",
+     "명의위장 사업자",
+     "기지회사",
+     "도관회사",
+     "우회거래"
+    ],
+    "기본값": null
+   },
+   "cross_border": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "nominee_lacks_control": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "real_controller_exists": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "avoidance_purpose": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "multi_step": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "tax_burden_ratio": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "transaction_amount": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "tax_reduction": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "business_purpose_proven": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "treaty_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준 연도",
+   "적용 기준",
+   "시나리오",
+   "국제거래",
+   "결론",
+   "판정",
+   "확인 필요",
+   "요소",
+   "함께 걸리는 규정",
+   "다음 단계",
+   "계산 다음 단계",
+   "해석·판례",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "tax_appeal_path": {
+  "입력": {
+   "disposition": {
+    "꼴": "string",
+    "필수": true,
+    "값": [
+     "고지",
+     "경정청구 거부",
+     "과세예고 통지",
+     "세무조사 결과 서면통지",
+     "기타"
+    ]
+   },
+   "as_of": {
+    "꼴": "string",
+    "필수": true
+   },
+   "received_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "stage": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "없음",
+     "과세전적부심사 결정 받음",
+     "이의신청 결정 받음",
+     "심사청구 결정 받음",
+     "심판청구 결정 받음",
+     "이의신청 결정 대기",
+     "심사청구 결정 대기",
+     "심판청구 결정 대기",
+     "재조사 결정"
+    ],
+    "기본값": "없음"
+   },
+   "decision_received_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "nts_commissioner_case": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "preassessment_excluded": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "extra_holidays": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "special_case": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "tax_system": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "국세",
+     "지방세"
+    ],
+    "기본값": "국세"
+   },
+   "local_jurisdiction": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "local_tax_scope": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "특별시세",
+     "광역시세",
+     "도세",
+     "특별자치시세",
+     "특별자치도세",
+     "시세",
+     "군세",
+     "구세"
+    ],
+    "기본값": null
+   },
+   "local_tax_item": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "tax_audit_procedure_check": {
+  "입력": {
+   "issues": {
+    "꼴": "array[string]",
+    "필수": true,
+    "값": [
+     "중복조사",
+     "사전통지",
+     "연기",
+     "기간연장",
+     "범위확대",
+     "결과통지"
+    ]
+   },
+   "facts": {
+    "꼴": "any",
+    "필수": true
+   },
+   "as_of": {
+    "꼴": "string",
+    "필수": true
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "tax_crime_guide": {
+  "입력": {
+   "act_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "offense": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "evaded_tax": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "tax_due": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "annual_evaded_tax": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "supply_amount_total": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "for_profit": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "unreported_amount": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "document": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "행위일",
+   "적용 시행본",
+   "범칙행위",
+   "조문",
+   "구성요건",
+   "법정형",
+   "병과·가중·감경?",
+   "부정한 행위?",
+   "기수 시기?",
+   "판정?",
+   "공통 규정",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "tax_crime_procedure_guide": {
+  "입력": {
+   "decision_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "offense_article": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "evasion_proviso": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "offense_paragraph": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "annual_reported_revenue": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "annual_suspected_evasion": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "expected_evaded_tax": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "filed_return": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "registered": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "in_progress": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "flight_or_destroy_risk": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prison_likely": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "cannot_pay": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "unreachable": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "investigation_end_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "committee_resolution_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "notice_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "notice_served_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "paid_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "accused_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "날짜별 규정",
+   "절차",
+   "판정",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "tax_memo_guide": {
+  "입력": {
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "en",
+     "ko"
+    ],
+    "기본값": "en"
+   }
+  },
+  "출력": [
+   "lang",
+   "guide",
+   "stages",
+   "priorities",
+   "schema",
+   "example_note",
+   "example",
+   "optional_blocks",
+   "checks",
+   "next"
+  ]
+ },
+ "tax_treaty": {
+  "입력": {
+   "country": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "english": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": false
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "국가",
+   "발효일",
+   "서명일?",
+   "최초 협정 발효일?",
+   "관련 문서?",
+   "종전 협정 문서?",
+   "조문",
+   "링크"
+  ]
+ },
+ "timing_rules": {
+  "입력": {
+   "tax": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "법인",
+     "부가",
+     "소득",
+     "양도",
+     "상증",
+     "국기",
+     "국징",
+     "조특",
+     "국조",
+     "종부",
+     "지방",
+     "corporate",
+     "income",
+     "VAT",
+     "capital_gains",
+     "inheritance_gift",
+     "basic",
+     "real_estate",
+     "local"
+    ],
+    "기본값": null
+   },
+   "kind": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "as_of": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "규칙",
+   "확인 시행본",
+   "주의",
+   "안내?",
+   "구분 목록?",
+   "기준일 주의?"
+  ]
+ },
+ "tp_comparability_review": {
+  "입력": {
+   "tested": {
+    "꼴": "object",
+    "필수": true
+   },
+   "candidates": {
+    "꼴": "array[object]",
+    "필수": true
+   },
+   "judgments": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "rules": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "decisions": {
+    "꼴": "array[object]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "repeat": {
+    "꼴": "integer",
+    "필수": false,
+    "기본값": 1
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "입력",
+   "신호 설명",
+   "기준값",
+   "mode",
+   "판정 주체",
+   "집계",
+   "후보별 권고",
+   "묶음 검사",
+   "승인 안내",
+   "계산 다음 단계",
+   "주의",
+   "AI 생성 표시?"
+  ]
+ },
+ "transfer_pricing_cases": {
+  "입력": {
+   "issue": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "outcome": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "납세자 승",
+     "과세관청 승",
+     "일부",
+     "해석"
+    ],
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "쟁점",
+   "쟁점 목록",
+   "주의",
+   "다음 단계",
+   "계산 다음 단계"
+  ]
+ },
+ "transfer_pricing_far": {
+  "입력": {
+   "parties": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "risks": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "tested_party": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": null
+ },
+ "transfer_pricing_guide": {
+  "입력": {
+   "transaction": {
+    "꼴": "string",
+    "필수": true,
+    "값": [
+     "재화",
+     "용역",
+     "금전대차",
+     "지급보증",
+     "무형자산"
+    ]
+   },
+   "foreign_related": {
+    "꼴": "boolean",
+    "필수": false,
+    "기본값": true
+   },
+   "exception": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "무상이전·채무면제",
+     "무수익자산",
+     "출연금대납",
+     "자본거래"
+    ],
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "as_of": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "comparable": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "거래 유형",
+   "적용 규정",
+   "산출방법",
+   "먼저 볼 방법?",
+   "순서",
+   "비교가능 거래",
+   "비교대상 선정 기준?",
+   "선택 기준",
+   "적용 절차",
+   "거래 유형 특칙",
+   "조정·처분",
+   "한계",
+   "다음 단계",
+   "계산 다음 단계",
+   "확인 시행본",
+   "기준일 주의?"
+  ]
+ },
+ "transfer_pricing_report": {
+  "입력": {
+   "section": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "keyword": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "항목",
+   "전체건수",
+   "분석절차",
+   "제출 의무",
+   "확인 시행본",
+   "한계",
+   "다음 단계"
+  ]
+ },
+ "treaty_benefit_guide": {
+  "입력": {
+   "payment_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "외국법인",
+     "비거주자"
+    ],
+    "기본값": null
+   },
+   "benefit": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "제한세율",
+     "비과세·면제"
+    ],
+    "기본값": "제한세율"
+   },
+   "income_kind": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "이자",
+     "배당",
+     "사용료",
+     "인적용역",
+     "사업",
+     "유가증권양도",
+     "기타"
+    ],
+    "기본값": null
+   },
+   "treaty_in_force": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "resident_of_treaty_country": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "beneficial_owner": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "through_fund": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fund_case": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "조약상 납세의무자",
+     "조약상 수익적 소유자",
+     "투자자 입증",
+     "투자자 미입증"
+    ],
+    "기본값": null
+   },
+   "application_received": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "treaty_shopping_suspected": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "treaty_country": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "accrual_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "적용 기준",
+   "수취인",
+   "혜택",
+   "결론",
+   "판정",
+   "확인 필요",
+   "절차",
+   "계산 다음 단계",
+   "다음 단계",
+   "한계",
+   "확인 시행본"
+  ]
+ },
+ "treaty_withholding_rates": {
+  "입력": {
+   "country": {
+    "꼴": "string",
+    "필수": true
+   },
+   "income": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "배당",
+     "이자",
+     "사용료",
+     "dividends",
+     "interest",
+     "royalties"
+    ],
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "국가",
+   "발효일",
+   "최초 협정 발효일?",
+   "제한세율",
+   "지방소득세",
+   "주의",
+   "링크"
+  ]
+ },
+ "vat_exempt_zero_rate_guide": {
+  "입력": {
+   "supply_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "category": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "facts": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "waive_exemption": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "공급일",
+   "구분",
+   "유형",
+   "판정",
+   "요건",
+   "면세포기?",
+   "영세율 첨부서류?",
+   "관련 해석",
+   "한계",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ },
+ "verify_citations": {
+  "입력": {
+   "text": {
+    "꼴": "string",
+    "필수": true
+   },
+   "as_of": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "문서번호",
+   "조문",
+   "형식 미인식?",
+   "요약",
+   "주의"
+  ]
+ },
+ "verify_statement": {
+  "입력": {
+   "statement": {
+    "꼴": "string",
+    "필수": true
+   },
+   "law_name": {
+    "꼴": "string",
+    "필수": true
+   },
+   "article": {
+    "꼴": "string",
+    "필수": true
+   },
+   "as_of": {
+    "꼴": "string|integer",
+    "필수": false,
+    "기본값": ""
+   },
+   "paragraph": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "법령",
+   "조",
+   "시행본",
+   "판정",
+   "근거",
+   "대조",
+   "단서",
+   "겹침",
+   "주의"
+  ]
+ },
+ "wage_income_guide": {
+  "입력": {
+   "year": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "payment_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "items": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "employee": {
+    "꼴": "object|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "귀속연도",
+   "지급일",
+   "조문",
+   "요건",
+   "판정?",
+   "합계?",
+   "일용근로자?",
+   "외국인 단일세율?",
+   "한계",
+   "관련 해석",
+   "다음 단계",
+   "확인 시행본"
+  ]
+ }
+}

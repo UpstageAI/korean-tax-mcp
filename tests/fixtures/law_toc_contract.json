@@ -8467,7 +8467,7 @@
       },
       {
         "name": "cfc_requirements_guide",
-        "description": "Controlled foreign corporation (CFC) rule check — low-tax test, related-party and 10% ownership, exemptions (small income, active business, overseas holding company) and re-application (listed industries, passive income), by business year and filing date.\n\n특정외국법인 유보소득 배당간주 요건 판정 — 국제조세조정에 관한 법률 제27조~제29조(2020년까지 제17조~)를 사업연도·신고일로 갈라 요건별로 판정하고, 결과를 계산 MCP cfc_deemed_dividend의 같은 이름 인자로 돌려준다.\n언제: 저세율국 자회사의 유보소득이 내국인 배당으로 간주되는지, 계산 MCP cfc_deemed_dividend에 넣을 요건 칸(고정시설·해외지주회사·수동소득)을 정할 때.\n시점: 2022 개시분부터 최고세율 70% 이하, 2023.1.1. 신고분부터 해외지주회사·수동소득 개정, 2027.1.1. 신고분부터 15% 미만. 금액 계산은 하지 않음. 읽기 전용, 외부 호출 없음.",
+        "description": "Controlled foreign corporation (CFC) rule check — low-tax test, related-party and 10% ownership, exemptions (small income, active business, overseas holding company) and re-application (listed industries, passive income), by business year and filing date.\n\n특정외국법인 유보소득 배당간주 요건 판정 — 국제조세조정에 관한 법률 제27조~제29조(2020년까지 제17조~)를 사업연도·신고일로 갈라 요건별로 판정하고, 결과를 계산 MCP cfc_deemed_dividend의 같은 이름 인자로 돌려준다.\n언제: 저세율국 자회사의 유보소득이 내국인 배당으로 간주되는지, 계산 MCP cfc_deemed_dividend에 넣을 요건 칸(고정시설·해외지주회사·수동소득)을 정할 때.\n반환: {기준 연도, 적용 기준, 결론, 판정, 확인 필요, 계산 다음 단계, 다음 단계, 부칙별 적용 시점, 한계, 확인 시행본}.\n시점: 2022 개시분부터 최고세율 70% 이하, 2023.1.1. 신고분부터 해외지주회사·수동소득 개정, 2027.1.1. 신고분부터 15% 미만. 금액 계산은 하지 않음. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
           "properties": {
             "year": {
@@ -10150,7 +10150,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "fdf28f1460088abfd87f152cd3b85ddbd320080bf540291f5c21d66c07e20353",
+    "tools_list": "b1d5794cb9f5846596e6353ef334c16cbf2f7552a3490d6bed0ae7af0d49cce9",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "c68b6761bb4fe55f60f240088724124e95d632d042b247d4b0c9a647443c1e32",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",

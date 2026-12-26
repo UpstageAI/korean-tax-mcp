@@ -94,7 +94,7 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
                 "적용 배제": ["제28조제1호 소액(실제발생소득 2억원 이하, 시행령 제64조제1항)", "제28조제2호 고정시설·자체 관리·현지 사업", "제28조제3호 해외지주회사"],
                 "예외적 적용": ["제29조제1항 — 제28조제2호로 빠져도 업종(도매·금융보험·부동산·전문과학기술(건축 기술·엔지니어링 등 제외)·사업지원임대)이나 주된 사업(주식·채권 보유, 지식재산 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자)이면 적용",
                              "제29조제2항 — 수동소득이 총수입금액의 5% 초과면 그 소득에 적용(시행령 제65조제4항)"],
-                "적용 시점(부칙)": ADDENDA, "적용 기준": APPLICATION,
+                "부칙별 적용 시점": ADDENDA, "적용 기준": APPLICATION,
                 "안내": "year(2016~2027)와 사실을 넣으면 요건별 판정과 계산 MCP 인자를 돌려줍니다.", "다음 단계": ["사업연도(year)와 사실을 넣어 다시 부름"], "한계": LIMITS, "확인 시행본": VERIFIED}
     try:
         year = int(year)
@@ -303,4 +303,4 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
         nxt["기본값으로 계산되는 칸"] = dflt
     return {"기준 연도": year, "적용 기준": APPLICATION, "결론": concl, "판정": J, "확인 필요": check,
             "계산 다음 단계": nxt, "다음 단계": ["원문: law_article(law_name='국제조세조정에 관한 법률', article='제27조', as_of=사업연도 말)", "실질 귀속·기지회사: substance_attribution_guide", "실제 배당·양도: 계산 MCP cfc_actual_dividend·cfc_share_disposal"],
-            "적용 시점(부칙)": ADDENDA, "한계": LIMITS, "확인 시행본": VERIFIED}
+            "부칙별 적용 시점": ADDENDA, "한계": LIMITS, "확인 시행본": VERIFIED}
