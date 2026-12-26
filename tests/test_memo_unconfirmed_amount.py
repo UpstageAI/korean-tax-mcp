@@ -44,7 +44,7 @@ def credit_memo(lang):
 
 
 def build(memo, tmp_path, monkeypatch, **args):
-    monkeypatch.setenv("KTM_WORK_DIR", str(tmp_path))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(tmp_path))
     return call_tool("build_tax_memo", structure=memo, output_dir=str(tmp_path), **args)
 
 

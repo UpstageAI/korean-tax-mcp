@@ -1,6 +1,5 @@
 """Connection-scoped discovery for the MCP tools/list endpoint."""
 
-import os
 from contextlib import asynccontextmanager
 from functools import partial
 from typing import Annotated, Literal
@@ -12,6 +11,7 @@ from mcp.types import ListToolsResult, ToolAnnotations
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from pydantic import Field
 
+from .settings import get_setting
 from .tool_groups import CORE, GROUPS
 
 
@@ -32,7 +32,7 @@ def selection(value):
 
 
 def startup_selection(argument):
-    return selection(argument or os.getenv("KTCM_TOOL_GROUPS") or os.getenv("KTCM_TOOL_PROFILE") or "default")
+    return selection(argument or get_setting("KOREAN_TAX_MCP_TOOL_GROUPS") or get_setting("KOREAN_TAX_MCP_TOOL_PROFILE") or "default")
 
 
 class StreamScope:

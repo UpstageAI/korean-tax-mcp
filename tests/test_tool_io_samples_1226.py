@@ -3,18 +3,19 @@
 
 표본 인자(tests/fixtures/tool_io_samples.json — 도구마다 인자 하나 또는 경로별 목록, 첫 번째가 설명의 첫 반환)로 도구를 실제로 부른다.
 네트워크는 막는다(시험에 실네트워크 호출 금지) — 법제처·국세청 조회가 있어야 결과가 나오는 도구는 NEEDS_NETWORK에 적고 부르지 않는다.
-칸을 더한 것은 통과하고, 고정 목록을 새로 쓰려면 KTM_WRITE_SAMPLE_KEYS=1 로 이 시험을 돌린다(이름을 바꾸거나 뺀 것은 CHANGELOG에).
+칸을 더한 것은 통과하고, 고정 목록을 새로 쓰려면 KOREAN_TAX_MCP_WRITE_SAMPLE_KEYS=1 로 이 시험을 돌린다(이름을 바꾸거나 뺀 것은 CHANGELOG에).
 """
 import asyncio
 import errno
 import json
-import os
 import re
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 import pytest
+
+from korean_tax_mcp.settings import get_setting
 
 from korean_tax_mcp import i18n, ntis
 from korean_tax_mcp.server import mcp
@@ -41,7 +42,7 @@ def _offline(monkeypatch, tmp_path):
         raise urllib.error.URLError(ConnectionRefusedError(errno.ECONNREFUSED, "blocked in tool_io_samples"))
     monkeypatch.setattr(urllib.request, "urlopen", refused)
     monkeypatch.setattr(ntis, "CACHE", tmp_path / "ntis-cache")
-    monkeypatch.setenv("KTM_WORK_DIR", str(tmp_path))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(tmp_path))
     for key in ("UPSTAGE_API_KEY", "KOREAN_TAX_MCP_SOLAR_BASE_URL"):
         monkeypatch.delenv(key, raising=False)
 
@@ -118,7 +119,7 @@ def test_result_field_names_are_not_dropped_or_renamed():
             _paths(_call(name, args), out=ko)
             _paths(_call(name, {**args, "lang": "en"}), out=en)
         now[name] = {"ko": sorted(ko), "en": sorted(en)}
-    if os.environ.get("KTM_WRITE_SAMPLE_KEYS") == "1":
+    if get_setting("KOREAN_TAX_MCP_WRITE_SAMPLE_KEYS") == "1":
         KEYS_FIXTURE.write_text(json.dumps(now, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
     saved = json.loads(KEYS_FIXTURE.read_text(encoding="utf-8"))
     for name, v in saved.items():

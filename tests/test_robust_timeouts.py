@@ -5,7 +5,6 @@
 """
 import json
 import socket
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,7 +15,6 @@ import korean_tax_mcp
 from korean_tax_mcp import law, ntis, server
 
 LONG = "업무무관 가지급금 인정이자 익금산입 시기 판단 기준"   # 여러 검색어로 모으는 경로(_pooled)
-_REAL_SLEEP = time.sleep
 
 
 class _Resp:
@@ -48,10 +46,8 @@ def _clean(monkeypatch, tmp_path):
 
 
 @pytest.fixture
-def sleeps(monkeypatch):
-    got = []
-    monkeypatch.setattr(time, "sleep", lambda s: got.append(s))
-    return got
+def sleeps(network_clock):
+    return network_clock.sleeps
 
 
 def _urlopen(monkeypatch, fn):
@@ -182,13 +178,13 @@ THD = {"LspttnThdCmpLawXService": {"위임조문삼단비교": {"법률조문": 
     {"조번호": "0052", "조가지번호": "00", "시행령조문": {"조번호": "0088", "조가지번호": "00"}}]}}}
 
 
-def _drf(stall):
+def _drf(stall, clock):
     """lawSearch → 이름별 연혁 1건, JO 있는 본문 → 조문, 3단비교 → THD. stall(url)이 참이면 소켓 시간 초과를 흉내."""
     def fn(req, n):
         u = req.full_url
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(u).query)
         if stall(u):
-            _REAL_SLEEP(0.6)
+            clock.sleep(0.6)
             raise socket.timeout("timed out")
         if "lawSearch.do" in u:
             name = q["query"][0]
@@ -199,25 +195,25 @@ def _drf(stall):
     return fn
 
 
-def test_law_article_budget_returns_partial(monkeypatch):
+def test_law_article_budget_returns_partial(monkeypatch, network_clock):
     """본문은 받았는데 목차·연결(법령 전체 조회)이 멈추면 예산 안에 본문 + 부분 결과 안내로 끝낸다."""
     monkeypatch.setattr(server, "LAW_ARTICLE_BUDGET", 3, raising=False)
-    _urlopen(monkeypatch, _drf(lambda u: "lawService.do" in u and "JO=" not in u))
-    t0 = time.monotonic()
+    _urlopen(monkeypatch, _drf(lambda u: "lawService.do" in u and "JO=" not in u, network_clock))
+    t0 = network_clock.monotonic()
     r = server.law_article("법인세법", "제52조", as_of="20250101")
-    took = time.monotonic() - t0
+    took = network_clock.monotonic() - t0
     assert took < 3 + 1.5, took
     assert "부당행위계산" in r.get("본문", ""), r
     assert r.get("부분 결과"), r
 
 
-def test_law_article_delegation_partial_rows(monkeypatch):
+def test_law_article_delegation_partial_rows(monkeypatch, network_clock):
     """3단 위임 중 한 단계가 멈추면 받은 단계는 돌려주고 못 받은 단계는 오류로 표시."""
     monkeypatch.setattr(server, "LAW_ARTICLE_BUDGET", 4, raising=False)
-    _urlopen(monkeypatch, _drf(lambda u: "lawService.do" in u and "MST=2" in u and "JO=" in u))
-    t0 = time.monotonic()
+    _urlopen(monkeypatch, _drf(lambda u: "lawService.do" in u and "MST=2" in u and "JO=" in u, network_clock))
+    t0 = network_clock.monotonic()
     r = server.law_article("법인세법", "제52조", as_of="20250101", with_delegation=True)
-    took = time.monotonic() - t0
+    took = network_clock.monotonic() - t0
     assert took < 4 + 1.5, took
     rows = r.get("위임체계")
     assert rows and len(rows) == 2, r
@@ -234,28 +230,27 @@ def test_budget_cut_retry_reports_budget_not_unreachable(monkeypatch, sleeps):
     with net.budget(1.5):                          # 첫 시도 후 대기(≈1초)를 하면 MIN_LEFT보다 적게 남음
         with pytest.raises(net.BudgetExceeded):
             net.request(req, site="nts")
-    assert not net._blocked("nts")                 # 사이트를 막힘으로 기록하지 않음
+    assert not net._active("nts")                 # 사이트를 막힘으로 기록하지 않음
 
 
 # ── PR-B: 스레드 풀 호출에도 시간 예산이 전파되고, find_article이 망 장애를 '법령을 찾지 못함'으로 덮지 않음 ──
 
-def _drf_versions(monkeypatch, slow_body=None):
-    """연혁 2건, 조문 본문은 slow_body(초)만큼 자고 돌려줌."""
+def _drf_versions(monkeypatch):
+    """연혁 두 건과 각 조문 본문을 돌려준다."""
     def get(path, query):
         if path == "lawSearch.do":
             return {"LawSearch": {"law": [{"법령명한글": "법인세법", "법령일련번호": str(i), "시행일자": f"202{i}0101"} for i in (1, 2)]}}
-        if slow_body: _REAL_SLEEP(slow_body)
         return {"법령": {"조문": [{"조문내용": "제52조(부당행위계산) 본문"}]}}
     monkeypatch.setattr(law, "_get", get)
 
 
-def test_history_propagates_budget_to_worker_threads(monkeypatch):
+def test_history_propagates_budget_to_worker_threads(monkeypatch, network_clock):
     """history()의 본문 조회는 작업 스레드에서 돈다 — net.budget 안이면 예산 소진을 BudgetExceeded로 올리고 '확인 불가'로 삼키지 않음."""
     from korean_tax_mcp import net
     def get(path, query):
         if path == "lawSearch.do":
             return {"LawSearch": {"law": [{"법령명한글": "법인세법", "법령일련번호": str(i), "시행일자": f"202{i}0101"} for i in (1, 2)]}}
-        _REAL_SLEEP(0.15)
+        network_clock.sleep(0.15)
         if net.expired(): raise net._over()        # net.request가 예산을 확인하는 지점과 같은 동작
         return {"법령": {"조문": [{"조문내용": "본문"}]}}
     monkeypatch.setattr(law, "_get", get)

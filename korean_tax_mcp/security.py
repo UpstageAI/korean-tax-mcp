@@ -1,8 +1,9 @@
 """Local workspace and HTTP transport policy."""
-import os
 from contextvars import ContextVar
 from pathlib import Path
 from secrets import compare_digest
+
+from .settings import get_setting
 
 HTTP_MODE = ContextVar("http_mode", default=False)
 MAX_FILE_BYTES = 32 * 1024 * 1024
@@ -12,7 +13,7 @@ MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 def workspace_path(path):
     if HTTP_MODE.get():
         raise ValueError("HTTP 모드에서는 서버 파일 경로를 사용할 수 없습니다")
-    configured = os.environ.get("KTM_WORK_DIR")
+    configured = get_setting("KOREAN_TAX_MCP_WORK_DIR")
     root = (
         Path(configured).expanduser().resolve()
         if configured
@@ -35,13 +36,13 @@ def http_app(mcp, host):
     from mcp.server.transport_security import TransportSecuritySettings
     from starlette.responses import Response
 
-    token = os.environ.get("KTM_HTTP_TOKEN", "").strip()
-    allowed_hosts = os.environ.get("KTM_HTTP_HOSTS", "")
-    origins = os.environ.get("KTM_HTTP_ORIGINS", "")
+    token = get_setting("KOREAN_TAX_MCP_HTTP_TOKEN").strip()
+    allowed_hosts = get_setting("KOREAN_TAX_MCP_HTTP_HOSTS")
+    origins = get_setting("KOREAN_TAX_MCP_HTTP_ORIGINS")
     loopback = host in {"127.0.0.1", "localhost", "::1"}
     hosts = [part.strip() for part in allowed_hosts.split(",") if part.strip()]
     if not loopback and (not token or not hosts):
-        raise ValueError("외부 바인딩에는 KTM_HTTP_TOKEN 및 KTM_HTTP_HOSTS 설정이 필요합니다")
+        raise ValueError("외부 바인딩에는 KOREAN_TAX_MCP_HTTP_TOKEN 및 KOREAN_TAX_MCP_HTTP_HOSTS 설정이 필요합니다")
     if loopback:
         hosts += ["127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*", "[::1]", "[::1]:*"]
     security = TransportSecuritySettings(

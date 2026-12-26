@@ -58,9 +58,9 @@ def test_connection_catalog(mode):
 
 @pytest.mark.parametrize(("env", "args", "expected"), [
     ({}, [], "default"),
-    ({"KTCM_TOOL_PROFILE": "full"}, [], "full"),
-    ({"KTCM_TOOL_PROFILE": "full", "KTCM_TOOL_GROUPS": "history, local_tax"}, [], "history,local_tax"),
-    ({"KTCM_TOOL_GROUPS": "history"}, ["--tool-profile", "full"], "full"),
+    ({"KOREAN_TAX_MCP_TOOL_PROFILE": "full"}, [], "full"),
+    ({"KOREAN_TAX_MCP_TOOL_PROFILE": "full", "KOREAN_TAX_MCP_TOOL_GROUPS": "history, local_tax"}, [], "history,local_tax"),
+    ({"KOREAN_TAX_MCP_TOOL_GROUPS": "history"}, ["--tool-profile", "full"], "full"),
 ])
 def test_startup_catalog(env, args, expected):
     async def exercise():
@@ -86,7 +86,7 @@ def test_full_catalog_keeps_find_tool(route):
             async with Client(mcp) as client:
                 assert not (await client.session.call_tool("find_tool", {"group": "full"})).is_error
                 return await listed(client.session)
-        env, args = ({"KTCM_TOOL_PROFILE": "full"}, []) if route == "env" else ({}, ["--tool-profile", "full"])
+        env, args = ({"KOREAN_TAX_MCP_TOOL_PROFILE": "full"}, []) if route == "env" else ({}, ["--tool-profile", "full"])
         params = StdioServerParameters(command=sys.executable, args=["-m", "korean_tax_mcp", *args], env=env)
         async with stdio_client(params) as streams, ClientSession(*streams) as client:
             await client.initialize()
@@ -96,7 +96,7 @@ def test_full_catalog_keeps_find_tool(route):
 
 
 def test_invalid_startup_group(monkeypatch):
-    monkeypatch.setenv("KTCM_TOOL_GROUPS", "history,missing")
+    monkeypatch.setenv("KOREAN_TAX_MCP_TOOL_GROUPS", "history,missing")
     with pytest.raises(ValueError, match="Choose"):
         startup_selection(None)
 

@@ -139,6 +139,33 @@ def test_local_docs_needs_folder(monkeypatch):
     assert "KOREAN_TAX_MCP_DOCS" in _call("search_local_documents", {"query": "x"})["error"]
 
 
+def test_local_docs_indexes_pdf_in_configured_folder(monkeypatch, tmp_path):
+    pypdf = pytest.importorskip("pypdf")
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+    from korean_tax_mcp import localdocs
+
+    folder = tmp_path / "docs"
+    folder.mkdir()
+    monkeypatch.setenv("KOREAN_TAX_MCP_DOCS", str(folder))
+    monkeypatch.setattr(localdocs, "CACHE", tmp_path / "index")
+    writer = pypdf.PdfWriter()
+    page = writer.add_blank_page(width=300, height=200)
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                             NameObject("/BaseFont"): NameObject("/Helvetica")})
+    page["/Resources"][NameObject("/Font")] = DictionaryObject({NameObject("/F1"): font})
+    content = DecodedStreamObject()
+    content.set_data(b"BT /F1 12 Tf 20 100 Td (local tax memo) Tj ET")
+    page[NameObject("/Contents")] = content
+    writer.write(folder / "memo.pdf")
+
+    result = _call("search_local_documents", {"query": "tax"})
+    assert result["색인"] == "1개 파일 · 1쪽"
+    hit, = result["결과"]
+    assert (hit["파일"], hit["쪽"], hit["발췌"]) == ("memo.pdf", 1, "local tax memo")
+    monkeypatch.setattr(pypdf, "PdfReader", lambda *_: pytest.fail("캐시에 있는 PDF를 다시 읽음"))
+    assert _call("search_local_documents", {"query": "tax"}) == result
+
+
 def test_english_mode():
     from korean_tax_mcp import i18n
     r = i18n.localize({"결과": [{"구분": "질의회신", "기준일 조문과": "다른 시행본(20260701)이나 이 조 본문 동일"}]})
@@ -436,7 +463,7 @@ def test_normalize_article_prefixes_and_hang(monkeypatch):
     assert normalize_article("제45조의2 제1항 제3호") == ("제45조의2", "제1항")
 
 
-def test_law_get_timeout_then_retry(monkeypatch):
+def test_law_get_timeout_then_retry(monkeypatch, network_clock):
     """law._get 타임아웃 발생 후 재시도 — 지수 백오프 동작 확인."""
     import os, json
     monkeypatch.setenv("LAW_OC", "test-oc-key")

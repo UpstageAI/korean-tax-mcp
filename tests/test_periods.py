@@ -27,21 +27,10 @@ def test_one_holiday_table_is_shared():
     # 불복 경로와 세무조사 절차도 같은 달력에서 읽는다
     assert "periods.closed_reason" in inspect.getsource(tax_appeal) and "_HOLIDAYS" not in inspect.getsource(tax_appeal)
     assert "roll_deadline" in inspect.getsource(tax_audit_procedure) and "weekday()" not in inspect.getsource(tax_audit_procedure)
-    # 불복 달력(2026~2027)과 기한 달력(2016~2027)은 겹치는 해에 같은 날을 쉬는 날로 본다
-    for year, days in periods.HOLIDAYS.items():
-        assert days == {d for d in periods.KR_HOLIDAYS if d.year == year}, year
     # 판정 도구는 따로 달력을 갖지 않고 periods에서 읽는다
     for module in (one_house_exemption, nominee_trust, correction_claim):
         src = inspect.getsource(module)
         assert "roll_deadline" in src and "_FIXED" not in src and "weekday()" not in src, module.__name__
-    assert all(isinstance(d, date) for days in periods.HOLIDAYS.values() for d in days)
-
-
-def test_next_open_day_moves_past_closed_days_only():
-    sat = date(2026, 12, 26)
-    weekend = lambda d: d.weekday() >= 5
-    assert periods.next_open_day(sat, weekend) == date(2026, 12, 28)
-    assert periods.next_open_day(date(2026, 12, 24), weekend) == date(2026, 12, 24)
 
 
 def test_date_readers_report_problems_in_their_own_wording():

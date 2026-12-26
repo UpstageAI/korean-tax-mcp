@@ -29,4 +29,4 @@ korean-tax-mcp = "korean_tax_mcp.server:main"
 packages = ["korean_tax_mcp"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["eval", "bench"]
+exclude = ["eval", "bench", "/docs/demo.gif", "/changelog.d"]

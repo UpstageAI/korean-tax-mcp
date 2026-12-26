@@ -4,19 +4,19 @@
 """
 import json
 import math
-import os
 import re
 from collections import Counter
 from pathlib import Path
 
 from .ntis import CACHE
 from .security import HTTP_MODE, MAX_FILE_BYTES
+from .settings import get_setting
 
 
 def _folder():
     if HTTP_MODE.get():
         raise ValueError("HTTP 모드에서는 로컬 문서를 검색할 수 없습니다")
-    f = os.environ.get("KOREAN_TAX_MCP_DOCS", "").strip()
+    f = get_setting("KOREAN_TAX_MCP_DOCS").strip()
     if not f: raise RuntimeError("KOREAN_TAX_MCP_DOCS(PDF 폴더 경로)가 없습니다 — 예: OECD 이전가격 지침 PDF를 받은 폴더")
     p = Path(f).expanduser()
     if not p.is_dir(): raise RuntimeError(f"폴더 없음: {p}")

@@ -75,13 +75,25 @@ def test_same_law_same_as_of_downloads_each_url_once(drf):
 
 def test_concurrent_same_key_downloads_once(drf, monkeypatch):
     """verify_citations처럼 여러 스레드가 같은 (법령, 기준일)을 동시에 부르면 전문·연혁은 한 번만 받는다(_ttl_cache 잠금)."""
-    import time
     from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
     from korean_tax_mcp import net
-    real = drf.__call__
-    def slow(path, query):
-        time.sleep(0.05); return real(path, query)   # 실제 조회처럼 시간이 걸려야 동시 조회 중복이 드러난다
-    monkeypatch.setattr(law, "_get", slow)
+
+    # 첫 조회와 같은 응답을 기다리는 세 스레드가 모두 도착해야 가짜 응답을 보낸다.
+    concurrent = Barrier(4, timeout=5)
+    wait = net.wait
+
+    def wait_for_response(*args, **kwargs):
+        concurrent.wait()
+        return wait(*args, **kwargs)
+
+    def fetch(path, query):
+        if path == "lawSearch.do":
+            concurrent.wait()
+        return drf(path, query)
+
+    monkeypatch.setattr(net, "wait", wait_for_response)
+    monkeypatch.setattr(law, "_get", fetch)
     with ThreadPoolExecutor(4) as ex:
         rows = [f.result() for f in [net.submit(ex, law._full_units, "소득세법", AS_OF) for _ in range(4)]]
     assert all(r == rows[0] for r in rows) and rows[0]
@@ -139,7 +151,7 @@ def _saved_tool_responses(monkeypatch, tmp_path):
     return {name: getattr(server, name)(**kwargs) for name, kwargs in calls.items()}
 
 
-def test_saved_tool_responses_match_baseline(monkeypatch, tmp_path):
+def test_saved_tool_responses_match_baseline(monkeypatch, tmp_path, network_clock):
     from pathlib import Path
 
     from korean_tax_mcp import ntis

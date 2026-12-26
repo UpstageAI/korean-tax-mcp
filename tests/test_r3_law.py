@@ -2,7 +2,7 @@
 
 1) timing_rules — 표의 시기·예외 문언이 적힌 근거 조문에 실제로 있는지 기계 대조.
    조문 원문은 tests/fixtures/timing_rules_articles.json(law_article as_of 20251231 기록 + 현행 2건).
-   KTM_LIVE_LAW=1과 LAW_OC가 있으면 기록 대신 법제처에서 바로 받는다(0.5초 간격, 조문당 1회).
+   KOREAN_TAX_MCP_LIVE_LAW=1과 LAW_OC가 있으면 기록 대신 법제처에서 바로 받는다(0.5초 간격, 조문당 1회).
 2) net — 한 번의 연결 실패가 같은 사이트의 다른 요청을 줄줄이 막지 않는지. 네트워크 없이 urlopen을 가짜로.
 실행: .venv/bin/python -m pytest tests/test_r3_law.py -q
 """
@@ -17,6 +17,8 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+
+from korean_tax_mcp.settings import get_setting
 
 import korean_tax_mcp
 from korean_tax_mcp import law, net, ntis, server
@@ -56,7 +58,7 @@ _live_cache = {}
 
 def _article(name, art):
     key = f"{name} {art}"
-    if os.environ.get("KTM_LIVE_LAW") == "1" and os.environ.get("LAW_OC"):
+    if get_setting("KOREAN_TAX_MCP_LIVE_LAW") == "1" and os.environ.get("LAW_OC"):
         if key not in _live_cache:
             if _live_cache: time.sleep(0.5)
             _live_cache[key] = server.law_article(name, art, as_of="20251231").get("본문") or ""
@@ -158,10 +160,9 @@ def _reset():
 
 
 @pytest.fixture
-def fake(monkeypatch, tmp_path):
+def fake(monkeypatch, tmp_path, network_clock):
     """urlopen 가짜. plan(req, n) → 응답 bytes 또는 예외. 호출 기록을 돌려준다."""
     monkeypatch.setenv("LAW_OC", "test")
-    monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(ntis, "CACHE", tmp_path)           # 디스크 캐시가 결과를 대신 주지 않게
     for f in (law._versions.clear, law._three_tier.cache_clear, law._raw_units.cache_clear,
               law._full_units.cache_clear, law._phrase_defs.cache_clear, ntis.laws.cache_clear):
@@ -243,10 +244,10 @@ def test_success_clears_circuit(fake):
     calls = fake(lambda req, n: _reset() if state["mode"] == "reset" else b'{"ok": 1}')
     with pytest.raises(net.Unreachable):
         _get("000100")
-    assert net._blocked("law") == "reset"
+    assert net._active("law") == ["reset"]
     state["mode"] = "ok"
     assert _get("000200") == {"ok": 1}
-    assert net._blocked("law") is None and not net._down
+    assert not net._active("law") and not net._down
     state["mode"] = "reset"
     calls.clear()
     with pytest.raises(net.Unreachable) as e:

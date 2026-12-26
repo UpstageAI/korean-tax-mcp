@@ -12,6 +12,7 @@ import json
 import os
 
 from .. import _mask_oc, ntis as _ntis, related_share as _rel, solar
+from ..settings import get_setting
 from .candidates import (
     LAYER2 as LAYER2,
     LAYER5 as LAYER5,
@@ -155,7 +156,7 @@ FACTS_MAX = 20000
 
 
 def _facts_on():
-    return os.environ.get("KOREAN_TAX_MCP_TP_FACTS", "1") != "0"
+    return get_setting("KOREAN_TAX_MCP_TP_FACTS") != "0"
 
 
 def _facts_path():

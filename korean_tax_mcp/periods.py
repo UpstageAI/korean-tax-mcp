@@ -9,14 +9,6 @@ import json
 from calendar import monthrange
 from pathlib import Path
 
-_CALENDAR = json.loads((Path(__file__).with_name("data") / "appeal_holidays.json").read_text(encoding="utf-8"))
-# 관공서의 공휴일에 관한 규정에 따른 연도별 공휴일(표가 있는 해만)
-HOLIDAYS = {
-    int(year): {_dt.date.fromisoformat(f"{year}-{day}") for day in days}
-    for year, days in _CALENDAR["연도"].items()
-}
-
-
 # ── 기한 말일이 쉬는 날일 때의 달력 — 판정 도구가 모두 여기 한 곳에서 읽는다 ──
 # 표(data/kr_holidays.json, 2016~2027)는 계산 MCP(korean-tax-calc-mcp)의 공휴일표와 같은 파일이다.
 _KR = json.loads((Path(__file__).with_name("data") / "kr_holidays.json").read_text(encoding="utf-8"))
@@ -124,14 +116,6 @@ def last_day_counting_first_day(start, n):
 def reached_counting_first_day(start, end, n):
     """start(취득일·전입일)를 넣어 세어 end에 n년이 찼는지."""
     return end >= last_day_counting_first_day(start, n)
-
-
-def next_open_day(day, closed):
-    """day가 쉬는 날이면 쉬지 않는 첫날까지 미룬다(기한의 말일이 휴일일 때 — 민법 제161조, 국세기본법 제5조).
-    어느 날이 쉬는 날인지는 규정마다 달라 closed(날짜) 함수로 받는다."""
-    while closed(day):
-        day += _dt.timedelta(days=1)
-    return day
 
 
 def iso_date_or_problem(v, name, problems):
