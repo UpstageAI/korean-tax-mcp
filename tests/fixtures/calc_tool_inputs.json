@@ -3446,6 +3446,95 @@
     "year"
    ]
   },
+  "stock_capital_gains_tax": {
+   "properties": {
+    "acquisition_date": {
+     "type": "string",
+     "default": ""
+    },
+    "acquisition_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "expenses": {
+     "type": "integer",
+     "default": 0
+    },
+    "gain": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "major_shareholder": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "market": {
+     "type": "string"
+    },
+    "mid_sized": {
+     "type": "boolean",
+     "default": false
+    },
+    "otc_trade": {
+     "type": "boolean",
+     "default": false
+    },
+    "prior_basic_deduction": {
+     "type": "integer",
+     "default": 0
+    },
+    "sme": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "transfer_date": {
+     "type": "string"
+    },
+    "transfer_price": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "market",
+    "transfer_date"
+   ]
+  },
   "thin_capitalization": {
    "properties": {
     "borrowings": {

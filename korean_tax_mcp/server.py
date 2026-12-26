@@ -42,6 +42,7 @@ from . import corporate_residence as _corp_res
 from . import cfc_requirements as _cfc_req
 from . import exit_tax_requirements as _exit_req
 from . import foreign_gift_requirements as _fgift_req
+from . import foreign_asset_transfer as _fat
 from . import domestic_source_income as _dsi
 from . import substance_attribution as _substance
 from . import offshore_case as _offshore
@@ -2469,6 +2470,34 @@ def foreign_gift_requirements_guide(
     """
     return _fgift_req.guide(gift_date, donor_resident, recipient_resident, property_abroad, effective_on_death, related_party, foreign_gift_tax_imposed,
                             relation, recipient_minor, generation_skip, gift_value, foreign_tax_paid, foreign_tax_base)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def foreign_asset_transfer_guide(
+    transfer_date: Annotated[str | None, Field(description="양도일 YYYY-MM-DD(2016-01-01~2027-12-31). 생략하면 요건·자산별 과세 방식·부칙별 적용 시점")] = None,
+    asset_kind: Annotated[Literal["토지·건물", "부동산에 관한 권리", "기타자산", "국외주식"] | None, Field(description="국외에 있는 양도 자산의 종류 — 국외주식은 외국법인이 발행했거나 외국 시장에 상장된 주식등")] = None,
+    resident: Annotated[bool | None, Field(description="양도일 현재 거주자인지(소득세법 제1조의2, residency_check 결과, 선택)")] = None,
+    residence_periods: Annotated[list[dict] | None, Field(description="국내에 주소·거소를 둔 구간 [{kind: 주소|거소, start: YYYY-MM-DD, end?: YYYY-MM-DD}] — end를 비우면 양도일까지. 거소는 입국일을 start로(선택)")] = None,
+    residence_start: Annotated[str | None, Field(description="양도일까지 끊김 없이 국내에 주소·거소를 둔 첫날 YYYY-MM-DD — residence_periods 대신(선택)")] = None,
+    foreigner: Annotated[bool | None, Field(description="외국인인지 — 소득세법 제3조제1항 단서 안내(선택)")] = None,
+    house: Annotated[bool | None, Field(description="양도한 토지·건물이 주택인지 — 1세대1주택 비과세 안내(선택)")] = None,
+    fx_loan: Annotated[bool | None, Field(description="국외에서 외화를 빌려 취득했는지 — 외화차입금 환차익 제외 안내(선택)")] = None,
+    foreign_tax: Annotated[bool | None, Field(description="그 양도소득에 외국에서 세금을 냈거나 낼 것이 있는지 — 외국납부세액 공제·필요경비 산입 안내(선택)")] = None,
+    sme: Annotated[bool | None, Field(description="국외주식 발행법인이 중소기업인지 — 계산 MCP에 넘김(선택)")] = None,
+    transfer_price: Annotated[int | None, Field(description="양도가액(원화 환산) — 계산 MCP에 넘김(선택)", ge=0)] = None,
+    acquisition_price: Annotated[int | None, Field(description="취득가액(원화 환산) — 계산 MCP에 넘김(선택)", ge=0)] = None,
+    expenses: Annotated[int | None, Field(description="양도비 등 필요경비(원화 환산) — 계산 MCP에 넘김(선택)", ge=0)] = None,
+) -> dict:
+    """Foreign asset capital gains check (Income Tax Act Arts. 118-2 to 118-8; foreign shares under Art. 94(1)(3)(c) from 2020) — whether a resident who sells property or shares abroad owes Korean capital gains tax (resident on the transfer date, continuously domiciled or resident in Korea for 5+ years up to the transfer date), and how it is taxed, by transfer date.
+
+    국외자산 양도소득 납세의무·과세 방식 판정 — 해외 부동산·부동산에 관한 권리·기타자산과 해외주식을 판 거주자가 양도소득세를 내는지(양도일 현재 거주자, 양도일까지 계속 5년 이상 국내에 주소·거소)를 날짜로 세어 판정하고, 소득 구분·세율·기본공제·장기보유 특별공제·예정신고와 확정신고, 외화차입금 환차익 제외·외국납부세액 공제 선택과 1세대1주택 비과세 요건 문언을 함께 준다.
+    언제: 해외 부동산이나 해외주식을 판 사람이 귀국 몇 년 만에 팔았는데 신고 대상인지, 언제까지 신고하는지, 계산 MCP에 무엇을 넣는지 볼 때.
+    반환: {양도일, 자산 종류, 적용 기준, 결론, 판정, 과세 방식, 함께 볼 것, 거주기간 계산?, 확인 필요, 계산 다음 단계?, 다음 단계, 부칙별 적용 시점, 한계, 확인 시행본}.
+    시점: 양도일로 조문을 고름 — 국외 주식등은 2020.1.1. 이후 양도분부터 제94조제1항제3호다목(법률 제16834호 부칙 제18조), 국외주식의 5년 요건은 제118조제2항(세액 계산 준용) 문언으로 보고, 국세청 사전-2024-법규재산-0409가 2023년 양도 해외상장 ETF에 같은 요건을 적용한 사례를 붙임. 국외주식 세액은 계산 MCP stock_capital_gains_tax. 읽기 전용.
+    """
+    return _fat.guide(transfer_date, asset_kind, resident, residence_periods, residence_start, foreigner, house, fx_loan, foreign_tax, sme,
+                      transfer_price, acquisition_price, expenses)
 
 
 @mcp.tool(annotations=RO)

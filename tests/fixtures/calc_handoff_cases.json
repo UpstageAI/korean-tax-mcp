@@ -618,5 +618,32 @@
    "gift_value": 100000000,
    "recipient_minor": false
   }
+ },
+ {
+  "모듈": "foreign_asset_transfer",
+  "입력": {
+   "transfer_date": "2026-05-01",
+   "asset_kind": "국외주식",
+   "resident": true,
+   "residence_start": "2019-03-01",
+   "sme": false,
+   "transfer_price": 120000000,
+   "acquisition_price": 80000000,
+   "expenses": 500000
+  }
+ },
+ {
+  "모듈": "foreign_asset_transfer",
+  "입력": {
+   "transfer_date": "2020-01-02",
+   "asset_kind": "국외주식",
+   "resident": null,
+   "residence_periods": [
+    {
+     "kind": "거소",
+     "start": "2014-06-30"
+    }
+   ]
+  }
  }
 ]
