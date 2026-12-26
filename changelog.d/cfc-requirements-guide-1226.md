@@ -1,0 +1,15 @@
+- 새 도구 `cfc_requirements_guide`: 특정외국법인(조세피난처 자회사) 유보소득 배당간주 요건을 판정합니다(국제조세조정에 관한 법률 제27조~제29조). 저세율, 특수관계, 10% 보유, 적용 배제(소액 2억원, 고정시설·자체 관리·현지 사업, 해외지주회사), 예외적 적용(업종, 주된 사업, 수동소득 5%)을 요건별로 돌려줍니다.
+  - 시점은 사업연도와 신고일로 가릅니다. 신고일을 넣지 않으면 둘 다 역년이라고 보고 (사업연도+1) 과세연도분, (사업연도+2)년 신고로 봅니다(제31조).
+    - 2022.1.1. 이후 개시 과세연도분: 최고세율 70% 이하(법률 제18588호 부칙 제4조)
+    - 실제발생소득 3개 사업연도 연평균: 2022.1.1. 이후 개시 과세연도부터(대통령령 제32423호 부칙 제2조)
+    - 해외지주회사와 수동소득 매각손익 개정: 2023.1.1. 이후 신고분부터(법률 제19191호 부칙 제3조·제4조)
+    - 소득금액비율 A에 넣는 예금 이자: 2024.2.29.이 속하는 과세연도부터(대통령령 제34264호 부칙 제2조)
+    - 15% 미만: 2027.1.1. 이후 신고분부터(법률 제22146호 부칙 제2조)
+    - 2021.1.1. 전 개시 사업연도분 수동소득: 종전 제17조의3제2항(법률 제17651호 부칙 제25조)
+  - 계산 MCP와의 연결: 판정 결과를 계산 MCP `cfc_deemed_dividend`의 같은 이름 인자로 `계산 다음 단계.인자`에 담습니다. 담는 인자는 `related_party`, `ownership_with_related_ratio`, `fixed_facility_active_business`, `holding_company_exemption`, `passive_main_business`, `listed_industry`, `listed_industry_share`, `listed_industry_related_share`, `same_country_unrelated_sales_share`, `passive_income`, `passive_excluded_dividends`, `total_revenue`, `current_year_income`(2021 사업연도까지), `months`, `filing_date`입니다.
+    - 계산 MCP가 "호출자 판정"으로 비워 둔 세 칸(고정시설, 해외지주회사, 수동적 주된 사업)을 이 도구가 채웁니다.
+    - 판정하지 못한 요건 칸은 계산 MCP가 오류 없이 기본값(`related_party=True` 등)으로 계산하므로 `기본값으로 계산되는 칸`에 따로 적습니다.
+    - `listed_industry`는 계산 MCP가 받는 가운뎃점 표기(`전문·과학·기술 서비스업`, `사업시설관리·사업지원·임대서비스업`)를 씁니다.
+    - `listed_industry`에 '해당 없음'을 넣으면 제29조제1항제1호 업종이 아니라고 보고 판정만 하며, 이 값은 계산 MCP에 넘기지 않습니다.
+  - 2022~2026 개시분의 최고세율 70% 비교와 금액 계산은 계산 MCP에 맡깁니다. 2020년까지 개시한 사업연도는 구 제17조~제18조의2를 대조하지 않아 저세율 문구만 적고 나머지는 '확인 필요'로 둡니다.
+- `offshore_case_guide`, `substance_attribution_guide`, `foreign_pass_through_entity_guide`: 특정외국법인 배당간주를 가리킬 때 `cfc_requirements_guide`를 먼저 부르게 했습니다.

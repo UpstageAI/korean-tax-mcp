@@ -8466,6 +8466,337 @@
         }
       },
       {
+        "name": "cfc_requirements_guide",
+        "description": "Controlled foreign corporation (CFC) rule check — low-tax test, related-party and 10% ownership, exemptions (small income, active business, overseas holding company) and re-application (listed industries, passive income), by business year and filing date.\n\n특정외국법인 유보소득 배당간주 요건 판정 — 국제조세조정에 관한 법률 제27조~제29조(2020년까지 제17조~)를 사업연도·신고일로 갈라 요건별로 판정하고, 결과를 계산 MCP cfc_deemed_dividend의 같은 이름 인자로 돌려준다.\n언제: 저세율국 자회사의 유보소득이 내국인 배당으로 간주되는지, 계산 MCP cfc_deemed_dividend에 넣을 요건 칸(고정시설·해외지주회사·수동소득)을 정할 때.\n시점: 2022 개시분부터 최고세율 70% 이하, 2023.1.1. 신고분부터 해외지주회사·수동소득 개정, 2027.1.1. 신고분부터 15% 미만. 금액 계산은 하지 않음. 읽기 전용, 외부 호출 없음.",
+        "inputSchema": {
+          "properties": {
+            "year": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "특정외국법인 사업연도 개시연도(2016~2027). 생략하면 요건과 부칙별 적용 시점",
+              "title": "Year"
+            },
+            "filing_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "배당간주금액을 넣는 내국인의 과세표준 신고일 YYYY-MM-DD(선택) — 없으면 둘 다 역년으로 보고 year+2년 신고",
+              "title": "Filing Date"
+            },
+            "burden_ratio": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "실제부담세액 ÷ 실제발생소득(0~1, 선택)",
+              "title": "Burden Ratio"
+            },
+            "related_party": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "출자한 내국인과 특수관계인지(선택)",
+              "title": "Related Party"
+            },
+            "ownership_with_related_ratio": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "친족 등 보유분을 더한 내국인 보유비율(0~1, 선택)",
+              "title": "Ownership With Related Ratio"
+            },
+            "actual_income": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "실제발생소득 원화 환산액(원, 선택) — 2022 개시부터 3개 사업연도 연평균",
+              "title": "Actual Income"
+            },
+            "months": {
+              "default": 12,
+              "description": "사업연도 개월 수(1~12)",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            },
+            "has_fixed_facility": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "현지에 사무소·점포·공장 등 고정시설이 있는지(선택)",
+              "title": "Has Fixed Facility"
+            },
+            "self_managed": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "스스로 사업을 관리·지배·운영하는지(선택)",
+              "title": "Self Managed"
+            },
+            "mainly_local_business": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 국가·지역에서 주로 사업하는지(선택)",
+              "title": "Mainly Local Business"
+            },
+            "holding_main_business": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "주식 보유가 주된 사업(총수입금액 50% 초과)인지(선택)",
+              "title": "Holding Main Business"
+            },
+            "subsidiaries_held_6_months": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "모든 자회사 주식을 배당기준일 현재 6개월 이상 보유했는지(선택)",
+              "title": "Subsidiaries Held 6 Months"
+            },
+            "subsidiary_requirements_met": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "자회사가 40% 이상 보유·제27조 미적용 요건을 갖췄는지(선택)",
+              "title": "Subsidiary Requirements Met"
+            },
+            "holding_income_ratio": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "해외지주회사 소득금액비율 A/(B-C-D)(0~1, 선택)",
+              "title": "Holding Income Ratio"
+            },
+            "listed_industry": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "도매업",
+                    "금융 및 보험업",
+                    "부동산업",
+                    "전문·과학·기술 서비스업",
+                    "사업시설관리·사업지원·임대서비스업",
+                    "해당 없음"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "제29조제1항제1호 업종(선택, 전문·과학·기술은 건축 기술·엔지니어링 등 제외) — 아니면 '해당 없음'",
+              "title": "Listed Industry"
+            },
+            "listed_industry_share": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 업종 수입금액·매입원가 비중(0~1, 선택)",
+              "title": "Listed Industry Share"
+            },
+            "listed_industry_related_share": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "그 업종 거래 중 특수관계자 비중(0~1, 선택)",
+              "title": "Listed Industry Related Share"
+            },
+            "same_country_unrelated_sales_share": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "도매업의 같은 국가등 비특수관계자 판매 비중(0~1, 선택)",
+              "title": "Same Country Unrelated Sales Share"
+            },
+            "passive_main_business": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "주식·채권 보유, 지식재산 제공, 선박·항공기·장비 임대, 투자신탁·기금 투자가 주된 사업인지(선택)",
+              "title": "Passive Main Business"
+            },
+            "passive_income": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "수동소득 합계(원, 선택)",
+              "title": "Passive Income"
+            },
+            "total_revenue": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "총수입금액(원, 선택)",
+              "title": "Total Revenue"
+            },
+            "passive_excluded_dividends": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "수동소득에서 빼는 배당금(원, 선택 — 시행령 제65조제4항 단서)",
+              "title": "Passive Excluded Dividends"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "title": "cfc_requirements_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "offshore_case_guide",
         "description": "Walk an offshore tax case through four links — does the person or entity fall under Korean tax law, does the income, who is it really attributed to, and what must be reported — with the tool to call at each link, overseas reporting duties and penalties, and how likely the facts are to surface.\n\n역외 사안 네 고리 안내 — 한 사실관계를 사람·법인이 국내법에 닿는가, 소득이 닿는가, 귀속 바로잡기, 드러내기의 네 순서로 대어 보고, 고리마다 부를 도구·넘길 인자·확인할 사실을 돌려준다. 넷째 고리는 해외금융계좌·해외현지법인·해외부동산·해외신탁의 신고·자료 제출 의무, 미이행 과태료·처벌, 부과제척기간·가산세를 함께 준다.\n언제: 해외 계좌·법인·부동산·신탁이 얽힌 사안을 처음 받아 무엇부터 볼지 순서를 잡을 때, 미신고 해외 자산의 제재와 기간을 한 번에 볼 때.\n입력: year(2016~2027), actor(개인·법인), status(첫 고리 답), structures(명의·거래 구조), holdings(보유 해외 자산), unreported(미신고·미제출), unreported_account_amount, no_return, fraud, treaty_country.\n반환: {기준 연도, 적용 기준, 대상, 고리: [{고리, 상태, 효과, 부를 도구: [{도구, 인자, 추가로 넣을 인자, 용도}], 확인할 사실}], 신고·자료 제출 판정: [{항목, 판정(의무 확인·미이행·확인 필요·해당 없음), 사유, 근거}], 신고·자료 제출(유형별 의무·근거·면제·미이행·도구·자료 경로·적용 시기), 계산 다음 단계: [{도구, 용도, 인자, 채울 인자, 안내}], 드러날 가능성: [{대상, 등급, 이유}], 드러날 가능성 안내, 다음 단계, 한계, 확인 시행본}.\n연도에 따라 다름: 2020년분까지는 전부개정 전 조문(해외금융계좌 국제조세조정에 관한 법률 제34조, 해외현지법인·해외부동산 소득세법 제165조의2·법인세법 제121조의2 — 2020년분의 제출기한은 부칙 제17651호 제17조에 따라 종료일이 속하는 달의 말일부터 6개월, 해외금융계좌 과태료·소명은 구 제35조·제34조의3으로 안내, 2016~2019년분 해외현지법인·해외부동산과 그 제재 조문은 확인 필요), 2021년분부터 제53조·제58조. 해외부동산 보유현황은 2022.1.1. 시행 개정으로 더해져 2021년분(제출기한이 시행 뒤)부터 제출하고 그 과태료는 2023.1.1. 이후 위반부터, 해외신탁명세는 2025.1.1. 이후 개시 과세기간부터, 역외거래 제척기간 7년·10년은 2019년 성립분부터, 부정행위 15년은 2018년 성립분까지·가산세 60%는 2019년 거래분까지 '국제거래'에서 발생한 부정행위만(아니면 10년·40% — 두 경우를 함께 적음). 신고·제출하지 않았다고 넣어도 그 연도분의 기한(다음 연도 6월 30일)이 오늘까지 지나지 않았으면 미이행으로 단정하지 않음.\n판정은 하지 않음 — 고리별 판정은 residency_check·corporate_residence_guide·domestic_source_income_guide·substance_attribution_guide와 계산 MCP가 맡음. '드러날 가능성'은 법정 기준이 아니라 과세당국이 자료를 받는 법정 경로(정기 금융정보 교환, 외국환 신고, 명세 제출)가 있는지로 나눈 분류. 읽기 전용, 외부 호출 없음.",
         "inputSchema": {
@@ -9756,6 +10087,7 @@
     "basic_rules",
     "business_income_guide",
     "casebook_search",
+    "cfc_requirements_guide",
     "compare_outcomes",
     "compare_with_case",
     "corporate_residence_guide",
@@ -9818,9 +10150,9 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "1be29d06428850f30ed5d5d42022307518e5bf47ddbd5cdc2a8035c4f509bd4a",
+    "tools_list": "fdf28f1460088abfd87f152cd3b85ddbd320080bf540291f5c21d66c07e20353",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
-    "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
+    "evaluator_tools": "c68b6761bb4fe55f60f240088724124e95d632d042b247d4b0c9a647443c1e32",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },

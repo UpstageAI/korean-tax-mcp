@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [English](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md)
 
-세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 68개 — 67개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
+세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 69개 — 68개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
 
 ![데모: 사실관계 입력 → 쟁점별 법리(특수관계인·사택 제공 예외·부당행위계산) → 유사 심판례 → 한글(HWPX) 검토서 초안](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -201,7 +201,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><b>도구 전체 (68개)</b></summary>
+<summary><b>도구 전체 (69개)</b></summary>
 
 | 묶음 | 도구 | 하는 일 |
 |---|---|---|
@@ -255,7 +255,7 @@ flowchart LR
 | | `correction_claim_deadline` | 국세의 통상·후발적 경정청구 사유와 청구기한 판정 |
 | 세무 메모 (2) | `tax_memo_guide` | 세무 메모·의견서의 따지는 순서(요약 3개 → 쟁점 → 결론 → 사실관계와 전제 → 검토: 구분·과세 여부·세율·조약·절차·관련 세목 → 계산 → 위험 → 다음 단계 → 각주), 구조 스키마, 모양을 보이는 예시(국·영문, 지어낸 사례) |
 | | `build_tax_memo` | 구조를 그 순서에 대어 점검하고 실제 각주가 달린 Word(.docx)로 저장(국문은 `audience='both'`로 세무사용과 대표용 한 장을 함께) — 점검: 요약 3개, 쟁점별 근거 규정·적용·결론·인용, 금액과 계산 표 대조, 합계 검산, 각주 일치, 선택 블록(결론 아래 숫자 표·기존 처리 검토·조치 목록·한계), 엑셀을 함께 내면(`head.workings`) 계산 도구 대조 결과(`workings_check`) 기재 여부, 목표 쪽수(`target_pages`, 기본 5쪽). 공제 조건이 미확인이거나 계산 미지원으로 표시한 금액과 그 합계는 확정을 보류. 오류면 파일 없음, 경고는 고쳐 다시 만듦. 저장 위치는 `KTM_WORK_DIR`(기본 `~/korean-tax-mcp`) 안 |
-| 조약·거주자·국내사업장 (15) | `tax_treaty` | 조세조약 96개국 조문(국·영문) |
+| 조약·거주자·국내사업장 (16) | `tax_treaty` | 조세조약 96개국 조문(국·영문) |
 | | `treaty_withholding_rates` | 배당·이자·사용료 제한세율 |
 | | `residency_check` | 거주자·비거주자 3단계 판정(규칙) |
 | | `residency_report` | 판정 검토 보고서(기본 사용자 AI, 선택 Solar) |
@@ -263,6 +263,7 @@ flowchart LR
 | | `corporate_residence_guide` | 내국법인·외국법인 판정 — 본점·주사무소·실질적 관리장소(법인세법 제2조, 2018년까지 제1조), 2016–2026 연도별 |
 | | `domestic_source_income_guide` | 국내원천소득 구분 — 법인세법 제93조·소득세법 제119조 호별, 신고납부·원천징수 과세방식 |
 | | `substance_attribution_guide` | 실질과세·명의 위장 귀속 판정 틀 — 국세기본법 제14조·국제조세조정에 관한 법률 제3조(2020년까지 제2조의2) — 차명·기지회사·도관회사·우회거래 |
+| | `cfc_requirements_guide` | 특정외국법인(CFC) 배당간주 요건 판정 — 국제조세조정에 관한 법률 제27조~제29조, 저세율·소액·고정시설·해외지주회사·업종·수동소득을 사업연도·신고일로 갈라 판정, 계산 MCP `cfc_deemed_dividend` 인자 |
 | | `offshore_case_guide` | 역외 사안 네 고리 안내 — 국내법에 닿는가·소득이 닿는가·귀속 바로잡기·드러내기 순서로 부를 도구, 해외 자산 신고·자료 제출 의무와 제재 |
 | | `treaty_benefit_guide` | 조세조약 혜택 적용 판정 — 조약 발효·상대국 거주자·실질귀속자(국외투자기구 특례)·우회거래·신청 절차, 미적용분 경정청구 기간 |
 | | `global_minimum_tax_scope` | 글로벌최저한세 적용 대상 판정 — 다국적기업그룹·연결매출액 7억5천만유로·제외기업·국내구성기업, 사업연도별 시행 규칙과 신고기한 |

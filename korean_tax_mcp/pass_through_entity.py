@@ -64,7 +64,7 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
                 "결론": "해당 없음 — 국외투과단체과세특례는 2023.1.1. 이후 적용 신청 또는 과세표준 신고분부터(부칙 제19191호 제1조·제5조)",
                 "판정": [_j("시행", "해당 없음", "국외투과단체과세특례(제34조의2제2항~)는 2023.1.1. 시행 — 이날 신청·신고분에는 없음. 같은 조 번호의 2019.1.1. 전 구 제34조의2는 이 특례와 다른 조문(부칙 제17651호 제29조가 벌칙 적용에 종전 제34조의2를 들고 있음)",
                            "부칙 제19191호 제1조·제5조")],
-                "다음 단계": ["국외 단체의 유보소득이 문제면 특정외국법인 유보소득 배당간주 요건(2021년 개시 사업연도부터 제27조, 그 전은 전부개정 전 조문 — law_article(as_of)) — 금액은 계산 MCP cfc_deemed_dividend"],
+                "다음 단계": ["국외 단체의 유보소득이 문제면 특정외국법인 유보소득 배당간주 요건(2021년 개시 사업연도부터 제27조, 그 전은 전부개정 전 조문 — law_article(as_of)) — 요건은 cfc_requirements_guide, 금액은 계산 MCP cfc_deemed_dividend"],
                 "한계": LIMITS, "확인 시행본": VERIFIED}
 
     J, check = [], []
@@ -145,6 +145,6 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
     ]
     nxt = ["출자자등의 소득금액·결손금 계산과 배분은 시행령(제34조의2제10항)으로 확인 — law_article(국제조세조정에 관한 법률 시행령, 제70조의2, as_of)"]
     if fails or applied is False:
-        nxt.append("특례가 적용되지 않으면 제34조의2제9항의 배제도 없음 — 특정외국법인 유보소득 배당간주(제27조) 요건 확인(금액은 계산 MCP cfc_deemed_dividend)")
+        nxt.append("특례가 적용되지 않으면 제34조의2제9항의 배제도 없음 — 특정외국법인 유보소득 배당간주(제27조) 요건 확인(cfc_requirements_guide, 금액은 계산 MCP cfc_deemed_dividend)")
     return {"기준일": d.isoformat(), "적용 기준": APPLICATION, "결론": concl, "판정": J, "확인 필요": check,
             "효과": effects if not fails else [], "다음 단계": nxt + (["요건 상실 뒤 과세연도의 소득 귀속·과세는 시행령(제34조의2제10항)과 서식으로 확인"] if lost and not fails else []), "한계": LIMITS, "확인 시행본": VERIFIED}
