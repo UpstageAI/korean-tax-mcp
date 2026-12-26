@@ -1,0 +1,529 @@
+{
+ "acquisition_surcharge_guide": {
+  "acquisition_date": "2025-05-01",
+  "case": "다주택",
+  "house_count": 3,
+  "adjusted_area": true
+ },
+ "build_tax_memo": {
+  "structure": {
+   "lang": "en",
+   "head": {
+    "prepared_by": "[Team] — drafted with [tools used]",
+    "date": "1 January 2000 (illustrative)",
+    "re": "Illustrative example — late-payment charge on tax paid 30 days late",
+    "scope": "Illustrative shape only — do not reuse its content. Made-up act, rates and amounts."
+   },
+   "summary": [
+    {
+     "conclusion": "A late-payment charge of KRW 330,000 is due.",
+     "basis": "It is a fixed charge of KRW 300,000 plus a daily charge of KRW 30,000 under the made-up Example Tax Act.[^a10][^a11]"
+    },
+    {
+     "conclusion": "The charge keeps running until the tax is paid.",
+     "basis": "Each further day adds KRW 1,000 at the illustrative daily rate.[^a11]"
+    },
+    {
+     "conclusion": "A reduction is possible only on application.",
+     "basis": "The made-up act lets the tax office halve the fixed charge where the taxpayer applies within the period.[^a12]"
+    }
+   ],
+   "question": "Is a late-payment charge due when tax of KRW 10,000,000 is paid 30 days after the deadline, and how much?",
+   "short_answer": {
+    "answer": "Yes — KRW 330,000.",
+    "conditions": "This holds if the unpaid tax was KRW 10,000,000, payment was 30 days late and no reduction has been granted."
+   },
+   "facts": [
+    "Tax due: KRW 10,000,000 (illustrative figure).",
+    {
+     "text": "Payment was made 30 days after the deadline.",
+     "assumption": true,
+     "changes_answer": true,
+     "risk": "days"
+    },
+    {
+     "text": "No reduction has been applied for.",
+     "assumption": true,
+     "changes_answer": true,
+     "risk": "reduction"
+    }
+   ],
+   "analysis": [
+    {
+     "stage": "taxability",
+     "heading": "A charge arises once the deadline passes unpaid",
+     "rule": "Tax not paid by the deadline attracts a late-payment charge.[^a10]",
+     "application": "The tax was paid 30 days after the deadline.",
+     "conclusion": "A charge is due."
+    },
+    {
+     "stage": "rate",
+     "heading": "The charge is a fixed 3 percent plus 0.01 percent a day",
+     "rule": "The charge is 3 percent of the unpaid tax plus 0.01 percent of the unpaid tax for each day of delay.[^a10][^a11]",
+     "application": "3 percent of KRW 10,000,000 is KRW 300,000, and 0.01 percent a day for 30 days is KRW 30,000.",
+     "conclusion": "KRW 330,000 in total."
+    },
+    {
+     "stage": "procedure",
+     "heading": "A reduction needs an application within the period",
+     "rule": "The tax office may halve the fixed charge where the taxpayer applies within the period set by the act.[^a12]",
+     "application": "No application has been made on the facts given.",
+     "conclusion": "No reduction applies unless an application is filed in time.",
+     "confirm": "The application deadline and whether the delay had a cause the act recognises."
+    }
+   ],
+   "calculation": {
+    "currency": "KRW",
+    "rows": [
+     {
+      "item": "Unpaid tax",
+      "basis": "—",
+      "amount": "10,000,000",
+      "role": "base"
+     },
+     {
+      "item": "Fixed charge",
+      "basis": "3% of the unpaid tax",
+      "amount": "300,000",
+      "role": "component"
+     },
+     {
+      "item": "Daily charge",
+      "basis": "0.01% × 30 days",
+      "amount": "30,000",
+      "role": "component"
+     },
+     {
+      "item": "Total charge",
+      "basis": "—",
+      "amount": "330,000",
+      "role": "total"
+     },
+     {
+      "item": "Each further day",
+      "basis": "0.01% of the unpaid tax",
+      "amount": "1,000",
+      "role": "info"
+     }
+    ]
+   },
+   "risks": [
+    {
+     "id": "days",
+     "priority": "HIGH",
+     "point": "Number of days late",
+     "why": "The daily charge depends on the exact payment date.",
+     "check": "The bank record of the payment date."
+    },
+    {
+     "id": "reduction",
+     "priority": "MEDIUM",
+     "point": "Reduction not applied for",
+     "why": "The fixed charge could be halved if an application is still possible.[^a12]",
+     "check": "Whether the application period is still open."
+    },
+    {
+     "id": "figures",
+     "priority": "LOW",
+     "point": "Illustrative figures",
+     "why": "Every rate and amount here is made up to show the form.",
+     "check": "Replace each figure and citation with tool results."
+    }
+   ],
+   "next_steps": [
+    {
+     "action": "Confirm the payment date from the bank record.",
+     "owner": "[owner]"
+    },
+    {
+     "action": "Decide whether to apply for the reduction.",
+     "owner": "[owner]",
+     "deadline": "[deadline]"
+    }
+   ],
+   "footnotes": [
+    {
+     "id": "a10",
+     "text": "Example Tax Act (예시세법), Art. 10(1) — a made-up provision used only to show the citation style: statute name, original-language term in parentheses, article and paragraph."
+    },
+    {
+     "id": "a11",
+     "text": "Example Tax Act, Art. 11(2) — made-up provision (daily rate)."
+    },
+    {
+     "id": "a12",
+     "text": "Example Tax Act, Art. 12(1) — made-up provision (reduction on application)."
+    }
+   ],
+   "prepared_how": "Illustrative example: no tool was called and the act is made up. In a real memo, name the tools used and the date here, and state that the original-language text governs."
+  },
+  "filename": "memo"
+ },
+ "business_income_guide": {
+  "year": 2025,
+  "industry": "제조업",
+  "revenue_prev": 100000000,
+  "revenue_curr": 120000000
+ },
+ "casebook_search": {
+  "query": "부당행위 시가 판단 시점",
+  "k": 5
+ },
+ "cfc_requirements_guide": {
+  "year": 2025,
+  "burden_ratio": 0.1,
+  "ownership_with_related_ratio": 0.5,
+  "actual_income": 1000000000
+ },
+ "corporate_residence_guide": {
+  "year": 2025,
+  "head_office_in_korea": false,
+  "main_office_in_korea": false,
+  "board_meeting_place": "국내",
+  "executive_work_place": "국내",
+  "senior_management_place": "국내",
+  "accounting_records_place": "국내"
+ },
+ "correction_claim_deadline": {
+  "tax": "법인세",
+  "filing_deadline": "2024-03-31",
+  "filing": "기한 내",
+  "reason": "과다 신고",
+  "as_of": "2026-12-01"
+ },
+ "dividend_income_guide": {
+  "date": "2025-06-01",
+  "dividend_type": "이익배당",
+  "facts": {
+   "reserve_reduction": "재평가적립금_토지"
+  }
+ },
+ "domestic_source_income_guide": {
+  "year": 2025,
+  "recipient": "외국법인",
+  "income_kind": "사용료",
+  "used_in_korea": true
+ },
+ "employment_credit_requirements_guide": {
+  "year": 2025,
+  "size": "중소기업"
+ },
+ "family_business_succession_guide": {
+  "inheritance_date": "2026-05-01",
+  "company_size": "중소기업",
+  "years_managed": 15
+ },
+ "foreign_pass_through_entity_guide": {
+  "date": "2025-06-01",
+  "investor": "거주자",
+  "entity_form": "외국법인"
+ },
+ "global_minimum_tax_scope": {
+  "fiscal_year_start": "2025-01-01",
+  "prior_revenues_eur": [
+   800000000,
+   800000000,
+   800000000,
+   800000000
+  ],
+  "multinational": true,
+  "located_in_korea": true,
+  "role": "최종모기업"
+ },
+ "interest_income_guide": {
+  "year": 2025,
+  "income_type": "예금 이자"
+ },
+ "local_tax_relief_guide": {
+  "acquisition_date": "2025-05-01",
+  "acquisition_price": 500000000,
+  "no_prior_home": true,
+  "paid_transfer": true,
+  "minor": false,
+  "small_home": true
+ },
+ "nominee_trust_guide": {
+  "trust_type": "타인명의",
+  "asset_type": "비상장주식",
+  "registration_date": "2024-05-01",
+  "agreement": "합의",
+  "origin": "무상주"
+ },
+ "oecd_tp_guidelines": [
+  {
+   "paragraph": "1.36"
+  },
+  {
+   "keyword": "comparable"
+  },
+  {
+   "chapter": 1
+  },
+  {
+   "crosswalk": "제8조"
+  }
+ ],
+ "offshore_case_guide": {
+  "year": 2025,
+  "actor": "개인",
+  "status": "거주자·내국법인",
+  "holdings": [
+   "해외금융계좌"
+  ],
+  "unreported": [
+   "해외금융계좌"
+  ],
+  "unreported_account_amount": 2000000000
+ },
+ "one_house_exemption_guide": {
+  "transfer_date": "2021-06-01",
+  "existing_tenant_lease_end": "2021-12-31"
+ },
+ "other_income_guide": {
+  "date": "2019-01-01",
+  "income_item": "원고료",
+  "amount": 1000000
+ },
+ "pension_income_guide": {
+  "receipt_date": "2025-06-01",
+  "pension_type": "연금저축계좌",
+  "age": 60,
+  "source": "운용수익",
+  "amount": 10000000
+ },
+ "permanent_establishment_guide": {
+  "year": 2024,
+  "taxpayer": "외국법인",
+  "agent_types": [
+   "주로 특정 외국법인만을 위한 독립대리인"
+  ]
+ },
+ "related_party_interest_guide": {
+  "year": 2025,
+  "borrower": "내국법인",
+  "from_foreign_related": true
+ },
+ "residency_check": {
+  "judgment_year": 2026,
+  "domestic_stay_days": 210,
+  "temporary_exit_days": 0,
+  "temporary_exit_reason": "",
+  "family_in_korea": true,
+  "family_desc": "배우자·자녀 2명 서울 강남구 거주, 자녀 국내 학교 재학",
+  "domestic_assets": true,
+  "asset_desc": "서울 강남구 아파트 자가(부부 공동명의, 85㎡), 성남 상가 임대, 국내 증권사 주식, 호텔·골프 멤버십·자동차",
+  "job_needs_183_days": false,
+  "domestic_business_activity": true,
+  "economic_activity_desc": "국내 A건설 자문·임원 근로소득(연 195백만원), 국내 C컨설팅 사업(연 75백만원), 국내 B법인 배당(연 50백만원)",
+  "foreign_nationality": false,
+  "foreign_permanent_residency": false,
+  "foreign_nationality_desc": "",
+  "dispatched_by_korean_company": false,
+  "local_hire_not_dispatch": false,
+  "dispatch_desc": "",
+  "public_official_overseas": false,
+  "overseas_job_desc": "",
+  "treaty_country": "S국",
+  "treaty_country_is_resident": false,
+  "treaty_country_resident_desc": "",
+  "permanent_home": "양쪽",
+  "permanent_home_desc": "국내: 서울 아파트 자가 / S국: 아파트 임차(실사용 낮음)",
+  "center_of_vital_interests": "국내",
+  "habitual_abode": "국내",
+  "nationality": "대한민국",
+  "notes": ""
+ },
+ "residency_report": {
+  "judgment_year": 2026,
+  "domestic_stay_days": 200,
+  "temporary_exit_days": 0,
+  "temporary_exit_reason": "",
+  "family_in_korea": true,
+  "family_desc": "",
+  "domestic_assets": true,
+  "asset_desc": "",
+  "job_needs_183_days": false,
+  "domestic_business_activity": false,
+  "economic_activity_desc": "",
+  "foreign_nationality": false,
+  "foreign_permanent_residency": false,
+  "foreign_nationality_desc": "",
+  "dispatched_by_korean_company": false,
+  "local_hire_not_dispatch": false,
+  "dispatch_desc": "",
+  "public_official_overseas": false,
+  "overseas_job_desc": "",
+  "treaty_country": "미국",
+  "treaty_country_is_resident": true,
+  "treaty_country_resident_desc": "",
+  "permanent_home": "국내만",
+  "permanent_home_desc": "",
+  "center_of_vital_interests": "국내",
+  "habitual_abode": "국내",
+  "nationality": "대한민국",
+  "notes": ""
+ },
+ "retirement_income_guide": {
+  "retirement_date": "2025-06-30",
+  "event": "퇴직",
+  "benefit_paid": true
+ },
+ "rnd_credit_requirements_guide": {
+  "year": 2025,
+  "lab": true,
+  "sme": true
+ },
+ "royalty_withholding_guide": {
+  "payment_date": "2024-05-01",
+  "recipient_country": "미국",
+  "recipient_type": "법인",
+  "settled_by_setoff": true
+ },
+ "sme_tax_incentives_guide": {
+  "founded_on": "20240302",
+  "region": "수도권 밖",
+  "youth": false,
+  "industry": "제조업",
+  "size": "소기업"
+ },
+ "sponsorship_payment_guide": {
+  "payment_date": "2026-03-01",
+  "rows": [
+   {
+    "금액": 1000000,
+    "받는_사람": "국내개인",
+    "형태": "현금"
+   }
+  ]
+ },
+ "substance_attribution_guide": {
+  "year": 2025,
+  "scenario": "기지회사",
+  "cross_border": true,
+  "tax_burden_ratio": 0.1
+ },
+ "tax_appeal_path": [
+  {
+   "disposition": "고지",
+   "as_of": "2026-12-21",
+   "received_on": "2026-12-01",
+   "extra_holidays": []
+  },
+  {
+   "disposition": "고지",
+   "as_of": "2026-06-11",
+   "received_on": "2026-06-10",
+   "tax_system": "지방세",
+   "local_jurisdiction": "서울특별시",
+   "local_tax_item": "취득세"
+  }
+ ],
+ "tax_audit_procedure_check": {
+  "issues": [
+   "사전통지"
+  ],
+  "facts": {},
+  "as_of": "2026-12-01"
+ },
+ "tax_crime_guide": {
+  "act_date": "2024-05-01",
+  "offense": "조세포탈",
+  "evaded_tax": 100000000,
+  "tax_due": 500000000
+ },
+ "tax_crime_procedure_guide": {
+  "decision_date": "2024-03-01",
+  "offense_article": 10,
+  "offense_paragraph": 3,
+  "flight_or_destroy_risk": true
+ },
+ "tax_memo_guide": {},
+ "timing_rules": {
+  "tax": "법인",
+  "as_of": "20251231"
+ },
+ "tp_comparability_review": {
+  "tested": {
+   "role": "판매",
+   "products": "의료영상장비",
+   "channel": "해외 제조사 장비를 독점 수입해 국내 병원에 판매하고 유상 유지보수를 함"
+  },
+  "candidates": [
+   {
+    "name": "의료 F",
+    "description": "해외 제조사의 의료영상장비를 국내 독점판매하고 병원에 유상 유지보수 서비스를 제공한다."
+   }
+  ],
+  "judgments": {
+   "판정": [
+    {
+     "후보": "의료 F",
+     "신호": "R1",
+     "판정": "가까움",
+     "이유": "정답 세트",
+     "근거 문장": "해외 제조사의 의료영상장비를 국내 독점판매하고 병원에 유상 유지보수 서비스를 제공한다",
+     "확신도": "높음"
+    },
+    {
+     "후보": "의료 F",
+     "신호": "R2",
+     "판정": "가까움",
+     "이유": "정답 세트",
+     "근거 문장": "해외 제조사의 의료영상장비를 국내 독점판매하고 병원에 유상 유지보수 서비스를 제공한다",
+     "확신도": "높음"
+    }
+   ]
+  }
+ },
+ "transfer_pricing_cases": {
+  "issue": "비교대상",
+  "outcome": "일부"
+ },
+ "transfer_pricing_far": [
+  {
+   "parties": {
+    "본사": {
+     "functions": [
+      "연구개발"
+     ]
+    },
+    "자회사": {
+     "functions": [
+      "판매"
+     ]
+    }
+   },
+   "tested_party": "자회사"
+  },
+  {}
+ ],
+ "transfer_pricing_guide": {
+  "transaction": "재화",
+  "comparable": {
+   "role": "판매"
+  }
+ },
+ "transfer_pricing_report": {
+  "section": "Ⅱ-8"
+ },
+ "treaty_benefit_guide": {
+  "payment_date": "2026-03-01",
+  "recipient": "외국법인",
+  "benefit": "비과세·면제",
+  "income_kind": "인적용역",
+  "accrual_date": "2025-11-30"
+ },
+ "vat_exempt_zero_rate_guide": {
+  "supply_date": "2024-05-01",
+  "category": "미가공식료품"
+ },
+ "wage_income_guide": {
+  "year": 2024,
+  "items": [
+   {
+    "항목": "식대",
+    "월금액": 300000
+   }
+  ]
+ }
+}

@@ -43,9 +43,9 @@ def treaty_lookup(country, treaty):
 def check_output(result, _lang, english):
     """run_check 결과를 도구 응답 틀로 옮긴다. _lang이 'en'이면 판정 낱말만 영어로 바꾼다(english는 i18n.english)."""
     # ── 출력 구성 ──────────────────────────────────────────────────────────
-    def L(text): return english({"근거": text})["근거"] if _lang == "en" else text
-    def s1label(): return english({"거주자": "resident", "비거주자": "non-resident", "판단 보류": "pending"})[result.stage1.overall] if _lang == "en" else result.stage1.overall
-    def s2label(): return english({"이중거주자": "dual resident", "이중거주자 아님": "not dual resident", "확인 필요": "needs confirmation"})[result.stage2.dual] if _lang == "en" else result.stage2.dual
+    def L(text): return english({"_": text})["_"] if _lang == "en" else text
+    def s1label(): return {"거주자": "resident", "비거주자": "non-resident", "판단 보류": "pending"}[result.stage1.overall] if _lang == "en" else result.stage1.overall
+    def s2label(): return {"이중거주자": "dual resident", "이중거주자 아님": "not dual resident", "확인 필요": "needs confirmation"}[result.stage2.dual] if _lang == "en" else result.stage2.dual
     def s3label():
         if _lang != "en":
             return result.stage3.outcome
@@ -55,7 +55,7 @@ def check_output(result, _lang, english):
             return f"foreign resident ({o[len('상대국('):-len(') 거주자')]})"
         return {"한국 거주자": "Korea resident", "상대국 거주자": "foreign resident",
                 "양국 과세(미체결국)": "taxed in both countries (no treaty)", "판정 보류": "pending"}.get(o, o)
-    def finallabel(): return english({"거주자": "resident", "비거주자": "non-resident", "이중거주자(조세조약 적용 필요)": "dual resident (treaty tie-break needed)", "판정 보류": "pending", "양국 과세(미체결국)": "taxed in both countries (no treaty)"})[result.final_outcome] if _lang == "en" else result.final_outcome
+    def finallabel(): return {"거주자": "resident", "비거주자": "non-resident", "이중거주자(조세조약 적용 필요)": "dual resident (treaty tie-break needed)", "판정 보류": "pending", "양국 과세(미체결국)": "taxed in both countries (no treaty)"}[result.final_outcome] if _lang == "en" else result.final_outcome
 
     return {
         "입력": result.input_digest,

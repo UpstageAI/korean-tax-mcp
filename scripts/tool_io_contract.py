@@ -38,8 +38,16 @@ def declared_outputs(desc):
     if not m:
         return None
     j = m.end() - 1
-    depth, buf, keys = 0, "", []
+    depth, buf, keys, quote = 0, "", [], None
     for ch in desc[j + 1:]:
+        if quote:                       # 맨 위 칸의 따옴표 안 — 괄호·쉼표도 이름의 일부
+            quote = None if ch == quote else quote
+            buf += ch
+            continue
+        if depth == 0 and ch in "'\"" and not buf.strip():
+            quote = ch
+            buf += ch
+            continue
         if ch in "{[(":
             depth += 1
         elif ch in "}])":
@@ -54,9 +62,17 @@ def declared_outputs(desc):
         buf += ch
     out = []
     for k in keys:
-        k = re.split(r"[:(\[{]", k.strip())[0].strip().strip("'\"")
-        if k and k.strip(".…"):
-            out.append(k)
+        q = re.match(r"\s*(['\"])(.+?)\1", k)   # 괄호가 칸 이름의 일부면 설명에 따옴표로 적는다: '그 해 조문(3단)'
+        if q:
+            name, rest = q.group(2), k[q.end():]
+        else:
+            name = re.split(r"[:(\[{]", k.strip())[0].strip()
+            rest = k.strip()[len(name):]
+        # 있을 때만(?): 이름 끝, 또는 꼴·설명 괄호 바로 뒤('시기 규칙[]?', "'a'(설명)?") — '칸: 설명?'의 ?는 설명의 것
+        if not name.endswith("?") and (rest.lstrip().startswith("?") or re.search(r"[\])}]\s*\?\s*$", rest)):
+            name += "?"
+        if name and name.strip(".…?"):
+            out.append(name)
     return out
 
 
@@ -78,7 +94,10 @@ def build():
             if "default" in spec:
                 row["기본값"] = spec["default"]
             inputs[name] = row
-        out[t.name] = {"입력": inputs, "출력": declared_outputs(t.description)}
+        outs = declared_outputs(t.description)
+        if outs is not None and t.name.endswith("_guide") and "다음에 부를 도구" not in outs:
+            outs.append("다음에 부를 도구?")   # 요건 안내 도구 결과에는 서버가 이 칸을 붙인다(server._memo_next, @bilingual 도구만)
+        out[t.name] = {"입력": inputs, "출력": outs}
     return out
 
 
