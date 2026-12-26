@@ -134,8 +134,8 @@ def _r5(rs, rp, size, R, total):
         hits.append(_rel.summary(rs, rp) + f" ≥ {dep['기준']:.0%}" + (" — 실질 지배 신호(표시)" if R.get("related_review") is None else " — 사용자 검토선"))
     if hits:
         verdict, why = "다름", "; ".join(hits)
-    elif tm is None and R.get("related_review") is None:
-        verdict, why = "가까움", f"{ctext} — 합산 기준 꺼짐(rules.related_total_max=null)"
+    elif tm is None:                                   # 합산 기준을 끔 — 한쪽 사용자 검토선(related_review)만 있으면 그 선 아래라 가까움
+        verdict, why = "가까움", f"{ctext} — 합산 기준 꺼짐(rules.related_total_max=null)" + (f", 한쪽 비중은 사용자 검토선 {dep['기준']:.0%} 미만" if R.get("related_review") is not None else "")
     elif miss:
         verdict, why = "불명", f"{ctext}, 기준 {tm:.0%} 미만 — 빠진 갈래를 알기 전에는 독립성 확인 못 함"
     else:
@@ -1045,6 +1045,10 @@ REL_OTHER_COLS = tuple(REL_DIRS.values())
 # 손익 거래가 아닌 이름(잔액·자금·자산 거래) — 이름에 손익 표시(이자·수익·비용·이익·손실·수수료·료)가 없으면 받지 않음
 _REL_BS = re.compile(r"차입|대여|채권|채무|미수|미지급|선급|선수|보증금|취득|처분|매각|배당금\s*지급|배당|출자|증자|상환|보증|담보|자금|잔액|매도가능|투자")
 _REL_PL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|매출|매입|원가|용역|외주|판관비|판매비")
+# 이름에 손익 낱말이 붙어도 잔액인 것(매출채권·매입채무·미지급비용·미수수익·선급비용·선수수익 등) — 늘 받지 않음
+_REL_BAL = re.compile(r"채권|채무|미수|미지급|선급|선수|잔액|보증금")
+# 매출·매입 거래(상품매출·용역매출·원재료매입·매출 등) — '특수관계 매출·매입 금액'으로 넣어야 함, 그 밖의 거래로 넣으면 두 번 더해짐
+_REL_SP = re.compile(r".*(매출|매입)(액|등|거래|합계)?")
 REL_KEY, REL_ASK_KEY = "선별에 넘길 특수관계 값", "특수관계 사실 요청"
 _REL_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")              # 소수점까지 한 숫자로 — 소수 부분만 따로 맞추지 못하게
 _REL_UNIT_WORD = r"(?:[십백천만억조]+(?:\s*원)?|원)"        # 띄어 쓴 '백만 원', '원' 없이 '12억'도 숫자에 붙은 단위
@@ -1174,7 +1178,9 @@ def _related_facts(facts, cand_by):
                 drop(why)
             elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote + "\n" + _rel_table_above(text, span))):
                 drop("그 밖의 거래는 '이름'(인용문이나 그 표의 위쪽 줄(제목 줄)에 적힌 거래 이름 그대로)이 있어야 함")
-            elif item == REL_OTHER and re.fullmatch(r"(매출|매입)(액|등|거래|합계)?", _norm(label)):
+            elif item == REL_OTHER and _REL_BAL.search(label):
+                drop("잔액·자금·자산 거래(채권·채무·미수·미지급·선급·선수·보증금 같은 잔액)는 손익 거래가 아니어서 합산에 넣지 않음")
+            elif item == REL_OTHER and _REL_SP.fullmatch(_norm(label)):
                 drop("매출·매입은 '특수관계 매출 금액'·'특수관계 매입 금액'으로 넣음 — 그 밖의 거래로 넣으면 두 번 더해짐")
             elif item == REL_OTHER and _REL_BS.search(label) and not _REL_PL.search(_REL_BS.sub("", label)):
                 drop("잔액·자금·자산 거래(차입·대여·채권·채무·보증금·자산 취득·처분·배당 지급·출자 등)는 손익 거래가 아니어서 합산에 넣지 않음")

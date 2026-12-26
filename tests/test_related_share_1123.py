@@ -135,3 +135,14 @@ def test_remand_case_number_filled():
     c = next(x for x in v["사례"] if x["문서번호"] == "대법원-2009-두-24122")
     note = c["관련 문서"][0]["비고"]
     assert "2008두14364" in note and "2008.12.11." in note and "미확인" not in note
+
+
+def test_total_off_with_user_review_line_no_crash():
+    # 합산 기준을 끄고(null) 한쪽 사용자 검토선만 둔 조합 — 문구를 만들다 죽지 않고, 검토선 아래면 가까움·위면 다름
+    R = {**TR.DEFAULT_RULES, "related_total_max": None, "related_review": 0.6}
+    r = TR._r5(0.1, 0.2, None, R, None)
+    assert r["판정"] == "가까움" and "꺼짐" in r["이유"] and "60%" in r["이유"] and "선별에서" not in r
+    r = TR._r5(0.7, None, None, R, None)
+    assert r["판정"] == "다름" and "사용자 검토선" in r["이유"] and "선별에서" not in r
+    r = TR._r5(0.1, None, None, {**TR.DEFAULT_RULES, "related_total_max": None}, None)
+    assert r["판정"] == "가까움" and "꺼짐" in r["이유"]
