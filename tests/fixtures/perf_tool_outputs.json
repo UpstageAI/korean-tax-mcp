@@ -13,7 +13,7 @@
       "상위": [],
       "하위": []
     },
-    "다음 단계": "찾는 내용이 이 조에 없으면 목차에서 조를 골라 law_article로 바로 조회\n보기 여러 개를 한 번에 대조: judge_options(statements, law_name, articles) / 한 문장: verify_statement(statement, law_name, article, as_of)",
+    "다음 단계": "찾는 내용이 이 조에 없으면 목차에서 조를 골라 law_article로 바로 조회\n위임 하위법령: law_article(with_delegation=True) → 사건일 적용례·경과조치: article_addenda(law_name, article, event_date) → 해석·판례: rulings_by_article(law_name, article)",
     "적용 기준일": "2025년 1월 1일"
   },
   "find_article": {

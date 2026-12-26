@@ -19,7 +19,7 @@
       "version": "0.38.1",
       "description": "Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing."
     },
-    "instructions": "목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. 한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, 조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. 특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, 해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. 귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. 여러 보기의 판단이 필요한 질문은 judge_options 원문 모드로 보기별 근거를 받은 뒤, 답변 직전에 응답 끝 확인 목록을 따르세요. 계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. 도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. 세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. 사용자가 메모·보고서·의견서·Word(.docx) 파일을 원하면: 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 부른다. build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려주므로, docx를 직접 만들거나 일반 문서 도구로 대신하지 않는다. 세무 메모·의견서·검토 보고(Word)를 원하면 tax_memo_guide로 따지는 순서와 구조를 받고 → 이 서버의 요건·조약·조문 도구로 근거를, korean-tax-calc-mcp 계산기로 숫자를 받아 구조를 채운 뒤 → build_tax_memo로 만들고 경고를 고쳐 다시 만든다. Excel을 함께 내면 메모를 쓰기 전에 엑셀을 먼저 끝낸다 — 계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 금액은 korean-tax-calc-mcp 계산 도구로 얻고, 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. 도구 결과나 사용자가 준 사실에 없는 내용은 단정하지 않는다. 도구 결과는 한국어로 나오지만, 답변은 사용자가 질문한 언어로 작성한다(국문 용어는 괄호로 병기). Tool results are mostly in Korean; always answer in the language the user asked in, keeping key Korean terms in parentheses. If the user wants a memo, report, opinion or Word (.docx) file: requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo. build_tax_memo writes the finished .docx and returns its path — do not build the docx yourself or with a generic document tool. If an Excel file goes with the memo, build the workings workbook yourself (the layout is yours — only the lines the reader's questions need), take the amounts from the korean-tax-calc-mcp calculators, save it and run verify_workbook (korean-tax-calc-mcp) on the saved file to check the amount cells, then record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file."
+    "instructions": "목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. 한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, 조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. 특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, 해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. 귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. 계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. 도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. 세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. 사용자가 메모·보고서·의견서·Word(.docx) 파일을 원하면: 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 부른다. build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려주므로, docx를 직접 만들거나 일반 문서 도구로 대신하지 않는다. 세무 메모·의견서·검토 보고(Word)를 원하면 tax_memo_guide로 따지는 순서와 구조를 받고 → 이 서버의 요건·조약·조문 도구로 근거를, korean-tax-calc-mcp 계산기로 숫자를 받아 구조를 채운 뒤 → build_tax_memo로 만들고 경고를 고쳐 다시 만든다. Excel을 함께 내면 메모를 쓰기 전에 엑셀을 먼저 끝낸다 — 계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 금액은 korean-tax-calc-mcp 계산 도구로 얻고, 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. 도구 결과나 사용자가 준 사실에 없는 내용은 단정하지 않는다. 도구 결과는 한국어로 나오지만, 답변은 사용자가 질문한 언어로 작성한다(국문 용어는 괄호로 병기). Tool results are mostly in Korean; always answer in the language the user asked in, keeping key Korean terms in parentheses. If the user wants a memo, report, opinion or Word (.docx) file: requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo. build_tax_memo writes the finished .docx and returns its path — do not build the docx yourself or with a generic document tool. If an Excel file goes with the memo, build the workings workbook yourself (the layout is yours — only the lines the reader's questions need), take the amounts from the korean-tax-calc-mcp calculators, save it and run verify_workbook (korean-tax-calc-mcp) on the saved file to check the amount cells, then record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file."
   },
   "tools_list": {
     "tools": [
@@ -6142,7 +6142,7 @@
                 }
               ],
               "default": null,
-              "description": "모델이 고른 단일 보기의 id. 생략하면 최종 답 검증 없이 보기만 대조",
+              "description": "평가용(객관식 정답 확인) — 실무 대조에는 쓰지 않음. 모델이 고른 단일 보기의 id. 생략하면 최종 답 검증 없이 보기만 대조",
               "title": "Selected Answer"
             },
             "answer_target": {
@@ -6159,7 +6159,7 @@
                 }
               ],
               "default": null,
-              "description": "옳은 보기 선택은 correct(기본), 틀린 보기 선택은 incorrect",
+              "description": "평가용(객관식 정답 확인) — 실무 대조에는 쓰지 않음. 옳은 보기 선택은 correct(기본), 틀린 보기 선택은 incorrect",
               "title": "Answer Target"
             },
             "mode": {
@@ -10840,11 +10840,11 @@
     "wage_income_guide"
   ],
   "sha256": {
-    "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "3d44c5cde1f68b888f1edb4911d54f1149eef726b21e2d3bcf3716fd3794d4a8",
-    "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
+    "initialize": "68c0a7a44c04434757a7dde6b8d8523ce0c11404c67a5862e0d5265d3936c916",
+    "tools_list": "d9f361f7c810a1e1436f59570296a0681330081b8b888f73fccd037ef7bd42a0",
+    "wire": "963f27938b823dc4b43075850d2d162cc1213b835c094100920393c24ed7e6b2",
     "evaluator_tools": "b9a47aeb6418c987431f3c47f754b85eb3a1577fb8dee2dccf38fb990f49799d",
-    "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
+    "direct": "2fb997dde291da871aeb24c24ec2d4ab587dc5525863ebd66e7dab42e08fb6fa",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },
   "cases": {
@@ -10854,9 +10854,9 @@
         "article": "제1조",
         "as_of": "20201231"
       },
-      "wire_sha256": "8dfc631c9627929a8682864a02a3ef7711f4415d572bd9d0da9db8d71d692bbd",
-      "cold_sha256": "98d98d9c8f9eaea9961a50c9b3e2995ff8366dab77bd16d5fc884129a5ac3f9e",
-      "warm_sha256": "98d98d9c8f9eaea9961a50c9b3e2995ff8366dab77bd16d5fc884129a5ac3f9e"
+      "wire_sha256": "5b14f1dbef6cebfa86d4de6316da75a1e0bc6149e930e1295a9ad63e567a675c",
+      "cold_sha256": "6c686566b5542d7f52270759f4316c83f520e4a1f5794991281fdfb705d58643",
+      "warm_sha256": "6c686566b5542d7f52270759f4316c83f520e4a1f5794991281fdfb705d58643"
     },
     "small-definition": {
       "arguments": {
@@ -10864,9 +10864,9 @@
         "article": "제2조",
         "as_of": "20201231"
       },
-      "wire_sha256": "815d4f29e507b09ddf8e16de2ca438767ab3f0135b5b7bc974d52625cffad521",
-      "cold_sha256": "7d77aafc887761c89084ecb04ba5cafc5d5dad27c2beab8c06e7b1a476d162bd",
-      "warm_sha256": "7d77aafc887761c89084ecb04ba5cafc5d5dad27c2beab8c06e7b1a476d162bd"
+      "wire_sha256": "41bcf4c0efd175bc10cb5b6b89e1f6af33858c94c24ed035bf0797c8b5a13f97",
+      "cold_sha256": "72d7063e78f6dd2ea63ac9ca6e1cc54816d60c06150a50f65e5ff0e9d236a4de",
+      "warm_sha256": "72d7063e78f6dd2ea63ac9ca6e1cc54816d60c06150a50f65e5ff0e9d236a4de"
     },
     "small-branch": {
       "arguments": {
@@ -10874,9 +10874,9 @@
         "article": "제4조의2",
         "as_of": "20201231"
       },
-      "wire_sha256": "c9bc44e5d85a5953095238a56fb9601df291380ec9bea60a7aaf1642eb37b7b8",
-      "cold_sha256": "b24d7b9c6172e46782e151100fd46f41114e15af2a059d2704bdf67053285d07",
-      "warm_sha256": "b24d7b9c6172e46782e151100fd46f41114e15af2a059d2704bdf67053285d07"
+      "wire_sha256": "34b5ccfa5989f100d805e4da5809961c88930fa444bd34381dce3f8858531f25",
+      "cold_sha256": "7e0627d18835dcf7fa12f599df0ad45cc0aef1c98ac853fa089e7efff4ca4122",
+      "warm_sha256": "7e0627d18835dcf7fa12f599df0ad45cc0aef1c98ac853fa089e7efff4ca4122"
     },
     "small-branch-numeric": {
       "arguments": {
@@ -10884,9 +10884,9 @@
         "article": "4의2",
         "as_of": "20201231"
       },
-      "wire_sha256": "c9bc44e5d85a5953095238a56fb9601df291380ec9bea60a7aaf1642eb37b7b8",
-      "cold_sha256": "b24d7b9c6172e46782e151100fd46f41114e15af2a059d2704bdf67053285d07",
-      "warm_sha256": "b24d7b9c6172e46782e151100fd46f41114e15af2a059d2704bdf67053285d07"
+      "wire_sha256": "34b5ccfa5989f100d805e4da5809961c88930fa444bd34381dce3f8858531f25",
+      "cold_sha256": "7e0627d18835dcf7fa12f599df0ad45cc0aef1c98ac853fa089e7efff4ca4122",
+      "warm_sha256": "7e0627d18835dcf7fa12f599df0ad45cc0aef1c98ac853fa089e7efff4ca4122"
     },
     "small-limitations": {
       "arguments": {
@@ -10894,9 +10894,9 @@
         "article": "제22조",
         "as_of": "20201231"
       },
-      "wire_sha256": "5e60aefd553547617a5523388b19a05e89eed90ecfebd88d5b173ae99f9fd3bb",
-      "cold_sha256": "8f28fbaf2df07312e182f1cb579e4e769fcd91ed7196d1b98ac67ac193ecb66f",
-      "warm_sha256": "8f28fbaf2df07312e182f1cb579e4e769fcd91ed7196d1b98ac67ac193ecb66f"
+      "wire_sha256": "6d789e69c3adc95b3b138074331b0a102e027a941a6cb202bd58cce654b9c1e3",
+      "cold_sha256": "673dcca0184f5003112eb473c77886005f78d1b96645471abed42c0ca4f83c68",
+      "warm_sha256": "673dcca0184f5003112eb473c77886005f78d1b96645471abed42c0ca4f83c68"
     },
     "small-missing": {
       "arguments": {
@@ -10904,9 +10904,9 @@
         "article": "제999조",
         "as_of": "20201231"
       },
-      "wire_sha256": "65f67ac764bc896318a07f7aa0aa895c9f30b90b0b67e88d0d5453b6c4523d67",
-      "cold_sha256": "10e17959025f39af15e6a1ec9602a40ca2efacb22ed1165a1c3aba9944c293fa",
-      "warm_sha256": "10e17959025f39af15e6a1ec9602a40ca2efacb22ed1165a1c3aba9944c293fa"
+      "wire_sha256": "269a5386f4e3aa24bf96c92bacb52791e23ac550e2ef3d9cc832b5cafd216867",
+      "cold_sha256": "24153a529c69fc41781b49fd01a77c4fa2c490b0cfa7fc87a909f402804c64f5",
+      "warm_sha256": "24153a529c69fc41781b49fd01a77c4fa2c490b0cfa7fc87a909f402804c64f5"
     },
     "small-paragraph-in-input": {
       "arguments": {
@@ -10914,9 +10914,9 @@
         "article": "제3조 제1항",
         "as_of": "20201231"
       },
-      "wire_sha256": "a202bff22e19a370764a90c967202948622d9ced3784c0599875b1614981067a",
-      "cold_sha256": "9eaf55384df0f6d0c845d111da8011fa2048c2471884b31f159ceac9cdeb8d5b",
-      "warm_sha256": "9eaf55384df0f6d0c845d111da8011fa2048c2471884b31f159ceac9cdeb8d5b"
+      "wire_sha256": "f8fb8b6bec4c85fc8f61ce5eef46f40aecd68399c666baf080b351df824cd869",
+      "cold_sha256": "aa367ffdf0414811ca3418e3b5e6f617c4ec169159300af0e1d22141e05340ad",
+      "warm_sha256": "aa367ffdf0414811ca3418e3b5e6f617c4ec169159300af0e1d22141e05340ad"
     },
     "small-paragraph-option": {
       "arguments": {
@@ -10925,9 +10925,9 @@
         "as_of": "20201231",
         "paragraph": "1"
       },
-      "wire_sha256": "b373b93da33630fefaff8892629a7fb275de41d6b61748b843de96a21d07c366",
-      "cold_sha256": "590a91f54b9746e1a86dfaa09fd126872ad65c3d07099748ab9a035a57e90311",
-      "warm_sha256": "590a91f54b9746e1a86dfaa09fd126872ad65c3d07099748ab9a035a57e90311"
+      "wire_sha256": "3382e80764aa3fe662502392aab9018087b5f1cd2c4f015907c06d635a9e454d",
+      "cold_sha256": "b07040aa2d4d0f65488411a9431cbc6f166b87009ccb34abd2d8a9ea4afc8b37",
+      "warm_sha256": "b07040aa2d4d0f65488411a9431cbc6f166b87009ccb34abd2d8a9ea4afc8b37"
     },
     "small-item-in-input": {
       "arguments": {
@@ -10935,9 +10935,9 @@
         "article": "제3조 제1항 제1호",
         "as_of": "20201231"
       },
-      "wire_sha256": "45e59f89a65e00fef14982cba6abd3702295f5fc03ae045ebfa63eedb768419b",
-      "cold_sha256": "21dab0fbe293be87733f6d9ee59696bbf90ad4ab5cb9fbac8912e6c79ab715a7",
-      "warm_sha256": "21dab0fbe293be87733f6d9ee59696bbf90ad4ab5cb9fbac8912e6c79ab715a7"
+      "wire_sha256": "7d250347741bb6a7877b33a1f162f9272c109c5c96c2a6e4b66ccec12f180f69",
+      "cold_sha256": "1798619c7ecf39c91e147694be5e4c9bbd13d9206eb3b98157812f964c66725f",
+      "warm_sha256": "1798619c7ecf39c91e147694be5e4c9bbd13d9206eb3b98157812f964c66725f"
     },
     "small-keyword": {
       "arguments": {
@@ -10946,9 +10946,9 @@
         "as_of": "20201231",
         "keyword": "조세"
       },
-      "wire_sha256": "5d6bfb5d7b476d7178fdf810de86a030c75a04fe47241a4ada85179eb925a0bc",
-      "cold_sha256": "350ab3eab2d57fb132387ff978921450ff6684bd43bfa3d20784946d588142dd",
-      "warm_sha256": "350ab3eab2d57fb132387ff978921450ff6684bd43bfa3d20784946d588142dd"
+      "wire_sha256": "2c8f3dfacbcf7651a1185d9b202053b06bebd47533012279dff640b9928fea41",
+      "cold_sha256": "20e7aa940b9e54d53a6a04f3232b1a5eaef635e8fb705519b7a40a01a047e416",
+      "warm_sha256": "20e7aa940b9e54d53a6a04f3232b1a5eaef635e8fb705519b7a40a01a047e416"
     },
     "corp-first-chapter": {
       "arguments": {
@@ -10956,9 +10956,9 @@
         "article": "제1조",
         "as_of": "20201231"
       },
-      "wire_sha256": "cd358876448b20e2b805cb1ea13987c8970a3c2865d2eebdc53d1dcb9382f033",
-      "cold_sha256": "ba8aabd56449cd7efa21fce0ab4dba987161d306d40c3b7cbed30c93703408f2",
-      "warm_sha256": "ba8aabd56449cd7efa21fce0ab4dba987161d306d40c3b7cbed30c93703408f2"
+      "wire_sha256": "02e4f71acd8bca00dc683703f034cc60a972f1591bb43e2e8e05ef1b04018bbc",
+      "cold_sha256": "bbe8813f89c431d9f794555dea30ec9aac51808e4006066c828e8ed411d0fbaf",
+      "warm_sha256": "bbe8813f89c431d9f794555dea30ec9aac51808e4006066c828e8ed411d0fbaf"
     },
     "corp-first-section": {
       "arguments": {
@@ -10966,9 +10966,9 @@
         "article": "제13조",
         "as_of": "20201231"
       },
-      "wire_sha256": "cdaa43f164318b9cbef23da84c0f50f9ca986e0cc72b4b44a713978325dc1046",
-      "cold_sha256": "8fc001e9b53a92ce583f3cede452272c8ba51faa31681eabc1c15f6418aaa871",
-      "warm_sha256": "8fc001e9b53a92ce583f3cede452272c8ba51faa31681eabc1c15f6418aaa871"
+      "wire_sha256": "73ad645a9984349f362112f605088c882a1a8b1af68eca783b7bda4d28c236e2",
+      "cold_sha256": "bbc20bab3141489b9777f053bd4aa94d798c6b41b091fb87499de34f499004c5",
+      "warm_sha256": "bbc20bab3141489b9777f053bd4aa94d798c6b41b091fb87499de34f499004c5"
     },
     "corp-branch": {
       "arguments": {
@@ -10976,9 +10976,9 @@
         "article": "제18조의2",
         "as_of": "20201231"
       },
-      "wire_sha256": "54df4a3139e3775bd8736fa8e7a6dac0b8b6d47540ff86d8c0ddaf99f5041a1a",
-      "cold_sha256": "92f5fed117cc715ffd4ae593954496622efdb5136a43d1f446a0265fbaea8d2c",
-      "warm_sha256": "92f5fed117cc715ffd4ae593954496622efdb5136a43d1f446a0265fbaea8d2c"
+      "wire_sha256": "deabaf3780ddf0d1a209b21d4872272f9b12f7e9983f456b76cd12cdde6163b0",
+      "cold_sha256": "52135d47a2e656e586edbe6f893aa41a6d64d458df2bdfb773890315d61575c0",
+      "warm_sha256": "52135d47a2e656e586edbe6f893aa41a6d64d458df2bdfb773890315d61575c0"
     },
     "corp-reserves": {
       "arguments": {
@@ -10986,9 +10986,9 @@
         "article": "제29조",
         "as_of": "20201231"
       },
-      "wire_sha256": "c667a1b113b6d70cdb1e2474727c458ec13154bb4516709aa45fc3ea8609067e",
-      "cold_sha256": "cf4eb3f27675687947f3b9a8c190c847338b9aa93f063aab8561642b5c84c271",
-      "warm_sha256": "cf4eb3f27675687947f3b9a8c190c847338b9aa93f063aab8561642b5c84c271"
+      "wire_sha256": "71bf7dedc73e5c6d6daf09d8087718eb330ef4e861e727721305fb407fe87ee2",
+      "cold_sha256": "d3b3ae581a6fe25715e09515c05b56ee9a869e9f5c684cac5e42411ad18f56df",
+      "warm_sha256": "d3b3ae581a6fe25715e09515c05b56ee9a869e9f5c684cac5e42411ad18f56df"
     },
     "corp-deleted": {
       "arguments": {
@@ -10996,9 +10996,9 @@
         "article": "제32조",
         "as_of": "20201231"
       },
-      "wire_sha256": "d0467a2109daa082d9709867d86a527020c88975b6d32052f112e6a15c65c187",
-      "cold_sha256": "b759aea2066475f6028e9995e008fd83a44bc3426010af60e71614d3fe014711",
-      "warm_sha256": "b759aea2066475f6028e9995e008fd83a44bc3426010af60e71614d3fe014711"
+      "wire_sha256": "c863e19ab829593238214c4df6d46c2e055ca612bbd93e6f73417dcffd840242",
+      "cold_sha256": "4f9d70dae586d6989dd54ded219a166add61e9f4c6cc4474897d8f1c9f3e6010",
+      "warm_sha256": "4f9d70dae586d6989dd54ded219a166add61e9f4c6cc4474897d8f1c9f3e6010"
     },
     "corp-provisions": {
       "arguments": {
@@ -11006,9 +11006,9 @@
         "article": "제34조",
         "as_of": "20201231"
       },
-      "wire_sha256": "765b70e6d195fa54f8220bf2b63b6c55e47926b66d05b4d48ebd4bbd124b2296",
-      "cold_sha256": "f0aec4de3856725481ad43ffb528f7940f677b8179d616b38d906d0cb6260050",
-      "warm_sha256": "f0aec4de3856725481ad43ffb528f7940f677b8179d616b38d906d0cb6260050"
+      "wire_sha256": "ce800ed7d2314f98809db14136ad057a91da7702090826f288c60f01ab12f275",
+      "cold_sha256": "4e99db3719eefb86d3d149e4b59aa0b735023f40d7863f206f1e4fdfa7054ce0",
+      "warm_sha256": "4e99db3719eefb86d3d149e4b59aa0b735023f40d7863f206f1e4fdfa7054ce0"
     },
     "corp-numeric": {
       "arguments": {
@@ -11016,9 +11016,9 @@
         "article": "34",
         "as_of": "20201231"
       },
-      "wire_sha256": "765b70e6d195fa54f8220bf2b63b6c55e47926b66d05b4d48ebd4bbd124b2296",
-      "cold_sha256": "f0aec4de3856725481ad43ffb528f7940f677b8179d616b38d906d0cb6260050",
-      "warm_sha256": "f0aec4de3856725481ad43ffb528f7940f677b8179d616b38d906d0cb6260050"
+      "wire_sha256": "ce800ed7d2314f98809db14136ad057a91da7702090826f288c60f01ab12f275",
+      "cold_sha256": "4e99db3719eefb86d3d149e4b59aa0b735023f40d7863f206f1e4fdfa7054ce0",
+      "warm_sha256": "4e99db3719eefb86d3d149e4b59aa0b735023f40d7863f206f1e4fdfa7054ce0"
     },
     "corp-paragraph-in-input": {
       "arguments": {
@@ -11026,9 +11026,9 @@
         "article": "제34조 제1항",
         "as_of": "20201231"
       },
-      "wire_sha256": "78b1d9687b45f7b5c69a4371f78efc5c57de80ac42fc1acb8f63c9feafdce1a6",
-      "cold_sha256": "49384ff0b9051a6bffa629119e92077360d9362c414b92dfd4d7ec2e48ef24ff",
-      "warm_sha256": "49384ff0b9051a6bffa629119e92077360d9362c414b92dfd4d7ec2e48ef24ff"
+      "wire_sha256": "f3bb05ee668e819601678fbe2c198fc43ebb96b70faae923dbe39dd960e60c86",
+      "cold_sha256": "42efe33f5746615866704701c7f94926ebb42a2202cddee179eeb894896379de",
+      "warm_sha256": "42efe33f5746615866704701c7f94926ebb42a2202cddee179eeb894896379de"
     },
     "corp-range-end": {
       "arguments": {
@@ -11036,9 +11036,9 @@
         "article": "제38조",
         "as_of": "20201231"
       },
-      "wire_sha256": "139547ec64db13c8a8d015ba2e56fb9babd9c8888b90496c665b4445807d0088",
-      "cold_sha256": "866971f61f0dd1ee5b04a11b7b970020772ba4fa69ef2d5b2ea89e8e27943e65",
-      "warm_sha256": "866971f61f0dd1ee5b04a11b7b970020772ba4fa69ef2d5b2ea89e8e27943e65"
+      "wire_sha256": "003a14d617c28220c5976989b85cd2ff667a17be4d79721e1e8af5b6aec79c0d",
+      "cold_sha256": "3817d27354646d36d33ee22e5f6e6dca8b3d07325de6949823bcfc8eed97baaa",
+      "warm_sha256": "3817d27354646d36d33ee22e5f6e6dca8b3d07325de6949823bcfc8eed97baaa"
     },
     "corp-missing": {
       "arguments": {
@@ -11046,9 +11046,9 @@
         "article": "제999조",
         "as_of": "20201231"
       },
-      "wire_sha256": "89a58dc6701a83e6299109766d0e38554680efac2e8b4ed3b175420c6b087eae",
-      "cold_sha256": "6c1fa71136182d77138719b7c3718dd2e6bdd0fecb5596f2f1146e417a1c4e43",
-      "warm_sha256": "6c1fa71136182d77138719b7c3718dd2e6bdd0fecb5596f2f1146e417a1c4e43"
+      "wire_sha256": "beed173fe924dc95c59bab57a23708640c00097d35372fedbe2d070991cc5c47",
+      "cold_sha256": "aae28c775a9e0202071d9b0354cbf41b8f9d7c7892f3cb13e2c4d8d65216bfc5",
+      "warm_sha256": "aae28c775a9e0202071d9b0354cbf41b8f9d7c7892f3cb13e2c4d8d65216bfc5"
     },
     "decree-first-chapter": {
       "arguments": {
@@ -11056,9 +11056,9 @@
         "article": "제1조",
         "as_of": "20201231"
       },
-      "wire_sha256": "459acacd73b3f9aca01eb39a0d415a1879833980feea2507d1a255eb56f6be69",
-      "cold_sha256": "e29a7e7df53b2139b2c3588b65e2739def4a605ca3e3fc6d78495f79a358c287",
-      "warm_sha256": "e29a7e7df53b2139b2c3588b65e2739def4a605ca3e3fc6d78495f79a358c287"
+      "wire_sha256": "65c19352476f274bbd0b44fdd6a9cae9e2135e5001acc472cda93889b56ca4ad",
+      "cold_sha256": "c7a3a642a49798aedd85928fd051cbde9aeac71939f8ab87024f9f2dd77a84c4",
+      "warm_sha256": "c7a3a642a49798aedd85928fd051cbde9aeac71939f8ab87024f9f2dd77a84c4"
     },
     "decree-branch": {
       "arguments": {
@@ -11066,9 +11066,9 @@
         "article": "제2조의2",
         "as_of": "20201231"
       },
-      "wire_sha256": "dfadc0353c6d1d863d0467609529c8901583a7612367a394f63c2f87466fb970",
-      "cold_sha256": "d90fa4ebc737508279078d450187dae9acc28f790b974f787be4e7806b7a0663",
-      "warm_sha256": "d90fa4ebc737508279078d450187dae9acc28f790b974f787be4e7806b7a0663"
+      "wire_sha256": "3b76f13ea19e627a306797f75e1462204c5d31866177c51f1f4f1f5e35f1b6d9",
+      "cold_sha256": "9e4df4192f2270e79edda0156e79bdbbb6d0dbb346a012129b8a6c3988a42bae",
+      "warm_sha256": "9e4df4192f2270e79edda0156e79bdbbb6d0dbb346a012129b8a6c3988a42bae"
     },
     "decree-section": {
       "arguments": {
@@ -11076,9 +11076,9 @@
         "article": "제89조",
         "as_of": "20201231"
       },
-      "wire_sha256": "0fe88c6bd3109e173a37904731ef6f00769dea742c2dc55f57fb4a48084dfb0d",
-      "cold_sha256": "68f798d0b37dd400430498a433a11a65cf86eeb523f09619d505e2a99dfb2eb0",
-      "warm_sha256": "68f798d0b37dd400430498a433a11a65cf86eeb523f09619d505e2a99dfb2eb0"
+      "wire_sha256": "cf4dfdf96c46197f743fa7c45317f915e21c7e937671beaa0c998bcec86148d7",
+      "cold_sha256": "150facb6748af62073b9a815c774f2d2c8f38d7c97e38c4e941cde0506988aae",
+      "warm_sha256": "150facb6748af62073b9a815c774f2d2c8f38d7c97e38c4e941cde0506988aae"
     },
     "decree-missing": {
       "arguments": {
@@ -11086,9 +11086,9 @@
         "article": "제999조",
         "as_of": "20201231"
       },
-      "wire_sha256": "0b6ee550e1d48299927367f13fc6b8a9d7aac52caf9a4587f9d964b251e61493",
-      "cold_sha256": "d61cea86a1f3783d5b9c31875222d684e3f3d8d824626453ee13719e3b80246b",
-      "warm_sha256": "d61cea86a1f3783d5b9c31875222d684e3f3d8d824626453ee13719e3b80246b"
+      "wire_sha256": "9ba3db6689b9cb4944a98b8b12f429cedc7c27acf5cf97e5a5faa8a9c8d25f67",
+      "cold_sha256": "f1b1ea5b3a451b6ddb162eff626b2a398080588798ac2769b7897dabeb866e36",
+      "warm_sha256": "f1b1ea5b3a451b6ddb162eff626b2a398080588798ac2769b7897dabeb866e36"
     },
     "as-of-omitted": {
       "arguments": {
@@ -11096,9 +11096,9 @@
         "article": "제3조",
         "as_of": ""
       },
-      "wire_sha256": "0729b794572c4ef4a06b201b08c8c7bcb1812333404107b243a19c422c85734b",
-      "cold_sha256": "1754e74cc76182fda6138123a974fd5957ee13d5e23a7c066c7b7b15ba2147fd",
-      "warm_sha256": "1754e74cc76182fda6138123a974fd5957ee13d5e23a7c066c7b7b15ba2147fd"
+      "wire_sha256": "cd674ce985e2c87281ed539ed899f751e67757952f07b42a706c963093321baf",
+      "cold_sha256": "9dcf1045e578bcb0c72dbcbd3fa2ed411cd0421e99f76eacd99eec3ee5c7ca8d",
+      "warm_sha256": "9dcf1045e578bcb0c72dbcbd3fa2ed411cd0421e99f76eacd99eec3ee5c7ca8d"
     },
     "as-of-dashed": {
       "arguments": {
@@ -11106,9 +11106,9 @@
         "article": "제34조",
         "as_of": "2020-01-01"
       },
-      "wire_sha256": "122a8b95750908c284ff083703647ef4b9ac71f1ffaf8209196aef80d1e6aa70",
-      "cold_sha256": "a54852843bced83a9d411a8708de8538afa896a2af2c4a87e072d4fae6e5cde2",
-      "warm_sha256": "a54852843bced83a9d411a8708de8538afa896a2af2c4a87e072d4fae6e5cde2"
+      "wire_sha256": "0c7f03a62fdc775996f45afeb06ebf6356889c1b1d3d591bf0e6e2ff9cee349b",
+      "cold_sha256": "133a0c5eaa0ba0bd0efcf057de6239873e92051c662f98339f9f2be2649f43c3",
+      "warm_sha256": "133a0c5eaa0ba0bd0efcf057de6239873e92051c662f98339f9f2be2649f43c3"
     },
     "as-of-invalid": {
       "arguments": {
@@ -11136,9 +11136,9 @@
         "article": "제34조",
         "as_of": "20191231"
       },
-      "wire_sha256": "b6150c8d808ba3df4d214576de789000db1da74fdc8ff88f57164ab0a872268b",
-      "cold_sha256": "c7b2f50a860bb3b66b79f065b5d8f2a1d24d8ea69043d878ad71d22e23088655",
-      "warm_sha256": "c7b2f50a860bb3b66b79f065b5d8f2a1d24d8ea69043d878ad71d22e23088655"
+      "wire_sha256": "bbd687e32e71275c749a1a504d8d480e6a8cbc915625bd23d4d1b14d6a0ade6f",
+      "cold_sha256": "f0386a7a9a30c50063a55fc6a13f03d7f3a8fcf99a73e5e28ac1e004cb3f3f71",
+      "warm_sha256": "f0386a7a9a30c50063a55fc6a13f03d7f3a8fcf99a73e5e28ac1e004cb3f3f71"
     },
     "toc-unreachable": {
       "arguments": {
@@ -11146,9 +11146,9 @@
         "article": "제3조",
         "as_of": "20201231"
       },
-      "wire_sha256": "646e18002ee362aa8d0b4bc3b80c57fe8e09e0e2a7fbab49beea4d19fca6fa24",
-      "cold_sha256": "0a458092cede6ff03a57d18c7a5692291476179c343db684e71b641c37e02280",
-      "warm_sha256": "0a458092cede6ff03a57d18c7a5692291476179c343db684e71b641c37e02280"
+      "wire_sha256": "81a31de1d2c6124c4b6d4c96402cdc22b5ae9a5d99dd9e31e6c16fcea8989aab",
+      "cold_sha256": "44559100e5865f3e534d9511b02f43444f4032acb58bbf4335866e24d22a0531",
+      "warm_sha256": "44559100e5865f3e534d9511b02f43444f4032acb58bbf4335866e24d22a0531"
     }
   },
   "outline_sha256": {
