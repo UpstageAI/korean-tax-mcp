@@ -136,4 +136,4 @@ def test_range_ends_accepted(d):
 def test_ruling_is_cited_as_one_case_not_reason():
     r = guide("2026-05-01", "국외주식", resident=True, residence_start="2010-01-01")
     b = _row(r, "양도일까지 계속 5년")["근거"]
-    assert "2023.10.20. 양도한 해외상장 ETF" in b and any("국세청 해석 두 건" in x for x in r["한계"])
+    assert "2023.10.20. 양도한 해외상장 ETF" in b and any("국세청 사전답변 한 건" in x for x in r["한계"])
