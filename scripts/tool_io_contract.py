@@ -54,7 +54,14 @@ def declared_outputs(desc):
         buf += ch
     out = []
     for k in keys:
-        k = re.split(r"[:(\[{]", k.strip())[0].strip().strip("'\"")
+        q = re.match(r"\s*(['\"])(.+?)\1", k)   # 괄호가 칸 이름의 일부면 설명에 따옴표로 적는다: '그 해 조문(3단)'
+        if q:
+            k = q.group(2) + ("?" if k[q.end():].lstrip().startswith("?") else "")
+        else:
+            raw = k.strip()
+            k = re.split(r"[:(\[{]", raw)[0].strip().strip("'\"")
+            if raw.endswith("?") and not k.endswith("?"):   # '시기 규칙[]?'처럼 꼴 표시 뒤에 붙은 ?
+                k += "?"
         if k and k.strip(".…"):
             out.append(k)
     return out
