@@ -198,3 +198,13 @@ def test_guards_closed_by_addenda_1226():
     # 저가주택 예외(시행령 제28조의2제1호): 대조한 시행본 기간만 판정
     low = lambda d: [x for x in A.guide(d, "다주택", house_count=2, adjusted_area=True, official_price=150_000_000, in_capital_area=False)["판정"] if x["항목"] == "저가주택 예외"][0]["판정"]
     assert low("2024-10-01") == "해당 없음" and low("2025-09-01") == "해당" and low("2025-03-01") == "확인 필요" and low("2026-03-01") == "확인 필요" and low("2026-06-01") == "해당"
+
+
+def test_low_price_window_boundaries_1226():
+    from korean_tax_mcp import acquisition_surcharge as A
+    low = lambda d: [x for x in A.guide(d, "다주택", house_count=2, adjusted_area=True, official_price=150_000_000, in_capital_area=False)["판정"] if x["항목"] == "저가주택 예외"][0]["판정"]
+    exp = {"2024-12-31": "해당 없음", "2025-01-01": "확인 필요", "2025-08-27": "확인 필요", "2025-08-28": "해당", "2026-01-01": "해당",
+           "2026-01-02": "확인 필요", "2026-05-31": "확인 필요", "2026-06-01": "해당"}
+    assert {d: low(d) for d in exp} == exp
+    h = lambda d: [c for c in A.guide(d, "사치성재산", luxury_kind="고급주택")["확인 필요"] if "부칙 제1조 단서·제5조" in c][0]
+    assert "67㎡" in h("2024-03-01") and "67㎡" not in h("2021-03-01") and "대조하지 않았으니" in h("2021-03-01")
