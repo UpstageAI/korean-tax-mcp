@@ -116,7 +116,7 @@ LIMITS = [
     "조약 세율·요건은 조약 원문 자동 추출값(treaty_withholding_rates) — 의정서·교환각서가 고쳤을 수 있어 tax_treaty로 조문을 읽어야 함. 이 도구는 조약 세율표를 따로 갖지 않음",
     "지급일로 나눈 것: 국내 세율의 호(2018.12.31.까지 제98조제1항제3호·소득세법 제156조제1항제3호, 2019.1.1.부터 제1호 가목·나목), 지방소득세 세율 특례 조문(2021.1.1.), "
     "실질귀속자 증명서류(2023.1.1. 이후 신청분), 신청서 세무서 제출 의무(2026.1.1. 이후 신청분), 경정청구 항 번호·기간",
-    "과소자본·소득 대비 과다이자·정상가격 조문은 과세연도 개시일 기준인데 이 도구는 지급일이 속한 해로 나눔(사업연도가 역년이 아니면 개시일로 다시 확인)",
+    "과소자본·소득 대비 과다이자·정상가격 조문은 과세연도 개시일 기준 — fiscal_start_month(지급자 사업연도가 시작하는 달)를 주면 지급일이 속한 사업연도의 개시일로, 없으면 지급일이 속한 해(역년)로 나눔. 12개월 사업연도·시작 달 1일 시작으로 봄. 손금불산입은 이자가 손금으로 잡힌 사업연도의 일이라, 미지급 이자를 다음 사업연도에 지급했으면 발생한 사업연도로 다시 확인",
     "세액·과세표준·가산세·손금불산입액은 계산하지 않음 — 계산 MCP nonresident_withholding·withholding_late_payment_penalty·thin_capitalization·arm_length_range. 소득 대비 과다이자는 계산 MCP 전용 도구가 없음(korean-tax-calc-mcp 0.58.1 기준)",
     "지급보증수수료는 이자가 아니라는 것과 회신이 갈리는 지점만 안내 — 사용료·기타소득 원천징수 요건은 다루지 않음(사용료는 royalty_withholding_guide)",
     "수취인이 개인(비거주자)이면 소득세법 제119조제1호·제156조·제156조의6·제156조의8로 안내 — 개인의 거주자 판정은 residency_check",
@@ -382,18 +382,22 @@ def _en(o):
 def guide(payment_date=None, recipient_country=None, recipient_type="법인", payment_kind=None, payer_type=None, for_overseas_branch=None,
           attributable_to_korean_pe=None, beneficial_owner_confirmed=None, application_before_payment=None, application_date=None,
           application_changed=None, related_party=None, net_of_tax=None, accrued_unpaid=None, capitalized_to_principal=None, interest_waived=None,
-          remitted_to_third_party=None, pass_through_obligation=None, treaty_lookup=None, english=False):
+          remitted_to_third_party=None, pass_through_obligation=None, treaty_lookup=None, english=False, fiscal_start_month=None):
     r = _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_type, for_overseas_branch, attributable_to_korean_pe,
                beneficial_owner_confirmed, application_before_payment, application_date, application_changed, related_party, net_of_tax,
-               accrued_unpaid, capitalized_to_principal, interest_waived, remitted_to_third_party, pass_through_obligation, treaty_lookup)
+               accrued_unpaid, capitalized_to_principal, interest_waived, remitted_to_third_party, pass_through_obligation, treaty_lookup,
+               fiscal_start_month)
     return _en(r) if english and "error" not in r else r
 
 
 def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_type, for_overseas_branch, attributable_to_korean_pe,
            beneficial_owner_confirmed, application_before_payment, application_date, application_changed, related_party, net_of_tax,
-           accrued_unpaid, capitalized_to_principal, interest_waived, remitted_to_third_party, pass_through_obligation, treaty_lookup):
+           accrued_unpaid, capitalized_to_principal, interest_waived, remitted_to_third_party, pass_through_obligation, treaty_lookup,
+           fiscal_start_month=None):
     if payment_date is None:
         return _overview()
+    if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
+        return {"error": f"fiscal_start_month={fiscal_start_month!r} — 1~12(지급자 사업연도가 시작하는 달)"}
     try:
         d = R._date(payment_date)
     except (ValueError, TypeError):
@@ -653,23 +657,32 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
 
     # ── 10. 과소자본·정상이자율·과다이자 ──
     if kind != "지급보증수수료":
-        newlaw = d >= ICTCA_NEW_FROM
+        # 과소자본·과다이자·정상가격은 '개시하는 과세연도' 기준(법률 제17651호 부칙 제2조·제6조) — 지급일이 속한 지급자 사업연도의 개시일로 나눔
+        fm = fiscal_start_month or 1
+        fy0 = _dt.date(d.year if d.month >= fm else d.year - 1, fm, 1)
+        fy_txt = "역년 전제" if fm == 1 else f"{fy0.isoformat()} 개시 사업연도"
+        newlaw = fy0 >= ICTCA_NEW_FROM
+        adj = "국제조세조정에 관한 법률 제7조" if newlaw else "구 국제조세조정에 관한 법률 제4조"
         tc = ("국제조세조정에 관한 법률 제22조제2항: 국외지배주주로부터 차입한 금액, 국외지배주주의 특수관계인으로부터 차입한 금액, 국외지배주주의 지급보증(담보 제공 등 포함)으로 제3자에게서 차입한 금액의 합이 "
               "그 국외지배주주 출자금액의 2배를 넘으면 초과분 이자는 손금불산입, 배당 또는 기타사외유출로 처분" if newlaw else
               "구 국제조세조정에 관한 법률 제14조제1항(2020.12.31. 이전 개시 과세연도 — 2021년부터 제22조, 법률 제17651호 부칙 제2조): 국외지배주주(특수관계인 포함) 차입금과 그 지급보증에 의한 제3자 차입금이 "
               "출자금액의 2배를 넘으면 초과분 이자 손금불산입, 배당 또는 기타사외유출 처분")
-        if d >= ICTCA_NEW_FROM:
+        if newlaw:
             ex = ("제24조: 국외특수관계인 차입금의 순이자비용이 조정소득금액(감가상각비와 순이자비용을 빼기 전 소득금액)의 30%를 넘으면 초과분 손금불산입·기타사외유출, 금융업 등 제외, 이자율이 높은 것부터. "
                   "제26조제1항: 제22조와 제24조가 함께 적용되면 손금불산입액이 큰 쪽 하나만(같으면 제22조)")
-        elif d >= EXCESS_INT_FROM:
+        elif fy0 >= EXCESS_INT_FROM:
             ex = ("구 제15조의2(2019.1.1. 이후 개시 과세연도 — 부칙 <제17651호> 제6조): 순이자비용이 조정소득금액의 100분의 30을 넘으면 초과분 손금불산입·기타사외유출, 높은 이자율부터. "
                   "과소자본과의 적용 순서 조문은 이 도구가 읽지 못함(미확인)")
         else:
-            ex = "소득 대비 과다이자 손금불산입은 2019.1.1. 이후 개시하는 과세연도부터라 이 지급일이 속한 과세연도(역년 전제)에는 없음"
-        tp = (f"정상이자율: 국외특수관계인과의 금전대차 이자율이 정상가격과 다르면 정상가격으로 과세조정({PR['과세조정 조']}). 조약 이자 조문의 특수관계 항 — 정상 이자 초과분은 제한세율 밖. "
+            ex = f"소득 대비 과다이자 손금불산입은 2019.1.1. 이후 개시하는 과세연도부터라 이 지급일이 속한 과세연도({fy_txt})에는 없음"
+        tp = (f"정상이자율: 국외특수관계인과의 금전대차 이자율이 정상가격과 다르면 정상가격으로 과세조정({adj}). 조약 이자 조문의 특수관계 항 — 정상 이자 초과분은 제한세율 밖. "
               "과소자본으로 배당 처분된 금액은 배당 원천징수 대상이고 이미 이자로 원천징수한 세액은 상계조정(국제세원관리담당관실-449, 2009.8.31. — royalty_withholding 조사의 요지)")
         body = " / ".join([tc, ex, tp]) + ". 손금불산입액·처분 금액은 사업연도 종료일 기준 적수로 계산 — 계산 MCP로 넘김(계산 다음 단계)"
-        basis = (("국제조세조정에 관한 법률 제22조·제24조·제26조" if newlaw else "구 국제조세조정에 관한 법률 제14조" + ("·제15조의2" if d >= EXCESS_INT_FROM else "")) + f", {PR['과세조정 조']}")
+        if fm != 1:
+            body += f". 지급일 {d.isoformat()}은 {fy_txt}에 속함 — 과소자본·과다이자·정상가격 조문은 그 개시일로 고름(법률 제17651호 부칙 제2조·제6조)"
+            if fy0 < DATE_MIN:
+                body += ". 2015년에 개시한 사업연도의 시행본은 대조하지 않음(구 제14조·구 제4조로 안내)"
+        basis = (("국제조세조정에 관한 법률 제22조·제24조·제26조" if newlaw else "구 국제조세조정에 관한 법률 제14조" + ("·제15조의2" if fy0 >= EXCESS_INT_FROM else "")) + f", {adj}")
         if related_party is None:
             J.append(j("과소자본·정상이자율·과다이자", NEED, "수취인이 국외지배주주·국외특수관계인인지 넣어야 판정. 특수관계이면: " + body, basis, OK))
             check.append("대주가 국외지배주주(지분 50% 이상 등)·국외특수관계인인지, 그 지급보증으로 빌린 제3자 차입금이 있는지")

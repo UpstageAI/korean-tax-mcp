@@ -7592,6 +7592,19 @@
               "description": "대주가 받은 이자를 다른 법인에 넘길 계약상 의무가 있는지(백투백 조달, 선택)",
               "title": "Pass Through Obligation"
             },
+            "fiscal_start_month": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급자(차입 법인) 사업연도가 시작하는 달 1~12(선택, 없으면 1월) — 과소자본·소득 대비 과다이자·정상가격 조문은 개시하는 과세연도 기준(법률 제17651호 부칙 제2조·제6조)이라 지급일이 속한 사업연도의 개시일로 고름",
+              "title": "Fiscal Start Month"
+            },
             "lang": {
               "default": "ko",
               "description": "Output language. English labels and official texts where available.",
@@ -9792,7 +9805,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "2d743403eba3af4ca1844856b3da330ec0ba1ed656dcc4027c57bb97e53d8b0c",
+    "tools_list": "fcc8a6c9e9259d5619d6bd78b1806679bf5008a442bad50ef655bc64f4b46b74",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
