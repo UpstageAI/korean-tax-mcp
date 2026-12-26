@@ -274,3 +274,10 @@ def test_vat_passenger_gap_cites_decree_addenda():
     from korean_tax_mcp import vat_exempt_zero_rate as V
     r = [x for x in V.guide("2019-01-20", "여객운송", {"transport": "삭도"})["판정"] if x["항목"] == "여객운송"][0]
     assert r["판정"] == "확인 필요" and "대통령령 제29535호 부칙 제2조" in r["근거"] and "2019.2.12. 이후 공급분부터" in r["사유"] and "범위가 적용되지 않는 기간" in r["사유"]
+
+
+def test_offshore_addenda_16_27_read_together():
+    from korean_tax_mcp import offshore_case as O
+    for y in (2017, 2020):
+        t = O._duties(y)["해외금융계좌"]["미이행"]
+        assert "부칙 제27조" in t and "부칙 제16조는 요구 주체(과세당국) 부분만" in t
