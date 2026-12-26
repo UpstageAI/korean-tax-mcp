@@ -525,6 +525,7 @@ def test_acquisition_surcharge_count_low_price_addenda():
     assert A.COUNT_LOW_NEW in chk("2025-01-02", 3) and A.COUNT_LOW_OLD not in chk("2025-01-02", 3)
     assert A.COUNT_LOW_OLD in chk("2025-01-01", 3) and A.COUNT_LOW_NEW not in chk("2025-01-01", 3)
     assert A.COUNT_LOW_NEW in chk("2026-12-01", 2)
+    assert "2026.1.2. 시행본" in chk("2026-03-01", 3) and "2026.1.2. 시행본" not in chk("2026-06-01", 3) and "2026.1.2. 시행본" not in chk("2026-01-01", 3)
     assert "제28조의4제6항" not in chk("2025-03-01", 1)
     assert "수도권 밖 2억원" in A.COUNT_LOW_NEW and "as_of=취득일" in A.COUNT_LOW_OLD
     assert any("제28조의4제6항제1호가목" in x for x in A.COUNT_RULES)

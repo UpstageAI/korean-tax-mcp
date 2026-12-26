@@ -307,7 +307,8 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
                 check.append("취득하는 주택이 소형 신축·기축 주택(2024.1.10.~2027.12.31. 취득)" + ("이나 수도권 밖 준공 후 미분양 아파트(2024.1.10.~2025.12.31. 취득)" if d <= date(2025, 12, 31) else "")
                              + " 특례(시행령 제28조의4제2항)에 해당하면 주택 수를 그 주택을 빼고 셈")
             if house_count is None or house_count >= 2:
-                check.append(COUNT_LOW_NEW if d >= LOW_NEW_FROM else COUNT_LOW_OLD)
+                check.append(COUNT_LOW_OLD if d < LOW_NEW_FROM else COUNT_LOW_NEW if _in(d, LOW_NEW)
+                             else COUNT_LOW_NEW + " — 취득일에 시행 중이던 시행본(2026.1.2. 시행본)은 대조하지 않았으니 취득일의 시행령 제28조의2제1호(law_article as_of=취득일)로 확인")
         lux6 = "취득 후 5년 이내에 고급주택이 되면 제13조의2제3항의 세율(그 세율 + 2%×4)로 추징(제16조제1항제3호·제6항제2호)"
         pending = any(x["판정"] == "확인 필요" for x in J if x["항목"] == "주택 수")
         temp_case = case == "다주택" and house_count == 2 and adjusted_area is not False and bool(temporary_two_home)
