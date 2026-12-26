@@ -35,9 +35,9 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 키 없이 대부분 동작합니다. 조문 조회와 조세심판원 재결례만 `LAW_OC`([open.law.go.kr](https://open.law.go.kr) 무료)가 필요합니다. 아래 두 줄(계산·공문서 짝 서버)은 선택입니다.
 
 - 기본 연결 방식은 stdio입니다. HTTP로 띄우려면 `korean-tax-mcp --http`를 실행합니다(기본 `127.0.0.1:8000`, 경로 `/mcp`, `--host`·`--port`로 변경).
-- 내 PC 밖 주소로 열 때는 `KTM_HTTP_TOKEN`과 `KTM_HTTP_HOSTS`를 반드시 설정합니다. HTTP 모드에서는 Word 파일 저장(`build_tax_memo`)을 쓸 수 없습니다.
+- 내 PC 밖 주소로 열 때는 `KOREAN_TAX_MCP_HTTP_TOKEN`과 `KOREAN_TAX_MCP_HTTP_HOSTS`를 반드시 설정합니다. HTTP 모드에서는 Word 파일 저장(`build_tax_memo`)을 쓸 수 없습니다.
 - 처음 연결하면 조문(`find_article`·`law_article`)과 해석·판례(`search_tax_rulings`·`get_tax_ruling`) 도구, 그리고 도구 찾기(`find_tool`)만 보입니다. 다른 분야는 `find_tool(query="부칙")`으로 찾고 `find_tool(group="history")`로 연 뒤 도구 목록을 새로 고치면 추가됩니다. 조문은 `as_of`에 기준일(YYYYMMDD)을 넣어 조회하세요.
-- 처음부터 전체 목록이 필요하면 실행 인자에 `--tool-profile full`을 넣거나 `env`에 `"KTCM_TOOL_PROFILE": "full"`을 넣고 다시 연결하세요.
+- 처음부터 전체 목록이 필요하면 실행 인자에 `--tool-profile full`을 넣거나 `env`에 `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"`을 넣고 다시 연결하세요.
 - 묶음 이름은 `find_tool()` 결과에, 묶음을 연 뒤 보이는 도구는 `find_tool(group=...)` 결과에 나옵니다. 묶음을 열 수 없으면 그 이유가 오류 문구에 나옵니다.
 
 ## 작동 방식
@@ -254,7 +254,7 @@ flowchart LR
 | | `compare_with_case` | 우리 사실관계와 해석·판례 비교(지지·반대·구별) |
 | | `correction_claim_deadline` | 국세의 통상·후발적 경정청구 사유와 청구기한 판정 |
 | 세무 메모 (2) | `tax_memo_guide` | 세무 메모·의견서의 따지는 순서(요약 3개 → 쟁점 → 결론 → 사실관계와 전제 → 검토: 구분·과세 여부·세율·조약·절차·관련 세목 → 계산 → 위험 → 다음 단계 → 각주), 구조 스키마, 모양을 보이는 예시(국·영문, 지어낸 사례) |
-| | `build_tax_memo` | 구조를 그 순서에 대어 점검하고 실제 각주가 달린 Word(.docx)로 저장(국문은 `audience='both'`로 세무사용과 대표용 한 장을 함께) — 점검: 요약 3개, 쟁점별 근거 규정·적용·결론·인용, 금액과 계산 표 대조, 합계 검산, 각주 일치, 선택 블록(결론 아래 숫자 표·기존 처리 검토·조치 목록·한계), 엑셀을 함께 내면(`head.workings`) 계산 도구 대조 결과(`workings_check`) 기재 여부, 목표 쪽수(`target_pages`, 기본 5쪽). 공제 조건이 미확인이거나 계산 미지원으로 표시한 금액과 그 합계는 확정을 보류. 오류면 파일 없음, 경고는 고쳐 다시 만듦. 저장 위치는 `KTM_WORK_DIR`(기본 `~/korean-tax-mcp`) 안 |
+| | `build_tax_memo` | 구조를 그 순서에 대어 점검하고 실제 각주가 달린 Word(.docx)로 저장(국문은 `audience='both'`로 세무사용과 대표용 한 장을 함께) — 점검: 요약 3개, 쟁점별 근거 규정·적용·결론·인용, 금액과 계산 표 대조, 합계 검산, 각주 일치, 선택 블록(결론 아래 숫자 표·기존 처리 검토·조치 목록·한계), 엑셀을 함께 내면(`head.workings`) 계산 도구 대조 결과(`workings_check`) 기재 여부, 목표 쪽수(`target_pages`, 기본 5쪽). 공제 조건이 미확인이거나 계산 미지원으로 표시한 금액과 그 합계는 확정을 보류. 오류면 파일 없음, 경고는 고쳐 다시 만듦. 저장 위치는 `KOREAN_TAX_MCP_WORK_DIR`(기본 `~/korean-tax-mcp`) 안 |
 | 조약·거주자·국내사업장 (20) | `tax_treaty` | 조세조약 96개국 조문(국·영문) |
 | | `treaty_withholding_rates` | 배당·이자·사용료 제한세율 |
 | | `residency_check` | 거주자·비거주자 3단계 판정(규칙) |
@@ -321,8 +321,12 @@ flowchart LR
 | `UPSTAGE_API_KEY` (선택) | 사실관계 대조·승패 요약·영문 번역·거주자 판정 보고서를 Solar가 수행. 없으면 사용자 AI가 수행 |
 | `KOREAN_TAX_MCP_SOLAR_BASE_URL` (선택) | 망분리 환경에서 기관 내부 Solar 사용. 필요하면 `KOREAN_TAX_MCP_SOLAR_KEY`(내부 키)·`KOREAN_TAX_MCP_MODEL`(모델 이름)도 지정 |
 | `KOREAN_TAX_MCP_DOCS` (선택) | `search_local_documents`가 검색할 PDF 폴더 |
-| `KTM_WORK_DIR` (선택) | `build_tax_memo`가 Word 파일을 저장하는 폴더(기본 `~/korean-tax-mcp`, `output_dir`은 이 폴더 안에서만) |
-| `KTM_HTTP_TOKEN`·`KTM_HTTP_HOSTS` (HTTP 모드) | 내 PC 밖 주소로 열 때 필수 — 접속 토큰과 허용 호스트 목록. 브라우저 접속을 허용하려면 `KTM_HTTP_ORIGINS` |
+| `KOREAN_TAX_MCP_WORK_DIR` (선택) | `build_tax_memo`가 Word 파일을 저장하는 폴더(기본 `~/korean-tax-mcp`, `output_dir`은 이 폴더 안에서만) |
+| `KOREAN_TAX_MCP_HTTP_TOKEN`·`KOREAN_TAX_MCP_HTTP_HOSTS` (HTTP 모드) | 내 PC 밖 주소로 열 때 필수 — 접속 토큰과 허용 호스트 목록. 브라우저 접속을 허용하려면 `KOREAN_TAX_MCP_HTTP_ORIGINS` |
+| `KOREAN_TAX_MCP_CACHE_TTL` (선택) | 법령·국세청 캐시 수명(초, 기본 86400). 옛 이름 `KTM_CACHE_TTL`만 두면 법령 캐시에만 적용 |
+| `KOREAN_TAX_MCP_TOOL_GROUPS`·`KOREAN_TAX_MCP_TOOL_PROFILE` (선택) | 처음 표시할 도구 목록. 실행 인자 `--tool-profile`, 묶음 이름, 프로필 순으로 적용 |
+
+옛 이름(`KTM_…`, `KTCM_TOOL_GROUPS`, `KTCM_TOOL_PROFILE`)도 1.x 동안 계속 받습니다. 두 이름을 함께 설정하면 새 이름을 씁니다.
 
 > **데이터 전송 안내** — 기본 동작은 법제처·국세청 공개 API만 호출하며, AI 판단·요약·번역(사실관계 대조, 승패 요약, 영문 번역, 거주자 판정 보고서)은 사용자 AI가 수행합니다. Upstage로 전송되는 내용은 없습니다. 선택: `UPSTAGE_API_KEY`를 설정하면 Solar가 대조·요약·번역·보고서를 수행하며, 이때 입력 내용이 Upstage API(api.upstage.ai)로 전송되니 **개인정보 등 민감정보는 넣지 마세요**. 망분리 환경에서는 `KOREAN_TAX_MCP_SOLAR_BASE_URL`로 기관 내부 Solar에 연결하면 외부 전송 없이 사용할 수 있습니다.
 

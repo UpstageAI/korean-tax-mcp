@@ -35,7 +35,7 @@ def _offline(monkeypatch, tmp_path):
         raise urllib.error.URLError(ConnectionRefusedError(errno.ECONNREFUSED, "blocked in calc_handoff"))
     monkeypatch.setattr(urllib.request, "urlopen", refused)
     monkeypatch.setattr(ntis, "CACHE", tmp_path / "ntis-cache")
-    monkeypatch.setenv("KTM_WORK_DIR", str(tmp_path))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(tmp_path))
     for key in ("UPSTAGE_API_KEY", "KOREAN_TAX_MCP_SOLAR_BASE_URL"):
         monkeypatch.delenv(key, raising=False)
 

@@ -26,7 +26,7 @@ python -m pip install --upgrade pip
 python -m pip install -e . pytest
 python -m pip install ruff && ruff check . --select E9,F821
 python -m pytest -q tests
-KTM_BLOCK_NET=1 python -m pytest -q tests   # same suite with the network blocked (CI job "test-offline")
+KOREAN_TAX_MCP_BLOCK_NET=1 python -m pytest -q tests   # same suite with the network blocked (CI job "test-offline")
 ```
 
 Run the full suite locally before opening a pull request.

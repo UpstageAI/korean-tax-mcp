@@ -9,8 +9,8 @@ from korean_tax_mcp import server
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_memo_saves_in_default_workspace(tmp_path, monkeypatch):
-    monkeypatch.delenv("KTM_WORK_DIR", raising=False)
+def test_memo_saves_in_default_workspace(tmp_path, monkeypatch, clear_setting):
+    clear_setting("KOREAN_TAX_MCP_WORK_DIR")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     result = server.build_tax_memo(server.tax_memo_guide()["example"], filename="memo")
     expected = tmp_path / "korean-tax-mcp" / "memo.docx"
@@ -18,8 +18,8 @@ def test_memo_saves_in_default_workspace(tmp_path, monkeypatch):
     assert is_zipfile(expected)
 
 
-def test_memo_rejects_absolute_path_outside_workspace(tmp_path, monkeypatch):
-    monkeypatch.delenv("KTM_WORK_DIR", raising=False)
+def test_memo_rejects_absolute_path_outside_workspace(tmp_path, monkeypatch, clear_setting):
+    clear_setting("KOREAN_TAX_MCP_WORK_DIR")
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     outside = tmp_path / "outside"
     result = server.build_tax_memo(server.tax_memo_guide()["example"], str(outside))
@@ -30,7 +30,7 @@ def test_memo_rejects_absolute_path_outside_workspace(tmp_path, monkeypatch):
 def test_memo_saves_in_explicit_workspace(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     workspace = tmp_path / "approved"
-    monkeypatch.setenv("KTM_WORK_DIR", str(workspace))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(workspace))
     result = server.build_tax_memo(
         server.tax_memo_guide()["example"], str(workspace), "memo"
     )

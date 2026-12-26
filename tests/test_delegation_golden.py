@@ -1,6 +1,6 @@
 """위임 연결 정답 테스트 (Claude 작성 2026-10-12) — 기준(쌍·허용 누락 수) 수정 금지. 실제 법제처 API 호출(LAW_OC 필요).
-실제 호출은 KTM_LIVE=1 이고 LAW_OC가 있을 때만 — 없으면 건너뛰어 `pytest tests/` 전체가 오프라인으로 돈다.
-실행: KTM_LIVE=1 LAW_OC=… .venv/bin/python -m pytest tests/test_delegation_golden.py -q
+실제 호출은 KOREAN_TAX_MCP_LIVE=1 이고 LAW_OC가 있을 때만 — 없으면 건너뛰어 `pytest tests/` 전체가 오프라인으로 돈다.
+실행: KOREAN_TAX_MCP_LIVE=1 LAW_OC=… .venv/bin/python -m pytest tests/test_delegation_golden.py -q
 """
 import json
 import os
@@ -8,8 +8,10 @@ import re
 
 import pytest
 
-LIVE = os.environ.get("KTM_LIVE") == "1" and bool(os.environ.get("LAW_OC", "").strip())
-pytestmark = pytest.mark.skipif(not LIVE, reason="실제 법제처 호출 — KTM_LIVE=1 과 LAW_OC가 있을 때만")
+from korean_tax_mcp.settings import get_setting
+
+LIVE = get_setting("KOREAN_TAX_MCP_LIVE") == "1" and bool(os.environ.get("LAW_OC", "").strip())
+pytestmark = pytest.mark.skipif(not LIVE, reason="실제 법제처 호출 — KOREAN_TAX_MCP_LIVE=1 과 LAW_OC가 있을 때만")
 
 FX = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "delegation_golden.json"), encoding="utf-8"))
 AS_OF = FX["기준일"]

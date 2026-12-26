@@ -1,32 +1,45 @@
 """공통 픽스처.
 
-KTM_BLOCK_NET=1: 모든 테스트에서 urllib.request.urlopen(net.request가 쓰는 가장 아래 HTTP 함수)이 연결 거부를 내게 해
+KOREAN_TAX_MCP_BLOCK_NET=1: 모든 테스트에서 urllib.request.urlopen(net.request가 쓰는 가장 아래 HTTP 함수)이 연결 거부를 내게 해
 네트워크가 막힌 환경(죽은 프록시·CI 격리망)을 프록시 없이 재현한다. net은 이를 '거부'로 분류해 20초 기억하므로,
 urlopen을 직접 가짜로 바꾸는 테스트가 아니라 law._get·ntis._act 위에서 가짜 응답을 주는 테스트만 통과한다.
 국세청 디스크 캐시(~/.cache/korean-tax-mcp)도 빈 임시 폴더로 돌려 지난 실제 응답이 네트워크 호출을 숨기지 않게 한다.
 """
 import errno
-import os
+import time
 import urllib.error
 import urllib.request
+from threading import Lock
 
 import pytest
+
+from korean_tax_mcp.settings import SETTINGS, get_setting
+
+
+@pytest.fixture
+def clear_setting(monkeypatch):
+    def clear(name):
+        for key in (name, *SETTINGS[name].aliases):
+            monkeypatch.delenv(key, raising=False)
+    return clear
 
 
 @pytest.fixture(autouse=True)
 def _memo_test_workspace(request, monkeypatch):
     if request.node.path.name.startswith("test_tax_memo_"):
         # 메모 내용 시험에서 사용하는 임시 저장 폴더를 명시적으로 허용한다.
-        monkeypatch.setenv("KTM_WORK_DIR", str(request.getfixturevalue("tmp_path")))
+        monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(request.getfixturevalue("tmp_path")))
 
 
 @pytest.fixture(autouse=True)
-def _block_net(monkeypatch, tmp_path):
-    if os.environ.get("KTM_BLOCK_NET") != "1": return
+def _block_net(monkeypatch, tmp_path, request):
+    if get_setting("KOREAN_TAX_MCP_BLOCK_NET") != "1": return
     from korean_tax_mcp import ntis
 
+    request.getfixturevalue("network_clock")
+
     def refused(req, *a, **k):
-        raise urllib.error.URLError(ConnectionRefusedError(errno.ECONNREFUSED, "blocked by KTM_BLOCK_NET"))
+        raise urllib.error.URLError(ConnectionRefusedError(errno.ECONNREFUSED, "blocked by KOREAN_TAX_MCP_BLOCK_NET"))
 
     monkeypatch.setattr(urllib.request, "urlopen", refused)
     monkeypatch.setattr(ntis, "CACHE", tmp_path / "ntis-cache")
@@ -47,3 +60,38 @@ def _no_edition_recheck(request, monkeypatch):
     from korean_tax_mcp import verified_window
 
     monkeypatch.setattr(verified_window, "recheck", lambda *a, **k: None)
+
+
+class NetworkClock:
+    """가짜 조회와 재시도가 소비한 시간을 스레드 사이에서도 같은 시계로 잰다."""
+
+    def __init__(self):
+        self._start = time.monotonic()
+        self._wall_start = time.time()
+        self._elapsed = 0.0
+        self._lock = Lock()
+        self.sleeps = []
+
+    def sleep(self, seconds):
+        with self._lock:
+            self.sleeps.append(seconds)
+            self._elapsed += seconds
+
+    def monotonic(self):
+        with self._lock:
+            return self._start + self._elapsed
+
+    def time(self):
+        with self._lock:
+            return self._wall_start + self._elapsed
+
+
+@pytest.fixture
+def network_clock(monkeypatch):
+    from korean_tax_mcp import net, ntis
+
+    clock = NetworkClock()
+    monkeypatch.setattr(net, "time", clock)
+    monkeypatch.setattr(ntis, "time", clock)
+    monkeypatch.setattr(ntis, "_last", [0.0])
+    return clock

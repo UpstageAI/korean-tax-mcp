@@ -50,6 +50,7 @@ from .server_runtime import (
     bilingual,
     mcp,
 )
+from .settings import get_setting
 from .tool_catalog import startup_selection
 from .tools import (
     rulings,
@@ -70,7 +71,7 @@ from .tools.statutes import TimingTax as TimingTax, _admrul_lines
 
 
 # 조문 조회와 시점별 조사에서 호출 시점의 본문 길이·시간 제한을 함께 쓴다.
-RESP_MAX_CHARS = int(os.environ.get("KTM_RESP_MAX_CHARS", 20000))
+RESP_MAX_CHARS = int(get_setting("KOREAN_TAX_MCP_RESP_MAX_CHARS"))
 
 
 def _truncate_text(text, limit=RESP_MAX_CHARS):
@@ -121,7 +122,7 @@ def law_article(
 
 
 # law_article 전체 시간 예산(초). MCP 클라이언트의 흔한 60초 제한보다 짧게 — 넘기면 받은 부분만 돌려준다.
-try: LAW_ARTICLE_BUDGET = float(os.environ.get("KTM_LAW_ARTICLE_BUDGET") or 45)
+try: LAW_ARTICLE_BUDGET = float(get_setting("KOREAN_TAX_MCP_LAW_ARTICLE_BUDGET") or 45)
 except ValueError: LAW_ARTICLE_BUDGET = 45.0
 
 

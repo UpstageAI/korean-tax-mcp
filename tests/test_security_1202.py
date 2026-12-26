@@ -21,15 +21,15 @@ def initialize(client, headers):
     return headers
 
 
-def test_sec_01_auth_and_host_origin_policy(monkeypatch):
-    monkeypatch.delenv("KTM_HTTP_TOKEN", raising=False)
-    monkeypatch.delenv("KTM_HTTP_HOSTS", raising=False)
+def test_sec_01_auth_and_host_origin_policy(monkeypatch, clear_setting):
+    clear_setting("KOREAN_TAX_MCP_HTTP_TOKEN")
+    clear_setting("KOREAN_TAX_MCP_HTTP_HOSTS")
     with pytest.raises(ValueError):
         security.http_app(server.mcp, "0.0.0.0")
 
-    monkeypatch.setenv("KTM_HTTP_TOKEN", "test-token")
-    monkeypatch.setenv("KTM_HTTP_HOSTS", "testserver")
-    monkeypatch.setenv("KTM_HTTP_ORIGINS", "https://client.example")
+    monkeypatch.setenv("KOREAN_TAX_MCP_HTTP_TOKEN", "test-token")
+    monkeypatch.setenv("KOREAN_TAX_MCP_HTTP_HOSTS", "testserver")
+    monkeypatch.setenv("KOREAN_TAX_MCP_HTTP_ORIGINS", "https://client.example")
     with TestClient(security.http_app(server.mcp, "0.0.0.0")) as client:
         assert client.post("/mcp").status_code == 401
         headers = {"authorization": "Bearer test-token", "accept": "application/json, text/event-stream"}
@@ -43,7 +43,7 @@ def test_sec_03_memo_never_overwrites(tmp_path, monkeypatch):
 
     work = tmp_path / "work"
     work.mkdir()
-    monkeypatch.setenv("KTM_WORK_DIR", str(work))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(work))
     with pytest.raises(ValueError):
         tax_memo._target({}, tmp_path, "memo.docx")
     original = work / "memo.docx"

@@ -231,12 +231,6 @@ def _active(site):
         return [k[1] for k in _down if k[0] == site]
 
 
-def _blocked(site):
-    """기억 중인 실패 종류(연결 단계 실패 우선), 없으면 None."""
-    kinds = _active(site)
-    return next((k for k in kinds if k in _HARD), None) or (kinds[0] if kinds else None)
-
-
 def _trip(site, kind):
     with _lock: _down[(site, kind)] = time.monotonic() + COOLDOWN
 

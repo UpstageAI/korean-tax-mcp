@@ -66,7 +66,7 @@ def calculation_rows(document, unit):
     ("천원", "300", "30", "330"),
 ], ids=["won", "thousand-won"])
 def test_saved_year_unit_and_pending_amounts(year, unit, fixed, daily, total, tmp_path, monkeypatch):
-    monkeypatch.setenv("KTM_WORK_DIR", str(tmp_path))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(tmp_path))
     result = build_tax_memo(example_memo(year, unit), str(tmp_path), f"검토서-{year}-{unit}")
     assert result["ok"], result
     with ZipFile(result["path"]) as saved:
@@ -105,7 +105,7 @@ def test_saved_year_unit_and_pending_amounts(year, unit, fixed, daily, total, tm
     ("천원", "가산금 합계는 330천원이다."),
 ], ids=["won", "thousand-won"])
 def test_pending_total_cannot_be_stated_as_final(unit, claim, tmp_path, monkeypatch):
-    monkeypatch.setenv("KTM_WORK_DIR", str(tmp_path))
+    monkeypatch.setenv("KOREAN_TAX_MCP_WORK_DIR", str(tmp_path))
     memo = example_memo(2025, unit)
     memo["short_answer"]["answer"] = claim
     result = build_tax_memo(memo, str(tmp_path))

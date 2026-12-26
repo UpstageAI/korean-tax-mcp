@@ -61,8 +61,6 @@ VERIFIED = ("소득세법 2016.1.1.~2026.7.1. 시행본 15개(2025년 시행본 
 
 OLD_SVC = ((5, 0, 300_000, 0), (10, 1_500_000, 500_000, 5), (20, 4_000_000, 800_000, 10), (None, 12_000_000, 1_200_000, 20))
 NEW_SVC = ((5, 0, 1_000_000, 0), (10, 5_000_000, 2_000_000, 5), (20, 15_000_000, 2_500_000, 10), (None, 40_000_000, 3_000_000, 20))
-CONV = ((8_000_000, 0, 1.00, 0), (70_000_000, 8_000_000, 0.60, 8_000_000), (100_000_000, 45_200_000, 0.55, 70_000_000),
-        (300_000_000, 61_700_000, 0.45, 100_000_000), (None, 151_700_000, 0.35, 300_000_000))
 
 _RULINGS = [
     {"문서번호": "서면-2025-법규소득-1763(2025.11.6.)", "주제": "임원 한도",
@@ -120,13 +118,6 @@ def service_deduction(years, retired):
     for cap, base, per, over in (NEW_SVC if retired >= SVC_2023 else OLD_SVC):
         if cap is None or years <= cap:
             return base + per * (years - over)
-
-
-def conversion_deduction(conv):
-    """환산급여공제(법 제48조제1항제2호, 2016.1.1. 이후 같은 표)."""
-    for cap, base, rate, over in CONV:
-        if cap is None or conv <= cap:
-            return int(base + (conv - over) * rate)
 
 
 def _f(d):

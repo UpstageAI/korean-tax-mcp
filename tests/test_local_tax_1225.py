@@ -6,6 +6,8 @@ import asyncio
 import itertools
 import json
 
+import pytest
+
 from korean_tax_mcp import acquisition_surcharge as A
 from korean_tax_mcp import local_tax_relief as R
 from korean_tax_mcp import timing_rules as T
@@ -221,17 +223,19 @@ def test_luxury_and_villa_repeal():
     assert any("67㎡" in c for c in r["확인 필요"]) and not any("67㎡" in c for c in A.guide("2026-07-01", "사치성재산", luxury_kind="고급주택")["확인 필요"])
 
 
-def test_surcharge_no_contradiction_over_inputs():
-    for case in A.CASES:
-        for hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk, sr in itertools.product(
-                (None, 1, 2, 3), (None, True, False), (None, False), (None, 90_000_000, 150_000_000), (None, False), (None, True), (None, "설립"), (None, 2, 6),
-                (None, True, False), (None, True), (None, "고급주택", "별장"), (None, 4)):
-            r = A.guide("2022-06-01", case, sr, hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk)
-            assert "error" not in r and r["결론"]
-            if r["세율"]["값"]:
-                assert not r["결론"].startswith("확인 필요") and not r["세율"]["값"].startswith("-")
-            if r["결론"].startswith("확인 필요"):
-                assert r["확인 필요"]
+@pytest.mark.parametrize("case", A.CASES)
+def test_surcharge_no_contradiction_over_inputs(case, monkeypatch):
+    # 기준일은 한국 표준시. 날짜를 표시할 때마다 시스템 시간대 파일을 다시 읽지 않게 한다.
+    monkeypatch.setenv("TZ", "KST-9")
+    for hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk, sr in itertools.product(
+            (None, 1, 2, 3), (None, True, False), (None, False), (None, 90_000_000, 150_000_000), (None, False), (None, True), (None, "설립"), (None, 2, 6),
+            (None, True, False), (None, True), (None, "고급주택", "별장"), (None, 4)):
+        r = A.guide("2022-06-01", case, sr, hc, aa, tt, op, ca, dn, ev, ys, ex, ih, lk)
+        assert "error" not in r and r["결론"]
+        if r["세율"]["값"]:
+            assert not r["결론"].startswith("확인 필요") and not r["세율"]["값"].startswith("-")
+        if r["결론"].startswith("확인 필요"):
+            assert r["확인 필요"]
 
 
 def test_relief_requirements_and_cap():

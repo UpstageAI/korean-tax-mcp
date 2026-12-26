@@ -10,7 +10,6 @@
 import hashlib
 import html
 import json
-import os
 import re
 import ssl
 import threading
@@ -20,6 +19,7 @@ import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
+from .settings import get_setting
 from . import _mask_oc, law as drf, net, overruled
 
 BASE = "https://taxlaw.nts.go.kr"
@@ -28,8 +28,8 @@ TAX_CODES = {"국기": "301", "국징": "302", "법인": "303", "소득": "305",
 KINDS = {"해석": "question", "판례": "precedent"}
 
 
-CACHE = Path(os.environ.get("KOREAN_TAX_MCP_CACHE", Path.home() / ".cache" / "korean-tax-mcp"))
-TTL = int(os.environ.get("KOREAN_TAX_MCP_CACHE_TTL", 86400))
+CACHE = Path(get_setting("KOREAN_TAX_MCP_CACHE"))
+TTL = int(get_setting("KOREAN_TAX_MCP_CACHE_TTL", use_aliases=False))
 _lock = threading.Lock(); _last = [0.0]
 UA = net.USER_AGENT
 

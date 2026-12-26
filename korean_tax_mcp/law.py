@@ -18,6 +18,7 @@ from functools import partial
 from . import _mask_oc, net, reading, scrub_oc
 from .core import law_article, law_toc
 from .core.law_article import texts as _texts
+from .settings import get_setting
 from .law_text import (  # noqa: F401 — 글 가공 함수는 law_text에 있고, 예전 이름(law.…)으로도 쓸 수 있게 다시 내보낸다
     _AMEND_TAG,
     _ARTICLE_RE,
@@ -112,7 +113,7 @@ def _get(path, query):
 
 
 # 메모리 캐시용 TTL (기본 24시간)
-_CACHE_TTL = int(os.environ.get("KTM_CACHE_TTL", 86400))
+_CACHE_TTL = int(get_setting("KOREAN_TAX_MCP_CACHE_TTL"))
 
 
 _ttl_cache = partial(net.ttl_cache, ttl=_CACHE_TTL)

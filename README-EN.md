@@ -35,9 +35,9 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 Most tools work without any key. Only statute lookups and Tax Tribunal decisions need `LAW_OC` (free, [open.law.go.kr](https://open.law.go.kr)). The last two entries (calculator and document companions) are optional.
 
 - The default transport is stdio. To serve over HTTP, run `korean-tax-mcp --http` (default `127.0.0.1:8000`, path `/mcp`; change with `--host` and `--port`).
-- To listen on an address other than this machine, `KTM_HTTP_TOKEN` and `KTM_HTTP_HOSTS` are required. Saving Word files (`build_tax_memo`) is not available in HTTP mode.
+- To listen on an address other than this machine, `KOREAN_TAX_MCP_HTTP_TOKEN` and `KOREAN_TAX_MCP_HTTP_HOSTS` are required. Saving Word files (`build_tax_memo`) is not available in HTTP mode.
 - A new connection lists the statute tools (`find_article`, `law_article`), the ruling tools (`search_tax_rulings`, `get_tax_ruling`) and `find_tool`. Find other tools with `find_tool(query="addenda")`, open a group with `find_tool(group="history")`, then refresh the tool list. Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
-- To start with the full list, add `--tool-profile full` to the server arguments or set `"KTCM_TOOL_PROFILE": "full"` in its `env`, then reconnect.
+- To start with the full list, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect.
 - `find_tool()` returns the group names, and `find_tool(group=...)` returns the tools visible after opening it. If a group cannot be opened, the error message gives the reason.
 
 ## How it works
@@ -259,7 +259,7 @@ Ask your agent in English, e.g. *"Find recent NTS rulings on deemed interest for
 | | `compare_with_case` | your facts vs rulings: supports / contradicts / distinguish |
 | | `correction_claim_deadline` | classifies ordinary and subsequent grounds for national tax correction claims and calculates the filing deadline |
 | Tax memo (2) | `tax_memo_guide` | logic line for a tax memo or opinion — 3-point executive summary, question, short answer, facts and assumptions, issues in examiner order (characterization, taxability, rate, treaty, procedure, related taxes), calculation, risks, next steps, footnotes — with the JSON schema and an illustrative example of the shape (English / Korean, made-up case) |
-| | `build_tax_memo` | validates the structure against that line and writes a Word .docx with real footnotes (Korean memos: `audience='both'` adds a one-page plain-language version for the owner) — checks: 3-point summary, rule, application, conclusion and citation per issue, summary amounts vs the calculation table, totals, footnote ids, optional blocks (key-figures table, review of past handling, action list, limitations), and when Excel workings are sent (`head.workings`) whether the calculator check result (`workings_check`) is recorded, plus a length check against `target_pages` (default 5). Amounts marked as having unconfirmed credit conditions or unsupported calculations, and the totals that include them, are held back from being final. No file on errors; fix warnings and rebuild. Saved inside `KTM_WORK_DIR` (default `~/korean-tax-mcp`) |
+| | `build_tax_memo` | validates the structure against that line and writes a Word .docx with real footnotes (Korean memos: `audience='both'` adds a one-page plain-language version for the owner) — checks: 3-point summary, rule, application, conclusion and citation per issue, summary amounts vs the calculation table, totals, footnote ids, optional blocks (key-figures table, review of past handling, action list, limitations), and when Excel workings are sent (`head.workings`) whether the calculator check result (`workings_check`) is recorded, plus a length check against `target_pages` (default 5). Amounts marked as having unconfirmed credit conditions or unsupported calculations, and the totals that include them, are held back from being final. No file on errors; fix warnings and rebuild. Saved inside `KOREAN_TAX_MCP_WORK_DIR` (default `~/korean-tax-mcp`) |
 | Treaties, residency, PE (20) | `tax_treaty` | treaties with 96 countries (Korean / English) |
 | | `treaty_withholding_rates` | withholding caps on dividends, interest, royalties |
 | | `residency_check` | 3-stage residence determination (rules) |
@@ -324,8 +324,12 @@ Bundled tables return the statute version and the date they were checked. Re-che
 | `UPSTAGE_API_KEY` (optional) | Solar does fact comparison, outcome summaries, translation and the residency report; otherwise your AI does |
 | `KOREAN_TAX_MCP_SOLAR_BASE_URL` (optional) | in-house Solar on a closed network; set `KOREAN_TAX_MCP_SOLAR_KEY` (in-house key) and `KOREAN_TAX_MCP_MODEL` (model name) if needed |
 | `KOREAN_TAX_MCP_DOCS` (optional) | PDF folder searched by `search_local_documents` |
-| `KTM_WORK_DIR` (optional) | folder where `build_tax_memo` saves Word files (default `~/korean-tax-mcp`; `output_dir` must stay inside it) |
-| `KTM_HTTP_TOKEN`, `KTM_HTTP_HOSTS` (HTTP mode) | required when listening on an address other than this machine — access token and allowed hosts; `KTM_HTTP_ORIGINS` to allow browser origins |
+| `KOREAN_TAX_MCP_WORK_DIR` (optional) | folder where `build_tax_memo` saves Word files (default `~/korean-tax-mcp`; `output_dir` must stay inside it) |
+| `KOREAN_TAX_MCP_HTTP_TOKEN`, `KOREAN_TAX_MCP_HTTP_HOSTS` (HTTP mode) | required when listening on an address other than this machine — access token and allowed hosts; `KOREAN_TAX_MCP_HTTP_ORIGINS` to allow browser origins |
+| `KOREAN_TAX_MCP_CACHE_TTL` (optional) | statute and NTS cache lifetime in seconds (default 86400). The legacy `KTM_CACHE_TTL` alone applies only to statutes |
+| `KOREAN_TAX_MCP_TOOL_GROUPS`, `KOREAN_TAX_MCP_TOOL_PROFILE` (optional) | tools shown at startup. Precedence is `--tool-profile`, then groups, then profile |
+
+Legacy names (`KTM_…`, `KTCM_TOOL_GROUPS`, and `KTCM_TOOL_PROFILE`) remain supported throughout 1.x. The new name takes precedence when both are set.
 
 - **Data transmission** — By default the server calls only the public APIs of the Ministry of Government Legislation and the National Tax Service, and AI judgment, summaries, translation and the residency report are done by your own AI — nothing is sent to Upstage. Optional: when `UPSTAGE_API_KEY` is set, Solar performs the comparison, summary, translation and report, and then the input is sent to the Upstage API (api.upstage.ai) — **do not enter personal or other sensitive data**. In air-gapped environments, set `KOREAN_TAX_MCP_SOLAR_BASE_URL` to an in-house Solar to avoid any external transmission.
 

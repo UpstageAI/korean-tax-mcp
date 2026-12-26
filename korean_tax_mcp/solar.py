@@ -10,15 +10,16 @@ import json
 import os
 import ssl
 import urllib.request
+from .settings import get_setting
 from .security import bounded_read
 
 CLOUD = "https://api.upstage.ai/v1"
 
 
 def config():
-    base = os.environ.get("KOREAN_TAX_MCP_SOLAR_BASE_URL", "").strip().rstrip("/") or CLOUD
-    key = os.environ.get("KOREAN_TAX_MCP_SOLAR_KEY", "").strip() or os.environ.get("UPSTAGE_API_KEY", "").strip()
-    return base, key, os.environ.get("KOREAN_TAX_MCP_MODEL", "solar-pro4"), base != CLOUD
+    base = get_setting("KOREAN_TAX_MCP_SOLAR_BASE_URL").strip().rstrip("/") or CLOUD
+    key = get_setting("KOREAN_TAX_MCP_SOLAR_KEY").strip() or os.environ.get("UPSTAGE_API_KEY", "").strip()
+    return base, key, get_setting("KOREAN_TAX_MCP_MODEL"), base != CLOUD
 
 
 def available():
@@ -37,7 +38,7 @@ def chat_json(prompt, max_tokens=1600, timeout=120):
     if not onprem and not key:
         raise RuntimeError("Solar 설정이 없습니다 — UPSTAGE_API_KEY(클라우드) 또는 KOREAN_TAX_MCP_SOLAR_BASE_URL(온프렘 Solar 주소)")
     ctx = ssl.create_default_context()
-    if os.environ.get("KOREAN_TAX_MCP_SOLAR_VERIFY", "1") == "0":
+    if get_setting("KOREAN_TAX_MCP_SOLAR_VERIFY") == "0":
         ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
     else:
         ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT

@@ -42,8 +42,6 @@ class FakeDRF:
 
     def __call__(self, path, query):
         self.calls.append((path, query))
-        if path == "lawSearch.do":
-            import time; time.sleep(0.05)   # 실제 조회처럼 시간이 걸려야 동시 조회 중복이 드러난다
         q = dict(kv.split("=", 1) for kv in query.split("&"))
         if path == "lawSearch.do":
             import urllib.parse

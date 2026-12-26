@@ -145,14 +145,13 @@ def test_treaty_description_reads_article_as_text():
 
 
 # ── net: 시간 초과도 기억(다음 요청은 1회만) — 주석과 동작이 같음 ─────────────────
-def test_timeout_remembered_then_single_attempt(monkeypatch):
+def test_timeout_remembered_then_single_attempt(monkeypatch, network_clock):
     calls = []
 
     def slow(req, context=None, timeout=None):
         calls.append(1)
         raise socket.timeout("timed out")
     monkeypatch.setattr(urllib.request, "urlopen", slow)
-    monkeypatch.setattr(net.time, "sleep", lambda s: None)
     tries = []
     for _ in range(3):
         before = len(calls)

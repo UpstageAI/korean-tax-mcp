@@ -87,15 +87,6 @@ def test_service_deduction_boundary_2023_01_01():
     assert J(G.guide("2023-01-01", years_of_service=10))["근속연수공제"]["공제액"] == 15_000_000
 
 
-def test_conversion_deduction_table():
-    # 법 제48조제1항제2호 표의 구간 경계
-    assert G.conversion_deduction(8_000_000) == 8_000_000
-    assert G.conversion_deduction(70_000_000) == 45_200_000
-    assert G.conversion_deduction(100_000_000) == 61_700_000
-    assert G.conversion_deduction(300_000_000) == 151_700_000
-    assert G.conversion_deduction(400_000_000) == 186_700_000
-
-
 def test_blend_2016_2019_and_none_after():
     # 법률 제12852호 부칙 제25조 표
     def calc(d):
