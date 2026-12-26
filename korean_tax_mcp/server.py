@@ -2179,6 +2179,7 @@ def interest_withholding_guide(
     interest_waived: Annotated[bool | None, Field(description="미지급 이자를 대주가 면제했는지(선택)")] = None,
     remitted_to_third_party: Annotated[bool | None, Field(description="이자를 수취인 아닌 제3자(계열 재무법인 등) 명의 계좌로 송금했는지(선택)")] = None,
     pass_through_obligation: Annotated[bool | None, Field(description="대주가 받은 이자를 다른 법인에 넘길 계약상 의무가 있는지(백투백 조달, 선택)")] = None,
+    fiscal_start_month: Annotated[int | None, Field(description="지급자(차입 법인) 사업연도가 시작하는 달 1~12(선택, 없으면 1월) — 과소자본·소득 대비 과다이자·정상가격 조문은 개시하는 과세연도 기준(법률 제17651호 부칙 제2조·제6조)이라 지급일이 속한 사업연도의 개시일로 고름")] = None,
 ) -> dict:
     """Requirement guide for withholding on interest paid from Korea to a foreign corporation or nonresident, in the order a tax examiner checks them — characterization (loan or bond interest; a guarantee fee is not interest), Korean source (Corporate Tax Act Article 93 item 1), domestic rate (20 percent, 14 percent for bonds issued by the State, local governments or Korean companies), treaty cap from the treaty text with the special-relationship clause, local income tax inside or outside the cap, procedure (beneficial owner, reduced-rate application received before payment and valid for three years, filing duty from 2026, refund claim within five years, timing for accrued, capitalized or waived interest, payment by the 10th of the following month), gross-up for net-of-tax clauses, and thin capitalization, arm's length interest and the 30 percent interest cap handed to the calculation server. It returns a decision path, confidence labels and the calculator arguments. It does not compute tax.
 
@@ -2195,7 +2196,8 @@ def interest_withholding_guide(
     return _interest.guide(payment_date, recipient_country, recipient_type, payment_kind, payer_type, for_overseas_branch, attributable_to_korean_pe,
                            beneficial_owner_confirmed, application_before_payment, application_date, application_changed, related_party, net_of_tax,
                            accrued_unpaid, capitalized_to_principal, interest_waived, remitted_to_third_party, pass_through_obligation,
-                           treaty_lookup=lambda c: ntis.withholding_rates(c, "이자"), english=LANG.get() == "en")
+                           treaty_lookup=lambda c: ntis.withholding_rates(c, "이자"), english=LANG.get() == "en",
+                           fiscal_start_month=fiscal_start_month)
 
 
 @mcp.tool(annotations=RO)

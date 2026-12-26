@@ -389,3 +389,21 @@ def test_royalty_service_date_for_3pct_transition():
     assert G.guide(payment_date="2017-03-01", services_provided_on="", **kw)["결정"]["구분"] == "확인 필요"
     assert G.guide(payment_date="2016-12-01", **kw)["결정"]["구분"] == "0%"
     assert "error" in G.guide(payment_date="2017-03-01", services_provided_on="2017/01/15", **kw)
+
+
+def test_interest_thin_cap_by_fiscal_year_start():
+    from korean_tax_mcp import interest_withholding as I
+    kw = dict(payment_kind="차입금 이자", payer_type="domestic", related_party=True)
+    row = lambda o: [x for x in o["판정"] if x["항목"] == "과소자본·정상이자율·과다이자"][0]
+    # 법률 제17651호 부칙 제2조: 2021.1.1. 이후 개시하는 과세연도분부터 — 2020.7.1. 개시 사업연도 중 2021.3. 지급은 구법
+    assert row(I.guide("2021-03-01", **kw))["근거"].startswith("국제조세조정에 관한 법률 제22조")
+    old = row(I.guide("2021-03-01", fiscal_start_month=7, **kw))
+    assert old["근거"].startswith("구 국제조세조정에 관한 법률 제14조·제15조의2") and "구 국제조세조정에 관한 법률 제4조" in old["근거"] and "2020-07-01 개시" in old["사유"]
+    assert row(I.guide("2021-08-01", fiscal_start_month=7, **kw))["근거"].startswith("국제조세조정에 관한 법률 제22조")
+    # 같은 부칙 제6조: 과다이자는 2019.1.1. 이후 개시 — 2018.7.1. 개시 사업연도 중 2019.3. 지급은 없음
+    r = row(I.guide("2019-03-01", fiscal_start_month=7, **kw))
+    assert "제15조의2" not in r["근거"] and "2018-07-01 개시 사업연도" in r["사유"]
+    assert "제15조의2" in row(I.guide("2019-03-01", **kw))["근거"]
+    assert "대조하지 않음" in row(I.guide("2016-03-01", fiscal_start_month=4, **kw))["사유"]
+    assert row(I.guide("2021-03-01", fiscal_start_month=1, **kw)) == row(I.guide("2021-03-01", **kw))
+    assert "error" in I.guide("2021-03-01", fiscal_start_month=0, **kw) and "error" in I.guide("2021-03-01", fiscal_start_month=True, **kw)
