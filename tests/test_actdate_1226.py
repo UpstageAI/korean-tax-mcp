@@ -219,3 +219,14 @@ def test_residency_temporary_exit_and_diaspora_notes():
     assert not any("§4④" in x for x in p(judgment_year=2024, domestic_stay_days=100))       # 183일 미만이면 뺄 기간이 판정을 바꾸지 않음
     assert not any("§4④" in x for x in p(judgment_year=2015, domestic_stay_days=200))       # 2016.2.17. 신설 전
     assert not any("§4④" in x for x in p(judgment_year=2025, domestic_stay_days=200, family_in_korea=True))   # 주소 있음이면 거소 일수가 판정을 가르지 않음
+# ── one_house_exemption_guide: 양도일 경계와 부칙 조 번호(원문 대조 12/26) ──
+def test_one_house_boundaries_and_addenda_citations():
+    from korean_tax_mcp import one_house_exemption as O
+    j = lambda r, k: [x for x in r["판정"] if x["항목"] == k][0]
+    base = dict(acquisition_date="2015-01-01", adjusted_area_at_acquisition=False)
+    lux = lambda t: j(O.guide(transfer_date=t, transfer_price=1_000_000_000, **base), "고가주택")
+    assert lux("2021-12-07")["판정"] == "고가주택" and lux("2021-12-08")["판정"] == "해당 없음" and "법률 제18578호 부칙 제1조제3호·제7조제4항" in lux("2021-12-08")["근거"]
+    assert "대통령령 제32654호 제2조" in j(O.guide(transfer_date="2022-05-10", transfer_price=500_000_000, other_houses_disposed_date="2020-06-01", **base), "보유기간 기산일")["근거"]
+    m = lambda t: j(O.guide(transfer_date=t, transfer_price=500_000_000, special="혼인", special_date="2016-01-01", **base), "혼인 합가 특례")
+    assert m("2024-11-11")["판정"] == "미충족" and m("2024-11-12")["판정"] == "충족" and "대통령령 제34990호 제2조" in m("2024-11-12")["근거"]
+    assert "대통령령 제33267호 부칙 제8조" in O.deadline_years(O.D(2023, 1, 12), O.D(2021, 6, 1), True)[2]
