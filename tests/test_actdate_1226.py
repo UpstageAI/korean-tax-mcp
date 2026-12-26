@@ -280,4 +280,6 @@ def test_offshore_addenda_16_27_read_together():
     from korean_tax_mcp import offshore_case as O
     for y in (2017, 2020):
         t = O._duties(y)["해외금융계좌"]["미이행"]
-        assert "부칙 제27조" in t and "부칙 제16조는 요구 주체(과세당국) 부분만" in t
+        assert "부칙 제16조에 따라 새 조문(제56조)이 적용되는 것은 요구 주체(과세당국) 부분뿐" in t
+    assert "2019.1.1. 전부터 보유한 계좌를 신고하는 경우" in O._duties(2020)["해외금융계좌"]["미이행"]
+    assert "2019.1.1. 전부터 보유한 계좌" not in O._duties(2017)["해외금융계좌"]["미이행"]
