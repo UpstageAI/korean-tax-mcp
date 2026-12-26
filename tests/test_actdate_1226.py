@@ -516,3 +516,5 @@ def test_acquisition_surcharge_decree_addenda_2025_2026():
     assert "제36736호 부칙 제2조제1항" in new and "2026.8.26." in new
     old = " ".join(A.guide("2026-09-15", "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
     assert "제36736호" not in old
+    edge = lambda d: "제36736호" in " ".join(A.guide(d, "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
+    assert not edge("2026-09-30") and edge("2026-10-01")
