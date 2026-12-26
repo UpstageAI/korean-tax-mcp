@@ -208,6 +208,26 @@
   "year": 2025,
   "size": "중소기업"
  },
+ "exit_tax_requirements_guide": {
+  "departure_date": "2027-03-01",
+  "residence_periods": [
+   {
+    "kind": "주소",
+    "start": "2012-01-01",
+    "end": "2021-12-31"
+   },
+   {
+    "kind": "거소",
+    "start": "2024-03-01"
+   }
+  ],
+  "major_shareholder": true,
+  "foreign_shares_value": 600000000,
+  "foreign_worker": true,
+  "work_days_in_korea": 2000,
+  "work_end_date": "2027-01-31",
+  "daily_worker": false
+ },
  "family_business_succession_guide": {
   "inheritance_date": "2026-05-01",
   "company_size": "중소기업",
