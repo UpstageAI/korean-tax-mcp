@@ -340,3 +340,38 @@ def test_rnd_fiscal_year_review_points():
     # 2015년 개시 사업연도는 막음, 2026 과세연도는 2027년에 끝나는 사업연도가 범위 밖이라고 안내
     assert "error" in R.guide(2016, fiscal_start_month=7) and "error" not in R.guide(2016)
     assert any("2027년에 끝나는" in x for x in R.guide(2026, fiscal_start_month=7)["한계"])
+
+
+def test_employment_fiscal_year_not_calendar():
+    from korean_tax_mcp import employment_requirements as E
+    carry = lambda o: [x for x in o["요건"] if x["요건"] == "이월공제"][0]["내용"]
+    assert E.guide(2024) == E.guide(2024, fiscal_start_month=1)
+    # 2024.7.1.~2025.6.30.은 '2024.12.31.이 속하는 과세연도'(제29조의7제1항) — 새 증가분도 고용증대 선택 가능
+    o = E.guide(2025, fiscal_start_month=7)
+    assert "고용증대(제29조의7)와 통합고용(제29조의8) 중 선택" in o["그 해에 쓸 수 있는 제도"] and o["과세연도"] == 2025
+    assert "만" in E.guide(2025)["그 해에 쓸 수 있는 제도"].split(".")[0]
+    # 2025.7.1.~2026.6.30.은 '2025.12.31.이 속하는 과세연도' — 법률 제21223호 부칙 제34조로 종전 규정(직전 과세연도 대비)
+    assert "2026년부터의 통합고용" not in E.guide(2026, credit="통합고용", fiscal_start_month=7)["그 해에 쓸 수 있는 제도"]
+    assert "2026년부터의 통합고용" in E.guide(2026, credit="통합고용")["그 해에 쓸 수 있는 제도"]
+    # 2020.7.1.~2021.6.30.은 2020년에 시작 — 2021.1.1. 이후 개시가 아니라 60세 이상 청년등 범위 전(시행령 일반적 적용례)
+    w = [{"age": 62, "age_at_contract": 62}]
+    y20 = E.guide(2021, credit="고용증대", workers=w, fiscal_start_month=7)["판정"]
+    y21 = E.guide(2021, credit="고용증대", workers=w)["판정"]
+    assert y20 != y21
+    # 이월공제 10년은 2021.1.1. 이후 신고분(법률 제17759호 부칙 제35조) — 2019.7.1.~2020.6.30.은 기한(2020.9.30.) 안 신고면 5년
+    assert "5년(법정신고기한 2020-09-30" in carry(E.guide(2020, credit="고용증대", fiscal_start_month=7))
+    assert "신고일이 2021.1.1. 이후면 10년" in carry(E.guide(2020, credit="고용증대", fiscal_start_month=12))
+    assert "error" in E.guide(2018, fiscal_start_month=7) and "error" not in E.guide(2018)
+    assert any("2027년에 끝나는" in x for x in E.guide(2026, fiscal_start_month=7)["한계"])
+
+
+def test_employment_fiscal_year_review_points():
+    from korean_tax_mcp import employment_requirements as E
+    # 2022.7.1.~2023.6.30.은 2022년 개시 — 통합고용 전(법률 제19199호 부칙 제2조)
+    assert "error" in E.guide(2023, credit="통합고용", fiscal_start_month=7) and "error" not in E.guide(2023, credit="통합고용")
+    # 창업감면 배제 확대는 창업일 기준(법률 제20617호 부칙 제2조) — 2024.7.1.~2025.6.30. 중 2025.2.1. 창업
+    o = E.guide(2025, credit="고용증대", fiscal_start_month=7, startup_reduction=True, founded="2025-02-01")
+    assert [r for r in o["판정"] if r["항목"] == "창업감면과의 관계"][0]["판정"] == "함께 적용하지 않음"
+    assert "2025.1.1. 이후 창업한 경우" in [r for r in o["요건"] if r["요건"] == "다른 감면·공제와의 관계"][0]["내용"]
+    o = E.guide(2025, credit="고용증대", fiscal_start_month=7, startup_reduction=True)
+    assert [r for r in o["판정"] if r["항목"] == "창업감면과의 관계"][0]["판정"] == "확인 필요"

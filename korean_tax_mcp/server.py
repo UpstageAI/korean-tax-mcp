@@ -1374,6 +1374,7 @@ def employment_credit_requirements_guide(
     extra_reduction_for_employment: Annotated[bool | None, Field(description="제6조제7항(고용 증가에 따른 추가 감면)을 받는지(선택)")] = None,
     took_employment_increase: Annotated[bool | None, Field(description="고용증대(제29조의7) 공제를 받았는지(선택) — 통합고용 판정에 씀")] = None,
     increase: Annotated[float | None, Field(description="상시근로자 증가 인원(선택) — 2026년 통합고용의 최소고용증가인원수 판정에 씀")] = None,
+    fiscal_start_month: Annotated[int | None, Field(description="사업연도가 시작하는 달(1~12, 선택). 역년이 아니면 year는 그 사업연도가 끝나는 해 — 시작한 해의 규정으로 판정('Y.12.31.이 속하는 과세연도'·'Y.1.1. 이후 개시하는 과세연도'가 Y년에 시작한 사업연도), 이월공제 기간만 신고일 기준")] = None,
 ) -> dict:
     """Requirements for the Korean employment tax credits by tax year — who counts as a regular employee and as a youth-or-equivalent employee, industry exclusion, overlap with the startup reduction, carryforward — checked against the text in force that year. It does not compute tax.
 
@@ -1383,7 +1384,7 @@ def employment_credit_requirements_guide(
     연도별로 다름: 제도(2022년까지 고용증대, 2023·2024년 선택, 2025년부터 통합고용), 청년 나이(고용증대 29세, 통합고용 34세), 청년등 범위(2021년 60세 이상, 2025년 경력단절 근로자·북한이탈주민), 창업감면과의 관계(2025.1.1. 이후 창업분은 제6조 전체와 배제), 2026년 통합고용의 상시근로자 범위·인원 계산·최소고용증가인원수.
     세액을 계산하지 않는다(계산 MCP의 employment_increase_credit, integrated_employment_credit). 임원·친족 해당 여부와 경력단절 요건의 실질은 판정하지 않는다. 읽기 전용, 외부 호출 없음. 원문은 law_article, 적용례는 article_addenda.
     """
-    return _employment_requirements.guide(year, credit, size, consumer_service, workers, startup_reduction, founded, extra_reduction_for_employment, took_employment_increase, increase)
+    return _employment_requirements.guide(year, credit, size, consumer_service, workers, startup_reduction, founded, extra_reduction_for_employment, took_employment_increase, increase, fiscal_start_month)
 
 
 @mcp.tool(annotations=RO)
