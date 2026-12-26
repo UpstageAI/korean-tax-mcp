@@ -74,6 +74,7 @@ def test_long_term_foreigner_not_exempt():
 
 def test_national_and_nonresident():
     assert guide(2025, False, True, residence_years_in_10=2)["결론"].startswith("거주자(국민)")
+    assert guide(2025, False, None, residence_years_in_10=2)["결론"].startswith("확인 필요")
     r = guide(2025, True, False, residence_years_in_10=2)
     assert r["결론"].startswith("비거주자") and "계산 다음 단계" not in r
     assert not any(x["항목"].startswith("해외금융계좌") for x in r["함께 볼 것"])
@@ -94,3 +95,23 @@ def test_input_errors(kw):
 def test_overview():
     r = guide()
     assert "요건" in r and "함께 바뀌는 것" in r and "확인 시행본" in r
+
+
+def test_entry_day_not_counted_and_leap_departure():
+    r = guide(2024, True, True, [{"kind": "거소", "start": "2024-02-28", "end": "2024-02-29"}], departure_date="2024-02-29")
+    assert r["거주기간 계산"]["합계 일수"] == 1 and r["거주기간 계산"]["창"] == "2014-02-28~2024-02-29"
+
+
+@pytest.mark.parametrize("year,verdict", [(2023, "확인 필요"), (2024, "면제"), (2025, "면제")])
+def test_account_exemption_with_periods(year, verdict):
+    r = guide(year, True, True, [{"kind": "주소", "start": f"{year - 2}-01-01"}])
+    assert _note(r, "해외금융계좌")["판정"] == verdict
+    if year == 2025:
+        assert _note(r, "해외현지법인·해외부동산·해외신탁")["판정"] == "의무자 아님"
+    if year == 2024:
+        assert "추정" in _note(r, "해외현지법인·해외부동산")["근거"]
+
+
+def test_direct_years_just_over_five():
+    r = guide(2025, True, True, residence_years_in_10=5.01)
+    assert _row(r, "10년 중")["판정"] == "해당 없음" and r["계산 다음 단계"]["인자"]["foreigner_resident_years_in_korea_last10"] == 6
