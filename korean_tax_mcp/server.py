@@ -40,6 +40,7 @@ from . import tax_crime as _tax_crime
 from . import permanent_establishment as _pe
 from . import corporate_residence as _corp_res
 from . import cfc_requirements as _cfc_req
+from . import exit_tax_requirements as _exit_req
 from . import domestic_source_income as _dsi
 from . import substance_attribution as _substance
 from . import offshore_case as _offshore
@@ -2414,6 +2415,31 @@ def cfc_requirements_guide(
                           has_fixed_facility, self_managed, mainly_local_business, holding_main_business, subsidiaries_held_6_months,
                           subsidiary_requirements_met, holding_income_ratio, listed_industry, listed_industry_share, listed_industry_related_share,
                           same_country_unrelated_sales_share, passive_main_business, passive_income, total_revenue, passive_excluded_dividends)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def exit_tax_requirements_guide(
+    departure_date: Annotated[str | None, Field(description="출국일 YYYY-MM-DD(~2027-12-31). 생략하면 요건·셈법·부칙별 적용 시점")] = None,
+    residence_periods: Annotated[list[dict] | None, Field(description="국내에 주소·거소를 둔 구간 [{kind: 주소|거소, start: 주소를 둔 날·입국일, end?: 끝난 날·출국일(생략하면 departure_date)}] — 날짜로 세어 합계 연수로 바꿈")] = None,
+    residence_years_in_10: Annotated[float | None, Field(description="구간 대신 합계 연수를 직접(0~10, 선택) — residence_periods가 있으면 그쪽을 씀", ge=0, le=10)] = None,
+    major_shareholder: Annotated[bool | None, Field(description="출국일이 속하는 연도의 직전 연도 종료일 현재 시행령 제167조의8제1항 대주주인지(선택)")] = None,
+    foreign_shares_value: Annotated[int | None, Field(description="2027년 출국분: 출국 당시 국외주식등 양도가액(출국일 시가) 합계(원, 선택)", ge=0)] = None,
+    foreign_worker: Annotated[bool | None, Field(description="2027년 출국분: 외국인인 임원·사용인인지(선택)")] = None,
+    work_days_in_korea: Annotated[int | None, Field(description="2027년 출국분: 출국일 10년 창 안에서 국내 근로를 제공한 일수(선택)", ge=0)] = None,
+    work_end_date: Annotated[str | None, Field(description="2027년 출국분: 국내 근로 제공이 끝난 날 YYYY-MM-DD(선택)")] = None,
+    daily_worker: Annotated[bool | None, Field(description="2027년 출국분: 일용근로자인지(선택)")] = None,
+    family_of_foreign_worker_acquired_before_work: Annotated[bool | None, Field(description="2027년 출국분: 외국인근로자의 배우자·20세 이하 직계비속이 그 근로 시작 전에 취득한 국외주식등인지(선택)")] = None,
+) -> dict:
+    """Departure (exit) tax requirement check — 5 of the last 10 years' domicile/residence counted from dates, major-shareholder test at the prior year end, shares in scope and the 2027 foreign-share exclusions, by departure date.
+
+    국외전출세 요건 판정 — 소득세법 제118조의9(출국일 10년 중 주소·거소 5년 이상, 직전 연도 말 대주주)를 출국일로 시행본을 골라 판정하고, 주소·거소 구간을 날짜로 세어 계산 MCP emigration_exit_tax의 residence_years_in_10으로 넘긴다.
+    언제: 대주주인 거주자가 해외로 이주할 때 국외전출세 납세의무가 있는지, 계산 MCP emigration_exit_tax에 넣을 거주 연수·대주주·외국인근로자 제외를 정할 때.
+    반환: {출국일, 적용 기준, 결론, 판정, 거주기간 계산, 대상 주식등, 확인 필요, 계산 다음 단계, 다음 단계, 부칙별 적용 시점, 한계, 확인 시행본}.
+    시점: 2018.1.1. 출국분부터(법률 제14389호 부칙 제9조), 2027.1.1. 출국분부터 국외주식등 포함(법률 제21221호 부칙 제8조). 세액은 계산 MCP. 읽기 전용.
+    """
+    return _exit_req.guide(departure_date, residence_periods, residence_years_in_10, major_shareholder, foreign_shares_value, foreign_worker,
+                           work_days_in_korea, work_end_date, daily_worker, family_of_foreign_worker_acquired_before_work)
 
 
 @mcp.tool(annotations=RO)
