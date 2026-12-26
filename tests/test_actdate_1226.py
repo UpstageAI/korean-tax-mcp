@@ -425,3 +425,13 @@ def test_royalty_transfer_pricing_by_fiscal_year_start():
     assert "대조하지 않음" in tp(G.guide(payment_date="2016-03-01", fiscal_start_month=4, **kw))["사유"]
     assert G.guide(payment_date="2021-03-01", fiscal_start_month=1, **kw) == G.guide(payment_date="2021-03-01", **kw)
     assert "error" in G.guide(payment_date="2021-03-01", fiscal_start_month=13, **kw)
+
+
+def test_business_income_asset_sale_by_submission_date():
+    from korean_tax_mcp import business_income as B
+    row = lambda o: [r for r in o["판정"] if r["항목"] == "성실신고확인"][0]
+    # 대통령령 제30395호 부칙 제12조: 2020.2.11. 이후 제출하는 성실신고확인서부터 — 2018 과세기간은 기한 안 신고면 포함, 뒤늦게 처음 내면 제외
+    r = row(B.guide(2018, "제조업", revenue_curr=800_000_000, asset_sale_curr=100_000_000))
+    assert r["판정"] == "대상" and "기한후신고" in r["사유"] and "부칙 제12조" in r["근거"]
+    r = row(B.guide(2019, "제조업", revenue_curr=800_000_000, asset_sale_curr=100_000_000))
+    assert r["판정"] == "대상 아님" and "부칙 제12조" in r["근거"]

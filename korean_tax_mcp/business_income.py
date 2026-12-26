@@ -328,7 +328,7 @@ def _bookkeeping(y, g, ind, revenue_prev, new_business, professional, asset_sale
     if asset_sale_prev:
         if y >= 2020:
             base = revenue_prev - asset_sale_prev
-            adj = f" (사업용 유형자산 양도 수입금액 {_won(asset_sale_prev)} 제외 — 2020년 과세기간부터, 시행령 2020.2.11. 개정 부칙)"
+            adj = f" (사업용 유형자산 양도 수입금액 {_won(asset_sale_prev)} 제외 — 2020년 과세기간부터, 대통령령 제30395호 부칙 제22조)"
         else:
             adj = " (사업용 유형자산 양도 수입금액 제외 규정은 2020년 과세기간부터 — 이 해에는 포함)"
     easy = base < BOOK[g]
@@ -351,15 +351,16 @@ def _faithful(y, g, revenue_curr, business_service, asset_sale_curr):
     if asset_sale_curr:
         if y >= 2019:
             base = revenue_curr - asset_sale_curr
-            adj = f" (사업용 유형자산 양도 수입금액 {_won(asset_sale_curr)} 제외 — 2020.2.11. 개정, 그 이후 제출하는 확인서부터)"
+            adj = f" (사업용 유형자산 양도 수입금액 {_won(asset_sale_curr)} 제외 — 2020.2.11. 이후 제출하는 성실신고확인서부터, 대통령령 제30395호 부칙 제12조)"
         else:
-            adj = " (사업용 유형자산 양도 수입금액 제외는 2019년 과세기간 신고분부터 — 이 해에는 포함)"
+            adj = (" (사업용 유형자산 양도 수입금액 제외는 2020.2.11. 이후 제출하는 성실신고확인서부터(대통령령 제30395호 부칙 제12조) — 기한 안에 낸 이 해 신고에는 포함해 판정. "
+                   "2020.2.11. 이후 기한후신고 등으로 확인서를 처음 내면 제외 규정이 적용되니 그 금액을 빼고 다시 보세요)")
     hit = base >= th[g2]
     return {"항목": "성실신고확인", "판정": "대상" if hit else "대상 아님",
             "사유": f"해당 과세기간 수입금액 {_won(base)}{adj} — 기준 {_won(th[g2])} " + ("이상" if hit else "미만") + note
                     + (". 대상이면 세무사 등의 성실신고확인서를 붙여 다음 해 5.1.~6.30.에 확정신고(제70조의2제2항)" if hit else "")
                     + ". 공동사업장은 1거주자로 따로 판단(서면-2024-소득-1229)",
-            "근거": f"{_L} 제70조의2, {b}" + (", 2020.2.11. 개정 부칙" if asset_sale_curr and y >= 2019 else "")}
+            "근거": f"{_L} 제70조의2, {b}" + (", 대통령령 제30395호 부칙 제12조" if asset_sale_curr else "")}
 
 
 def _simple(y, g, ind, revenue_prev, revenue_curr, new_business, professional):
