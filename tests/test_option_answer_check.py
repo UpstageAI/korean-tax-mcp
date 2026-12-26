@@ -289,8 +289,8 @@ def test_option_evidence_exposes_final_answer_checks_over_mcp(option_source):
             return client.instructions, json.loads(response.content[0].text)
 
     instructions, result = asyncio.run(run())
-    assert "judge_options 원문 모드" in instructions
-    assert "답변 직전에 응답 끝 확인 목록을 따르세요" in instructions
+    assert "judge_options 원문 모드" not in instructions
+    assert "답변 직전에 응답 끝 확인 목록을 따르세요" not in instructions
     assert result["보기별"][0]["근거"][0]["원문"] == expected["ㄴ"]
     assert list(result)[-1] == "final_checklist"
     direction, combination, agreement, missing = result["final_checklist"]

@@ -117,7 +117,7 @@ flowchart LR
 5. **이전가격** — 국외특수관계인 거래에 어느 규정이 적용되는지와 정상가격 산출방법(`transfer_pricing_guide`), 기능·자산·위험 분석(`transfer_pricing_far`), 개별기업보고서 목차 24개 항목(`transfer_pricing_report`), 쟁점 10개의 결정례(`transfer_pricing_cases` — 비교대상 기능 유사성·독립성 포함), 비교대상 후보별 기능 유사성 AI 권고(`tp_comparability_review` — 품목·거래단계·마케팅 등 판례 신호마다 판정·근거 문장과 근거 층(법령·통칙·OECD 지침·국세청 실무 안내서·판례)을 붙여 포함·사람 확인·제외 후보로 권고, 사람은 승인·수정), OECD 이전가격지침 문단(`oecd_tp_guidelines`)을 조회합니다. 비교대상 선정 기준값은 성격(법정·통칙·관행)·출처·기준일과 함께 계산 MCP 입력 형식으로 넘겨 줍니다. 정상가격을 산출하거나 거래가격이 정상가격인지 판정하지는 않습니다.
 6. **조약·거주자·국내사업장** — 조세조약 96개국의 조문(국·영문)과 배당·이자·사용료 제한세율을 주고, 거주자·비거주자를 3단계 규칙으로 판정합니다(`residency_check`). 국내사업장(고정사업장)은 `permanent_establishment_guide`로 법인세법 제94조·소득세법 제120조 요소별 판정(2016–2026)을 돌려줍니다.
 7. **대조·검증** — 진술을 원문과 글자 단위로 비교해 다른 숫자·단서를 표시하고(`verify_statement`·`judge_options`), 초안 속 문서번호·조문이 실제로 있는지 확인합니다(`verify_citations`).
-   - `judge_options`: 진술 여러 개를 조문과 한 번에 대조합니다. 기본 모드에서 `check_options=True`나 `selected_answer`를 주면 보기마다 원문과 대조한 판정이 붙고, 원문 근거가 서로 엇갈리면 두 근거를 `상반 근거`로 함께 보이고 ‘판단 불가’로 둡니다. `mode="evidence"`는 판정 없이 보기마다 원문 근거를 모아 줍니다.
+   - `judge_options`: 진술 여러 개를 조문과 한 번에 대조합니다. 기본 모드에서 `check_options=True`나 평가용 인자 `selected_answer`를 주면 보기마다 원문과 대조한 판정이 붙고, 원문 근거가 서로 엇갈리면 두 근거를 `상반 근거`로 함께 보이고 ‘판단 불가’로 둡니다. `mode="evidence"`는 판정 없이 보기마다 원문 근거를 모아 줍니다.
    - `verify_citations`: 초안 속 문서번호·조문을 찾아 인용마다 `결과`를 적고, 확인하지 못한 까닭은 결과의 상태·사유 칸에 나옵니다. 답에 쓸 조문은 `law_article`로 본문을 직접 확인하세요.
    - 경정청구의 사유 구분과 마감일은 `correction_claim_deadline`으로 판정합니다.
 
@@ -249,7 +249,7 @@ flowchart LR
 | | `oecd_tp_guidelines` | OECD 이전가격지침 2022 문단 조회·검색·국조법령 대응표(본문 1,391개 문단, 영문 원문) |
 | 대조·판정 (6) | `verify_citations` | 초안 속 문서번호·조문이 실제로 있는지 — 인용마다 결과, 확인하지 못한 까닭은 결과의 상태·사유 칸에 |
 | | `verify_statement` | 한 문장을 원문과 글자 대조 |
-| | `judge_options` | 진술 여러 개를 조문 1–5개와 한 번에 대조 — `check_options=True`로 진술별 원문·정오 대조, `selected_answer`로 최종 답 검증, `mode="evidence"`로 원문만 모아 보기, 근거가 서로 엇갈리면 `상반 근거`와 ‘판단 불가’ |
+| | `judge_options` | 진술 여러 개를 조문 1–5개와 한 번에 대조 — `check_options=True`로 진술별 원문·정오 대조, 평가용 인자 `selected_answer`로 최종 답 검증, `mode="evidence"`로 원문만 모아 보기, 근거가 서로 엇갈리면 `상반 근거`와 ‘판단 불가’ |
 | | `compare_outcomes` | 같은 쟁점의 납세자 승·패 결정 나란히 |
 | | `compare_with_case` | 우리 사실관계와 해석·판례 비교(지지·반대·구별) |
 | | `correction_claim_deadline` | 국세의 통상·후발적 경정청구 사유와 청구기한 판정 |

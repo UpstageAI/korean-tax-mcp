@@ -176,7 +176,7 @@ def test_local_article_default_response_bytes_unchanged(drf_articles, monkeypatc
     disabled = server.law_article(*args, paragraph="제11항 제4호", with_addenda=False, event_date="20251231")
     encode = lambda result: json.dumps(result, ensure_ascii=False).encode("utf-8")
     assert encode(disabled) == encode(default)
-    assert sha256(encode(default)).hexdigest() == "42248a243abcb5bbcef6ae1ce621737d1a20c5a00029a8c4c64afc1feff2d833"
+    assert sha256(encode(default)).hexdigest() == "d3f82ca0cb3408f27462f65a49dbf606997649318c8473ea5636fdcb217ce7c4"
 
 
 def test_local_article_addenda_event_date_boundary(drf_addenda):

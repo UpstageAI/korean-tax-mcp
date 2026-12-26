@@ -267,8 +267,13 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     if partial:
         out["부분 결과"] = (f"시간 예산({LAW_ARTICLE_BUDGET:.0f}초)·연결 문제로 받지 못한 항목: {', '.join(dict.fromkeys(partial))}. "
                           "받은 본문은 그대로 유효함 — 빠진 항목이 필요하면 잠시 후 다시 호출하거나 with_delegation·with_rules 없이 나눠 조회")
-    out["다음 단계"] = "찾는 내용이 이 조에 없으면 목차에서 조를 골라 law_article로 바로 조회\n" \
-                       "보기 여러 개를 한 번에 대조: judge_options(statements, law_name, articles) / 한 문장: verify_statement(statement, law_name, article, as_of)"
+    next_steps = [
+        "사건일 적용례·경과조치: article_addenda(law_name, article, event_date)",
+        "해석·판례: rulings_by_article(law_name, article)",
+    ]
+    if not with_delegation and not law_name.endswith("시행규칙"):
+        next_steps.insert(0, "위임 하위법령: law_article(with_delegation=True)")
+    out["다음 단계"] = "찾는 내용이 이 조에 없으면 목차에서 조를 골라 law_article로 바로 조회\n" + " → ".join(next_steps)
 
     # 적용 기준일 — as_of가 있으면 그 날짜, 없으면 오늘(KST)을 사람이 읽는 형식으로
     y, m, d = ef[:4], ef[4:6], ef[6:8]
