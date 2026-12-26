@@ -103,7 +103,8 @@ def add_years(d, n):
 
 
 def last_day_after_months(anchor: _dt.date, months: int) -> _dt.date:
-    """초일 불산입 — 다음 날부터 n개월을 세어 해당일 전날, 해당일이 없으면 그 달 말일."""
+    """초일 불산입 — 다음 날부터 n개월을 세어 해당일 전날, 해당일이 없으면 그 달 말일.
+    국세기본법 제4조 → 민법 제157조(초일 불산입)·제160조(기산일에 해당한 날의 전날, 그 달에 해당일이 없으면 그 달 말일)."""
     start = anchor + _dt.timedelta(days=1)
     year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
     month += 1
