@@ -485,3 +485,18 @@ def test_acquisition_surcharge_2026_self_report_addenda():
     outside = A.guide("2024-05-02", "다주택", house_count=2, adjusted_area=False)
     assert "제21308호" not in " ".join(outside.get("추징") or [])
     assert plain["세율"]["값"] == "12%"
+def test_timing_local_tax_2024_addenda():
+    from korean_tax_mcp import timing_rules as T
+    out = T.lookup(tax="지방", kind="징수권 소멸시효 기산일")
+    rows = [r for r in (out.get("규칙") or out.get("결과") or []) if "제39조" in r.get("근거", "")]
+    # 법률 제17768호 부칙 제1조제5호(제39조제1항~제4항 2024.1.1. 시행)·제2조(제1항·제3항·제4항은 그 이후 성립분부터)
+    assert rows and all("법률 제17768호" in r.get("예외 적용", "") and "부칙 제1조제5호" in r["예외 적용"] for r in rows)
+    pen = T.lookup(tax="지방", kind="납세의무 성립", keyword="가산세")
+    prow = [r for r in (pen.get("규칙") or pen.get("결과") or []) if "제34조제1항제12호" in r.get("근거", "")]
+    assert len(prow) == 3 and all("부칙 제7조" in r["예외 적용"] for r in prow)
+    assert all("제1항·제3항·제4항은 그 이후 납세의무가 성립하는 분부터 적용(부칙 제2조)" in r["예외 적용"] for r in rows)
+    late = [r for r in prow if "제56조제1항제2호의2" in r.get("시기", "")]
+    assert late and "같은 부칙 제6조" in late[0]["예외 적용"] and "법률 제20629호 부칙 제3조" in late[0]["예외 적용"]
+    fix = T.lookup(tax="지방", kind="납세의무 확정")
+    frow = [r for r in (fix.get("규칙") or fix.get("결과") or []) if r.get("근거", "") == "지방세기본법 제35조제2항"]
+    assert frow and "부칙 제8조" in frow[0]["예외 적용"] and "제1호(특별징수하는 지방소득세)는 이 부칙들과 무관" in frow[0]["예외 적용"]
