@@ -518,6 +518,17 @@ def test_acquisition_surcharge_decree_addenda_2025_2026():
     assert "제36736호" not in old
     edge = lambda d: "제36736호" in " ".join(A.guide(d, "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)["추징"])
     assert not edge("2026-09-30") and edge("2026-10-01")
+def test_acquisition_surcharge_count_low_price_addenda():
+    from korean_tax_mcp import acquisition_surcharge as A
+    # 대통령령 제35477호 부칙 제2조: 제28조의4제6항제1호가목(주택 수에서 빼는 저가주택) 개정규정도 2025.1.2. 이후 취득분부터
+    chk = lambda d, n: " ".join(A.guide(d, "다주택", house_count=n, adjusted_area=True)["확인 필요"])
+    assert A.COUNT_LOW_NEW in chk("2025-01-02", 3) and A.COUNT_LOW_OLD not in chk("2025-01-02", 3)
+    assert A.COUNT_LOW_OLD in chk("2025-01-01", 3) and A.COUNT_LOW_NEW not in chk("2025-01-01", 3)
+    assert A.COUNT_LOW_NEW in chk("2026-12-01", 2)
+    assert "2026.1.2. 시행본" in chk("2026-03-01", 3) and "2026.1.2. 시행본" not in chk("2026-06-01", 3) and "2026.1.2. 시행본" not in chk("2026-01-01", 3)
+    assert "제28조의4제6항" not in chk("2025-03-01", 1)
+    assert "수도권 밖 2억원" in A.COUNT_LOW_NEW and "as_of=취득일" in A.COUNT_LOW_OLD
+    assert any("제28조의4제6항제1호가목" in x for x in A.COUNT_RULES)
 def test_substance_cfc_threshold_2027_filing():
     from korean_tax_mcp import substance_attribution as S
     # 법률 제22146호 부칙 제2조: 제27조제1항제1호(15% 미만)는 2027.1.1. 이후 신고분부터 — 과세연도가 아니라 신고일로 가름
