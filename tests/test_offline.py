@@ -1193,7 +1193,7 @@ def test_law_article_no_ai_marker(monkeypatch):
 # ── 지시서 5: find_article + law_article keyword/paragraph ────────────────────
 
 
-def test_find_article_mock_ranking(monkeypatch):
+def test_find_article_mock_ranking(drf, monkeypatch):
     """SPEC t5: 가짜 법령 4개 조문 중 키워드 '생계비계좌'가 든 제41조가 1위."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1225,7 +1225,7 @@ def test_find_article_mock_ranking(monkeypatch):
             return {"법령": _FAKE_LAW_UNIT}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1240,7 +1240,7 @@ def test_find_article_mock_ranking(monkeypatch):
     assert "law_article" in r.get("다음 단계", "")
 
 
-def test_find_article_no_law_name_searches_all(monkeypatch):
+def test_find_article_no_law_name_searches_all(drf, monkeypatch):
     """law_name 생략 시 여러 법령 조회, 키워드 있는 조문만 결과에 포함."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1272,7 +1272,7 @@ def test_find_article_no_law_name_searches_all(monkeypatch):
             return {"법령": _FAKE_LAW_UNIT}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1283,7 +1283,7 @@ def test_find_article_no_law_name_searches_all(monkeypatch):
     assert results[0]["조"] == "제41조"
 
 
-def test_law_article_keyword_returns_only_matching_paragraphs(monkeypatch):
+def test_law_article_keyword_returns_only_matching_paragraphs(drf, monkeypatch):
     """SPEC t5: 여러 항 중 keyword가 든 항만 반환, 반환 범위='keyword 일치 항'."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1311,7 +1311,7 @@ def test_law_article_keyword_returns_only_matching_paragraphs(monkeypatch):
             return {"법령": {"Law": [{"본문내용": body_with_paragraphs}]}}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1328,7 +1328,7 @@ def test_law_article_keyword_returns_only_matching_paragraphs(monkeypatch):
     assert "제4항" not in body and "④" not in body, "④(일반 지역)가 포함됨 — keyword 필터링 실패"
 
 
-def test_law_article_paragraph_returns_single_paragraph(monkeypatch):
+def test_law_article_paragraph_returns_single_paragraph(drf, monkeypatch):
     """SPEC t5: paragraph='②' 지정 시 둘째 항만 반환."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1355,7 +1355,7 @@ def test_law_article_paragraph_returns_single_paragraph(monkeypatch):
             return {"법령": {"Law": [{"본문내용": body_with_paragraphs}]}}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1368,7 +1368,7 @@ def test_law_article_paragraph_returns_single_paragraph(monkeypatch):
     assert "지정한다" not in body, "①항 본문 포함 금지"
 
 
-def test_law_article_paragraph_circled_number(monkeypatch):
+def test_law_article_paragraph_circled_number(drf, monkeypatch):
     """SPEC t5: paragraph='①' (circled) 입력도 정상 처리."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1390,7 +1390,7 @@ def test_law_article_paragraph_circled_number(monkeypatch):
             return {"법령": {"Law": [{"본문내용": body_with_paragraphs}]}}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1400,7 +1400,7 @@ def test_law_article_paragraph_circled_number(monkeypatch):
     assert "첫째 항 내용" in r.get("본문", "")
 
 
-def test_law_article_long_body_no_args_returns_paragraph_list(monkeypatch):
+def test_law_article_long_body_no_args_returns_paragraph_list(drf, monkeypatch):
     """본문 5,000자 + keyword/paragraph 없음 → 항 목록·안내 반환, 본문은 앞 4,000자."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1428,7 +1428,7 @@ def test_law_article_long_body_no_args_returns_paragraph_list(monkeypatch):
             return {"법령": {"Law": [{"본문내용": long_body}]}}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1442,7 +1442,7 @@ def test_law_article_long_body_no_args_returns_paragraph_list(monkeypatch):
     assert len(body) <= 4000, f"본문이 4,000자 초과: {len(body)}"
 
 
-def test_law_article_keyword_not_found_in_long_body(monkeypatch):
+def test_law_article_keyword_not_found_in_long_body(drf, monkeypatch):
     """keyword가 본문에 없는 긴 조문 → 항 단위로 자른 본문(4,000자 이하) + 생략 표시."""
     from korean_tax_mcp import law
     monkeypatch.setenv("LAW_OC", "test-oc-key-12345")
@@ -1465,7 +1465,7 @@ def test_law_article_keyword_not_found_in_long_body(monkeypatch):
             return {"법령": {"Law": [{"본문내용": body_long}]}}
         return {}
 
-    monkeypatch.setattr(law, "_get", _mock_get)
+    drf.fallback = _mock_get
     law._versions.clear()
     law._FIND_CACHE.clear()
 
@@ -1557,7 +1557,7 @@ _BODY_PARAGRAPH_HO = (
 )
 
 
-def _law_article_mock_body(monkeypatch, body, law_name="국세징수법"):
+def _law_article_mock_body(drf, monkeypatch, body, law_name="국세징수법"):
     """law._get이 고정된 본문을 반환하도록 mock. OC 키 설정 포함.
 
     law_name: lawSearch.do 응답에 반환할 법령명 (article() 내부 version() 호출과 일치시켜야 함).
@@ -1573,12 +1573,12 @@ def _law_article_mock_body(monkeypatch, body, law_name="국세징수법"):
         return {"법령": {"Law": [{"본문내용": body}]}}
 
     law._versions.clear()
-    monkeypatch.setattr(law, "_get", mock_get)
+    drf.fallback = mock_get
 
 
-def _t5c_mock_law_setup(monkeypatch, body):
+def _t5c_mock_law_setup(drf, monkeypatch, body):
     """SPEC t5c 테스트용 law._get mock 설정. OC 키 + 고정 본문."""
-    _law_article_mock_body(monkeypatch, body, law_name="국세징수법")
+    _law_article_mock_body(drf, monkeypatch, body, law_name="국세징수법")
 
 
 @pytest.fixture
@@ -1587,13 +1587,13 @@ def t5c_mock_body():
     return _T5C_MOCK_BODY
 
 
-def test_law_article_keyword_호만_반환(monkeypatch):
+def test_law_article_keyword_호만_반환(drf, monkeypatch):
     """SPEC t5b: 호만 있는 조문(항 표시 없음)에서 keyword → 해당 호만 반환 + 일치_위치에 호 라벨.
 
     국세징수법 제41조 스타일: 항 구분 없이 호 1~10만 존재.
     keyword='월급' → 제3호('월급·연금…)만 반환해야 함.
     """
-    _law_article_mock_body(monkeypatch, _BODY_HO_ONLY)
+    _law_article_mock_body(drf, monkeypatch, _BODY_HO_ONLY)
     from korean_tax_mcp import law
     a = law._article_body_with_scope("국세징수법", "제41조", None, "20240101", None, "월급")
     assert "error" not in a
@@ -1610,9 +1610,9 @@ def test_law_article_keyword_호만_반환(monkeypatch):
     assert len(locs) >= 1, "일치_위치가 비어 있음"
 
 
-def test_law_article_keyword_호_여러개_반환(monkeypatch):
+def test_law_article_keyword_호_여러개_반환(drf, monkeypatch):
     """SPEC t5b: 한 keyword가 여러 호에 걸치면 해당 호 전부 반환."""
-    _law_article_mock_body(monkeypatch, _BODY_HO_ONLY)
+    _law_article_mock_body(drf, monkeypatch, _BODY_HO_ONLY)
     from korean_tax_mcp import law
     a = law._article_body_with_scope("국세징수법", "제41조", None, "20240101", None, "체납자")
     assert "error" not in a
@@ -1623,12 +1623,12 @@ def test_law_article_keyword_호_여러개_반환(monkeypatch):
     assert "재해 방지" not in a["본문"], "keyword 없는 제5호가 포함됨"
 
 
-def test_law_article_keyword_항호_혼합_해당호만(monkeypatch):
+def test_law_article_keyword_항호_혼합_해당호만(drf, monkeypatch):
     """SPEC t5b: 항·호 혼합 조문에서 keyword → 해당 항의 해당 호만 반환.
 
     제52조: ①(1~3호), ②(1~3호), ③. keyword='재판매가격법' → 제2항 제2호만.
     """
-    _law_article_mock_body(monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", None, "재판매가격법")
     assert "error" not in a
@@ -1643,12 +1643,12 @@ def test_law_article_keyword_항호_혼합_해당호만(monkeypatch):
     assert "제2항" in a["반환 범위"] or "제2호" in a["반환 범위"], f"반환 범위에 항·호 정보 없음: {a['반환 범위']!r}"
 
 
-def test_law_article_keyword_항호_혼합_제1항_제3호(monkeypatch):
+def test_law_article_keyword_항호_혼합_제1항_제3호(drf, monkeypatch):
     """SPEC t5b: 항·호 혼합 조문에서 제1항 제3호만 반환.
 
     keyword='수익을 특수관계인에게 분여' → 제1항 제3호만.
     """
-    _law_article_mock_body(monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", None, "수익을 특수관계인에게 분여")
     assert "error" not in a
@@ -1661,9 +1661,9 @@ def test_law_article_keyword_항호_혼합_제1항_제3호(monkeypatch):
     assert "비교가능 제3자" not in a["본문"]
 
 
-def test_law_article_keyword_일치없음_항호목록(monkeypatch):
+def test_law_article_keyword_일치없음_항호목록(drf, monkeypatch):
     """SPEC t5b: keyword가 어디에도 없으면 '일치 없음' + 항·호 목록(번호+앞30자)."""
-    _law_article_mock_body(monkeypatch, _BODY_HO_ONLY)
+    _law_article_mock_body(drf, monkeypatch, _BODY_HO_ONLY)
     from korean_tax_mcp import law
     a = law._article_body_with_scope("국세징수법", "제41조", None, "20240101", None, "존재하지않는키워드XYZ")
     assert "error" not in a
@@ -1680,9 +1680,9 @@ def test_law_article_keyword_일치없음_항호목록(monkeypatch):
     assert a["본문"].strip() == _BODY_HO_ONLY.strip() or len(a["본문"]) >= len(_BODY_HO_ONLY.strip()) - 20, len(a["본문"])
 
 
-def test_law_article_keyword_일치없음_항호목록_항구조(monkeypatch):
+def test_law_article_keyword_일치없음_항호목록_항구조(drf, monkeypatch):
     """SPEC t5b: 항·호 혼합 조문에서 없는 keyword → 항 구조로 항_호_목록 반환."""
-    _law_article_mock_body(monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", None, "없는키워드")
     assert a["반환 범위"].startswith("일치 없음")
@@ -1693,9 +1693,9 @@ def test_law_article_keyword_일치없음_항호목록_항구조(monkeypatch):
     assert any("제2항" in loc for loc in locs), f"제2항 위치 없음: {locs}"
 
 
-def test_law_article_paragraph_기존동작_그대로(monkeypatch):
+def test_law_article_paragraph_기존동작_그대로(drf, monkeypatch):
     """SPEC t5b: paragraph 인자는 기존대로 해당 항만 반환. keyword와 무관."""
-    _law_article_mock_body(monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", "제1항", None)
     assert "error" not in a
@@ -1705,10 +1705,10 @@ def test_law_article_paragraph_기존동작_그대로(monkeypatch):
     assert "재판매가격법" not in a["본문"], "paragraph=제1항인데 제2항 내용 포함"
 
 
-def test_law_article_no_keyword_long_body_항목록(monkeypatch):
+def test_law_article_no_keyword_long_body_항목록(drf, monkeypatch):
     """SPEC t5b: keyword·paragraph 없고 본문 4000자 초과 → 항 목록 + 안내(기존 동작 유지)."""
     long_body = "제52조(부당행위계산의 부인)\n" + "① " + "테스트 문장. " * 300 + "\n" + "② " + "두번째 항 문장. " * 200
-    _law_article_mock_body(monkeypatch, long_body, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, long_body, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", None, None)
     assert "error" not in a
@@ -1717,7 +1717,7 @@ def test_law_article_no_keyword_long_body_항목록(monkeypatch):
     assert "안내" in a, "안내 필드 누락"
 
 
-def test_law_article_keyword_본문_정리(t5c_mock_body, monkeypatch):
+def test_law_article_keyword_본문_정리(drf, t5c_mock_body, monkeypatch):
     """SPEC t5c: keyword 호 반환 본문 정리 — 중복 제거·순서·항 번호 유지·개정 태그 제거.
 
     국세징수법 제41조(압류금지 재산), keyword='생계비' 기준.
@@ -1727,7 +1727,7 @@ def test_law_article_keyword_본문_정리(t5c_mock_body, monkeypatch):
     - 호 본문("18. …")에 호 번호가 유지됨
     - <개정 …> 및 미완결 "<개정"이 머리말에서 제거됨
     """
-    _t5c_mock_law_setup(monkeypatch, t5c_mock_body)
+    _t5c_mock_law_setup(drf, monkeypatch, t5c_mock_body)
     from korean_tax_mcp import law
     a = law._article_body_with_scope("국세징수법", "제41조", None, "20240101", None, "생계비")
     assert "error" not in a
@@ -1770,7 +1770,7 @@ def test_requested_ho_and_ho_text():
     assert ho_text(body, "제3항", "제1호") == ""
 
 
-def test_versions_reads_all_pages(monkeypatch):
+def test_versions_reads_all_pages(drf, monkeypatch):
     """법령 연혁이 100건을 넘으면 다음 쪽까지 읽음 (첫 쪽만 읽으면 옛 시행본이 빠짐)."""
     from korean_tax_mcp import law
     pages = {1: [{"법령명한글": "갑법 시행령", "시행일자": str(20260101 - i)} for i in range(100)],
@@ -1778,15 +1778,15 @@ def test_versions_reads_all_pages(monkeypatch):
     def fake_get(path, q):
         p = int(q.split("page=")[1].split("&")[0])
         return {"LawSearch": {"totalCnt": "102", "law": pages.get(p, [])}}
-    monkeypatch.setattr(law, "_get", fake_get)
+    drf.fallback = fake_get
     vs = law._versions.__wrapped__("갑법 시행령") if hasattr(law._versions, "__wrapped__") else law._versions("갑법 시행령")
     assert len(vs) == 101 and min(v["시행일자"] for v in vs) == "20050219"
 
 
 @pytest.mark.parametrize("spec", ["②2호", "제2항 제2호", "2항2호"])
-def test_law_article_paragraph_with_ho_returns_that_ho(monkeypatch, spec):
+def test_law_article_paragraph_with_ho_returns_that_ho(drf, monkeypatch, spec):
     """항+호 지정('②2호'·'제2항 제2호')이면 그 항의 그 호 문장을 돌려준다."""
-    _law_article_mock_body(monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", spec, None)
     assert "error" not in a
@@ -1795,9 +1795,9 @@ def test_law_article_paragraph_with_ho_returns_that_ho(monkeypatch, spec):
     assert "시가보다 낮은 가액" not in text, "제1항 제2호가 섞임"
 
 
-def test_law_article_paragraph_with_missing_ho_lists_ho(monkeypatch):
+def test_law_article_paragraph_with_missing_ho_lists_ho(drf, monkeypatch):
     """없는 호를 지정하면 오류 대신 그 항의 호 목록을 안내한다."""
-    _law_article_mock_body(monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
+    _law_article_mock_body(drf, monkeypatch, _BODY_PARAGRAPH_HO, law_name="법인세법")
     from korean_tax_mcp import law
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", "②9호", None)
     dump = str(a)

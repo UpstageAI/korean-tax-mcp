@@ -33,45 +33,15 @@ def _clear_law_caches():
     clear()
 
 
-class FakeDRF:
-    """법제처 DRF 대역 — 연혁 검색(lawSearch)은 법령마다 시행본 1건, 조문(lawService)은 녹화한 본문을 돌려준다."""
-
-    def __init__(self, rows=None):
-        self.calls = []
-        self.rows = rows  # {검색어: [연혁 행]} — 없으면 녹화한 조문 법령명으로 1건씩
-
-    def __call__(self, path, query):
-        self.calls.append((path, query))
-        q = dict(kv.split("=", 1) for kv in query.split("&"))
-        if path == "lawSearch.do":
-            import urllib.parse
-            name = urllib.parse.unquote(q.get("query", ""))
-            if self.rows is not None:
-                rows = self.rows.get(name, [])
-            else:
-                rows = [{"법령명한글": name, "법령일련번호": str(abs(hash(name)) % 10**6), "시행일자": "20251001",
-                         "현행연혁코드": "현행"}] if any(k.startswith(name + "|") for k in ARTS) else []
-            return {"LawSearch": {"law": rows, "totalCnt": str(len(rows))}}
-        if path == "lawService.do":
-            jo = q.get("JO")
-            for key, a in ARTS.items():
-                name, art, _ = key.split("|")
-                if law.jo6(art) == jo and str(abs(hash(name)) % 10**6) == q.get("MST"):
-                    return {"법령": {"조문": [{"조문내용": ln} for ln in a["본문"].split("\n")]}}
-            return {"법령": {"조문": []}}
-        raise AssertionError(f"예상 못 한 호출 {path}")
-
-
 @pytest.fixture
-def drf(monkeypatch):
+def drf(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
-    f = FakeDRF()
-    monkeypatch.setattr(law, "_get", f)
+    recorded_drf.load_articles(ARTS, "20251001")
     monkeypatch.setattr(law, "toc", lambda *a, **k: {"개요": "제1장 총칙", "이 조가 속한 곳": "제2장", "같은 곳 조문": "제19조의2"})
     monkeypatch.setattr(law, "links", lambda *a, **k: {
         "상위": [{"법령": "법인세법", "조": "제19조의2", "항": "제1항", "구절": "대통령령으로 정하는 사유", "확인": "원문인용"}],
         "하위": [{"법령": "법인세법 시행규칙", "조": "제10조의4", "확인": "공식표"}]})
-    return f
+    return recorded_drf
 
 
 @pytest.fixture
@@ -267,21 +237,18 @@ NAME_ROWS = {
 }
 
 
-def test_law_name_without_spaces_resolves_to_version_in_force(monkeypatch):
+def test_law_name_without_spaces_resolves_to_version_in_force(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
-    monkeypatch.setattr(law, "_get", FakeDRF(NAME_ROWS))
+    recorded_drf.editions.update(NAME_ROWS)
     assert law.version("상속세및증여세법", AS_OF) == ("NEW", "20251001")
     assert law.version("상속세및증여세법", "20040101") == ("OLDER", "20031230")
 
 
-def test_article_reports_official_name_and_warns_on_stale_law(monkeypatch):
+def test_article_reports_official_name_and_warns_on_stale_law(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
-    f = FakeDRF(NAME_ROWS)
-    def get(path, query):
-        if path == "lawService.do":
-            return {"법령": {"조문": [{"조문내용": "제35조(저가 양수 또는 고가 양도에 따른 이익의 증여)"}]}}
-        return f(path, query)
-    monkeypatch.setattr(law, "_get", get)
+    recorded_drf.editions.update(NAME_ROWS)
+    recorded_drf.article("NEW", "제35조", "제35조(저가 양수 또는 고가 양도에 따른 이익의 증여)")
+    recorded_drf.document("GONE")
     r = law.article("상속세및증여세법", "제35조", AS_OF)
     assert r["적용 시행일"] == "20251001" and r["법령"] == "상속세 및 증여세법", r
     r = law.article("옛세법", "제1조", AS_OF)

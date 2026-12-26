@@ -19,6 +19,7 @@ SETTINGS = {
     "KOREAN_TAX_MCP_DOCS": Setting((), "", "검색할 로컬 PDF 폴더"),
     "KOREAN_TAX_MCP_CACHE": Setting((), str(Path.home() / ".cache" / "korean-tax-mcp"), "국세청 응답과 로컬 문서 색인 폴더"),
     "KOREAN_TAX_MCP_CACHE_TTL": Setting(("KTM_CACHE_TTL",), "86400", "캐시 수명(초). 옛 이름은 법령 캐시에만 적용"),
+    "KOREAN_TAX_MCP_TODAY": Setting((), "", "오늘 날짜 고정(YYYYMMDD 또는 YYYY-MM-DD). 비워 두면 한국 표준시 오늘"),
     "KOREAN_TAX_MCP_TP_FACTS": Setting((), "1", "이전가격 검토에서 추출한 사실 재사용"),
     "KOREAN_TAX_MCP_HTTP_TOKEN": Setting(("KTM_HTTP_TOKEN",), "", "HTTP 접속 토큰"),
     "KOREAN_TAX_MCP_HTTP_HOSTS": Setting(("KTM_HTTP_HOSTS",), "", "HTTP 접속을 허용할 호스트 목록"),

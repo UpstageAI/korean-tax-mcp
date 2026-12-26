@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import partial
 
-from . import _mask_oc, net, reading, scrub_oc
+from . import _mask_oc, lawsource, net, reading, scrub_oc
 from .core import law_article, law_toc
 from .core.law_article import texts as _texts
 from .settings import get_setting
@@ -90,26 +90,23 @@ def _oc():
     return oc
 
 
-def _get(path, query):
-    """법제처 DRF API 호출. 연결 끊김·시간 초과만 최대 3회 시도(지수 백오프 + 지터), 요청당 12초.
-    끝내 안 되면 net.Unreachable(OC 키 없는 안내문), 시간 예산을 다 쓰면 net.BudgetExceeded.
+def _drf_source():
+    # 전송 설정은 요청 시점의 것을 사용한다.
+    def request(req, **options):
+        return net.request(req, **options)
 
-    인증키는 여기서 만드는 요청 주소에만 쓴다. 법제처는 응답의 링크(상세링크 등)에 OC=<키>를 되돌려 주므로,
-    받은 즉시 본문 전체(원문 문자열과 파싱한 중첩 값)를 OC=***로 가려 돌려준다 — 이 함수 위의 캐시·도구 결과·출처 링크·로그에 키가 남지 않게."""
-    u = f"{DRF}/{path}?OC={_oc()}&type=JSON&{query}"
-    try:
-        raw = net.request(urllib.request.Request(u, headers={"User-Agent": net.USER_AGENT}), site="law", ctx=CTX)
-    except (net.Unreachable, net.BudgetExceeded):
-        raise
-    except urllib.error.URLError as e:
-        message = _mask_oc(str(e))
-        if isinstance(e, urllib.error.HTTPError):
-            raise urllib.error.HTTPError(_mask_oc(e.url), e.code, message, None, None) from None
-        raise urllib.error.URLError(message) from None
-    except Exception as e:
-        raise RuntimeError(_mask_oc(str(e))) from None
-    if isinstance(raw, (bytes, bytearray)): raw = bytes(raw).decode(json.detect_encoding(raw), "surrogatepass")
-    return scrub_oc(json.loads(_mask_oc(raw, literal=False)))      # 파싱 실패 예외(JSONDecodeError.doc)에도 가린 본문만 남는다
+    drf = lawsource.DrfSource(request=request, oc=_oc, base=DRF, ctx=CTX,
+                              mask=_mask_oc, scrub=scrub_oc, user_agent=net.USER_AGENT)
+    drf.passthrough_errors = (net.Unreachable, net.BudgetExceeded)
+    return drf
+
+
+lawsource.configure(_drf_source, lawsource.SystemClock("KOREAN_TAX_MCP_TODAY"))
+
+
+def _get(path, query):
+    """현재 조회원에서 인증 정보가 지워진 법제처 JSON 응답을 받는다."""
+    return lawsource.source().get(path, query)
 
 
 # 메모리 캐시용 TTL (기본 24시간)
@@ -162,7 +159,7 @@ KST = timezone(timedelta(hours=9))
 
 def today():
     """오늘(한국 표준시) YYYYMMDD — 법령 시행일은 한국 날짜 기준."""
-    return datetime.now(KST).strftime("%Y%m%d")
+    return lawsource.clock().today().strftime("%Y%m%d")
 
 
 def today_date():
@@ -1098,12 +1095,18 @@ def _fetch_law_articles(law, ef):
 _FIND_CACHE = _fetch_law_articles_with_addenda
 
 
+_LAW_CACHES = (_versions, _three_tier, _jo, _eflaw, _raw_units, _full_units, _phrase_defs, _en_versions)
+
+
 def clear_caches():
     """메모리 캐시 전부 비움 — 연혁·3단비교·전문(_eflaw)·조(_jo)·파생 목록·find_article 조문·영문 연혁.
     가짜 응답으로 도는 테스트가 테스트마다 부른다(이름으로 하나씩 비우던 곳은 그대로 두어도 됨)."""
-    for f in (_versions, _three_tier, _jo, _eflaw, _raw_units, _full_units, _phrase_defs, _en_versions):
+    for f in _LAW_CACHES:
         (f.clear if hasattr(f, "clear") else f.cache_clear)()
     _FIND_CACHE.clear()
+
+
+lawsource.on_change(clear_caches)
 
 
 def _matching_ho_excerpt(body, kw_words, weights):

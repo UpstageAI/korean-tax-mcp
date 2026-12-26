@@ -15,7 +15,7 @@ def verify(text, as_of="2025-12-31", lang="ko"):
 
 
 @pytest.fixture
-def editions(monkeypatch):
+def editions(drf, monkeypatch):
     rows = []
     documents = {}
     for day, serial, item in (("20250101", "501", "2의3"), ("20260101", "601", "3")):
@@ -34,7 +34,7 @@ def editions(monkeypatch):
         assert any(r["법령일련번호"] == serial and r["시행일자"] == day for r in rows)
         return {"법령": documents[day]}
 
-    monkeypatch.setattr(law, "_versions", lambda name: rows if name == "예시법" else [])
+    drf.history(lambda name: rows if name == "예시법" else [])
     monkeypatch.setattr(law, "_jo", fetch)
     return documents
 

@@ -37,10 +37,10 @@ ROWS = {
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(drf, law_today, monkeypatch):
     rows = {name: [dict(row) for row in editions] for name, editions in ROWS.items()}
-    monkeypatch.setattr(law, "_versions", lambda name: rows.get(name, []))
-    monkeypatch.setattr(law, "today", lambda: "20270102")
+    drf.history(lambda name: rows.get(name, []))
+    law_today("20270102")
     return rows
 
 
@@ -57,8 +57,8 @@ CALLS = {
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
-def test_last_day_of_built_in_range_answers_without_recheck(history, monkeypatch, scope):
-    monkeypatch.setattr(law, "_versions", lambda name: pytest.fail("범위 안에서는 연혁을 조회하지 않는다"))
+def test_last_day_of_built_in_range_answers_without_recheck(drf, history, monkeypatch, scope):
+    drf.history(lambda name: pytest.fail("범위 안에서는 연혁을 조회하지 않는다"))
     result = CALLS[scope]("2026-12-31")
     assert "error" not in result and "연혁 재확인" not in result
 
@@ -80,8 +80,8 @@ def test_new_year_day_answers_with_reviewed_amendments(history, scope):
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
-def test_future_day_answers_only_within_the_reviewed_year(history, monkeypatch, scope):
-    monkeypatch.setattr(law, "today", lambda: "20261224")
+def test_future_day_answers_only_within_the_reviewed_year(law_today, history, monkeypatch, scope):
+    law_today("20261224")
     for day in ("2027-01-01", "2027-09-08", "2027-09-09", "2027-12-31"):
         result = CALLS[scope](day)
         assert "error" not in result
@@ -92,10 +92,12 @@ def test_future_day_answers_only_within_the_reviewed_year(history, monkeypatch, 
     assert "error" in result and "확인되지 않았습니다" in str(result)
     # 오늘 공포돼 있는 미대조 개정이 하나라도 있으면 막는다
     history["소득세법"] += _rows([("20270101", "20261223", "22300")])
+    law.clear_caches()
     assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
     history["소득세법"].pop()
+    law.clear_caches()
     # 날이 지나 기준일이 과거가 되면 앞날 표시가 없다
-    monkeypatch.setattr(law, "today", lambda: "20270102")
+    law_today("20270102")
     assert "앞날 기준일" not in CALLS[scope]("2027-01-01")["연혁 재확인"]
 
 
@@ -113,13 +115,13 @@ def test_unreviewed_amendment_blocks(history, scope, name, row):
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
-def test_lookup_failure_or_empty_history_blocks(history, monkeypatch, scope):
+def test_lookup_failure_or_empty_history_blocks(drf, history, monkeypatch, scope):
     def broken(name):
         raise OSError("연혁 조회 실패")
 
-    monkeypatch.setattr(law, "_versions", broken)
+    drf.history(broken)
     assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
-    monkeypatch.setattr(law, "_versions", lambda name: [])
+    drf.history(lambda name: [])
     assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
 
 
@@ -129,8 +131,8 @@ def test_lookup_failure_or_empty_history_blocks(history, monkeypatch, scope):
     ("2027-12-31", True),
     ("2028-01-01", False),    # 법률 제22151호의 2028-01-01 시행분 — 대조하지 않았다
 ])
-def test_later_unreviewed_effective_dates_block(history, monkeypatch, day, answers):
-    monkeypatch.setattr(law, "today", lambda: "20280105")
+def test_later_unreviewed_effective_dates_block(law_today, history, monkeypatch, day, answers):
+    law_today("20280105")
     for scope in CALLS:
         result = CALLS[scope](day)
         assert ("연혁 재확인" in result) is answers, scope
@@ -146,13 +148,13 @@ def test_scope_without_a_review_record_is_blocked(history):
     assert verified_window.recheck(("소득세법 시행규칙",), date(2026, 11, 14), as_of, "사업소득") is None
 
 
-def test_beyond_inside_range_does_not_look_up(monkeypatch):
-    monkeypatch.setattr(law, "_versions", lambda name: pytest.fail("조회하지 않는다"))
+def test_beyond_inside_range_does_not_look_up(drf, monkeypatch):
+    drf.history(lambda name: pytest.fail("조회하지 않는다"))
     assert verified_window.beyond(("소득세법",), date(2026, 11, 14), date(2026, 12, 31), date(2026, 12, 31), "기타소득") == (None, None)
 
 
-def test_other_income_crypto_deferred_to_2029_and_new_item_notice(history, monkeypatch):
-    monkeypatch.setattr(law, "today", lambda: "20270602")
+def test_other_income_crypto_deferred_to_2029_and_new_item_notice(law_today, history, monkeypatch):
+    law_today("20270602")
     judged = {p["항목"]: p for p in _other("2027-06-01", "가상자산")["판정"]}
     assert judged["시행 여부"]["판정"] == "과세 안 함(시행 전)" and "2029.1.1. 이후" in judged["시행 여부"]["사유"]
     assert "2028.12.31. 보유분" in judged["시행 여부"]["2029 시행 예정본"]
@@ -187,7 +189,7 @@ def test_pension_and_retirement_rules_carry_over(history):
     assert new["요건"] == old["요건"]
 
 
-def test_business_income_2027_by_taxable_period(history, monkeypatch):
+def test_business_income_2027_by_taxable_period(law_today, history, monkeypatch):
     result = business_income.guide(2027, "부동산임대업", house_count=1, house_prices=[1_000_000_000])
     assert result["과세기간"] == 2027 and "2027-01-02 현재 시행본" in result["과세기간 주의"]
     assert result["연혁 재확인"]["확인 끝일"] == "2027-01-02"
@@ -203,13 +205,13 @@ def test_business_income_2027_by_taxable_period(history, monkeypatch):
     # 시작하지 않은 과세기간은 답하지 않는다
     assert "error" in business_income.guide(2028, "도매·소매업")
     # 시작 전 과세기간 — 1.1. 시행 예정본을 대조한 해만 앞날 표시와 함께 답한다
-    monkeypatch.setattr(law, "today", lambda: "20261224")
+    law_today("20261224")
     ahead = business_income.guide(2027, "도매·소매업")
     assert "2027년 과세기간이 시작되지 않음 — 2027-01-01 시행 예정본" in ahead["과세기간 주의"]
     assert ahead["연혁 재확인"]["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준")
     assert "error" in business_income.guide(2028, "도매·소매업")
     # 끝난 과세기간은 12.31. 시행본까지 연혁이 이어져야 한다 — 2027-09-09 타법개정까지 대조했다
-    monkeypatch.setattr(law, "today", lambda: "20280105")
+    law_today("20280105")
     closed = business_income.guide(2027, "도매·소매업")
     assert "error" not in closed and closed["연혁 재확인"]["확인 끝일"] == "2027-12-31"
 
@@ -220,10 +222,10 @@ def test_business_income_blocks_when_new_amendment_appears(history):
     assert "error" not in business_income.guide(2026, "도매·소매업")
 
 
-def test_rule_changes_already_enacted_are_hard_stops(history, monkeypatch):
+def test_rule_changes_already_enacted_are_hard_stops(drf, law_today, history, monkeypatch):
     # 연혁에 대조하지 않은 개정이 하나도 없어도, 내장 규칙이 없는 날짜는 답하지 않는다
-    monkeypatch.setattr(law, "_versions", lambda name: [{"시행일자": "20260701", "공포일자": "20251223", "공포번호": "21221"}])
-    monkeypatch.setattr(law, "today", lambda: "20310105")
+    drf.history(lambda name: [{"시행일자": "20260701", "공포일자": "20251223", "공포번호": "21221"}])
+    law_today("20310105")
     assert "연혁 재확인" in other_income.guide("2028-12-31", "강연료", 1_000_000)
     crypto = other_income.guide("2029-01-01", "강연료", 1_000_000)
     assert set(crypto) == {"error"} and "확인되지 않았습니다" in crypto["error"]

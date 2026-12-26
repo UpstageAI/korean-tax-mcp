@@ -18,10 +18,10 @@ MORE = {
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(drf, law_today, monkeypatch):
     rows = {name: [dict(row) for row in editions] for name, editions in {**ROWS, **MORE}.items()}
-    monkeypatch.setattr(law, "_versions", lambda name: rows.get(name, []))
-    monkeypatch.setattr(law, "today", lambda: "20261225")
+    drf.history(lambda name: rows.get(name, []))
+    law_today("20261225")
     return rows
 
 
@@ -84,10 +84,10 @@ def test_blocked_beyond_the_reviewed_year(history):
     assert "error" in G.guide("2027-03-02", "이익배당") and "error" not in G.guide("2026-12-31", "이익배당")
 
 
-def test_addenda_of_an_amendment_not_yet_in_force(monkeypatch):
+def test_addenda_of_an_amendment_not_yet_in_force(drf, law_today, monkeypatch):
     """공포일을 주면 오늘 시행본에 없는 개정의 부칙도 찾는다."""
-    monkeypatch.setattr(law, "today", lambda: "20261225")
-    monkeypatch.setattr(law, "_versions", lambda name: _rows([("20260701", "20251223", "21221"), ("20270101", "20261222", "22151"), ("20280101", "20261222", "22151")]))
+    law_today("20261225")
+    drf.history(lambda name: _rows([("20260701", "20251223", "21221"), ("20270101", "20261222", "22151"), ("20280101", "20261222", "22151")]))
     unit = {"head": "부칙 <제22151호,2026.12.22>", "date": "20261222", "lines": ["제4조(자기주식등에 관한 적용례) 제17조제2항제1호의2의 개정규정은 이 법 시행 이후 자기주식등을 취득하는 경우부터 적용한다."]}
     monkeypatch.setattr(law, "_fetch_law_articles_with_addenda", lambda name, ef: ([], [unit] if ef >= "20270101" else [{**unit, "head": "부칙 <제1호>", "date": "20200101"}]))
     r = law.addenda("소득세법", "17", promulgated="20261222")

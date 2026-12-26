@@ -26,9 +26,9 @@ def _fail():
 
 
 @pytest.fixture
-def setup(monkeypatch):
+def setup(law_today, monkeypatch):
     """base: 기준일(2025.12.31.) 조문, now: 현행 조문, by_date: 해석 등록일별 조문(예외면 raise)."""
-    monkeypatch.setattr(law, "today", lambda: "20261204")
+    law_today("20261204")
     monkeypatch.setattr(solar, "available", lambda: False)
     monkeypatch.setattr(timeline.ntis, "basic_rules", lambda *a: {})
     monkeypatch.setattr(timeline.ntis, "exec_standards", lambda *a: {})

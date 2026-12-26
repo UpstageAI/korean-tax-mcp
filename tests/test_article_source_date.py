@@ -13,7 +13,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
-def archives(monkeypatch):
+def archives(drf, monkeypatch):
     paragraphs = json.loads((FIXTURES / "local_tax_art7_law_articles.json").read_text(encoding="utf-8"))
     rows = []
     documents = {}
@@ -34,7 +34,7 @@ def archives(monkeypatch):
         assert jo == "000700"
         return {"법령": documents[mst, effective]}
 
-    monkeypatch.setattr(law, "_versions", lambda name: rows if name == "지방세법" else [])
+    drf.history(lambda name: rows if name == "지방세법" else [])
     monkeypatch.setattr(law, "_jo", fetch)
     monkeypatch.setattr(law, "toc", lambda *args: {})
     monkeypatch.setattr(law, "links", lambda *args: {})

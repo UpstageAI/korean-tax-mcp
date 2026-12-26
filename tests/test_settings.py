@@ -23,17 +23,19 @@ def test_setting_alias_and_precedence(monkeypatch, name, alias):
 
 
 def test_cache_ttl_alias_only_applies_to_law(monkeypatch):
-    import runpy
-
-    from korean_tax_mcp import law, ntis
+    import subprocess
+    import sys
 
     name = "KOREAN_TAX_MCP_CACHE_TTL"
     monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(SETTINGS[name].aliases[0], "12")
 
     def ttl_values():
-        return (runpy.run_path(law.__file__, run_name=law.__name__)["_CACHE_TTL"],
-                runpy.run_path(ntis.__file__, run_name=ntis.__name__)["TTL"])
+        # 각 설정으로 서버 모듈을 처음 읽고, 현재 시험의 조회원과 시계는 보존한다.
+        code = "from korean_tax_mcp import law, ntis\nprint(law._CACHE_TTL, ntis.TTL)"
+        values = subprocess.check_output([sys.executable, "-c", code], text=True, timeout=120,
+                                         cwd=Path(__file__).resolve().parents[1])
+        return tuple(map(int, values.split()))
 
     assert ttl_values() == (12, 86400)
     monkeypatch.setenv(name, "34")
@@ -49,3 +51,21 @@ def test_legacy_names_are_not_read_directly():
             if path != root / "korean_tax_mcp/settings.py" and legacy_name.search(path.read_text(encoding="utf-8")):
                 matches.append(str(path.relative_to(root)))
     assert not matches, matches
+
+
+def test_today_setting_blank_means_not_fixed(monkeypatch):
+    from datetime import date
+    from korean_tax_mcp.lawsource import SystemClock
+
+    for blank in ("", "  "):
+        monkeypatch.setenv("KOREAN_TAX_MCP_TODAY", blank)
+        assert isinstance(SystemClock("KOREAN_TAX_MCP_TODAY").today(), date)
+    monkeypatch.setenv("KOREAN_TAX_MCP_TODAY", "2026-12-27")
+    assert SystemClock("KOREAN_TAX_MCP_TODAY").today() == date(2026, 12, 27)
+    monkeypatch.setenv("KOREAN_TAX_MCP_TODAY", "2026-13-01")
+    try:
+        SystemClock("KOREAN_TAX_MCP_TODAY")
+    except ValueError as error:
+        assert "KOREAN_TAX_MCP_TODAY" in str(error)
+    else:
+        raise AssertionError("잘못된 날짜는 오류여야 한다")

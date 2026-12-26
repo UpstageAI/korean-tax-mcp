@@ -39,10 +39,10 @@ ROWS = {
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(drf, law_today, monkeypatch):
     rows = {name: [dict(row) for row in editions] for name, editions in ROWS.items()}
-    monkeypatch.setattr(law, "_versions", lambda name: rows.get(name, []))
-    monkeypatch.setattr(law, "today", lambda: "20280105")
+    drf.history(lambda name: rows.get(name, []))
+    law_today("20280105")
     return rows
 
 
@@ -62,11 +62,11 @@ EDGES = {
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
-def test_range_end_and_new_year_day(history, monkeypatch, scope):
+def test_range_end_and_new_year_day(drf, history, monkeypatch, scope):
     first = CALLS[scope]("2027-01-01")
     assert "error" not in first and first["연혁 재확인"]["확인 끝일"] == "2027-01-01"
     assert first["연혁 재확인"]["반영한 개정"]
-    monkeypatch.setattr(law, "_versions", lambda name: pytest.fail("범위 안에서는 연혁을 조회하지 않는다"))
+    drf.history(lambda name: pytest.fail("범위 안에서는 연혁을 조회하지 않는다"))
     last = CALLS[scope]("2026-12-31")
     assert "error" not in last and "연혁 재확인" not in last and "2027.1.1. 달라진 것" not in last
 
@@ -81,17 +81,17 @@ def test_unreviewed_effective_dates_block(history, scope):
 
 
 @pytest.mark.parametrize("scope", list(CALLS))
-def test_future_new_amendment_and_lookup_failure_block(history, monkeypatch, scope):
-    monkeypatch.setattr(law, "today", lambda: "20261224")
+def test_future_new_amendment_and_lookup_failure_block(drf, law_today, history, monkeypatch, scope):
+    law_today("20261224")
     ahead = CALLS[scope]("2027-01-01")["연혁 재확인"]
     assert ahead["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준") and ahead["확인한 날"] == "2026-12-24"
     last, blocked_from = EDGES[scope]
     blocked_from = blocked_from if blocked_from and blocked_from < "2028" else "2028-01-01"   # 대조하지 않은 해는 앞날로 답하지 않는다
     assert "확인되지 않았습니다" in str(CALLS[scope](blocked_from))
     assert "앞날 기준일" in CALLS[scope](min(last, "2027-12-31"))["연혁 재확인"]
-    monkeypatch.setattr(law, "today", lambda: "20270102")
+    law_today("20270102")
     assert "앞날 기준일" not in CALLS[scope]("2027-01-01")["연혁 재확인"]
-    monkeypatch.setattr(law, "today", lambda: "20261224")   # 아래 막힘은 앞날 기준일에서도 같다
+    law_today("20261224")   # 아래 막힘은 앞날 기준일에서도 같다
     name = "부가가치세법 시행령" if scope.startswith("부가세") else "상속세 및 증여세법 시행령"
     history[name] += _rows([("20270101", "20261231", "37100")])
     assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
@@ -99,7 +99,7 @@ def test_future_new_amendment_and_lookup_failure_block(history, monkeypatch, sco
     def broken(name):
         raise OSError("연혁 조회 실패")
 
-    monkeypatch.setattr(law, "_versions", broken)
+    drf.history(broken)
     assert "확인되지 않았습니다" in str(CALLS[scope]("2027-01-01"))
 
 

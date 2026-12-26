@@ -59,10 +59,10 @@ CHUNKS = [MATRIX[i:i + sponsorship.MAX_ROWS] for i in range(0, len(MATRIX), spon
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(drf, law_today, monkeypatch):
     monkeypatch.undo()   # conftest가 꺼 둔 연혁 재확인을 이 시험에서는 켠다
-    monkeypatch.setattr(law, "_versions", lambda name: [dict(r) for r in ROWS.get(name, [])])
-    monkeypatch.setattr(law, "today", lambda: "20261224")
+    drf.history(lambda name: [dict(r) for r in ROWS.get(name, [])])
+    law_today("20261224")
 
 
 def _two(rows=SAMPLE, day=D):

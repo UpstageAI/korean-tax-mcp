@@ -4,12 +4,12 @@ from pathlib import Path
 from korean_tax_mcp import law, reading, timeline
 
 
-def test_delegation_does_not_infer_links_from_same_article_number(monkeypatch):
+def test_delegation_does_not_infer_links_from_same_article_number(drf, monkeypatch):
     saved = json.loads(
         (Path(__file__).parent / "fixtures/delegation_same_number.json").read_text()
     )
     monkeypatch.setattr(law, "_three_tier", lambda name: saved["공식표 행"])
-    monkeypatch.setattr(law, "_versions", lambda name: [])
+    drf.history(lambda name: [])
     monkeypatch.setattr(law, "article", lambda name, jo, date: saved["조문"][f"{name}|{jo}"])
 
     name = "부가가치세법 시행규칙"

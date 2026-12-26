@@ -36,10 +36,10 @@ ROWS = {
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(drf, law_today, monkeypatch):
     monkeypatch.undo()   # conftest가 꺼 둔 연혁 재확인을 이 시험에서는 켠다
-    monkeypatch.setattr(law, "_versions", lambda name: [dict(r) for r in ROWS.get(name, [])])
-    monkeypatch.setattr(law, "today", lambda: "20261224")
+    drf.history(lambda name: [dict(r) for r in ROWS.get(name, [])])
+    law_today("20261224")
 
 
 def _one(day=D, **row):
@@ -216,10 +216,10 @@ def test_rate_changes_for_payments_from_2027(history):
     assert "error" in sponsorship.guide("2028-01-01", row)                                      # 대조를 마치지 않은 해
 
 
-def test_unreviewed_amendment_blocks(history, monkeypatch):
+def test_unreviewed_amendment_blocks(drf, law_today, history, monkeypatch):
     rows = {**ROWS, "부가가치세법 시행령": ROWS["부가가치세법 시행령"] + _rows([("20270215", "20270215", "37100")])}
-    monkeypatch.setattr(law, "_versions", lambda name: [dict(r) for r in rows.get(name, [])])
-    monkeypatch.setattr(law, "today", lambda: "20270301")
+    drf.history(lambda name: [dict(r) for r in rows.get(name, [])])
+    law_today("20270301")
     row = [{"받는_사람": "국내과세사업자", "게시_의무": True}]
     # 대조하지 않은 개정이 공포되면 그 시행일 전 지급일도 답하지 않는다(부칙·경과조치를 보지 않았으므로)
     assert "확인되지 않았습니다" in sponsorship.guide("2027-02-14", row)["error"]

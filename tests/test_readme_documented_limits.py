@@ -26,7 +26,7 @@ def _article_payload(paragraphs, **basic):
 
 
 @pytest.fixture
-def example_law(monkeypatch):
+def example_law(drf, monkeypatch):
     """예시법 제7조 하나만 있는 법제처 응답. 조문 응답을 시험마다 바꾼다."""
     state = {"payload": _article_payload(["① 사업자는 신고한다."], 시행일자="20260101")}
 
@@ -38,7 +38,7 @@ def example_law(monkeypatch):
         return payload
 
     monkeypatch.setenv("LAW_OC", "offline")
-    monkeypatch.setattr(law, "_versions", lambda name: [_row()] if name == NAME else [])
+    drf.history(lambda name: [_row()] if name == NAME else [])
     monkeypatch.setattr(law, "_jo", fetch)
     monkeypatch.setattr(law, "toc", lambda *args: {})
     monkeypatch.setattr(law, "links", lambda *args: {})

@@ -94,7 +94,7 @@ def test_missing_article_has_undetermined_rows(monkeypatch):
 
 
 @pytest.fixture
-def option_source(monkeypatch):
+def option_source(drf, monkeypatch):
     fixture = Path(__file__).parent / "fixtures" / "vat_46_raw.json"
     current = json.loads(fixture.read_text(encoding="utf-8"))["법령"]
     current_unit = current["조문"]["조문단위"][1]
@@ -123,7 +123,7 @@ def option_source(monkeypatch):
     def unexpected(*args, **kwargs):
         pytest.fail("원문 모드에서 외부 전송 또는 자동 판정 시도")
 
-    monkeypatch.setattr(law, "_get", get)
+    drf.fallback = get
     monkeypatch.setattr(law.net, "request", unexpected)
     monkeypatch.setattr(law.urllib.request, "urlopen", unexpected)
     monkeypatch.setattr(server.claims, "judge", unexpected)

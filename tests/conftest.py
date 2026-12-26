@@ -95,3 +95,32 @@ def network_clock(monkeypatch):
     monkeypatch.setattr(ntis, "time", clock)
     monkeypatch.setattr(ntis, "_last", [0.0])
     return clock
+
+
+@pytest.fixture
+def recorded_drf():
+    from drf_fake import FakeDrf
+    from korean_tax_mcp import law, lawsource  # noqa: F401 — law를 읽어야 기본 조회원·시계가 등록된다
+
+    recorded = FakeDrf()
+    with lawsource.use(source=recorded):
+        yield recorded
+
+
+@pytest.fixture
+def drf(recorded_drf):
+    return recorded_drf
+
+
+@pytest.fixture
+def law_today():
+    from contextlib import ExitStack
+    from korean_tax_mcp import law, lawsource  # noqa: F401 — law를 읽어야 기본 조회원·시계가 등록된다
+
+    with ExitStack() as stack:
+        def freeze(day):
+            if day is None:
+                stack.close()
+                return
+            stack.enter_context(lawsource.use(clock=lawsource.FixedClock(day)))
+        yield freeze

@@ -1,0 +1,178 @@
+"""법제처 DRF 응답과 한국 날짜를 공급한다. HTTP 전송과 인증 정보는 호출자가 정한다."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
+from operator import itemgetter
+from threading import RLock
+from typing import Callable, Protocol
+from urllib.parse import parse_qsl
+
+
+class Source(Protocol):
+    def get(self, path: str, query: str) -> dict: ...
+
+
+class Clock(Protocol):
+    def today(self) -> date: ...
+
+
+def _day(value):
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}(-?)[0-9]{2}\1[0-9]{2}", value):
+        try:
+            return datetime.strptime(value.replace("-", ""), "%Y%m%d").date()
+        except ValueError:
+            pass
+    raise ValueError("유효한 날짜를 YYYYMMDD 또는 YYYY-MM-DD 형식으로 입력하세요")
+
+
+class SystemClock:
+    def __init__(self, env_name: str):
+        value = (os.environ.get(env_name) or "").strip()   # 비어 있으면 고정하지 않는다
+        try:
+            self._fixed = _day(value) if value else None
+        except ValueError as error:
+            raise ValueError(f"{env_name}: {error}") from None
+
+    def today(self) -> date:
+        return self._fixed or datetime.now(timezone(timedelta(hours=9))).date()
+
+
+class FixedClock:
+    def __init__(self, day: date | str):
+        self._day = _day(day)
+
+    def today(self) -> date:
+        return self._day
+
+
+class DrfSource:
+    """request는 바이트를 반환한다. 전송 계층에서 이미 정리한 예외는 그대로 전달할 수 있다."""
+    passthrough_errors = ()
+
+    def __init__(self, *, request, oc, base, ctx=None, mask=None, scrub=None, user_agent=None):
+        self.request = request
+        self.oc = oc
+        self.base = base
+        self.ctx = ctx
+        self.mask = mask
+        self.scrub = scrub
+        self.user_agent = user_agent
+
+    def get(self, path: str, query: str) -> dict:
+        oc = self.oc() if callable(self.oc) else self.oc
+        url = f"{self.base}/{path}?OC={oc}&type=JSON&{query}"
+        headers = {"User-Agent": self.user_agent} if self.user_agent else {}
+        try:
+            raw = self.request(urllib.request.Request(url, headers=headers), site="law", ctx=self.ctx)
+        except self.passthrough_errors:
+            raise
+        except urllib.error.URLError as error:
+            message = self.mask(str(error)) if self.mask else str(error)
+            if isinstance(error, urllib.error.HTTPError):
+                location = self.mask(error.url) if self.mask else error.url
+                raise urllib.error.HTTPError(location, error.code, message, None, None) from None
+            raise urllib.error.URLError(message) from None
+        except Exception as error:
+            raise RuntimeError(self.mask(str(error)) if self.mask else str(error)) from None
+        if isinstance(raw, (bytes, bytearray)):
+            raw = bytes(raw).decode(json.detect_encoding(raw), "surrogatepass")
+        data = json.loads(self.mask(raw, literal=False) if self.mask else raw)
+        return self.scrub(data) if self.scrub else data
+
+
+class RecordedSource:
+    def __init__(self, responses=None, *, handler=None, strict=True):
+        self.responses = dict(responses or {})
+        self.handler = handler
+        self.strict = strict
+        self.calls = []
+
+    @staticmethod
+    def key(path, query):
+        pairs = ((k, v) for k, v in parse_qsl(query, keep_blank_values=True)
+                 if k.lower() not in ("oc", "type"))
+        return path + "?" + "&".join(f"{k}={v}" for k, v in sorted(pairs, key=itemgetter(0)))
+
+    def get(self, path: str, query: str) -> dict:
+        self.calls.append((path, query))
+        key = self.key(path, query)
+        if key in self.responses:
+            result = self.responses[key]
+        elif self.handler is not None:
+            result = self.handler(path, query)
+        elif self.strict:
+            raise LookupError(f"기록 응답 없음: {key}")
+        else:
+            return {}
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+
+# 모든 작업 스레드가 같은 조회원을 쓴다. 공장은 인증키를 읽거나 연결하지 않는다.
+_state = dict(lock=RLock(), source=None, factory=None, clock=None, callbacks=[])
+
+
+def configure(factory: Callable[[], Source], default_clock: Clock):
+    """호스트가 시작할 때 기본 조회원 공장과 시계를 등록한다."""
+    with _state["lock"]:
+        _state.update(factory=factory, source=None, clock=default_clock)
+        for callback in _state["callbacks"]:
+            callback()
+
+
+def source() -> Source:
+    with _state["lock"]:
+        if _state["source"] is None:
+            if _state["factory"] is None:
+                raise RuntimeError("기본 법제처 조회원 공장을 등록하세요")
+            _state["source"] = _state["factory"]()
+        return _state["source"]
+
+
+def clock() -> Clock:
+    with _state["lock"]:
+        if _state["clock"] is None:
+            raise RuntimeError("기본 시계를 등록하세요")
+        return _state["clock"]
+
+
+def install(*, source=None, clock=None):
+    """지정한 객체만 바꾸고 이전 (조회원, 시계)를 돌려준다."""
+    with _state["lock"]:
+        old = _current()
+        if source is not None:
+            _state["source"] = source
+        if clock is not None:
+            _state["clock"] = clock
+        if _state["source"] is not old[0] or _state["clock"] is not old[1]:
+            for callback in _state["callbacks"]:
+                callback()
+        return old
+
+
+def _current():
+    return source(), clock()
+
+
+@contextmanager
+def use(*, source=None, clock=None):
+    old_source, old_clock = install(source=source, clock=clock)
+    try:
+        yield
+    finally:
+        install(source=old_source if source is not None else None,
+                clock=old_clock if clock is not None else None)
+
+
+def on_change(callback: Callable[[], None]):
+    with _state["lock"]:
+        _state["callbacks"].append(callback)
