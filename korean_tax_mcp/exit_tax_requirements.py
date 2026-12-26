@@ -267,7 +267,9 @@ def _foreign_worker(d, total, foreign_worker, work_days, wend, daily, family_bef
         in6 = d <= last6 if d >= wend else None
         if in6 is None:
             miss.append(f"출국일 {d}이 넣은 국내 근로 종료일 {wend}보다 앞섬 — 근로 제공이 끝난 날 확인")
-        why.append(f"근로 종료 {wend} → 6개월이 되는 날 {last6}(국세기본법 제4조, 민법 제157조·제160조) → 출국 {d}: 6개월 {'안' if in6 else '뒤'}")
+            why.append(f"근로 종료 {wend}보다 출국 {d}이 앞섬")
+        else:
+            why.append(f"근로 종료 {wend} → 6개월이 되는 날 {last6}(국세기본법 제4조, 민법 제157조·제160조) → 출국 {d}: 6개월 {'안' if in6 else '뒤'}")
     if ratio == 0 or in6 is False:
         J.append(_j("외국인근로자 국외주식등 제외(시행령 제178조의8제2항제2호)", "해당 없음", "; ".join(why), basis))
         return False
