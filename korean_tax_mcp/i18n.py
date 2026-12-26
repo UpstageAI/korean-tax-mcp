@@ -248,6 +248,8 @@ KEYS = {
     "버린 특수관계 사실": "rejected_related_party_facts", "실명 환원": "return_to_real_name", "업종 코드 점검": "industry_code_check", "일용근로자": "daily_worker",
     "뽑을 항목": "items_to_extract", "주석 원문": "note_text", "잘림": "truncated",
     "외국법인": "foreign_corporation", "내국법인": "domestic_corporation", "비거주자": "nonresident",
+    # foreign_gift_requirements_guide(2026-12-26)
+    "수증자가 거주자": "resident_recipient", "수증자가 비거주자·국내 재산": "nonresident_recipient_domestic_property",
     # exit_tax_requirements_guide(2026-12-26)
     "출국일": "departure_date", "거주기간 계산": "residence_period_count", "창": "window", "구간별 일수": "days_by_segment", "셈법": "counting_method",
     "합계 일수": "total_days", "합계 연수": "total_years", "대상 주식등": "shares_in_scope", "넣은 구간": "input_period", "센 구간": "counted_period",

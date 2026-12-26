@@ -1500,6 +1500,104 @@
    "일치 문장"
   ]
  },
+ "foreign_gift_requirements_guide": {
+  "입력": {
+   "gift_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "donor_resident": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "recipient_resident": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "property_abroad": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "effective_on_death": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_party": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "foreign_gift_tax_imposed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "relation": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "배우자",
+     "직계존속",
+     "직계비속",
+     "기타친족",
+     "기타"
+    ],
+    "기본값": null
+   },
+   "recipient_minor": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "generation_skip": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "gift_value": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "foreign_tax_paid": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "foreign_tax_base": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "증여일",
+   "적용 기준",
+   "결론",
+   "판정",
+   "확인 필요",
+   "계산 다음 단계?",
+   "다음 단계",
+   "부칙별 적용 시점",
+   "한계",
+   "확인 시행본",
+   "다음에 부를 도구?"
+  ]
+ },
  "foreign_pass_through_entity_guide": {
   "입력": {
    "date": {

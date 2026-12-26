@@ -41,6 +41,7 @@ from . import permanent_establishment as _pe
 from . import corporate_residence as _corp_res
 from . import cfc_requirements as _cfc_req
 from . import exit_tax_requirements as _exit_req
+from . import foreign_gift_requirements as _fgift_req
 from . import domestic_source_income as _dsi
 from . import substance_attribution as _substance
 from . import offshore_case as _offshore
@@ -2440,6 +2441,34 @@ def exit_tax_requirements_guide(
     """
     return _exit_req.guide(departure_date, residence_periods, residence_years_in_10, major_shareholder, foreign_shares_value, foreign_worker,
                            work_days_in_korea, work_end_date, daily_worker, family_of_foreign_worker_acquired_before_work)
+
+
+@mcp.tool(annotations=RO)
+@bilingual
+def foreign_gift_requirements_guide(
+    gift_date: Annotated[str | None, Field(description="증여일 YYYY-MM-DD(2017-01-01~2027-12-31). 생략하면 요건·다른 경로·부칙별 적용 시점")] = None,
+    donor_resident: Annotated[bool | None, Field(description="증여자가 증여일 현재 거주자인지(상증법 제2조제8호, 국내에 본점·주된 사무소가 있는 비영리법인 포함, 선택)")] = None,
+    recipient_resident: Annotated[bool | None, Field(description="수증자가 증여일 현재 거주자인지(false면 비거주자 — 국내에 본점·주된 사무소가 없는 비영리법인 포함, 선택)")] = None,
+    property_abroad: Annotated[bool | None, Field(description="증여재산이 국외에 있는지(소재지는 상증법 제5조, 선택)")] = None,
+    effective_on_death: Annotated[bool | None, Field(description="증여자의 사망으로 효력이 생기는 증여(사인증여)인지(선택)")] = None,
+    related_party: Annotated[bool | None, Field(description="수증자가 증여자의 특수관계인(국세기본법 제2조제20호)인지 — 면제 요건(선택)")] = None,
+    foreign_gift_tax_imposed: Annotated[bool | None, Field(description="그 재산에 외국 법령으로 증여세(같은 성질의 조세 포함, 세액 면제 포함)가 부과되는지 — 면제 요건(선택)")] = None,
+    relation: Annotated[Literal["배우자", "직계존속", "직계비속", "기타친족", "기타"] | None, Field(description="수증자 기준 증여자 관계 — 계산 MCP에 그대로 넘김(선택)")] = None,
+    recipient_minor: Annotated[bool | None, Field(description="수증자가 미성년자인지 — 계산 MCP에 넘김(선택)")] = None,
+    generation_skip: Annotated[bool | None, Field(description="자녀 아닌 직계비속 수증(세대생략)인지 — 계산 MCP에 넘김(선택)")] = None,
+    gift_value: Annotated[int | None, Field(description="증여재산가액(원, 원화 환산 시가) — 계산 MCP에 넘김(선택)", ge=0)] = None,
+    foreign_tax_paid: Annotated[int | None, Field(description="외국에 실제 낸 증여세(원화, 가산세 제외) — 계산 MCP에 넘김(선택)", ge=0)] = None,
+    foreign_tax_base: Annotated[int | None, Field(description="외국 법령에 따른 증여세 과세표준(원화) — 계산 MCP에 넘김(선택)", ge=0)] = None,
+) -> dict:
+    """Foreign-gift gift tax requirement check (a resident's gift of foreign property to a nonresident, LCITA Art. 35 / former Art. 21) by gift date, with the exemption test and routing to the right gift-tax calculation.
+
+    국외 증여 증여세 과세특례 요건 판정 — 국제조세조정에 관한 법률 제35조(2020년까지 구 제21조): 거주자가 비거주자에게 국외 재산을 증여(사인증여 제외)하면 증여자가 납부, 특수관계인이 아니고 외국 증여세가 부과되면 면제.
+    언제: 해외에 사는 자녀 등에게 해외 재산을 증여할 때 누가 어느 법으로 증여세를 내는지, 계산 MCP foreign_gift_tax에 넣을 인자(면제 여부 포함)를 정할 때.
+    반환: {증여일, 적용 기준, 결론, 판정, 확인 필요, 계산 다음 단계?, 다음 단계, 부칙별 적용 시점, 한계, 확인 시행본}.
+    시점: 증여일로 조문을 고름(2021.1.1.부터 제35조). 수증자가 거주자면 상증법 제4조의2제1항제1호, 비거주자·국내 재산이면 같은 항 제2호로 안내. 세액은 계산 MCP. 읽기 전용.
+    """
+    return _fgift_req.guide(gift_date, donor_resident, recipient_resident, property_abroad, effective_on_death, related_party, foreign_gift_tax_imposed,
+                            relation, recipient_minor, generation_skip, gift_value, foreign_tax_paid, foreign_tax_base)
 
 
 @mcp.tool(annotations=RO)
