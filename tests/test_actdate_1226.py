@@ -230,3 +230,15 @@ def test_one_house_boundaries_and_addenda_citations():
     m = lambda t: j(O.guide(transfer_date=t, transfer_price=500_000_000, special="혼인", special_date="2016-01-01", **base), "혼인 합가 특례")
     assert m("2024-11-11")["판정"] == "미충족" and m("2024-11-12")["판정"] == "충족" and "대통령령 제34990호 제2조" in m("2024-11-12")["근거"]
     assert "대통령령 제33267호 부칙 제8조" in O.deadline_years(O.D(2023, 1, 12), O.D(2021, 6, 1), True)[2]
+
+
+# ── family_business_succession_guide: 법률 제19195호 부칙 제7조제2항 단서(원문 대조 12/26) ──
+def test_family_business_asset_only_assessment_keeps_five_year_rule():
+    from korean_tax_mcp import family_business_succession as G
+    ev = [{"event": "가업용 자산 처분", "date": "2025-03-01", "ratio": 30}]
+    row = lambda a: [p for p in G.guide("2018-05-01", assessed_before_2023=a, post_events=ev)["판정"] if p["항목"].startswith("사후관리 — 가업용 자산 처분")][0]
+    only = G.guide("2018-05-01", assessed_before_2023="자산 처분만", post_events=ev)
+    assert only["사후관리 적용"]["구간"] == "5년" and "단서" in only["사후관리 적용"]["설명"] and row("자산 처분만")["판정"] == "해당 없음"
+    yes = row(True)
+    assert yes["판정"] == "추징 사유" and "자산 처분만" in yes["사유"] and "2023-05-01" in yes["사유"]
+    assert "자산 처분만" not in row(None)["사유"]

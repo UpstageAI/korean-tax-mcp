@@ -1301,7 +1301,7 @@ def family_business_succession_guide(
     spouse_qualifies: Annotated[bool | None, Field(description="상속인의 배우자가 상속인 요건(나이·종사·임원 취임·대표이사 취임)을 모두 갖췄는지(선택) — true면 상속인이 갖춘 것으로 봄")] = None,
     business_property_value: Annotated[float | None, Field(description="가업상속 재산가액(원, 사업무관자산 제외 후, 선택) — 한도를 적용한 공제액 표시")] = None,
     other_property_exceeds_twice_tax: Annotated[bool | None, Field(description="중견기업: 가업상속재산 외 상속재산이 그 상속인 상속세액의 2배를 넘는지(선택)")] = None,
-    assessed_before_2023: Annotated[bool | None, Field(description="2022년 이전 상속개시분: 2023.1.1. 전에 사후관리 위반으로 상속세·이자상당액이 이미 부과됐는지(선택)")] = None,
+    assessed_before_2023: Annotated[bool | Literal["자산 처분만"] | None, Field(description="2022년 이전 상속개시분: 2023.1.1. 전에 사후관리 위반으로 상속세·이자상당액이 이미 부과됐는지(선택). 그 부과가 가업용 자산 처분(종전 제18조제6항제1호가목)에만 해당해 처분비율로 부과됐으면 '자산 처분만' — 이때는 5년 기준(2022.12.31. 법률 부칙 제7조제2항 단서)")] = None,
     post_events: Annotated[list | None, Field(description="사후관리 사유 [{event(가업용 자산 처분 | 가업 미종사 | 지분 감소 | 고용 미달 | 조세포탈·회계부정 형 확정), date?(YYYY-MM-DD), ratio?(자산 처분 비율 %), employment_ratio?(정규직 수 평균 비율 %), payroll_ratio?(총급여액 평균 비율 %), justified?(시행령의 정당한 사유이면 true)}]")] = None,
 ) -> dict:
     """Requirements for the Korean family business inheritance deduction by date of inheritance — qualifying company and revenue cap, decedent shareholding and CEO tenure, heir age and involvement, deduction cap by years managed, post-inheritance management and recapture, and the 2023 payment deferral — checked against the text and transitional rules in force. It does not compute tax.
