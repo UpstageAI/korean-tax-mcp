@@ -414,9 +414,10 @@ def guide(inheritance_date=None, company_size=None, avg_revenue=None, prior_year
                 res, why = "확인 필요", f"종전 기준: {pr['고용']}"
         if res == "추징 사유" and regime == "5년" and when and date(2023, 1, 1) <= when < date(2023, 2, 28):
             why += ". 사유 발생일이 2023.1.1.~2023.2.27.이어도 추징률은 100% — 2023.2.28. 개정 전 시행령 제15조제15항의 기간별추징율 표도 5년 미만은 100분의 100"
-        if res == "추징 사유" and assessed_before_2023 is True and regime != "5년" and when and when > _add_years(d, 5):
-            why += (f". 2023.1.1. 전 부과가 가업용 자산 처분(종전 제18조제6항제1호가목)에만 해당해 처분비율로 부과된 것이면 5년 기준이라 "
-                    f"{_add_years(d, 5).isoformat()} 뒤 사유는 기간 밖(법률 제19195호 부칙 제7조제2항 단서) — assessed_before_2023='자산 처분만'으로 다시 판정")
+        if res == "추징 사유" and assessed_before_2023 is True and regime != "5년":
+            why += (f". 2023.1.1. 전 부과가 가업용 자산 처분(종전 제18조제6항제1호가목)에만 해당해 처분비율로 부과된 것이면 5년 기준"
+                    f"(기간 {_add_years(d, 5).isoformat()}까지, 기준도 제18조의2제5항)이라 결과가 달라질 수 있음(법률 제19195호 부칙 제7조제2항 단서) — "
+                    "assessed_before_2023='자산 처분만'으로 다시 판정")
         판정.append({"항목": name, "판정": res, "사유": why, "근거": pr["근거"] + (f", {_D} 제15조제15항(2023.2.28. 개정)" if regime == "5년" else "")})
     if 판정:
         out["판정"] = 판정
