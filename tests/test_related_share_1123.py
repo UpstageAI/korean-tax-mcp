@@ -1,5 +1,8 @@
 """특수관계 거래 비중 — 근거 없는 관행값(20%·25%)을 빼고 법령으로 거슬러 올라가는 신호로(2026-11-23).
 
+2026-12-26 결정으로 바뀜: 판정은 특수관계 수익·비용 합산 ÷ 매출 25%(해외 통례 — 법령 기준 아님, related_share.json '합산 기준'),
+한쪽 50%(의존 신호)는 실질 지배 신호로 표시(검토 도구는 사람 확인). 합산을 다 못 보면 아는 것만 더한 값이 25% 이상일 때만 다름, 아니면 불명.
+
 - 숫자는 data/related_share.json 한 곳: 의존 신호 50%(국조법 시행령 제2조②3호 다목 준용, 사람 확인), 참고선 30%·중견 40%·중소 50%(상증법 제45조의3 — 목적이 다른 규정, 표시만).
 - transfer_pricing_guide(계산 MCP로 넘기는 control_dependence)와 tp_comparability_review(R5)가 같은 값을 읽는다.
 - 모델 호출 없음(숫자만 주는 후보 — 문장 신호는 judgments=[]로 비움).
@@ -28,7 +31,10 @@ def _r5(r):
 
 def test_one_place_two_tools_same_value():
     h = T.selection_criteria("재화")["넘길 값"]["kr_comparable_profile_compare"]["rules"]
-    assert h["control_dependence"] == RS.DEPENDENCE == 0.5
+    assert h["control_dependence"] == RS.DEPENDENCE == 0.5 and h["related_total_max"] == RS.TOTAL == 0.25
+    scr = T.selection_criteria("재화")["넘길 값"]["tp_comparable_screen"]["screens"]
+    assert scr["related_total_max"] == RS.TOTAL and "related_max" not in scr and "related_purchase_max" not in scr   # 50%를 선별 판정선으로 넘기지 않음
+    assert TR.DEFAULT_RULES["related_total_max"] == RS.TOTAL
     raw = json.load(open(os.path.join(os.path.dirname(RS.__file__), "data", "related_share.json"), encoding="utf-8"))
     assert raw["의존 신호"]["값"] == RS.DEPENDENCE and raw["참고선"]["값"] == {"일반": 0.3, "중견": 0.4, "중소": 0.5}
     out = _review([{"name": "가", "related_sales": 0.5}])
@@ -39,30 +45,61 @@ def test_one_place_two_tools_same_value():
 def test_no_practice_default_left():
     assert TR.DEFAULT_RULES["related_review"] is None
     for rows in (T.selection_criteria("재화")["kr_comparable_profile_compare"], T.selection_criteria("재화")["tp_comparable_screen"]):
-        assert not any(isinstance(r["값"], float) and r["값"] in (0.2, 0.25) and "related" in r["키"] for r in rows)
+        assert not any(isinstance(r["값"], float) and r["값"] in (0.2, 0.25) and "related" in r["키"] and r["키"] != "related_total_max" for r in rows)
+        tot = next(r for r in rows if r["키"] == "related_total_max")                 # 25%는 합산 기준 하나뿐 — 해외 통례이고 법령 기준 아님을 적음
+        assert tot["값"] == 0.25 and "해외 통례" in tot["성격"] and "법령 기준이 아님" in tot["출처"] and "국내 관행은 확인하지 못함" in tot["출처"] and "숫자 문턱이 없고" in tot["출처"]
     sig = json.load(open(os.path.join(os.path.dirname(RS.__file__), "data", "tp_review_signals.json"), encoding="utf-8"))
     txt = json.dumps(sig["숫자 기준"]["related_review"], ensure_ascii=False)
     assert "2007누29392" not in txt and "2019-0179" not in txt and "숫자 기준 없음" in txt
 
 
-def test_flag_at_50_percent_sales_or_purchase():
-    out = _by(_review([{"name": "매출49", "related_sales": 0.49}, {"name": "매출50", "related_sales": 0.5},
+def test_combined_25_and_control_signal_50():
+    out = _by(_review([{"name": "매출24", "related_sales": 0.24}, {"name": "매출25", "related_sales": 0.25},
                        {"name": "매입60", "related_sales": 0.05, "related_purchase": 0.6}, {"name": "매입30", "related_purchase": 0.3}]))
-    assert _r5(out["매출49"])["판정"] == "가까움" and _r5(out["매출50"])["판정"] == "다름"
-    assert _r5(out["매입60"])["판정"] == "다름" and _r5(out["매입30"])["판정"] == "가까움"
-    for n in ("매출50", "매입60"):
+    assert _r5(out["매출24"])["판정"] == "불명" and "빠진 갈래" in _r5(out["매출24"])["이유"]      # 매입·그 밖의 비용을 몰라 독립성 확인 못 함
+    assert _r5(out["매출25"])["판정"] == "다름" and "합산 25.0%" in _r5(out["매출25"])["이유"] and "해외 통례" in _r5(out["매출25"])["선별에서"]
+    assert _r5(out["매입60"])["판정"] == "다름" and "실질 지배 신호" in _r5(out["매입60"])["이유"] and "선별에서" not in _r5(out["매입60"])   # 한쪽 50%는 표시(선별 판정선 아님)
+    assert _r5(out["매입30"])["판정"] == "불명"
+    for n in ("매출25", "매입60"):
         assert out[n]["권고"] == "사람 확인" and "특수관계 거래 비중" in out[n]["이유"]   # 사람 확인 — 자동 제외 아님
-        assert "다목" in _r5(out[n])["기준"]
-    assert out["매출49"]["권고"] != "제외 후보" and out["매입30"]["권고"] != "제외 후보"
+        assert "다목" in _r5(out[n])["기준"] and "합산 기준 25%" in _r5(out[n])["기준"]
+    assert out["매출24"]["권고"] != "제외 후보" and out["매입30"]["권고"] != "제외 후보"
+    r = _review([{"name": "매출24", "related_sales": 0.24}])
+    assert any("합산(수익+비용 ÷ 매출)을 다 못 본 후보 1곳" in x for x in r["못 한 검사"])
+
+
+def test_combined_with_amounts_and_service_fees():
+    """계산 MCP 프로필의 금액(related_amounts)과 모델이 읽은 외주비·수수료로 합산 — 매출 쪽·비용 쪽·합산을 함께 보임."""
+    note = "특수관계자 거래 (단위: 천원)\n특수관계자 | 매출 | 매입 | 외주비 | 판매수수료\n가상모회사 | 10,000 | 20,000 | 150,000 | 30,000"
+    c = {"name": "가", "related_sales": 0.01, "related_amounts": {"매출액": 1_000_000_000, "특수관계 매출": 10_000_000, "특수관계 매입": 20_000_000},
+         "related_note": {"text": note, "need": ["그 밖의 수익·비용"]}}
+    q = "가상모회사 | 10,000 | 20,000 | 150,000 | 30,000"
+    f = lambda n, v, d: {"후보": "가", "항목": "특수관계 그 밖의 거래", "이름": n, "값": v, "단위": "천원", "인용문": q, "단위 인용문": "(단위: 천원)", "방향": d}
+    first = TR.review(TESTED, [c], judgments={"판정": []})
+    assert _r5(_by(first)["가"])["판정"] == "불명" and first["특수관계 사실 요청"]["후보별"]["가"]["뽑을 항목"] == ["특수관계 그 밖의 거래"]
+    out = TR.review(TESTED, [c], judgments={"판정": []}, facts={"사실": [f("외주비", "150,000", "비용"), f("판매수수료", "30,000", "모름")]})
+    r = _by(out)["가"]
+    comb = r["특수관계 거래 비중"]["합산 기준"]
+    assert comb["매출 쪽"] == 0.01 and comb["비용 쪽"] == 0.17 and comb["방향 모름"] == 0.03 and comb["합산"] == 0.21 and comb["빠진 갈래"] == [] and comb["해당"] is False
+    assert _r5(r)["판정"] == "가까움" and "합산 21.0%" in _r5(r)["이유"]
+    handed = r["선별에 넘길 특수관계 값"]
+    assert handed["related_party_other_expense"] == 150_000_000 and handed["related_party_other"] == 30_000_000 and "related_party_revenue" not in handed
+    assert handed["특수관계 거래 비중(미리 보기)"]["합산"] == 0.21
+    out = TR.review(TESTED, [c], judgments={"판정": []}, facts={"사실": [f("외주비", "150,000", "비용"), f("판매수수료", "30,000", "비용")]}, rules={"related_total_max": 0.15})
+    assert _r5(_by(out)["가"])["판정"] == "다름" and "사용자 입력" in _r5(_by(out)["가"])["기준"]   # 사용자가 선을 바꿈
+    assert "error" in TR.review(TESTED, [c], judgments={"판정": []}, rules={"related_total_max": 3})
+    off = TR.review(TESTED, [{"name": "가", "related_sales": 0.4}], judgments={"판정": []}, rules={"related_total_max": None})
+    assert _r5(_by(off)["가"])["판정"] == "가까움" and "꺼짐" in _r5(_by(off)["가"])["이유"]
 
 
 def test_shares_always_shown_as_numbers():
     out = _by(_review([{"name": "낮음", "related_sales": 0.05, "related_purchase": 0.1}, {"name": "없음"}]))
     rel = out["낮음"]["특수관계 거래 비중"]
     assert rel["특수관계 매출 비중"] == 0.05 and rel["특수관계 매입 비중"] == 0.1 and rel["의존 신호"]["해당"] is False
-    assert "5.0%" in _r5(out["낮음"])["이유"] and "10.0%" in _r5(out["낮음"])["이유"]
+    assert rel["합산 기준"]["합산"] == 0.05 and rel["합산 기준"]["해당"] is None and "그 밖의 수익·비용" in rel["합산 기준"]["빠진 갈래"]
+    assert "5.0%" in _r5(out["낮음"])["이유"]
     none = out["없음"]["특수관계 거래 비중"]
-    assert none["특수관계 매출 비중"] == "자료 없음" and none["의존 신호"]["해당"] is None and none["참고선"]["초과"] is None
+    assert none["특수관계 매출 비중"] == "자료 없음" and none["의존 신호"]["해당"] is None and none["참고선"]["초과"] is None and none["합산 기준"]["합산"] is None
 
 
 def test_reference_line_by_size():
@@ -78,8 +115,8 @@ def test_reference_line_by_size():
     big = ref("대")
     assert big["선"] == 0.3 and "3분의 2" in big["규모"] and "1천억원" in big["규모"]
     assert ref("일반", 0.3)["초과"] is False
-    # 참고선은 판정·권고에 쓰지 않음 — 35%는 의존 신호 아래라 R5 가까움
-    assert _r5(_by(_review([{"name": "가", "related_sales": 0.35}]))["가"])["판정"] == "가까움"
+    # 참고선은 판정·권고에 쓰지 않음 — 20%는 참고선을 넘지 않고 합산 기준 아래라 다름이 아님(매입을 몰라 불명)
+    assert _r5(_by(_review([{"name": "가", "related_sales": 0.2}]))["가"])["판정"] == "불명"
     assert "error" in _review([{"name": "가", "company_size": "소기업"}])
 
 

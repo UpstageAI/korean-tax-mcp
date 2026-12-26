@@ -58,13 +58,14 @@ def selection_criteria(transaction="재화", comparable=None):
     if role is not None and role not in ROLES:
         return {"error": f"comparable.role={role!r} — 허용값: {list(ROLES)}"}
     c = json.loads(json.dumps(_DATA["비교대상 선정 기준"], ensure_ascii=False))
-    dep = _rel.DATA["의존 신호"]
+    dep, tot = _rel.DATA["의존 신호"], _rel.DATA["합산 기준"]
     for row in c["kr_comparable_profile_compare"]:
-        if row["키"] == "control_dependence":           # 숫자는 related_share.json 한 곳(tp_comparability_review R5와 같은 값)
+        if row["키"] == "control_dependence":           # 숫자는 related_share.json 한 곳(tp_comparability_review R5와 같은 값) — 실질 지배 신호, 표시만
             row.update({"값": dep["값"], "출처": dep["출처"], "기준일": dep["기준일"]})
-    for row in c["tp_comparable_screen"]:
-        if row["키"] in ("related_max", "related_purchase_max"):   # 2026-12-25 결정: 50% 이상은 선별에서 기본으로 뺌 — 같은 값 한 곳에서
-            row.update({"값": dep["값"], "출처": dep["출처"], "기준일": dep["기준일"]})
+    for rows in (c["kr_comparable_profile_compare"], c["tp_comparable_screen"]):
+        for row in rows:
+            if row["키"] == "related_total_max":         # 2026-12-26 결정: 특수관계 수익·비용 합산 25%(해외 통례 — 법령 기준 아님) — 같은 값 한 곳에서
+                row.update({"값": tot["값"], "출처": tot["출처"], "기준일": tot["기준일"]})
     note = []
     fn = _ROLE_FUNCTION.get(role)
     if fn:
@@ -91,8 +92,9 @@ def selection_criteria(transaction="재화", comparable=None):
            "넘길 값": {"kr_comparable_profile_compare": {"rules": prof},
                      "tp_comparable_screen": {"screens": scr, "quartile_method": qm, **({"tested_party": {"function": fn}} if fn else {})},
                      **({"kr_comparable_candidates": {"tested_function": fn}} if fn else {})},     # 실제 인자만 — 안내 글은 주의에
-           "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 선별(tp_comparable_screen)에 related_max·related_purchase_max로 넘김 — 뺀 회사는 manual_decisions accept(사유)로 되살림",
-                            "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence · tp_comparable_screen screens.related_max·related_purchase_max"},
+           "특수관계 거래 비중": {"안내": _rel.DATA["숫자 기준 없음"] + " 선별(tp_comparable_screen)에 related_total_max로 넘김 — 뺀 회사는 manual_decisions accept(사유)로 되살림",
+                            "합산 기준": {k: tot[k] for k in ("값", "뜻", "성격", "출처", "왜 합산인가")} | {"넘기는 키": "tp_comparable_screen screens.related_total_max · kr_comparable_profile_compare rules.related_total_max"},
+                            "의존 신호": {k: dep[k] for k in ("값", "뜻", "성격", "출처")} | {"넘기는 키": "kr_comparable_profile_compare rules.control_dependence(실질 지배 신호 — 표시만)"},
                             "참고선": {k: _rel.DATA["참고선"][k] for k in ("값", "뜻", "성격", "출처", "대기업 보조선")} | {"넘기는 키": "없음 — tp_comparability_review가 후보마다 표시(company_size)"},
                             "20% 사례": _rel.DATA["20% 사례"]}}
     if note:

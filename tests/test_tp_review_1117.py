@@ -571,22 +571,26 @@ def test_missed_checks_on_top_not_silently_skipped_1225(monkeypatch):
     chk = r["업종 코드 점검"]
     assert chk["다른 업종 후보 수"] == 1 and chk["후보"] == ["나"] and "45~47" in chk["안내"] and "등록 코드만으로 빼지는 않고" in chk["안내"]
     full = T.review(tested, cands[:1], judgments=j)
-    assert full["못 한 검사"] == [] and "업종 코드 점검" not in full
+    assert "업종 코드 점검" not in full and len(full["못 한 검사"]) == 1                # 2026-12-26: 매입 ÷ 매출원가만 있으면 합산(÷ 매출)을 다 못 봄
+    assert full["못 한 검사"][0].startswith("특수관계 거래 합산(수익+비용 ÷ 매출)을 다 못 본 후보 1곳(전체 1곳)") and "S9c" in full["못 한 검사"][0]
     step1 = T.review(tested, cands)                                           # 1/2 단계(사용자 AI에게 넘기는 답)에도 맨 위에
     assert list(step1)[0] == "못 한 검사" and step1["못 한 검사"] == top
     assert any("분석대상 기능이 없음" in t for t in T.review({"products": "기계"}, cands[:1], judgments=j)["못 한 검사"])
 
 
 def test_related_50_stays_human_check_with_screen_note_1225(monkeypatch):
-    """판례 정답(2009두24122: 매입 53% 의존만으로 특수관계 아님)대로 권고는 사람 확인 — 선별에서 기본으로 빠지고 되살릴 수 있다는 것을 신호에 적는다."""
+    """판례 정답(2009두24122: 매입 53% 의존만으로 특수관계 아님)대로 권고는 사람 확인 — 한쪽 50%는 실질 지배 신호로 표시만(2026-12-26),
+    합산 25% 이상일 때 선별에서 기본으로 빠지고 되살릴 수 있다는 것을 신호에 적는다."""
     monkeypatch.setattr(solar, "mode", lambda: "host_ai")
     c = {"name": "가", "description": "화장품 도매업", "related_purchase": 0.6}
     j = {"판정": [{"후보": "가", "신호": k, "판정": "가까움", "근거 문장": "화장품 도매업", "확신도": "높음"} for k in ("R1", "R2", "R3", "R4")]}
     rec = T.review({"role": "판매", "products": "화장품"}, [c], judgments=j)["후보별 권고"][0]
     r5 = next(s for s in rec["신호"] if s["신호"] == "R5")
-    assert rec["권고"] == "사람 확인" and r5["판정"] == "다름"
-    assert "기본으로 빠짐" in r5["선별에서"] and "빌린 기준" in r5["선별에서"] and "accept" in r5["선별에서"] and "빌린 기준" in r5["기준"]
-    assert "처리" in r5["특수관계 거래 비중"]["의존 신호"]
+    assert rec["권고"] == "사람 확인" and r5["판정"] == "다름" and "실질 지배 신호" in r5["이유"] and "선별에서" not in r5   # 한쪽 50% — 선별 판정선 아님
+    assert "처리" in r5["특수관계 거래 비중"]["의존 신호"] and "표시만" in r5["특수관계 거래 비중"]["의존 신호"]["처리"]
+    big = T.review({"role": "판매", "products": "화장품"}, [{**c, "related_sales": 0.3}], judgments=j)["후보별 권고"][0]
+    r5 = next(s for s in big["신호"] if s["신호"] == "R5")
+    assert big["권고"] == "사람 확인" and "기본으로 빠짐" in r5["선별에서"] and "해외 통례" in r5["선별에서"] and "법령 기준이 아님" in r5["선별에서"] and "accept" in r5["선별에서"]
     low = T.review({"role": "판매", "products": "화장품"}, [{**c, "related_purchase": 0.2}], judgments=j)["후보별 권고"][0]
     assert "선별에서" not in next(s for s in low["신호"] if s["신호"] == "R5")
 
@@ -653,7 +657,7 @@ def test_review_accepts_profiles_and_numbers_cut_model_targets_1225(monkeypatch)
     tested = {"role": "판매", "products": "산업용 기계", "channel": "수입 도매", "advert": 0.005, "rnd": 0.0, "inv": 0.15}
     step1 = T.review(tested, [PROFILE])
     assert step1["판정할 신호"]["가상기계상사"] and "R3" not in step1["판정할 신호"]["가상기계상사"] and "R4" not in step1["판정할 신호"]["가상기계상사"]   # 광고·연구개발은 숫자로
-    assert step1["숫자 판정(도구)"]["가상기계상사"]["R4"]["판정"] == "가까움" and step1["못 한 검사"] == []
+    assert step1["숫자 판정(도구)"]["가상기계상사"]["R4"]["판정"] == "가까움" and len(step1["못 한 검사"]) == 1 and step1["못 한 검사"][0].startswith("특수관계 거래 합산(수익+비용 ÷ 매출)을 다 못 본 후보 1곳")   # 매출 쪽 1%만 앎
     hand = {"name": "가상기계상사", "description": PROFILE["business_desc"]["value"]}                      # 숫자를 빼고 손으로 옮기면 모델 몫이 늘어남
     assert {"R3", "R4"} <= set(T.review(tested, [hand])["판정할 신호"]["가상기계상사"])
 
@@ -1205,17 +1209,17 @@ def test_related_party_amount_facts_1226():
     c2 = {"name": "나", "description": "가상물산 주식회사는 산업용 기계를 판매한다."}
     r = T.review(t, [c, c2], judgments={"판정": []})
     ask = r["특수관계 사실 요청"]
-    assert list(ask["후보별"]) == ["가"] and ask["후보별"]["가"]["주석 원문"] == note and ask["후보별"]["가"]["뽑을 항목"] == ["특수관계 매출 금액", "특수관계 매입 금액"]
+    assert list(ask["후보별"]) == ["가"] and ask["후보별"]["가"]["주석 원문"] == note and ask["후보별"]["가"]["뽑을 항목"] == ["특수관계 매출 금액", "특수관계 매입 금액", "특수관계 그 밖의 거래"]
     f = lambda item, v, q, u="천원", uq="(단위: 천원)", who="가": {"후보": who, "항목": item, "값": v, "단위": u, "인용문": q, "단위 인용문": uq}
     tot = "합계 | 1,250,000 | 320,000"
     r = T.review(t, [c, c2], facts={"사실": [f("특수관계 매출 금액", "1,250,000", tot), f("특수관계 매입 금액", "320,000", tot)]})
     x = next(z for z in r["후보별 권고"] if z["후보"] == "가")["선별에 넘길 특수관계 값"]
-    assert x["related_party_revenue"] == 1_250_000_000 and x["related_party_purchase"] == 320_000_000 and "특수관계 사실 요청" not in r
+    assert x["related_party_revenue"] == 1_250_000_000 and x["related_party_purchase"] == 320_000_000 and r["특수관계 사실 요청"]["후보별"]["가"]["뽑을 항목"] == ["특수관계 그 밖의 거래"]   # 그 밖의 수익·비용은 늘 물음
     assert "선별에 넘길 특수관계 값" not in next(z for z in r["후보별 권고"] if z["후보"] == "나")
     rows = [f("특수관계 매출 금액", "1,200,000", "지배기업 | 가상홀딩스 | 1,200,000 | 300,000"), f("특수관계 매출 금액", "50,000", "기타 | 가상물류 | 50,000 | 20,000")]
     r = T.review(t, [c, c2], facts={"사실": rows + rows})                                          # 거래 상대별 줄은 더하고, 같은 줄을 두 번 넣어도 한 번만
     x = next(z for z in r["후보별 권고"] if z["후보"] == "가")["선별에 넘길 특수관계 값"]
-    assert x["related_party_revenue"] == 1_250_000_000 and "related_party_purchase" not in x and r["특수관계 사실 요청"]["후보별"]["가"]["뽑을 항목"] == ["특수관계 매입 금액"]
+    assert x["related_party_revenue"] == 1_250_000_000 and "related_party_purchase" not in x and r["특수관계 사실 요청"]["후보별"]["가"]["뽑을 항목"] == ["특수관계 매입 금액", "특수관계 그 밖의 거래"]
     bad = [f("특수관계 매출 금액", "1,250,000", "합계 | 9,999,999 | 320,000"),            # 인용문이 원문에 없음
            f("특수관계 매출 금액", "1,250,001", tot),                                     # 숫자가 인용문에 없음
            f("특수관계 매출 금액", "250,000", tot),                                       # 숫자의 일부만
@@ -1309,13 +1313,29 @@ def test_related_party_amount_facts_1226():
     assert got([f("특수관계 매출 금액", "거래 없음 명시", "원문에 없는 문장입니다 거래 없음", "", "", "바")], none)[0] == {}
     x, d = got([f("특수관계 매입 금액", "거래 없음 명시", q0, "", "", "바"), f("특수관계 매입 금액", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
     assert x == {} and len(d) == 2
-    # 매출·매입 줄이 아닌 거래 — 합치지 않고 이름·금액·인용문만
-    oth = lambda nm, v, q: {**f("특수관계 그 밖의 거래", v, q, "원", "(단위: 원)", "바"), "이름": nm}
-    x, d = got([f("특수관계 매입 금액", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바"), oth("외주비", "154,484,750", "가상물류 | 외주비 | 154,484,750"), oth("지급수수료", "82,940,000", "가상물류 | 지급수수료 | 82,940,000"), oth("없는 이름", "82,940,000", "가상물류 | 지급수수료 | 82,940,000")], none)
-    assert "related_party_purchase" not in x and "항목 없음" in x["data_gaps"]["related_party_purchase"] and len(d) == 1
-    assert x["매출·매입에 합치지 않은 거래(사람 판단 필요)"] == [{"이름": "외주비", "금액(원)": 154_484_750, "인용문": "가상물류 | 외주비 | 154,484,750"}, {"이름": "지급수수료", "금액(원)": 82_940_000, "인용문": "가상물류 | 지급수수료 | 82,940,000"}]
-    assert not any("%" in str(v) or "비율" in k for k, v in x.items() if k != "안내")
+    # 매출·매입 줄이 아닌 손익 거래(2026-12-26) — 방향(수익·비용·모름)별로 더해 선별의 그 밖의 열로(합산 S9c에 들어감)
+    oth = lambda nm, v, q, dr="비용": {**f("특수관계 그 밖의 거래", v, q, "원", "(단위: 원)", "바"), "이름": nm, "방향": dr}
+    ok2 = [oth("외주비", "154,484,750", "가상물류 | 외주비 | 154,484,750"), oth("지급수수료", "82,940,000", "가상물류 | 지급수수료 | 82,940,000")]
+    x, d = got([f("특수관계 매입 금액", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바"), *ok2], none)
+    assert "related_party_purchase" not in x and "항목 없음" in x["data_gaps"]["related_party_purchase"] and d == []
+    assert x["related_party_other_expense"] == 154_484_750 + 82_940_000 and "related_party_other" not in x and "related_party_other_income" not in x
+    assert next(e for e in x["근거"] if e["항목"] == "특수관계 그 밖의 거래")["방향별 금액(원)"] == {"비용": 237_424_750}
+    x, d = got([*ok2, oth("없는 이름", "82,940,000", "가상물류 | 지급수수료 | 82,940,000")], none)        # 하나라도 버려지면 남은 것만 더해 합계처럼 내지 않음
+    assert "related_party_other_expense" not in x and "합계를 내지 않음" in x["data_gaps"]["related_party_other"] and len(d) == 1
+    x, d = got([oth("외주비", "154,484,750", "가상물류 | 외주비 | 154,484,750", "모름"), oth("지급수수료", "82,940,000", "가상물류 | 지급수수료 | 82,940,000", "수익")], none)
+    assert x["related_party_other"] == 154_484_750 and x["related_party_other_income"] == 82_940_000
+    assert got([oth("외주비", "154,484,750", "가상물류 | 외주비 | 154,484,750", "지출")], none)[0] == {}          # 방향은 수익|비용|모름
+    bs = {**none, "name": "가나", "related_note": {"text": "(단위: 원)\n특수관계자 | 자금대여 | 유형자산 취득 | 이자수익 | 배당금지급 | 매출\n가상물류 | 500,000 | 300,000 | 7,000 | 9,000 | 11,000", "need": ["그 밖의 수익·비용"]}}
+    qb = "가상물류 | 500,000 | 300,000 | 7,000 | 9,000 | 11,000"
+    ob = lambda nm, v, dr="모름": {"후보": "가나", "항목": "특수관계 그 밖의 거래", "이름": nm, "값": v, "단위": "원", "인용문": qb, "단위 인용문": "(단위: 원)", "방향": dr}
+    x, d = got([ob("자금대여", "500,000"), ob("유형자산 취득", "300,000"), ob("이자수익", "7,000", "수익"), ob("배당금지급", "9,000"), ob("매출", "11,000")], bs)
+    assert x["related_party_other_income"] == 7_000 and "related_party_other" not in x and "data_gaps" not in x     # 표의 제목 줄에 있는 이름도 받음
+    assert [z["버린 까닭"].split("(")[0].split("'")[0] for z in d] == ["잔액·자금·자산 거래"] * 3 + ["매출·매입은 "]   # 잔액·자금 거래는 버려도 합계는 냄
+    x, _ = got([f("특수관계 그 밖의 거래", "항목 없음", "특수관계자 | 계정과목 | 금액", "", "", "바")], none)
+    assert "항목 없음" in x["data_gaps"]["related_party_other"] and not any(k in x for k in ("related_party_other_income", "related_party_other_expense"))   # 0으로 보지 않음
+    x, _ = got([f("특수관계 그 밖의 거래", "거래 없음 명시", q0, "", "", "바")], none)
+    assert x["related_party_other_income"] == 0 and x["related_party_other_expense"] == 0
     p = {"company_name": "다", "business_desc": {"value": "가상정공 주식회사는 산업용 기계를 판매한다.", "status": "확보", "evidence": {}, "note": ""},
          "related_note": {"value": {"text": note, "truncated": True, "chars": 20000, "need": ["매입"]}, "status": "확보", "evidence": {}, "note": ""}}
     a = T.review(t, [p], judgments={"판정": []})["특수관계 사실 요청"]["후보별"]["다"]
-    assert a["뽑을 항목"] == ["특수관계 매입 금액"] and a["잘림"] is True and "20000" in a["안내"]
+    assert a["뽑을 항목"] == ["특수관계 매입 금액", "특수관계 그 밖의 거래"] and a["잘림"] is True and "20000" in a["안내"]
