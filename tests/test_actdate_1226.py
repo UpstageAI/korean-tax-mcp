@@ -265,7 +265,7 @@ def test_offshore_pre2021_account_sanctions():
     assert "100분의 20 이하" in d(2019) and "90일" in d(2019) and "구 제35조제4항" in d(2019)
     assert "부칙 제29조" in d(2017) and "조세범 처벌법 제16조(구 제34조의2는 2018.12.31. 삭제)" in d(2018)
     assert "2018.12.31. 개정 전 문언" in d(2018) and "2018.12.31. 개정 전 문언" not in d(2019)
-    assert "대조하지 않음" not in d(2020) and "제90조·제56조" in d(2020) and "부칙 제16조" in d(2020)
+    assert "대조하지 않음" not in d(2020) and "과태료(제90조)와 소명 요건(제56조제1항)" in d(2020) and "부칙 제16조" in d(2020)
     assert "부칙 제27조" in d(2019) and "2019.1.1. 전 위반행위에 적용되는지는 대조하지 않음" in d(2016) and "구 제35조제4항, 2019.1.1." not in d(2016)
 
 
@@ -274,3 +274,12 @@ def test_vat_passenger_gap_cites_decree_addenda():
     from korean_tax_mcp import vat_exempt_zero_rate as V
     r = [x for x in V.guide("2019-01-20", "여객운송", {"transport": "삭도"})["판정"] if x["항목"] == "여객운송"][0]
     assert r["판정"] == "확인 필요" and "대통령령 제29535호 부칙 제2조" in r["근거"] and "2019.2.12. 이후 공급분부터" in r["사유"] and "범위가 적용되지 않는 기간" in r["사유"]
+
+
+def test_offshore_addenda_16_27_read_together():
+    from korean_tax_mcp import offshore_case as O
+    for y in (2017, 2020):
+        t = O._duties(y)["해외금융계좌"]["미이행"]
+        assert "부칙 제16조에 따라 새 조문(제56조)이 적용되는 것은 요구 주체(과세당국) 부분뿐" in t
+    assert "2019.1.1. 전부터 보유한 계좌를 신고하는 경우" in O._duties(2020)["해외금융계좌"]["미이행"]
+    assert "2019.1.1. 전부터 보유한 계좌" not in O._duties(2017)["해외금융계좌"]["미이행"]
