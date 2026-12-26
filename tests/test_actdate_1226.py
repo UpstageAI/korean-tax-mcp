@@ -470,3 +470,14 @@ def test_acquisition_surcharge_addenda_do_not_change_verdicts():
     assert out["세율"]["값"] == "12%" and out["결론"].startswith("중과 대상")
     corp = A.guide("2024-05-02", "법인 주택", standard_rate=4)
     assert corp["세율"]["값"] == "12%"
+
+
+def test_acquisition_surcharge_2026_self_report_addenda():
+    from korean_tax_mcp import acquisition_surcharge as A
+    # 법률 제21308호 부칙 제6조: 2026.1.1. 전에 취득한 주택이 그 뒤 중과세율 적용대상이 되면 제20조제2항(60일 신고·납부)
+    for d in ("2024-05-02", "2026-03-02"):
+        out = A.guide(d, "다주택", house_count=2, adjusted_area=True, temporary_two_home=True)
+        rec = " ".join(out["추징"])
+        assert "법률 제21308호 부칙 제6조" in rec and "60일" in rec and "제20조제2항" in rec
+    plain = A.guide("2024-05-02", "다주택", house_count=3, adjusted_area=True)
+    assert "부칙 제6조" not in " ".join(plain.get("추징") or [])
