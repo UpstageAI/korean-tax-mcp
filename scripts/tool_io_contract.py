@@ -34,12 +34,10 @@ def _enum(spec):
 
 def declared_outputs(desc):
     """설명의 '반환: {…}'에서 맨 위 칸 이름만 뽑는다. 없으면 None."""
-    i = (desc or "").find("반환")
-    if i < 0:
+    m = re.search(r"반환\s*:\s*\[?\{", desc or "")   # 목록을 돌려주는 도구는 [{…}]의 칸
+    if not m:
         return None
-    j = desc.find("{", i)
-    if j < 0 or j - i > 12:
-        return None
+    j = m.end() - 1
     depth, buf, keys = 0, "", []
     for ch in desc[j + 1:]:
         if ch in "{[(":
@@ -57,7 +55,7 @@ def declared_outputs(desc):
     out = []
     for k in keys:
         k = re.split(r"[:(\[{]", k.strip())[0].strip().strip("'\"")
-        if k:
+        if k and k.strip(".…"):
             out.append(k)
     return out
 
@@ -67,7 +65,9 @@ def build():
     tools = asyncio.run(mcp.list_tools())
     out = {}
     for t in sorted(tools, key=lambda t: t.name):
-        schema = getattr(t, "input_schema", None) or getattr(t, "inputSchema", None) or {}   # mcp 판에 따라 이름이 다름
+        schema = getattr(t, "input_schema", None) or getattr(t, "inputSchema", None)   # mcp 판에 따라 이름이 다름
+        if not isinstance(schema, dict) or "properties" not in schema:
+            raise RuntimeError(f"{t.name}: 입력 스키마를 읽지 못함 — 빈 계약을 쓰지 않음")
         props = schema.get("properties", {})
         req = set(schema.get("required", []))
         inputs = {}

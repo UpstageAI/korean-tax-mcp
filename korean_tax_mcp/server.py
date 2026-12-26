@@ -92,7 +92,7 @@ def _similar_args(unknown, allowed):
         if _ARG_HINT.get(k) in allowed:
             continue
         hits = difflib.get_close_matches(k, sorted(allowed), n=3, cutoff=0.6)
-        hits += [a for a in sorted(allowed) if a not in hits and len(k) >= 4 and (a.startswith(k) or k.startswith(a))][:3 - len(hits)]
+        hits += [a for a in sorted(allowed) if a not in hits and len(k) >= 4 and (a.startswith(k) or (len(a) >= 3 and k.startswith(a)))][:3 - len(hits)]
         if hits:
             out.append(f"{k} → {' | '.join(hits)}")
     return out
@@ -2397,7 +2397,7 @@ def cfc_requirements_guide(
     특정외국법인 유보소득 배당간주 요건 판정 — 국제조세조정에 관한 법률 제27조~제29조(2020년까지 제17조~)를 사업연도·신고일로 갈라 요건별로 판정하고, 결과를 계산 MCP cfc_deemed_dividend의 같은 이름 인자로 돌려준다.
     언제: 저세율국 자회사의 유보소득이 내국인 배당으로 간주되는지, 계산 MCP cfc_deemed_dividend에 넣을 요건 칸(고정시설·해외지주회사·수동소득)을 정할 때.
     반환: {기준 연도, 적용 기준, 결론, 판정, 확인 필요, 계산 다음 단계, 다음 단계, 부칙별 적용 시점, 한계, 확인 시행본}.
-    시점: 2022 개시분부터 최고세율 70% 이하, 2023.1.1. 신고분부터 해외지주회사·수동소득 개정, 2027.1.1. 신고분부터 15% 미만. 금액 계산은 하지 않음. 읽기 전용, 외부 호출 없음.
+    시점: 2022 개시분부터 최고세율 70% 이하, 2023.1.1. 신고분부터 해외지주회사·수동소득 개정, 2027.1.1. 신고분부터 15% 미만. 금액은 계산 MCP. 읽기 전용.
     """
     return _cfc_req.guide(year, filing_date, burden_ratio, related_party, ownership_with_related_ratio, actual_income, months,
                           has_fixed_facility, self_managed, mainly_local_business, holding_main_business, subsidiaries_held_6_months,

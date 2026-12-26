@@ -230,4 +230,4 @@ def test_tool_registered():
     from korean_tax_mcp.server import mcp
     tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
     assert "cfc_requirements_guide" in tools
-    assert len(tools["cfc_requirements_guide"].description) < 700
+    assert len(" ".join(tools["cfc_requirements_guide"].description.split())) < 700     # 파이썬 판마다 설명 들여쓰기 처리가 달라 공백을 접어 잼
