@@ -8662,7 +8662,8 @@
                     "금융 및 보험업",
                     "부동산업",
                     "전문·과학·기술 서비스업",
-                    "사업시설관리·사업지원·임대서비스업"
+                    "사업시설관리·사업지원·임대서비스업",
+                    "해당 없음"
                   ],
                   "type": "string"
                 },
@@ -8671,7 +8672,7 @@
                 }
               ],
               "default": null,
-              "description": "제29조제1항제1호 업종(선택)",
+              "description": "제29조제1항제1호 업종(선택, 전문·과학·기술은 건축 기술·엔지니어링 등 제외) — 아니면 '해당 없음'",
               "title": "Listed Industry"
             },
             "listed_industry_share": {
@@ -10149,7 +10150,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "8c28b33ced540a166602b7ae645a7b674d5a619961510019411d00134bd20828",
+    "tools_list": "fdf28f1460088abfd87f152cd3b85ddbd320080bf540291f5c21d66c07e20353",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "c68b6761bb4fe55f60f240088724124e95d632d042b247d4b0c9a647443c1e32",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
