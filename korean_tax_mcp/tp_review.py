@@ -1057,19 +1057,26 @@ _REL_PL_BAL = re.compile(r"이자|수익|비용|이익|손실|수수료|료|원�
 # 매출·매입 거래 — '특수관계 매출·매입 금액'으로 넣어야 함, 그 밖의 거래로 넣으면 두 번 더해짐. 괄호 안 말을 빼고 구분자(- / ~ : · ㆍ , | 및 띄어쓰기)로 나눈 마디 가운데
 # 하나라도 매출·매입·판매·구입·구매·제공(+액·등·거래·합계·소계·총계·계)이면 매출·매입으로 봄(상품매출(국내)·매출액 합계·매출 소계·매출[국내]·매출/수출·매출·국내·매출 및 용역·상품 판매·재화의 판매·용역의 제공·원재료 구입).
 # 매출원가·매출할인처럼 매출 뒤에 다른 말이 붙은 이름은 받음 — 특수관계 매입과 겹치는지는 근거 인용문으로 사람이 확인.
-_REL_SP = re.compile(r".*(매출|매입|판매|구입|구매|제공)(액|등|거래|합계|소계|총계|계)*")     # 판매·구입·제공은 마디 끝일 때만(판매수수료·판매장려금은 받음)
+_REL_SP = re.compile(r".*((매출|매입|판매|구입|구매|제공)(액|등|거래|합계|소계|총계|계)*|(구입|구매)비|영업수익(액|등|합계|계)*)")   # 영업수익 = 매출(영업외수익은 받음)     # 판매·구입·제공은 마디 끝일 때만(판매수수료·판매장려금은 받음)
 _REL_SEP = re.compile(r"[-–—/~:：·ㆍ・‧∙,，|｜\s]+|및|의")
+
+
+_REL_BAL_TAIL = re.compile(r".*(충당금|잔액|기말|기초)")      # 끝이 충당금·잔액·기말·기초면 잔액(매출채권 손실충당금·이자수익 잔액·수수료 기말잔액) — 대손충당금환입은 끝이 환입이라 받음
+_REL_NOTE_MARK = re.compile(r"[①-⑳]|\(?\*?\d+\)|\*\d*")     # 각주 표시(매출1)·매입①·기타(*1))
 
 
 def _rel_is_balance(label):
     n = _norm(label)
-    if _REL_BAL_ANY.search(n):
+    if _REL_BAL_ANY.search(n) or _REL_BAL_TAIL.fullmatch(n):
         return True
     return bool(_REL_BAL.search(n)) and not _REL_PL_BAL.search(_REL_BAL.sub("", n))
 
 
 def _rel_is_sales_purchase(label):
-    x = re.sub(r"[(（\[［{【<〈][^)）\]］}】>〉]*[)）\]］}】>〉]", " ", str(label or ""))
+    raw = _REL_NOTE_MARK.sub(" ", str(label or ""))
+    x = re.sub(r"[(（\[［{【<〈「『][^)）\]］}】>〉」』]*[)）\]］}】>〉」』]", " ", raw)
+    if not _norm(x):                                              # 괄호만 있는 이름([매출]·<매출>) — 괄호 안 말로 봄
+        x = re.sub(r"[(（\[［{【<〈「『)）\]］}】>〉」』]", " ", raw)
     return any(_REL_SP.fullmatch(_norm(seg)) for seg in _REL_SEP.split(x) if _norm(seg))
 
 
