@@ -49,11 +49,12 @@ def test_order_rule_by_year():
     o19, o20 = R.guide(year=2019, **ALL_IN)["적용 순서"], R.guide(year=2020, **ALL_IN)["적용 순서"]
     assert o19["판정"] == o20["판정"] == "적용" and "구 제16조제1항" in o19["내용"] and "같으면 제14조" in o20["내용"]
     assert "제4조의2" not in o19["내용"] and "제4조의2" in o20["내용"]                 # 2019.12.31. 개정으로 추가
-    o16 = R.guide(year=2016, **ALL_IN)["적용 순서"]                                  # 2017.3.28. 시행본에도 제16조 제목은 있음
-    assert o16["판정"] == "확인 필요" and "조 제목만 확인" in o16["근거"]
-    for y in (2017, 2018):                                                            # 2018.7.1. 시행본에 있으나 시행일·적용례 미대조
+    for y in (2016, 2017):                                                            # 구 제16조 2016.1.1.·2017.3.28. 시행본: 제14조 우선, 높은 이자율부터
         o = R.guide(year=y, **ALL_IN)["적용 순서"]
-        assert o["판정"] == "확인 필요" and "제15조의2에 관한 부분" in o["내용"] and "제16조제2항·제3항" in o["내용"]
+        assert o["판정"] == "적용" and "구 제16조제1항" in o["내용"] and "같은 조 제2항" in o["내용"] and "제15조의3" not in o["근거"]
+    o = R.guide(year=2018, **ALL_IN)["적용 순서"]                                      # 법률 제15221호 개정규정: 2018.1.1. 이후 개시 과세연도분부터
+    assert o["판정"] == "적용" and "제15조의2에 관한 부분" in o["내용"] and "제16조제2항·제3항" in o["내용"] and "제15221호 부칙 제1조·제2조" in o["근거"]
+    assert "제16843호" in o20["내용"] and "대조하지 않" not in o20["내용"]
     o24, o25 = R.guide(year=2024, **ALL_IN)["적용 순서"]["내용"], R.guide(year=2025, **ALL_IN)["적용 순서"]["내용"]
     assert "크게 계산되는 것 하나만" in o24 and "같으면 제22조" in o24
     assert "제40조" not in o24 and "2024.7.19. 시행본" in o24
@@ -61,9 +62,11 @@ def test_order_rule_by_year():
 
 
 def test_hybrid_filing_and_early_years():
-    assert _row(R.guide(year=2016, **ALL_IN), "혼성금융상품")["판정"] == "해당 없음"
-    for y in (2017, 2018):
-        assert _row(R.guide(year=y, **ALL_IN), "혼성금융상품")["판정"] == "확인 필요"
+    for y in (2016, 2017):        # 구 제15조의3은 법률 제15221호(2018.1.1. 시행) — 시행 이후 개시하는 과세연도분부터(부칙 제2조)
+        r = _row(R.guide(year=y, **ALL_IN), "혼성금융상품")
+        assert r["판정"] == "해당 없음" and "제15221호 부칙 제1조·제2조" in r["근거"]
+    r = _row(R.guide(year=2018, **ALL_IN), "혼성금융상품")
+    assert r["판정"] != "해당 없음" and "부칙 제2조" in r["사유"] and "대조하지 못" not in r["사유"]
     for y in (2021, 2022):        # 제출 의무는 별도 적용례가 없어 확인 필요, 과태료는 없음
         s = _row(R.guide(year=y, **ALL_IN), "혼성금융상품")["사유"]
         assert "제25조제3항" in s and "확인 필요" in s and "이 사업연도 지급분에는 없음" in s
