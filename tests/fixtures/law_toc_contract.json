@@ -5610,7 +5610,7 @@
                 }
               ],
               "default": null,
-              "description": "숫자 신호 기준값 바꾸기(선택) — advert_abs_tol, rnd_abs_tol, size_ratio, export_abs_tol, ratio_low, ratio_high(관행 기본값, 법령 숫자 아님), related_review(사용자 검토선, 기본값 없음 — 한쪽 비중에 적용, 안 주면 한쪽 50%를 실질 지배 신호로: 국조법 시행령 제2조제2항제3호 다목 준용), related_total_max(특수관계 수익·비용 합산 ÷ 매출 판정선, 기본 0.25 — 해외 통례(인도 판례: 합산 15%, 비교대상 부족 시 25%)이고 법령 기준 아님, null이면 끔)",
+              "description": "숫자 신호 기준값 바꾸기(선택) — advert_abs_tol, rnd_abs_tol, size_ratio, export_abs_tol, ratio_low, ratio_high(관행 기본값, 법령 숫자 아님), related_review(사용자 검토선, 기본값 없음 — 한쪽 비중에 적용, 안 주면 한쪽 50%를 실질 지배 신호로: 국조법 시행령 제2조제2항제3호 다목 준용), related_total_max(특수관계 수익·비용 합산 ÷ 매출 판정선, 기본 0.25 — 해외 통례(인도 판례: 특수관계 거래 필터 문턱 15% 또는 25%(비교대상 수에 따라) — 예: U.L. India v. Dy. CIT, ITAT 방갈로르, (2022) 96 ITR 191 수록, 판례 요약으로만 확인)이고 법령 기준 아님, null이면 끔)",
               "title": "Rules"
             },
             "decisions": {
@@ -9792,7 +9792,7 @@
   ],
   "sha256": {
     "initialize": "2f639ce60a97f941979f2835a7b6384fdf2202ab716cdafd6d97ea5b5ad9b8ed",
-    "tools_list": "49bb225e2f931e0a16e24f280871424aec5e8b8225d2c0fe2312e14b8aefd45e",
+    "tools_list": "2d743403eba3af4ca1844856b3da330ec0ba1ed656dcc4027c57bb97e53d8b0c",
     "wire": "de95600b798eae61d670cd21fcf5c855e0f6b82642d490b4f8e7783db5f61cf0",
     "evaluator_tools": "4de5520251ddaead38996154b07f84302f2020ffe3ebb7310a556d4ecc3ef7b7",
     "direct": "5707b5a236980021a80da028dbb189168796ab6721fcfba343f844c5201e54f5",
