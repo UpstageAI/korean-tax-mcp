@@ -187,7 +187,7 @@ LIMITS = [
     "원천징수 등 납부지연가산세의 50% 한도(2020.1.1. 이후 납세의무 성립분)와 조 제목(2021.1.1.), 지방소득세 가산세 조문(2017.3.28.부터 지방세기본법 제56조), 관세법 시행령 제19조제6항(2021.1.1.), "
     "국제조세조정에 관한 법률 조문(2021.1.1. 이후 개시 과세연도부터 제7조·제13조·제16조)과 국제거래명세서 금액 면제(2023.1.1. 이후 개시 과세연도). 2016~2025 각 연말 시행본에서 같은 것: 법인세법 제120조의2제1항·소득세법 제164조의2제1항의 제출기한, "
     "지방세법 제103조의52·제103조의29제3항·제103조의18의 100분의 10·다음 달 10일, 국세기본법 제47조의5의 3%·10% 한도, 법인세법 시행령 제132조제6항제4호·제137조제1항·제3항·제4항, 부가가치세법 제52조제1항·제3항·제53조제2항, 관세법 제30조제1항제4호·시행령 제19조제2항·제3항·제5항",
-    "지급명세서 가산세·국제조세조정에 관한 법률은 제출기한·과세연도 개시일 기준인데 이 도구는 지급일이 속한 해로 나눔(지급명세서 기한은 다음 연도 2월 말일, 과세연도는 역년 전제) — 휴업·폐업으로 기한이 당겨지거나 사업연도가 역년이 아니면 그 날짜로 다시 확인",
+    "지급명세서 가산세는 제출기한 기준인데 이 도구는 지급일이 속한 해로 나눔(기한은 다음 연도 2월 말일) — 휴업·폐업으로 기한이 당겨지면 그 날짜로 다시 확인. 국제조세조정에 관한 법률 조문·국제거래명세서 면제는 과세연도 개시일 기준 — fiscal_start_month(지급자 사업연도 시작 달)를 주면 지급일이 속한 사업연도의 개시일로, 없으면 역년 전제로 나눔(12개월 사업연도·시작 달 1일 시작으로 봄). 무형자산 정상가격 산출방법(대통령령 제29525호, 2019.2.12.)은 지급일로 나눔",
     "법인세법 제98조의5·소득세법 제156조의4(라부안), 서식, 기본통칙, 고시는 현행본만 대조 — 2025년 이전 지급분은 law_article(as_of)로 확인",
     "국외 제공 인적용역 3%의 경과조치는 용역 제공일 기준 — services_provided_on을 주면 제공일로, 없으면 지급일로 나눔(외국법인 수취인 경로. 비거주자 개인은 이 값을 쓰지 않음 — 소득세법 쪽 같은 경과조치는 법률 제14389호 부칙 제16조). 인적용역 비과세·면제신청의 경과조치(소득 발생일 기준)는 지급일로 나눔 — 해를 넘겨 지급하면 발생 시기를 따로 확인",
     "조약별 세율·요건은 한미 조세조약만 원문으로 확인. 다른 나라는 조약 원문 자동 추출값이라 tax_treaty로 조문을 읽어야 함(의정서·교환각서가 고쳤을 수 있음)",
@@ -229,7 +229,7 @@ def _arts(d, ind):
     return A
 
 
-def _proc(d, ind):
+def _proc(d, ind, fy0=None):
     """지급일 → 지급명세서 가산세·납부지연가산세·지방소득세 가산세·관세·이전가격 조문(2016~2025 각 연말 시행본과 부칙 대조)."""
     y = d.year
     P = {"명세서 율": (1, 0.5) if d >= PS_RATE_FROM else (2, 1)}
@@ -258,7 +258,9 @@ def _proc(d, ind):
                     if d >= CUSTOMS_P6_FROM else
                     "2020.12.31.까지 시행본의 시행령 제19조제6항은 '권리사용료의 산출에 필요한 세부사항은 관세청장이 정한다'였고, 수입물품과 관련 없는 대가가 섞이면 관련분만 가산한다는 문언은 2021.1.1. 시행(대통령령 제31088호)부터 — "
                     "관세는 수입신고일 기준이라 그 날짜의 시행본으로 확인")
-    P["신법"] = d >= ICTCA_NEW_FROM
+    # 국제조세조정에 관한 법률 조문·국제거래명세서 면제는 '개시하는 과세연도' 기준 — fy0(지급일이 속한 사업연도 개시일)가 없으면 역년 전제로 지급일
+    st = fy0 or d
+    P["신법"] = st >= ICTCA_NEW_FROM
     if P["신법"]:
         P["이전가격 근거"] = "국제조세조정에 관한 법률 제7조·제13조·제16조, 시행령 제13조·제36조"
         P["처분 조"], P["과세조정 조"] = "제13조", "국제조세조정에 관한 법률 제7조"
@@ -268,11 +270,11 @@ def _proc(d, ind):
         P["처분 조"], P["과세조정 조"] = "구 제9조", "구 국제조세조정에 관한 법률 제4조"
     P["무형자산 방법"] = ("무형자산은 비교가능 제3자 가격방법·이익분할방법을 우선 적용. " if d >= INTANGIBLE_METHOD_FROM
                       else "무형자산 거래에 우선 적용할 정상가격 산출방법을 정한 시행령 조항은 2019.2.12. 신설(대통령령 제29525호) — 그 전 시행본에는 없음. ")
-    if d >= ITS_EXEMPT_FROM:
+    if st >= ITS_EXEMPT_FROM:
         P["명세서 면제"] = True
         P["국제거래명세서"] = ("국제거래명세서·요약손익계산서·정상가격 산출방법 신고서는 사업연도 종료월 말일부터 6개월 이내 제출 — 국제거래명세서 면제는 국외특수관계인과의 재화거래 합계 5억원 이하, 용역거래 1억원 이하, 무형자산거래 1억원 이하를 모두 충족할 때"
                            "(법 제16조제2항 단서·시행령 제36조 — 2023.1.1. 이후 개시하는 과세연도, 법률 제19191호 부칙 제2조·대통령령 제33272호 부칙 제2조"
-                           + ("; 2022년에 개시한 과세연도면 금액 면제 없음" if y == 2023 else "") + ").")
+                           + ("; 2022년에 개시한 과세연도면 금액 면제 없음" if y == 2023 and fy0 is None else "") + ").")
     elif P["신법"]:
         P["명세서 면제"] = False
         P["국제거래명세서"] = ("국제거래명세서·요약손익계산서·정상가격 산출방법 신고서는 사업연도 종료월 말일부터 6개월 이내 제출(법 제16조제2항). 2022.12.31. 이전에 개시한 과세연도는 국제거래명세서에 금액 면제 기준이 없음 — "
@@ -595,9 +597,11 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
           patent_registered_in_korea=None, used_in_korea=None, services_performed_in_korea=None, sale_price_contingent=None,
           attributable_to_korean_pe=None, application_before_payment=None, application_date=None, beneficial_owner_confirmed=None,
           related_party=None, net_of_tax=None, accrued_unpaid=None, payer_vat_exempt_business=None, related_to_imported_goods=None,
-          amount_krw=None, treaty_lookup=None, settled_by_setoff=None, services_provided_on=None):
+          amount_krw=None, treaty_lookup=None, settled_by_setoff=None, services_provided_on=None, fiscal_start_month=None):
     if payment_date is None:
         return _overview()
+    if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
+        return {"error": f"fiscal_start_month={fiscal_start_month!r} — 1~12(지급자 사업연도가 시작하는 달)"}
     try:
         d = _date(payment_date)
     except (ValueError, TypeError):
@@ -652,7 +656,9 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
          "related": related_party, "svc_date": svc_d}
     J, check = [], []
     A = _arts(d, ind)
-    PR = _proc(d, ind)
+    fm = fiscal_start_month or 1
+    fy0 = None if fm == 1 else _dt.date(d.year if d.month >= fm else d.year - 1, fm, 1)
+    PR = _proc(d, ind, fy0)
     tk = A["세율 키"]
     who = "비거주자(개인)" if ind else "외국법인"
     year_note = d.year < 2026
@@ -959,7 +965,9 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
                + f"익금산입액이 국외특수관계인에게서 반환된 것으로 확인되지 않으면 배당으로 처분하거나 출자로 조정({PR['처분 조']}) — " + "배당 처분분의 원천징수와 이미 낸 사용료 원천세의 정산을 사용료로 직접 다룬 회신은 근거 없음(국세법령정보시스템 검색, 2026-11-15, 서면질의 필요). "
                "이자 사례는 배당 처분 후 제한세율로 원천징수(국세46017-101, 2003.7.8.), 과소자본 배당간주는 배당소득세에서 이미 원천징수한 세액을 상계조정(국제세원관리담당관실-449, 2009.8.31.) — 요지. "
                + ("조약 제14조(5): 비특수관계인 간 금액을 넘는 부분에는 제한세율 상한이 적용되지 않고 각국 법에 따라 과세. " if us else "조약의 특수관계 항(정상 대가 초과분은 제한세율 밖)은 tax_treaty로 확인. ")
-               + PR["국제거래명세서"] + amt)
+               + PR["국제거래명세서"] + amt
+               + (f" 지급일 {d.isoformat()}은 {fy0.isoformat()} 개시 사업연도에 속함 — 국제조세조정에 관한 법률 조문(법률 제17651호 부칙 제2조)과 국제거래명세서 면제(법률 제19191호 부칙 제2조)는 그 개시일로 고름"
+                  + (". 2015년에 개시한 사업연도의 시행본은 대조하지 않음(구 제4조·구 제9조·구 제11조로 안내)" if fy0 < DATE_MIN else "") if fy0 else ""))
     if related_party is None:
         J.append(_j("이전가격", NEED, "수취인이 국외특수관계인인지 넣어야 판정. 특수관계이면: " + tp_text, tp_basis, OK))
         check.append("지급자와 수취인의 특수관계 여부")
