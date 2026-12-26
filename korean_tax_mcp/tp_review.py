@@ -835,7 +835,7 @@ def _ptokens(text):
 
 
 # 문장 끝 — '다.'·'。'·줄바꿈과, 뒤에 글자가 바로 붙지 않은 마침표. '수출입.도소매'처럼 낱말 사이에 붙은 점은 문장 끝이 아님(2026-12-26: 에이덴 품목 문장을 못 찾던 원인)
-_P_SENT = re.compile(r"(?<=다)\.|\.(?![가-힣A-Za-z0-9])|[。\n]")
+_P_SENT = re.compile(r"(?<=[다함음임됨])\.|\.(?![가-힣A-Za-z0-9])|[。\n]")
 
 
 def _cand_product_phrases(c):
@@ -1186,6 +1186,18 @@ def _rel_paren_dir(label):
     return inn if out and inn and out != inn else None
 
 
+def _rel_paren_col(text, span, label, val):
+    """괄호 금액이 정말 그 열 이름의 칸에 있는지 — 위쪽 표 머리 줄에서 열 이름의 칸 번호와, 인용 줄에서 '(금액)' 칸 번호가 같아야 함. 맞으면 '', 아니면 버릴 까닭."""
+    ls, le, _ = _rel_lines(text, span)
+    cells = lambda ln: [_norm(x) for x in ln.split("|")]
+    head = next((ln for ln in reversed(_rel_table_above(text, span).split("\n")) if "|" in ln and _norm(label) in cells(ln)), None)
+    digits = re.sub(r"[^\d]", "", val)
+    at = [i for i, x in enumerate(text[ls:le].split("|")) if re.fullmatch(r"\s*\(\s*[\d,]+\s*\)\s*", x) and re.sub(r"[^\d]", "", x) == digits]
+    if head is None or cells(head).index(_norm(label)) not in at:
+        return f"괄호 금액이 표 머리의 '{label[:30]}' 칸에 있는지 확인하지 못함(칸 번호가 다르거나 머리 줄이 없음) — 사람 확인"
+    return ""
+
+
 def _rel_amount(val, unit, text, span, uquote, paren_ok=False):
     """금액 사실 한 줄 대조 — 반환 (금액(원), 버린 까닭). 숫자·부호·단위는 모델이 준 인용문이 아니라 주석 원문의 그 자리에서 읽는다:
     값은 인용문이 걸친 원문 숫자 하나와 통째로 같아야 하고(숫자 중간부터 인용하거나 소수점·괄호를 빼고 인용해도 원문 숫자로 견줌), 괄호·△·−가 붙은 음수와
@@ -1258,6 +1270,9 @@ def _related_facts(facts, cand_by):
             text = str(note["text"])
             ls, le, _ = _rel_lines(text, span)
             line = _REL_ITEM_NO.sub("", text[ls:le], count=1)         # 줄 앞 항목 번호('(2)'·'2.'·'②'·'가.')는 금액이 아님
+            if val == REL_NOITEM and item in REL_ITEMS and re.search(REL_ITEMS[item][1], text[ls:le]):   # 인용한 표 줄에 그 갈래 칸(매출·매입)이 있으면 '항목 없음'이 아님
+                drop(f"'항목 없음'인데 인용한 표 줄에 '{REL_ITEMS[item][1]}' 칸이 있음 — 그 칸의 금액을 넣거나 사람 확인")
+                continue
             if val == REL_NONE_STATED and ("|" in line or re.search(r"\d|[십백천만억조]\s*원|[일이삼사오육칠팔구십백천]\s*[억만]", line + _REL_ITEM_NO.sub("", quote, count=1))):   # 인용한 부분이 아니라 그 인용문이 든 원문 줄 전체
                 drop("'거래 없음 명시'는 인용문이 든 원문 줄 전체에 숫자(아라비아 숫자, 억·만·천원이나 일억 같은 금액 표기)가 하나도 없을 때만 받음 — 표의 줄이나 숫자가 섞인 줄은 사람 판단")
                 continue
@@ -1270,7 +1285,8 @@ def _related_facts(facts, cand_by):
             pdir = _rel_paren_dir(label) if item == REL_OTHER else None
             amt, why = _rel_amount(val, unit, text, span, uquote, paren_ok=bool(pdir))
             if why == "괄호":
-                why = "" if str(r.get("방향") or "").strip() == pdir else f"열 이름 '{label[:30]}'에서 괄호 금액은 {pdir} 쪽인데 방향이 다름 — 사람 확인"
+                why = ("" if str(r.get("방향") or "").strip() == pdir else f"열 이름 '{label[:30]}'에서 괄호 금액은 {pdir} 쪽인데 방향이 다름 — 사람 확인")
+                why = why or _rel_paren_col(text, span, label, val)
             if why:
                 drop(why)
             elif item == REL_OTHER and (len(_norm(label)) < 2 or _norm(label) not in _norm(quote + "\n" + _rel_table_above(text, span))):
@@ -1341,7 +1357,9 @@ def _rel_total(c, rf):
     amt, miss = {}, []
     for item, (col, word) in REL_ITEMS.items():
         e = rf.get(item)
-        v = e["금액"] if e and e["상태"] in ("금액", REL_NONE_STATED) else 0 if e and e["상태"] == REL_NOITEM else (tool.get("특수관계 " + word) if not e or e["상태"] != REL_PARTIAL else None)
+        tv = tool.get("특수관계 " + word)
+        v = (e["금액"] if e and e["상태"] in ("금액", REL_NONE_STATED) else (0 if not tv else None) if e and e["상태"] == REL_NOITEM
+             else (tv if not e or e["상태"] != REL_PARTIAL else None))   # '항목 없음'은 약한 근거 — 도구가 읽은 금액이 있으면 0으로 덮지 않음(충돌, 모름)
         amt[word] = v
         if v is None:
             miss.append("특수관계 " + word)
@@ -1413,6 +1431,9 @@ def _related_out(c, rf):
         if e["상태"] == REL_PARTIAL:
             gaps[col] = f"모델이 읽은 특수관계 {word} 사실 가운데 대조에서 버려진 것이 있어 합계를 내지 않음 — 사람 확인(버린 까닭은 '버린 특수관계 사실')"
             ev.append({"항목": item, "상태": "넣은 사실 일부가 버려짐 — 합계를 내지 않음", "대조를 통과한 것": e["근거"]})
+        elif e["상태"] == REL_NOITEM and (tv := _rel_amounts(c).get("특수관계 " + word)):
+            gaps[col] = f"모델은 특수관계 주석 표에 {word} {REL_NOITEM}으로 읽었는데 도구는 {word} {tv:,}원을 읽음 — 어느 쪽도 쓰지 않음, 사람 확인"
+            ev.append({"항목": item, "상태": f"{REL_NOITEM} — 도구가 읽은 금액과 엇갈려 0으로 보지 않음", "도구 금액(원)": tv, "근거": e["근거"]})
         elif e["상태"] == REL_NOITEM:
             out[col] = 0
             zero[col] = REL_ZERO_NOTE
@@ -1460,7 +1481,7 @@ def _related_ask(candidates, relf):
                              "인용문": "그 금액이 적힌 표의 줄(주석 원문에서 글자 그대로)", "단위 인용문": "단위가 적힌 곳(예: '(단위: 천원)') — 금액일 때",
                              "이름": f"'{REL_OTHER}'일 때만 — 인용문에 적힌 거래 이름 그대로(예: 외주비)", "방향": f"'{REL_OTHER}'일 때만 — " + "|".join(REL_DIRS) + "(표의 칸·제목이 수익(받은 것)인지 비용(낸 것)인지 적혀 있지 않으면 '모름')"}]},
             "안내": ("주석 원문의 표는 줄마다 칸을 ' | '로 이은 글. 당기(이번 사업연도)의 특수관계자에 대한 매출 합계·매입 합계를 읽어 facts로 넣어 다시 부른다. 합계 줄이 있으면 그 한 줄만, 없으면 거래 상대별로 한 줄씩 넣으면 도구가 더한다(합계와 낱줄을 함께 넣지 않음). "
-                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다 — 도구는 0으로 보고 '0으로 봄'(특수관계자 거래는 공시 대상이라 표에 없으면 없다고 추론)으로 표시한다. 원문이 문장으로 특수관계자와의 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다(그 문장이 적힌 원문 줄 전체에 숫자나 억·만·천원 같은 금액 표기가 하나도 없을 때만 받음 — 줄 앞 항목 번호 '(2)'·'2.'는 괜찮고, 날짜·금액이 섞여 있으면 받지 않고 사람 판단으로 남김) — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
+                   f"표에 매출(또는 매입) 줄·칸이 아예 없으면 값에 '{REL_NOITEM}'과 그 표의 제목 줄을 인용문으로 넣는다(인용한 줄에 그 칸 이름이 있으면 받지 않음, 도구가 읽은 금액이 있으면 0으로 덮지 않음) — 도구는 0으로 보고 '0으로 봄'(특수관계자 거래는 공시 대상이라 표에 없으면 없다고 추론)으로 표시한다. 원문이 문장으로 특수관계자와의 거래가 없다고 적었으면 값에 '{REL_NONE_STATED}'와 그 문장을 인용문으로 넣는다(그 문장이 적힌 원문 줄 전체에 숫자나 억·만·천원 같은 금액 표기가 하나도 없을 때만 받음 — 줄 앞 항목 번호 '(2)'·'2.'는 괜찮고, 날짜·금액이 섞여 있으면 받지 않고 사람 판단으로 남김) — 도구는 0으로 계산하고 근거에 그 인용문을 남긴다(표에 줄이 없을 뿐인 경우와 구분). "
                    f"매출·매입이 아닌 손익 거래(외주비·지급수수료·판매수수료·로열티·경영지원비·임차료·이자수익·이자비용·기타수익·기타비용 등)는 모두 항목 '{REL_OTHER}'로 이름·금액·방향을 한 줄씩 넣는다 — 도구가 방향(수익·비용·모름)별로 더하고 선별이 매출·매입과 함께 합산(÷ 매출)한다. "
                    f"그런 거래가 표에 하나도 없으면 '{REL_OTHER}'에 값 '{REL_NOITEM}'과 표의 제목 줄을 넣는다(0으로 보고 표시 — 주석에 미수수익·미지급이자 같은 경과 이자·수익 잔액이 있으면 0으로 보지 않음). 열 이름이 '임대수익(임차)'처럼 바깥 말과 괄호 안 말의 방향이 다르면 괄호로 적힌 금액은 괄호 안 말 쪽 방향으로 넣는다. 전기 금액·채권·채무 잔액·자금 대여·차입·자산 취득·처분·배당 지급·출자 같은 잔액·자금·자산 거래는 넣지 않는다(손익 거래가 아님). "
                    "도구는 인용문과 금액 숫자·단위 표기가 주석 원문에 글자 그대로 있는지만 대조하고, 그 줄이 매출·매입·그 밖의 거래가 맞는지와 단위 표기가 그 표의 것인지는 근거의 인용문으로 사람이 확인한다. 추정해서 채우지 않는다")}
@@ -1819,7 +1840,8 @@ R2_MARK_NOTE = ("2026-12-26 결정: 공시로 거래단계를 확인하지 못�
 def _r2_unconfirmed(rows):
     r = rows.get("R2") or {}
     f = r.get("사실") or {}
-    return r.get("판정") == "불명" and f.get("후보 제조") not in (None, "불명") and not f.get("후보 거래단계") and bool(f.get("분석대상 거래단계"))
+    return (r.get("판정") == "불명" and f.get("후보 제조") not in (None, "불명") and f.get("분석대상 제조") not in (None, "불명")
+            and not f.get("후보 거래단계") and bool(f.get("분석대상 거래단계")) and not r.get("거래단계 사실 갈림"))   # 모델 사실이 받을 때마다 갈렸으면 '공시로 못 봄'이 아님 — 그대로 막음
 
 
 def _recommend(rows, pre=None):
@@ -1840,6 +1862,8 @@ def _recommend(rows, pre=None):
         why.append(f"핵심 신호 {len(core_here)}개 중 불명 {len(unk)}개({', '.join(unk)}) — 자료를 더 확보해 판정")
     elif not why and "R1" in unk and "R2" in unk:            # 품목·거래단계를 둘 다 모르면 포함하지 않음(2026-11-19 측정: 둘 다 불명인 후보가 '포함'으로 나옴)
         why.append("품목(R1)과 거래단계(R2)가 모두 불명 — 자료를 더 확보해 판정")
+    elif not why and r2u and "R1" in unk:                     # 거래단계를 공시로 못 봤으면 품목까지 모른 채 포함하지 않음(판정 주체와 무관)
+        why.append("품목(R1)이 불명이고 거래단계도 공시로 확인하지 못함 — 후보 품목을 확인해 판정")
     if not why and rows.get("R1", {}).get("판정") == "불명" and str(rows["R1"].get("판정 주체") or "").startswith("도구(사실 규칙)"):   # 품목을 못 정한 채 포함하지 않음(2026-12-25) — 모델이 품목을 판정하지 않으므로 낱말 기준이 없으면 사람이 봄
         why.append("품목(R1)을 도구 규칙으로 정하지 못함 — 후보 품목 문장을 보고 같은 제품군인지 사람이 확인(product_words를 넣으면 도구가 같은 잣대로 판정)")
     if not why and not r2u and rows.get("R2", {}).get("판정") == "불명" and str(rows["R2"].get("판정 주체", "")).startswith("도구"):   # 거래단계도 같음 — 제조 여부·분석대상 쪽을 모르면 포함하지 않음
@@ -2252,6 +2276,8 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                 rows["R4"] = {**r4, "판정": "불명", "확신도": "낮음", "AI 판정": "다름",
                               "이유": "후보 원문에 연구개발·자체 브랜드 서술이 없음(제조·판매업 영위나 남의 브랜드 상품 판매만으로 추정하지 않음) — AI 이유: " + str(r4.get("이유", ""))[:120],
                               "원문 확인": "후보 원문에 연구개발·브랜드 서술 없음 — 불명으로 낮춤"}
+        if "R2" in rows and any(x.get("종류") == "사실 갈림" and x.get("항목") == "거래단계" and x.get("대상") == n for x in clash):
+            rows["R2"] = {**rows["R2"], "거래단계 사실 갈림": True}
         rec, why = _recommend(rows, pre[n])
         if pre[n].get("못 함") and rec != "제외 후보":     # 못 한 검사를 통과로 읽지 않게 이유에 남김 — 선별(tp_comparable_screen)의 기능 대분류에서 미확인으로 남음
             why += " · " + pre[n]["못 함"] + "(선별에서 미확인으로 남음)"
