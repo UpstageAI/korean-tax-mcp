@@ -13,13 +13,18 @@ import pytest
 PKG = Path(__file__).resolve().parent.parent / "korean_tax_mcp"
 FILES = sorted(PKG.rglob("*.py"))
 STATUTE = PKG / "statute"
+STATUTE_IMPORTS = {
+    "__init__": set(),
+    "edition": {"_mask_oc", "scrub_oc", "lawsource", "net", "law_text", "settings"},
+    "text": {"statute.edition", "_mask_oc", "net", "core.law_article", "core.law_toc", "law_text"},
+    "links": {"statute.edition", "statute.text", "net", "law_text"},
+    "addenda": {"statute.edition", "statute.text", "net", "reading", "core.law_article", "law_text"},
+    "find": {"statute.edition", "statute.text", "statute.addenda", "_mask_oc", "net", "law_text"},
+}
 
 
-def check_statute_imports(tree):
-    """주제 모듈은 서로와 공통 조회·글 가공 모듈만 참조한다."""
-    shared = {"_mask_oc", "scrub_oc", "lawsource", "net", "reading", "settings",
-              "law_text", "core.law_article", "core.law_toc"}
-    shared.update(f"statute.{p.stem}" for p in STATUTE.glob("*.py"))
+def check_statute_imports(tree, shared):
+    """각 주제 모듈은 지정한 하위 모듈과 공용 모듈만 참조한다."""
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names = [a.name for a in node.names]
@@ -31,6 +36,7 @@ def check_statute_imports(tree):
         for name in names:
             if name.split(".")[0] in sys.stdlib_module_names:
                 continue
+            assert name.startswith("korean_tax_mcp."), name
             dep = name.removeprefix("korean_tax_mcp.")
             assert any(dep == base or dep.startswith(base + ".") for base in shared), name
 
@@ -40,4 +46,4 @@ def test_parses_as_python_310(path):
     src = path.read_text(encoding="utf-8")
     tree = ast.parse(src, filename=str(path), feature_version=(3, 10))
     if path.parent == STATUTE:
-        check_statute_imports(tree)
+        check_statute_imports(tree, STATUTE_IMPORTS[path.stem])

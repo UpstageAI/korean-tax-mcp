@@ -10,7 +10,7 @@ import tempfile
 import time
 import urllib.parse
 
-from . import law, ntis
+from . import law, lawsource, ntis
 
 _LAW_LINK = "https://www.law.go.kr/LSW/specialDeccInfoP.do?spDeccSeq={seq}"
 
@@ -19,6 +19,14 @@ _LOCAL_TAX_CODE_RE = re.compile(r"지")
 _CASE_NO_RE = re.compile(r"^\s*(?:(조심|국심)\s*-?\s*)?((?:19|20)\d{2})\s*-?\s*([가-힣]{1,2})\s*-?\s*(\d{1,5})\s*호?\s*$")
 # 일련번호 → 청구번호. 상세 응답(lawService)은 청구번호·사건번호 칸이 비어 오므로 검색 결과에서 기억해 둔다(2026-11-16 확인)
 _BILL: dict[str, str] = {}
+
+
+def _reset_bills():
+    global _BILL
+    _BILL = {}
+
+
+lawsource.on_change(_reset_bills)
 
 
 def case_number(query: str):
@@ -45,16 +53,23 @@ def _fmt_date(s: str) -> str:
 
 
 def _bill_cache_path(seq):
-    return ntis.CACHE / "tribunal-bill" / seq
+    # 교체한 조회원이나 시계의 번호가 기본 조회원의 저장 파일과 섞이지 않게 한다.
+    return ntis.CACHE / "tribunal-bill" / seq if lawsource.using_defaults() else None
 
 
 def _remember_bill(seq, bill):
-    if not re.fullmatch(r"[0-9]{1,12}", seq) or _BILL.get(seq) == bill:
+    bills = _BILL
+    if not re.fullmatch(r"[0-9]{1,12}", seq) or bills.get(seq) == bill:
         return
-    if len(_BILL) >= 5000:
-        _BILL.clear()
-    _BILL[seq] = bill
     path = _bill_cache_path(seq)
+    # 조회원 교체와 저장 판정이 겹치면 두 곳 모두 건너뛴다. 이후의 교체는 새 사전을 쓴다.
+    if bills is not _BILL:
+        return
+    if len(bills) >= 5000:
+        bills.clear()
+    bills[seq] = bill
+    if path is None:
+        return
     tmp = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -203,6 +218,8 @@ def detail(id: str) -> dict:
 
 def _read_bill(seq: str) -> str:
     path = _bill_cache_path(seq)
+    if path is None:
+        return ""
     try:
         if time.time() - path.stat().st_mtime < ntis.TTL:
             bill = path.read_text(encoding="utf-8")
@@ -215,8 +232,9 @@ def _read_bill(seq: str) -> str:
 
 def _number_for(seq: str, title: str) -> str:
     """메모리에 청구번호가 없으면 사건명 앞 40자, 20자로 일련번호를 확인한다."""
-    if seq in _BILL:
-        return _BILL[seq]
+    bill = _BILL.get(seq)
+    if bill:
+        return bill
     t = " ".join((title or "").split())
     if not t:
         return _read_bill(seq)

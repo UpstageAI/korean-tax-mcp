@@ -50,9 +50,42 @@ def history(law, article_no, last=8):
 _ADDENDA_HEADING = re.compile(r"^[ \t]*제\s*\d+\s*조(?:의\s*\d+)?[ \t]*\(([^\n)]+)\)", re.M)
 _ADDENDA_OWNER = re.compile(r"^\s*부\s*칙\s*[（(]([^）)]+)[）)]")
 _ADDENDA_ITEM = re.compile(r"^(?:[①-⑳㉑-㉟㊱-㊿]|<\d+>)\s*")
-_ADDENDA_SECTION_TITLE = re.compile(r"(?:.*(?:법률?|법령|시행령|시행규칙)」?\s*의\s*개정|시행일"
+_ADDENDA_SECTION_TITLE = re.compile(r"(?:.*(?:법|령|시행규칙).*의\s*개정|시행일"
                                     r"|.*(?:적용례|경과조치)|다른\s*법(?:률|령)?과의\s*관계)")
 _AMENDMENT_START = re.compile(r"(?:「[^」]+」|[가-힣\d ·ㆍ]+?)\s*(?:일부|전부)를\s*다음과\s*같이\s*개정")
+_QUOTED_LAW = re.compile(r"「([^」]+(?:법|법률|령|규칙|규정|조례))」")
+_PROVISION_NUMBER = r"제\s*\d+\s*(?:조|항|호)(?:의\s*\d+)?"
+_PROVISION_PART = (rf"(?:{_PROVISION_NUMBER}|[가-힣]목|별표\s*\d+|부칙"
+                   r"|각\s*호\s*외의\s*부분|본문|단서|전단|후단|제목)")
+_CITED_PROVISIONS = (rf"\s*(?:(?:{_PROVISION_PART}|같은\s*[법조항호목]|\([^()]+\)"
+                     r"|부터|까지|및|또는|[·ㆍ,와과의])\s*)*")
+_CITED_BASIS = re.compile(rf"{_CITED_PROVISIONS}에\s*따(?:라|른)")
+_WRAPPED_CHANGE = re.compile(rf"{_CITED_PROVISIONS}중")
+_PROVISION_CHANGE = re.compile(
+    rf"\s*(?:{_PROVISION_PART}\s*)*"
+    r"(?:중\s+.+?[을를]\s*(?:.+?로\s*(?:한다|하고|하며)|삭제한다)"
+    r"|[을를]\s*(?:다음과\s*같이\s*(?:한다|개정|신설)|삭제한다)"
+    rf"|에\s*{_PROVISION_NUMBER}[을를]\s*(?:다음과\s*같이\s*)?신설한다)"
+)
+_QUOTED_WORDS = r'(?:“[^”]+”|"[^"]+")'
+# '중'이나 '제목' 뒤에 인용문 두 개가 오면 문구 교체 표지가 서술어까지 판정한다.
+_REPLACEMENT_PHRASE = rf"{_QUOTED_WORDS}\s*[을를]\s*(?:각각\s*)?{_QUOTED_WORDS}\s*(?:으)?로"
+# '한다'만으로는 본문의 금액·대상을 정하는 문장과 구분할 수 없다.
+# '제3항을 각각 제4항 및 제5항으로'처럼 개정 대상과 바뀔 내용을 함께 본다.
+_AMENDMENT_END = re.compile(
+    r"(?:[을를]\s*(?:각각\s*)?(?:다음과\s*같이\s*)?(?:삭제|신설)|다음과\s*같이\s*개정"
+    rf"|{_PROVISION_PART}(?:까지)?\s*[을를]\s*(?:각각\s*)?"
+    rf"(?:다음과\s*같이|(?:{_PROVISION_PART}[^.]*?|{_QUOTED_WORDS}|[^\s.]+)(?:으)?로)"
+    rf'|중\s+(?!{_REPLACEMENT_PHRASE})(?:{_QUOTED_WORDS}|[^.“”"]+?)\s*[을를]\s*[^.]+?로)'
+    r"\s*(?:한다|하고|하며)\s*[.,]?$"
+)
+_WORD_REPLACEMENT = re.compile(
+    rf"{_REPLACEMENT_PHRASE}(?:$|\s*(?:한다|하고|하며)(?=[\s.,]|$))"
+)
+_PROVISION_MOVE_OR_TITLE = re.compile(
+    rf"{_PROVISION_NUMBER}\s*[을를]\s*{_PROVISION_NUMBER}\s*(?:으)?로(?=[\s.,]|$)"
+    rf'|제\s*\d+\s*조(?:의\s*\d+)?의\s*제목\s*(?!{_REPLACEMENT_PHRASE})(?=[“"]|$)'
+)
 _OMITTED_ARTICLES = re.compile(r"제\d+조(?:의\d+)?\s*(?:부터\s*제\d+조(?:의\d+)?까지\s*)?생략")
 
 
@@ -60,15 +93,25 @@ def _addenda_text(unit):
     return "\n".join(_texts({"부칙내용": unit.get("부칙내용")}))
 
 
+def _amends_cited_law(body, next_line):
+    # 인용한 조항에 따른다는 문장은 뒤에 삭제·교체 표현이 있어도 신설 조문의 본문이다.
+    if _CITED_BASIS.match(body):
+        return False
+    if _WRAPPED_CHANGE.fullmatch(body):
+        return bool(_WORD_REPLACEMENT.match(next_line.strip()))
+    return any(marker.search(body) for marker in (_AMENDMENT_END, _WORD_REPLACEMENT, _PROVISION_MOVE_OR_TITLE))
+
+
 def _foreign_amendment_excerpt(text, name):
     """다른 법 부칙에서는 요청 법령을 명시한 조·항과 그 이어지는 줄만 읽는다."""
     target = re.compile(r"(?<![가-힣])「?" + re.escape(name)
-                        + r"」?(?=\s*(?:일부|전부|중|제\d+조|의\s*개정|에\s*(?:관한|따른|대한)))")
+                        + r"」?(?=\s*(?:일부|전부|중|제\d+조|(?:등\s*)?의\s*개정|에\s*(?:관한|따른|대한)))")
     keep = False
     named_heading = False
     article_paragraphs = False
     excerpt = []
-    for line in text.splitlines()[1:]:
+    lines = text.splitlines()[1:]
+    for index, line in enumerate(lines):
         clause = line.strip()
         heading = _ADDENDA_HEADING.match(clause)
         if heading:
@@ -83,10 +126,23 @@ def _foreign_amendment_excerpt(text, name):
         item = _ADDENDA_ITEM.match(clause)
         if item:
             clause = clause[item.end():]
-        if target.match(clause):
+        quoted = _QUOTED_LAW.match(clause) if item or article_paragraphs else None
+        amends = _AMENDMENT_START.match(clause)
+        starts_target = target.match(clause)
+        if quoted:
+            same_law = _name_key(quoted[1]) == _name_key(name)
+            if article_paragraphs and not same_law:
+                starts_target = False
+                next_line = lines[index + 1] if index + 1 < len(lines) else ""
+                amends = _amends_cited_law(clause[quoted.end():], next_line)
+            elif item:
+                amends = amends or _PROVISION_CHANGE.match(clause, quoted.end())
+                if article_paragraphs or amends:
+                    starts_target = amends and same_law
+        if starts_target:
             keep = True
             article_paragraphs = False
-        elif _AMENDMENT_START.match(clause) or _OMITTED_ARTICLES.match(clause):
+        elif amends or _OMITTED_ARTICLES.match(clause):
             keep = named_heading = article_paragraphs = False
         elif item and (not article_paragraphs or clause.startswith(("생략", "부터"))):
             keep = named_heading
