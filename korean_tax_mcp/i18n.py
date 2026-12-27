@@ -64,7 +64,10 @@ KEYS = {
     "AI 생성 표시": "ai_generated_notice",
     "맥락_위치": "context_locations", "일치 없음": "no_match", "항_호_목록": "paragraph_item_list", "앞30자": "first_30_chars", "그림": "images",
     "법령명 안내": "law_name_note", "법령명 경고": "law_name_warning", "일치 문장": "matching_sentences", "관련 부칙": "related_addenda",
-    "부칙": "addenda",
+    "조문별 적용례·경과조치": "article_application_and_transitional_provisions",
+    "선택 판 부칙": "selected_edition_addenda", "뒤 개정 시행일": "later_effective_date_provisions",
+    "찾아본 범위": "search_scope", "같은 시행일 판": "same_effective_date_editions",
+    "부칙": "addenda", "기준일 결정": "date_selection", "뒤 개정 적용례": "later_amendment_provisions",
     # tax_treaty · treaty_withholding_rates — 현행 협정 발효일·지방소득세
     "발령일": "promulgated_date", "소관": "jurisdiction",
     "서명일": "signed", "최초 협정 발효일": "original_treaty_in_force", "발효일 주의": "in_force_note",

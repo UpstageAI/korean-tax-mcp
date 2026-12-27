@@ -23,6 +23,7 @@ from . import (
     law,
     net,
     ntis,
+    practice_law,
     reading,
     solar as solar,
     timeline,
@@ -97,6 +98,7 @@ def law_article(
     paragraph: Annotated[str, Field(description="원하는 항만 지정. '1'·'제1항'·'2' 등. 호 지정: '제2항 제2호', 여러 호: '제1항 제5호,제6호'·'제1항 제5호~제6호'(항을 빼면 제1항의 호로 봄), 여러 항: '2,3'·'제2항, 제3항'. 그 항·호만 반환")] = "",
     with_addenda: Annotated[bool, Field(description="True면 조회한 법령 시행본의 부칙 전문과 해당 조문의 적용례를 함께 반환")] = False,
     event_date: Annotated[str | int, Field(description="사건일 YYYYMMDD. 부칙 포함 시 as_of가 없으면 시행본 기준일로 쓰고, 있으면 그 시행본 시행일과 비교")] = "",
+    when: Annotated[practice_law.When | None, Field(title="When", description="사건일·과세기간 종료일·사업연도로 시행본, 인용 줄과 뒤 개정 부칙 조회")] = None,
 ) -> dict:
     """Get statute text as in force on a date, with optional Act → Decree → Rule chain. 조문 원문(기준일 시행본)과 3단 위임.
 
@@ -106,14 +108,25 @@ def law_article(
     조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.
     결과의 '연결'에 상위·하위 조문 위치가 있으니 그 조를 law_article로 이어서 조회.
     행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.
-    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
+    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?, 기준일 결정?, 선택 판 부칙?, 같은 시행일 판?, 뒤 개정 적용례?, 찾아본 범위?, 뒤 개정 시행일?, 인용?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
     읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.
     부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.
+    when.date에 사건일 또는 연도를 넣는다. kind를 지정하거나 tax로 기준을 고른다. 사건일은 월·일까지 입력한다. 과세기간은 연도만 주면 그해 종료일을 쓴다(법인 결산월일은 fiscal_year_end).
+    when을 주면 선택 판·같은 시행일 판·뒤 개정의 적용례와 경과조치를 찾는다. 같은 시행일에는 공포일·번호 순으로 마지막 판을 인용하고, 뒤 개정 적용례가 없으면 찾아본 범위를 표시한다.
     전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.
     """
+    decision = None
+    if when is not None:
+        try:
+            decision = practice_law.resolve_when(when, as_of=as_of, event_date=event_date)
+        except ValueError as e:
+            return {"error": _mask_oc(str(e))}
+        as_of = event_date = decision["기준일"]
     with net.budget(LAW_ARTICLE_BUDGET), _show_formula_sources():
         result = _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
-                              with_addenda, event_date)
+                              with_addenda, event_date, practice=decision is not None)
+    if decision:
+        result["기준일 결정"] = decision
     if with_addenda and "부칙 적용례" not in result:
         result["부칙 적용례"] = {
             "확인 상태": "원문 확인 필요", "안내": "요청한 조문과 시행본을 함께 확인할 수 없습니다.",
@@ -188,9 +201,11 @@ def _attach_related(out, fetched, partial):
 
 
 def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
-                 with_addenda=False, event_date=""):
+                 with_addenda=False, event_date="", *, practice=False):
     event = ""
     edition = None
+    adm_scope = ""
+    rule = {}
     if with_addenda and str(event_date or "").strip():
         try:
             event = law.as_of_or_today(event_date)
@@ -213,7 +228,12 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                 }
             return ap
         norm, hang = law.normalize_article(article)
-        if with_addenda:
+        if practice:
+            group = practice_law.edition_group(law_name, ef)
+            if group.reason:
+                return {**practice_law.unresolved_group(group, law_name, norm, False), "인용": "인용 보류 — " + group.reason}
+            edition = group.selected
+        elif with_addenda:
             edition = law.version_row(law_name, ef)
         if LANG.get() == "en" and not with_delegation:   # 영어: 공식 영문 번역본 + 한국어 원문 시행본
             out = law.article_en(law_name, norm)
@@ -232,6 +252,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                 law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
                 annotate=reading.attach_reading_notes, edition=edition
             )
+            if not out.get("error") and out.get("원문 위치"):
+                out["링크"] = out["원문 위치"]
             out["본문"] = _truncate_text(_formula_body(out))
         if hang and not paragraph:
             out["요청 항"] = hang
@@ -250,7 +272,19 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     # 법령 조회가 "찾지 못했거나 … 시행본이 없음"이면 행정규칙(고시·훈령) 폴백
     if out.get("error") and "찾지 못했거나" in out["error"]:
         try:
-            adm = admrul.article(law_name, article, as_of=ef if given else None)   # 기준일을 받았으면 그 날짜에 시행 중이던 연혁본
+            adm_article = article
+            options = {}
+            if practice:
+                parts = re.match(r"^\s*(제?\d+(?:-\d+)?조(?:의\d+)?)(.*)$", article)
+                if parts:
+                    adm_article, adm_scope = parts[1], parts[2].strip()
+                group = practice_law.edition_group(law_name, ef, administrative=True)
+                if group.reason:
+                    return {**practice_law.unresolved_group(group, law_name, admrul.normalize(adm_article), True),
+                            "인용": "인용 보류 — " + group.reason}
+                next_ef = min((r["시행일자"] for r in group.history if (r.get("시행일자") or "") > ef), default=None)
+                options = {"selected": rule, "as_of_version": (group.selected, next_ef, len(group.history))}
+            adm = admrul.article(law_name, adm_article, as_of=ef if given else None, **options)
         except Exception as e:
             return _err(e)
         if "error" not in adm:
@@ -280,11 +314,41 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             "집행기준": lambda: ntis.exec_standards(base, norm),
             **jobs,
         }
+    provisions = {}
+    if practice and (edition or out.get("구분", "").startswith("행정규칙")):
+        scope = paragraph or law.article_scope(article)
+        administrative = edition is None
+        try:
+            if administrative:
+                norm = out["조"]
+                lines = _admrul_lines(out.get("본문", ""), split_sentences=False)
+                out["인용"], selected = practice_law.administrative_citation(out, paragraph or adm_scope, lines, rule)
+            else:
+                source = out
+                if with_delegation or LANG.get() == "en":
+                    source = law._article_body_with_scope(law_name, norm, hang, ef, scope, "", edition=edition)
+                    if source.get("원문 위치") and not source.get("error"):
+                        out["링크"] = source["원문 위치"]
+                out["인용"], selected = practice_law.statute_citation(source, edition, norm, scope)
+        except (OSError, RuntimeError, LookupError, ValueError) as error:
+            out["인용"] = "인용 보류 — " + _mask_oc(str(error))
+            partial.append("인용")
+            selected = None
+        provisions = practice_law.provision_jobs(law_name, norm, ef, selected, administrative, group)
+        jobs.update(provisions)
     fetched = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
+    for key in provisions:
+        practice_law.attach_provisions(out, key, fetched.pop(key), partial)
+    if provisions:
+        practice_law.attach_peers(out, group, law_name, norm, administrative, partial)
     _attach_related(out, fetched, partial)
     if partial:
-        out["부분 결과"] = (f"시간 예산({LAW_ARTICLE_BUDGET:.0f}초)·연결 문제로 받지 못한 항목: {', '.join(dict.fromkeys(partial))}. "
-                          "받은 본문은 그대로 유효함 — 빠진 항목이 필요하면 잠시 후 다시 호출하거나 with_delegation·with_rules 없이 나눠 조회")
+        missing = ", ".join(dict.fromkeys(partial))
+        if practice:
+            out["부분 결과"] = "확인하지 못한 항목: " + missing
+        else:
+            out["부분 결과"] = (f"시간 예산({LAW_ARTICLE_BUDGET:.0f}초)·연결 문제로 받지 못한 항목: {missing}. "
+                              "받은 본문은 그대로 유효함 — 빠진 항목이 필요하면 잠시 후 다시 호출하거나 with_delegation·with_rules 없이 나눠 조회")
     next_steps = [
         "사건일 적용례·경과조치: article_addenda(law_name, article, event_date)",
         "해석·판례: rulings_by_article(law_name, article)",
@@ -354,7 +418,11 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         scope = source.get("확인 범위", source.get("verification_scope", ""))
         if (not source.get("error") and source.get("적용 시행일") == edition["시행일자"]
                 and "조문 미확인" not in scope):
-            out["부칙 적용례"] = law.edition_addenda(edition, norm, event)
+            detail = law.edition_addenda(edition, norm, event)
+            own = out.get("선택 판 부칙")
+            if isinstance(own, dict) and detail.get("개정 식별 정보") == {key: own[key] for key in ("공포일", "공포번호")}:
+                detail["일반 적용례"] = list(dict.fromkeys(detail["일반 적용례"] + own["일반 적용례"]))
+            out["부칙 적용례"] = detail
 
     return out
 
