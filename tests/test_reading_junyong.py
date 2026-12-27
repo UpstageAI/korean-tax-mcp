@@ -4,13 +4,13 @@ from pathlib import Path
 from korean_tax_mcp import law, reading, timeline
 
 
-def test_delegation_does_not_infer_links_from_same_article_number(drf, monkeypatch):
+def test_delegation_does_not_infer_links_from_same_article_number(drf):
     saved = json.loads(
         (Path(__file__).parent / "fixtures/delegation_same_number.json").read_text()
     )
-    monkeypatch.setattr(law, "_three_tier", lambda name: saved["공식표 행"])
-    drf.history(lambda name: [])
-    monkeypatch.setattr(law, "article", lambda name, jo, date: saved["조문"][f"{name}|{jo}"])
+    drf.load_articles({f"{key}|20251231": row for key, row in saved["조문"].items()})
+    mst = drf.editions["부가가치세법"][0]["법령일련번호"]
+    drf.delegations[mst] = saved["공식표 행"]
 
     name = "부가가치세법 시행규칙"
     rows = law.tiers(name, "제10조", "20251231")
@@ -30,13 +30,14 @@ def test_reading_keeps_repeated_proviso_at_each_location():
     assert [note["위치"] for note in notes] == ["제1항", "제2항"]
 
 
-def test_research_compares_requested_article_instead_of_first_tier(monkeypatch):
+def test_research_compares_requested_article_instead_of_first_tier(drf, monkeypatch):
     target = {"단계": "시행령", "법령": "부가가치세법 시행령", "조": "제10조",
               "본문": "임시사업장", "적용 시행일": "20250101"}
     upper = {"단계": "법률", "법령": "부가가치세법", "조": "제6조",
              "본문": "납세지", "적용 시행일": "20240101"}
-    monkeypatch.setattr(law, "tiers", lambda *args: [upper, target])
-    monkeypatch.setattr(law, "article", lambda *args: target)
+    for mst, row in enumerate((upper, target), 1):
+        drf.statute(row["법령"], row["조"], row["본문"], mst=mst, effective=row["적용 시행일"])
+    drf.delegations["1"] = [{"조번호": "0006", "시행령조문": {"조번호": "0010"}}]
     monkeypatch.setattr(timeline.ntis, "basic_rules", lambda *args: {})
     monkeypatch.setattr(timeline.ntis, "exec_standards", lambda *args: {})
     monkeypatch.setattr(timeline.ntis, "search", lambda *args: [{"일자": "20250301"}])
@@ -76,14 +77,10 @@ def test_claims_flags_omitted_qualifiers_and_reversed_application():
     assert result["판정"] == "모순"
 
 
-def test_reading_notes_cover_omitted_body(monkeypatch):
+def test_reading_notes_cover_omitted_body(drf, monkeypatch):
     from korean_tax_mcp import server
 
-    monkeypatch.setattr(law, "article", lambda *args: {
-        "본문": "제1조(대상)\n① 본문이다.\n② 다만, 예외는 뒤에 있다."
-    })
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {})
+    drf.statute("부가가치세법", "제1조", "제1조(대상)\n① 본문이다.\n② 다만, 예외는 뒤에 있다.")
     truncate = server._truncate_text
     monkeypatch.setattr(server, "_truncate_text", lambda text: truncate(text, 18))
 
@@ -97,7 +94,13 @@ def test_exclusion_after_closed_parenthesis_uses_the_actual_clause():
     assert notes[0]["원문"] == "해당 금액(원화 기준)을 제외한다."
 
 
-def test_default_long_article_shows_all_conditions_in_omitted_paragraph(monkeypatch):
+def _record_article_and_outline(drf, body):
+    drf.statute("예시법", "제1조", body)
+    drf.article("1", "제2조", "제2조(신고 기한)", title="신고 기한")
+    drf.document("1", [drf.articles["1", "제1조"], drf.articles["1", "제2조"]])
+
+
+def test_default_long_article_shows_all_conditions_in_omitted_paragraph(drf):
     from korean_tax_mcp import server
 
     early = [f"{i}. 다만, {'앞쪽 설명 ' * 15}{i}호는 별도로 신고한다." for i in range(1, 31)]
@@ -111,15 +114,13 @@ def test_default_long_article_shows_all_conditions_in_omitted_paragraph(monkeypa
         ("포함·준용", "앞 조를 준용하되 세액은 포함하여 계산한다."),
     ]
     second = "② " + " ".join(quote for _, quote in conditions) + "\n" + "세부 설명이다. " * 180
-    monkeypatch.setattr(law, "article", lambda *args: {"본문": first + "\n" + second})
-    monkeypatch.setattr(law, "toc", lambda *args: {"조": "제1조"})
-    monkeypatch.setattr(law, "links", lambda *args: {})
-
+    _record_article_and_outline(drf, first + "\n" + second)
     result = server.law_article("예시법", "제1조", as_of="20251231")
+
     assert result["본문"] == first
     assert result["생략된 항"] == ["제2항"]
     assert [row["항 번호"] for row in result["항 목록"]] == ["제1항", "제2항"]
-    assert result["목차"] == {"조": "제1조"}
+    assert result["목차"] == {"전체": "제1조 · 제2조 신고 기한"}
     assert [(n["종류"], n["원문"]) for n in result["읽기 주의"] if n["위치"] == "제2항"] == conditions
     assert result["읽기 주의 위치별 건수"]["제2항"] == len(conditions)
     assert result["읽기 주의 전체 건수"] == len(early) + len(conditions)
@@ -135,18 +136,17 @@ def test_tag_only_lines_preserve_location_and_line_selection():
     ]
 
 
-def test_short_article_keeps_application_note_and_ignores_defined_name(monkeypatch):
+def test_short_article_keeps_application_note_and_ignores_defined_name(drf):
     from korean_tax_mcp import server
 
     body = ('제1조(대상)\n① 금액(이 영에서 "제2조를 준용하는 금액"을 말한다)을 정한다. '
             '제3조를 준용하지 아니한다.')
-    monkeypatch.setattr(law, "article", lambda *args: {"본문": body})
-    monkeypatch.setattr(law, "toc", lambda *args: {"조": "제1조"})
-    monkeypatch.setattr(law, "links", lambda *args: {})
+    _record_article_and_outline(drf, body)
     result = server.law_article("예시법", "제1조", as_of="20251231")
+
     assert result["본문"] == body
     assert result["반환 범위"] == "전체"
-    assert result["목차"] == {"조": "제1조"}
+    assert result["목차"] == {"전체": "제1조 · 제2조 신고 기한"}
     assert result["읽기 주의"] == [
         {"위치": "제1항", "종류": "준용", "원문": "제3조를 준용하지 아니한다."}
     ]
@@ -161,26 +161,27 @@ def test_long_reading_notes_keep_late_locations_and_followup():
     assert "paragraph" in result["읽기 주의 다시 조회"]
 
 
-def test_addenda_retains_heading_for_filtered_conditions(monkeypatch):
+def test_addenda_retains_heading_for_filtered_conditions(drf):
     units = [{"head": "부칙", "date": "20251231", "lines": [
         "제3조(적용례)", "① 2026년부터 시행한다.",
         "② 제14조의 개정규정은 시행 후 신고하는 분부터 적용한다.",
     ]}]
-    monkeypatch.setattr(law, "_fetch_law_articles_with_addenda", lambda *args: ([], units))
+    drf.edition("국세기본법")
+    drf.document("1", 부칙={"부칙단위": [
+        {"부칙공포일자": u["date"], "부칙내용": [u["head"], *u["lines"]]} for u in units
+    ]})
     result = law.addenda("국세기본법", "제14조")["부칙"][0]
     assert result["읽기 주의 위치별 건수"] == {"제3조 제2항": 1}
 
 
-def test_law_article_attaches_reading_notes_to_original_text_paths(monkeypatch):
+def test_law_article_attaches_reading_notes_to_original_text_paths(drf, monkeypatch):
     from korean_tax_mcp import server
 
     body = "제1조(대상) ① 대상이다. 다만, 예외가 있다."
     row = {"단계": "법률", "법령": "부가가치세법", "조": "제1조", "본문": body}
-    monkeypatch.setattr(law, "article", lambda *args: row.copy())
-    monkeypatch.setattr(law, "article_en", lambda *args: {"본문": "Article 1"})
-    monkeypatch.setattr(law, "tiers", lambda *args, **kwargs: [row])
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {})
+    drf.statute("부가가치세법", "제1조", body)
+    drf.english_editions["부가가치세법"] = [{"법령명한글": "부가가치세법", "법령일련번호": "9", "시행일자": "20250101"}]
+    drf.english_articles["9", "000100"] = "Article 1"
     args = ("부가가치세법", "제1조")
     kwargs = {"as_of": "20251231"}
 
@@ -194,7 +195,7 @@ def test_law_article_attaches_reading_notes_to_original_text_paths(monkeypatch):
     assert research["읽기 주의 전체 건수"] == 1
     assert "읽기 주의" not in row
 
-    monkeypatch.setattr(law, "article", lambda *args: {"error": "찾지 못했거나"})
+    drf.history(lambda name: [])
     monkeypatch.setattr(server.admrul, "article", lambda *args, **kwargs: {"본문": body})
     rule = server.law_article(*args, **kwargs)
     assert rule["읽기 주의 위치별 건수"] == {"제1항": 1}

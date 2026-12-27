@@ -216,7 +216,7 @@ def test_rate_changes_for_payments_from_2027(history):
     assert "error" in sponsorship.guide("2028-01-01", row)                                      # 대조를 마치지 않은 해
 
 
-def test_unreviewed_amendment_blocks(drf, law_today, history, monkeypatch):
+def test_unreviewed_amendment_blocks(drf, law_today, history):
     rows = {**ROWS, "부가가치세법 시행령": ROWS["부가가치세법 시행령"] + _rows([("20270215", "20270215", "37100")])}
     drf.history(lambda name: [dict(r) for r in rows.get(name, [])])
     law_today("20270301")

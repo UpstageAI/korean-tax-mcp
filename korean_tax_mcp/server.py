@@ -151,6 +151,42 @@ def _reading_body(source, *fields):
     return reading.attach_reading_notes(result, body, compact=True)
 
 
+def _research_readings(r):
+    tiers = r.get("그 해 조문(3단)")
+    if isinstance(tiers, list):
+        r["그 해 조문(3단)"] = [_reading_body(row) for row in tiers]
+
+
+def _with_korean_original(translation, korean):
+    translation["원문(한국어)"] = _reading_body(korean, "적용 시행일")
+    return translation
+
+
+def _attach_related(out, fetched, partial):
+    """받은 목차·연결·기본통칙과 조회 실패를 원문 결과에 붙인다."""
+    NETERR = (net.Unreachable, net.BudgetExceeded)
+    for key, (result, error) in fetched.items():
+        if error is not None:
+            out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": _mask_oc(str(error))}
+            if isinstance(error, NETERR):
+                partial.append(key)
+        elif key == "기본통칙" and "통칙" in result:
+            out[key] = {**result, "통칙": [{"통칙": t["통칙"], "본문": _truncate_text(t.get("본문", ""))} for t in result["통칙"]]}
+        elif key == "집행기준" and "항목" in result:
+            out[key] = {**result, "항목": [{"항목": item["항목"], "쪽": item["쪽"]} for item in result["항목"]]}
+        elif key != "연결":
+            out[key] = result
+    con, link_error = fetched["연결"]
+    if link_error is None:
+        keep = ("법령", "조", "항", "구절", "확인")
+        slim = lambda x: {k: x[k] for k in keep if x.get(k)}
+        # 원문인용(하위 조문이 직접 인용) 먼저. 공식표만은 포괄·간접 위임일 수 있어 '참고'로 분리
+        out["연결"] = {d: [slim(x) for x in con.get(d, []) if x.get("확인") == "원문인용"] for d in ("상위", "하위")}
+        ref = {d: [slim(x) for x in con.get(d, []) if x.get("확인") != "원문인용"] for d in ("상위", "하위")}
+        if ref["상위"] or ref["하위"]:
+            out["연결"]["참고(공식표만)"] = ref
+
+
 def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
                  with_addenda=False, event_date=""):
     event = ""
@@ -182,7 +218,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         if LANG.get() == "en" and not with_delegation:   # 영어: 공식 영문 번역본 + 한국어 원문 시행본
             out = law.article_en(law_name, norm)
             ko = law.article(law_name, norm, ef, **({"edition": edition} if edition is not None else {}))
-            out["원문(한국어)"] = _reading_body(ko, "적용 시행일")
+            out = _with_korean_original(out, ko)
         elif with_delegation:
             tiers = law.tiers(law_name, norm, ef, notes=partial, **({"edition": edition} if edition is not None else {}))
             out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일") for t in tiers]}
@@ -233,7 +269,6 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             out = adm
         else:
             out["error"] = out["error"] + " / 행정규칙(고시·훈령)에도 없음"
-    NETERR = (net.Unreachable, net.BudgetExceeded)
     jobs = {
         "목차": lambda: law.toc(law_name, norm, ef),
         "연결": lambda: law.links(law_name, norm, ef),
@@ -246,26 +281,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             **jobs,
         }
     fetched = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
-    for key, (result, error) in fetched.items():
-        if error is not None:
-            out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": _mask_oc(str(error))}
-            if isinstance(error, NETERR):
-                partial.append(key)
-        elif key == "기본통칙" and "통칙" in result:
-            out[key] = {**result, "통칙": [{"통칙": t["통칙"], "본문": _truncate_text(t.get("본문", ""))} for t in result["통칙"]]}
-        elif key == "집행기준" and "항목" in result:
-            out[key] = {**result, "항목": [{"항목": item["항목"], "쪽": item["쪽"]} for item in result["항목"]]}
-        elif key != "연결":
-            out[key] = result
-    con, link_error = fetched["연결"]
-    if link_error is None:
-        keep = ("법령", "조", "항", "구절", "확인")
-        slim = lambda x: {k: x[k] for k in keep if x.get(k)}
-        # 원문인용(하위 조문이 직접 인용) 먼저. 공식표만은 포괄·간접 위임일 수 있어 '참고'로 분리
-        out["연결"] = {d: [slim(x) for x in con.get(d, []) if x.get("확인") == "원문인용"] for d in ("상위", "하위")}
-        ref = {d: [slim(x) for x in con.get(d, []) if x.get("확인") != "원문인용"] for d in ("상위", "하위")}
-        if ref["상위"] or ref["하위"]:
-            out["연결"]["참고(공식표만)"] = ref
+    _attach_related(out, fetched, partial)
     if partial:
         out["부분 결과"] = (f"시간 예산({LAW_ARTICLE_BUDGET:.0f}초)·연결 문제로 받지 못한 항목: {', '.join(dict.fromkeys(partial))}. "
                           "받은 본문은 그대로 유효함 — 빠진 항목이 필요하면 잠시 후 다시 호출하거나 with_delegation·with_rules 없이 나눠 조회")
@@ -363,9 +379,7 @@ def research_issue(
         norm, hang = law.normalize_article(article)
         with net.budget(45):
             r = timeline.research(law_name, norm, period, tax, n, event, registered or None)
-        tiers = r.get("그 해 조문(3단)")
-        if isinstance(tiers, list):
-            r["그 해 조문(3단)"] = [_reading_body(row) for row in tiers]
+        _research_readings(r)
         if hang: r["요청 항"] = hang
         if tax:
             lr = _timing_rules_data.lookup(tax)

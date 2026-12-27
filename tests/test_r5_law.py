@@ -37,32 +37,10 @@ def _clear_law_caches():
     net.reset()
 
 
-def _mst(name):
-    return str(sum(map(ord, name)) % 10**6)
-
-
-def _fake_get(path, query):
-    q = dict(kv.split("=", 1) for kv in query.split("&"))
-    if path == "lawSearch.do":
-        name = urllib.parse.unquote(q.get("query", ""))
-        rows = [{"법령명한글": name, "법령일련번호": _mst(name), "시행일자": "20251001", "현행연혁코드": "현행"}] \
-            if any(k.startswith(name + "|") for k in ARTS) else []
-        return {"LawSearch": {"law": rows, "totalCnt": str(len(rows))}}
-    if path == "lawService.do":
-        for key, a in ARTS.items():
-            name, art, _ = key.split("|")
-            if law.jo6(art) == q.get("JO") and _mst(name) == q.get("MST"):
-                return {"법령": {"조문": [{"조문내용": ln} for ln in a["본문"].split("\n")]}}
-        return {"법령": {"조문": []}}
-    return {}
-
-
 @pytest.fixture
 def drf(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
-    recorded_drf.fallback = _fake_get
-    monkeypatch.setattr(law, "toc", lambda *a, **k: {"개요": "", "이 조가 속한 곳": "", "같은 곳 조문": ""})
-    monkeypatch.setattr(law, "links", lambda *a, **k: {"상위": [], "하위": []})
+    recorded_drf.load_articles(ARTS, "20251001")
 
 
 def _call(name, args):
@@ -87,11 +65,11 @@ def test_keyword_no_match_returns_whole_short_article(drf):
     assert "⑤" in r["본문"] and "③" in r["본문"]                               # 제3항~제5항까지 들어 있음
 
 
-def test_keyword_no_match_long_article_marks_omission(monkeypatch):
+def test_keyword_no_match_long_article_marks_omission(recorded_drf):
     """4,000자를 넘는 조문에서 일치가 없으면 항 단위로 자르고 생략된 항·반환 범위를 밝힌다."""
     body = "제90조(긴 조문)\n" + "\n".join(f"{c} " + f"제{i}항 내용 문장입니다. " * 60 for i, c in enumerate("①②③④⑤⑥⑦⑧", 1))
     assert len(body) > 4000
-    monkeypatch.setattr(law, "article", lambda *a, **k: {"법령": "가상법", "조": "제90조", "본문": body})
+    recorded_drf.statute("가상법", "제90조", body)
     a = law._article_body_with_scope("가상법", "제90조", None, AS_OF, None, "없는낱말")
     assert a["반환 범위"].startswith("일치 없음"), a["반환 범위"]
     assert a.get("생략된 항"), a

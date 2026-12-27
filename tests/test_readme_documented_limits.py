@@ -39,9 +39,7 @@ def example_law(drf, monkeypatch):
 
     monkeypatch.setenv("LAW_OC", "offline")
     drf.history(lambda name: [_row()] if name == NAME else [])
-    monkeypatch.setattr(law, "_jo", fetch)
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {})
+    drf.article_response = fetch
     return state
 
 
@@ -68,11 +66,11 @@ def test_omitted_part_conditions_stay_in_reading_notes(example_law):
     assert sorted(notes) == ["(다만, 사본도 허용한다)", "(특례를 적용하는 경우만 해당한다)"]
 
 
-def test_annex_without_number_returns_list(monkeypatch):
-    monkeypatch.setattr(law, "version", lambda name, day: ("101", "20260101"))
-    monkeypatch.setattr(law, "_eflaw", lambda mst, effective: {"별표": {"별표단위": [
+def test_annex_without_number_returns_list(drf):
+    drf.edition(NAME, "101", "20260101")
+    drf.full_response = lambda mst, effective: {"별표": {"별표단위": [
         {"별표번호": "1", "별표가지번호": "0", "별표구분": "별표", "별표제목": "세율표"},
-    ]}})
+    ]}}
     result = server.law_article(NAME, "별표", "20260610")
     assert result["별표 목록"] == [{"별표": "별표 1", "제목": "세율표"}]
 
@@ -120,11 +118,11 @@ def test_unconfirmed_citation_states_result_and_reason(example_law, payload, phr
 
 # ── judge_options 원문 모드: 판정 없이 원문 근거 ──
 
-def test_evidence_mode_gathers_sources_without_verdict(example_law, monkeypatch):
+def test_evidence_mode_gathers_sources_without_verdict(drf, example_law, monkeypatch):
     def unexpected(*args, **kwargs):
         pytest.fail("원문 모드에서 자동 판정 시도")
 
-    monkeypatch.setattr(law, "_eflaw", lambda mst, effective: example_law["payload"]["법령"])
+    drf.full_response = lambda mst, effective: example_law["payload"]["법령"]
     monkeypatch.setattr(server.claims, "judge", unexpected)
     result = server.judge_options(
         statements=[{"id": "ㄱ", "text": "사업자는 신고한다."}], mode="evidence",

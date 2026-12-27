@@ -15,7 +15,7 @@ def verify(text, as_of="2025-12-31", lang="ko"):
 
 
 @pytest.fixture
-def editions(drf, monkeypatch):
+def editions(drf):
     rows = []
     documents = {}
     for day, serial, item in (("20250101", "501", "2의3"), ("20260101", "601", "3")):
@@ -35,7 +35,7 @@ def editions(drf, monkeypatch):
         return {"법령": documents[day]}
 
     drf.history(lambda name: rows if name == "예시법" else [])
-    monkeypatch.setattr(law, "_jo", fetch)
+    drf.article_response = fetch
     return documents
 
 

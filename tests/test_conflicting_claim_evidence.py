@@ -12,10 +12,15 @@ OPPOSING_QUOTE = {"조": "기록규정 제2조", "위치": "제2조 ② 1호", "
 
 
 def judge(monkeypatch, units, articles, **options):
-    monkeypatch.setattr(law, "_full_units", lambda law_name, as_of: units)
-    return server.judge_options(
-        law_name="기록규정", articles=articles, as_of="20260101", **options
-    )
+    from drf_fake import FakeDrf
+    from korean_tax_mcp import lawsource
+
+    recorded = FakeDrf()
+    recorded.structured("기록규정", units)
+    with lawsource.use(source=recorded):
+        return server.judge_options(
+            law_name="기록규정", articles=articles, as_of="20260101", **options
+        )
 
 
 @pytest.mark.parametrize("articles", [["제1조", "제2조"], ["제2조", "제1조"]])

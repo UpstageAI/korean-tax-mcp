@@ -70,7 +70,7 @@ def test_sec_07_transport_error_masks_key(monkeypatch):
     assert error.value.__suppress_context__
 
 
-def test_sec_09_tribunal_query(drf, monkeypatch):
+def test_sec_09_tribunal_query(drf):
     from urllib.parse import parse_qs
     from korean_tax_mcp import law, tribunal
 

@@ -11,7 +11,7 @@ TEXT = {"100": "한도는 1억원으로 한다.", "200": "한도는 10억원으�
 
 
 @pytest.fixture
-def fake(drf, monkeypatch):
+def fake(drf):
     # 법제처 목록은 최신 공포본(아직 시행 전)이 맨 위에 온다
     rows = [NEW, LATER, STALE, OLD]
 
@@ -20,9 +20,7 @@ def fake(drf, monkeypatch):
                         "조문": {"조문단위": {"조문여부": "조문", "조문번호": "91", "조문내용": "제91조(과태료)", "항": [{"항번호": "①", "항내용": "① " + TEXT[mst]}]}}}}
 
     drf.history(lambda name: rows if name == "가짜세법" else [])
-    monkeypatch.setattr(law, "_jo", fetch)
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {})
+    drf.article_response = fetch
     return rows
 
 
@@ -31,7 +29,7 @@ def test_version_is_picked_by_effective_date(fake, day, mst, effective):
     assert law.version("가짜세법", day) == (mst, effective)
 
 
-def test_today_before_effective_date_reads_current_text(law_today, fake, monkeypatch):
+def test_today_before_effective_date_reads_current_text(law_today, fake):
     law_today("20261225")
     assert law.version("가짜세법") == ("100", "20260102")
     r = server.law_article("가짜세법", "제91조")
@@ -41,7 +39,7 @@ def test_today_before_effective_date_reads_current_text(law_today, fake, monkeyp
 
 
 @pytest.mark.parametrize("day, amount, notice", [("20261231", "1억원", "2027.1.1."), ("20270101", "10억원", "2027.9.9."), ("20270102", "10억원", "2027.9.9.")])
-def test_three_days_around_effective_date(law_today, fake, monkeypatch, day, amount, notice):
+def test_three_days_around_effective_date(law_today, fake, day, amount, notice):
     law_today("20261225")
     r = server.law_article("가짜세법", "제91조", day)
     assert amount in r["본문"] and r["시행 예정 개정 안내"].startswith(notice + " 시행 예정 개정 있음")
@@ -80,16 +78,20 @@ def test_malformed_promulgation_date_keeps_the_article(law_today, fake, monkeypa
     assert "1억원" in r["본문"] and "2027.1.1. 시행 예정" not in r.get("시행 예정 개정 안내", "")
 
 
-def test_notice_failure_keeps_the_article(law_today, fake, monkeypatch):
+def test_notice_failure_keeps_the_article(drf, law_today, fake):
     def broken(*args):
         raise RuntimeError("목록 조회 실패")
     law_today("20261225")
-    monkeypatch.setattr(law, "upcoming", broken)
+    def full(mst, effective):
+        # 본문을 받은 뒤 연혁 캐시가 만료되고 다음 검색이 실패한다.
+        drf.history(broken)
+        return {}
+    drf.full_response = full
     r = server.law_article("가짜세법", "제91조")
     assert "1억원" in r["본문"] and "시행 예정 개정 안내" not in r
 
 
-def test_today_is_korean_date_in_guides(law_today, monkeypatch):
+def test_today_is_korean_date_in_guides(law_today):
     # 서버 시각이 한국보다 늦어도(UTC 등) '오늘'은 한국 날짜 — 한국 날짜로 오늘 한 행위를 앞날이라 하지 않는다
     from korean_tax_mcp import tax_crime
     law_today("20261226")

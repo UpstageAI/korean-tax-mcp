@@ -23,7 +23,7 @@ def test_addenda_article_match_excludes_branch_articles():
     assert not law._article_mentioned("제87조의2제1항의 개정규정", "제87조")
 
 
-def test_keyword_view_keeps_all_items_under_matching_paragraph(monkeypatch):
+def test_keyword_view_keeps_all_items_under_matching_paragraph(drf):
     """항 머리말의 키워드가 일치하면 그 항의 호 전체를 반환한다."""
     import asyncio
 
@@ -34,9 +34,7 @@ def test_keyword_view_keeps_all_items_under_matching_paragraph(monkeypatch):
         "2. 적용 요건을 충족하는 경우 6년차\n"
         "⑤ 다음 항"
     )
-    monkeypatch.setattr(law, "article", lambda *args: {"조": "제40조의2", "본문": body})
-    monkeypatch.setattr(law, "toc", lambda *args: {})
-    monkeypatch.setattr(law, "links", lambda *args: {"상위": [], "하위": []})
+    drf.statute("소득세법 시행령", "제40조의2", body)
     from korean_tax_mcp.server import mcp
     r = asyncio.run(mcp.call_tool("law_article", {"law_name": "소득세법 시행령", "article": "제40조의2",
                                                   "keyword": "연금수령연차", "as_of": "20261231"}))

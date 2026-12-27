@@ -423,7 +423,7 @@ def test_law_article_various_article_formats(monkeypatch):
         f"가지번호 조문 정규화 실패: {[(f, r[:30]) for f, r in zip(branch_formats, branch_results)]}"
 
 
-def test_normalize_article_non_numeric_pass_through(monkeypatch):
+def test_normalize_article_non_numeric_pass_through():
     """SPEC t4: '의정서' 등 숫자 아닌 article은 변환하지 않고 그대로 통과."""
     from korean_tax_mcp.law import normalize_article
 
@@ -434,7 +434,7 @@ def test_normalize_article_non_numeric_pass_through(monkeypatch):
     assert normalize_article(None) == (None, None)
 
 
-def test_normalize_article_prefixes_and_hang(monkeypatch):
+def test_normalize_article_prefixes_and_hang():
     """SPEC t4 추가: §/Art. 접두사 제거, 항·호 분리 확인."""
     from korean_tax_mcp.law import normalize_article
 
@@ -1477,7 +1477,7 @@ def test_law_article_keyword_not_found_in_long_body(drf, monkeypatch):
     assert len(r.get("본문", "")) <= 4000
 
 
-def test_find_article_smoke_real_network(monkeypatch):
+def test_find_article_smoke_real_network():
     """SPEC t5: 실제 네트워크 스모크 — LAW_OC 있을 때만. 없으면 skip."""
     import os
     if not os.environ.get("LAW_OC"):
@@ -1491,7 +1491,7 @@ def test_find_article_smoke_real_network(monkeypatch):
     assert top["조"] == "제41조", f"find_article 스모크 1위 예상: 제41조, 실제: {top['조']}"
 
 
-def test_law_article_smoke_real_network(monkeypatch):
+def test_law_article_smoke_real_network():
     """SPEC t5/t5b: 실제 네트워크 스모크 — LAW_OC 있을 때만. law_article keyword 반환 범위 확인."""
     import os
     if not os.environ.get("LAW_OC"):
@@ -1770,7 +1770,7 @@ def test_requested_ho_and_ho_text():
     assert ho_text(body, "제3항", "제1호") == ""
 
 
-def test_versions_reads_all_pages(drf, monkeypatch):
+def test_versions_reads_all_pages(drf):
     """법령 연혁이 100건을 넘으면 다음 쪽까지 읽음 (첫 쪽만 읽으면 옛 시행본이 빠짐)."""
     from korean_tax_mcp import law
     pages = {1: [{"법령명한글": "갑법 시행령", "시행일자": str(20260101 - i)} for i in range(100)],

@@ -36,9 +36,7 @@ def drf(recorded_drf, monkeypatch):
     law._FIND_CACHE.clear()
     law.clear_caches()
     recorded_drf.fallback = _drf
-    monkeypatch.setattr(law, "toc", lambda *a, **k: {})
-    monkeypatch.setattr(law, "links", lambda *a, **k: {"상위": [], "하위": []})
-    yield
+    yield recorded_drf
     law._versions.clear(); law._full_units.cache_clear(); law._FIND_CACHE.clear(); law.clear_caches()
 
 
@@ -60,16 +58,6 @@ def test_as_of_or_today_formats_and_errors():
 FORMATS = ("2025-03-01", "2025.03.01", "20250301")
 
 
-def _seen(monkeypatch, name):
-    """law.<name>(…, ef)가 받은 기준일을 기록 — 결과에 기준일 필드가 없는 도구용."""
-    got, real = [], getattr(law, name)
-    def spy(*a, **k):
-        got.append(a[-1] if len(a) > 1 else k.get("as_of"))
-        return real(*a, **k)
-    monkeypatch.setattr(law, name, spy)
-    return got
-
-
 def test_law_article_as_of_formats(drf):
     rs = [_call("law_article", {"law_name": "국세징수법", "article": "제7조", "as_of": f}) for f in FORMATS]
     assert all("error" not in r for r in rs), rs
@@ -85,20 +73,32 @@ def test_law_article_as_of_formats(drf):
     assert "기준일 안내" not in _call("law_article", {"law_name": "국세징수법", "article": "제7조", "as_of": t})
 
 
-def test_find_article_as_of_formats(drf, monkeypatch):
-    got = _seen(monkeypatch, "_fetch_law_articles")
+def _dated_editions(drf):
+    drf.fallback = None
+    for mst, day in enumerate(("20250301", law.today()), 1):
+        drf.edition("국세징수법", mst, day)
+        drf.document(mst, [UNIT])
+
+
+def test_find_article_as_of_formats(drf):
+    _dated_editions(drf)
     for f in FORMATS + ("",):
-        law._FIND_CACHE.clear(); got.clear()
+        law.clear_caches()
         r = _call("find_article", {"keyword": "통지", "law_name": "국세징수법", "as_of": f})
         assert r.get("결과"), r
-        assert set(got) == {law.today() if f == "" else "20250301"}, (f, got)   # 조문 수집이 받은 기준일(호출마다 여러 번)
+        assert {row["적용 시행일"] for row in r["결과"]} == {law.today() if f == "" else "20250301"}
 
 
-def test_verify_citations_as_of_formats(drf, monkeypatch):
-    got = _seen(monkeypatch, "article")
+def test_verify_citations_as_of_formats(drf):
+    _dated_editions(drf)
+    got = []
     for f in FORMATS + ("",):
+        law.clear_caches()
+        drf.calls.clear()
         r = _call("verify_citations", {"text": "국세징수법 제7조 제3항에 따르면", "as_of": f})
         assert r["조문"] and r["조문"][0]["결과"] == "확인", r
+        requests = [dict(urllib.parse.parse_qsl(q)) for path, q in drf.calls if path == "lawService.do" and "JO=" in q]
+        got.extend(q["efYd"] for q in requests)
     assert got == ["20250301"] * 3 + [law.today()], got
 
 

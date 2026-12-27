@@ -24,11 +24,9 @@ def _call(name, args):
 
 
 @pytest.fixture
-def arts(monkeypatch):
+def arts(drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
-    monkeypatch.setattr(law, "article", lambda name, art, ef="": dict(ARTS[f"{name}|{art}|{AS_OF}"]))
-    monkeypatch.setattr(law, "toc", lambda *a, **k: {})
-    monkeypatch.setattr(law, "links", lambda *a, **k: {"상위": [], "하위": []})
+    drf.load_articles(ARTS)
 
 
 @pytest.fixture

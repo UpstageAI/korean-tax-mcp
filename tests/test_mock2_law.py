@@ -37,10 +37,6 @@ def _clear_law_caches():
 def drf(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
     recorded_drf.load_articles(ARTS, "20251001")
-    monkeypatch.setattr(law, "toc", lambda *a, **k: {"개요": "제1장 총칙", "이 조가 속한 곳": "제2장", "같은 곳 조문": "제19조의2"})
-    monkeypatch.setattr(law, "links", lambda *a, **k: {
-        "상위": [{"법령": "법인세법", "조": "제19조의2", "항": "제1항", "구절": "대통령령으로 정하는 사유", "확인": "원문인용"}],
-        "하위": [{"법령": "법인세법 시행규칙", "조": "제10조의4", "확인": "공식표"}]})
     return recorded_drf
 
 
@@ -196,13 +192,11 @@ def test_english_keys_timing_casebook_residency():
         assert not _hangul_keys(r), (name, _hangul_keys(r)[:10])
 
 
-def test_english_keys_law_article_and_find_article(drf, monkeypatch):
-    monkeypatch.setattr(law, "article_en", lambda *a: {"error": "No official English translation found"})
+def test_english_keys_law_article_and_find_article(drf):
     r = _call("law_article", {"law_name": "법인세법", "article": "제25조", "lang": "en"})
     assert not _hangul_keys(r), _hangul_keys(r)
-    monkeypatch.setattr(law, "find_article", lambda *a, **k: {
-        "결과": [{"법령": "국세징수법", "조": "제41조", "제목": "압류금지 재산", "적용 시행일": "20261002", "일치 문장": ["18. …"]}],
-        "관련 부칙": [{"법령": "국세징수법", "부칙": "…"}], "다음 단계": "law_article(law_name, 조, keyword=...)로 해당 항만 조회"})
+    drf.statute("국세징수법", "제41조", "제41조(압류금지 재산) 18. 압류금지 생계비계좌", mst="900", effective="20261002")
+    drf.documents["900"]["부칙"] = {"부칙단위": [{"부칙내용": "부칙\n제41조의 개정규정은 시행일부터 적용한다."}]}
     r = _call("find_article", {"keyword": "압류금지 생계비계좌", "law_name": "국세징수법", "lang": "en"})
     assert not _hangul_keys(r), _hangul_keys(r)
 

@@ -34,8 +34,8 @@ def _day(value):
 
 
 class SystemClock:
-    def __init__(self, env_name: str):
-        value = (os.environ.get(env_name) or "").strip()   # 비어 있으면 고정하지 않는다
+    def __init__(self, env_name: str | None = None):
+        value = (os.environ.get(env_name) or "").strip() if env_name is not None else ""   # 비어 있으면 고정하지 않는다
         try:
             self._fixed = _day(value) if value else None
         except ValueError as error:
@@ -117,38 +117,49 @@ class RecordedSource:
         return result
 
 
-# 모든 작업 스레드가 같은 조회원을 쓴다. 공장은 인증키를 읽거나 연결하지 않는다.
-_state = dict(lock=RLock(), source=None, factory=None, clock=None, callbacks=[])
+class _DefaultSource:
+    """이전 조회원도 돌려줄 수 있게 공장의 실행을 첫 조회까지 미룬다."""
+    def __init__(self, factory):
+        self.factory = factory
+        self.instance = None
+
+    def resolve(self):
+        with _state["lock"]:
+            if self.instance is None:
+                if self.factory is None:
+                    raise RuntimeError("기본 법제처 조회원 공장을 등록하세요")
+                self.instance = self.factory()
+            return self.instance
+
+    def get(self, path: str, query: str) -> dict:
+        return self.resolve().get(path, query)
 
 
-def configure(factory: Callable[[], Source], default_clock: Clock):
+_state = dict(lock=RLock(), source=_DefaultSource(None), clock=SystemClock(), callbacks=[])
+
+
+def configure(factory: Callable[[], Source], default_clock: Clock) -> None:
     """호스트가 시작할 때 기본 조회원 공장과 시계를 등록한다."""
-    with _state["lock"]:
-        _state.update(factory=factory, source=None, clock=default_clock)
-        for callback in _state["callbacks"]:
-            callback()
+    install(source=_DefaultSource(factory), clock=default_clock)
 
 
 def source() -> Source:
     with _state["lock"]:
-        if _state["source"] is None:
-            if _state["factory"] is None:
-                raise RuntimeError("기본 법제처 조회원 공장을 등록하세요")
-            _state["source"] = _state["factory"]()
-        return _state["source"]
+        current = _state["source"]
+        if isinstance(current, _DefaultSource):
+            current = _state["source"] = current.resolve()
+        return current
 
 
 def clock() -> Clock:
     with _state["lock"]:
-        if _state["clock"] is None:
-            raise RuntimeError("기본 시계를 등록하세요")
         return _state["clock"]
 
 
-def install(*, source=None, clock=None):
+def install(*, source: Source | None = None, clock: Clock | None = None) -> tuple[Source, Clock]:
     """지정한 객체만 바꾸고 이전 (조회원, 시계)를 돌려준다."""
     with _state["lock"]:
-        old = _current()
+        old = _state["source"], _state["clock"]
         if source is not None:
             _state["source"] = source
         if clock is not None:
@@ -157,10 +168,6 @@ def install(*, source=None, clock=None):
             for callback in _state["callbacks"]:
                 callback()
         return old
-
-
-def _current():
-    return source(), clock()
 
 
 @contextmanager

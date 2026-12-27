@@ -17,7 +17,7 @@ ROWS = {
 
 
 @pytest.fixture
-def history(drf, law_today, monkeypatch):
+def history(drf, law_today):
     rows = {name: [dict(row) for row in editions] for name, editions in ROWS.items()}
     drf.history(lambda name: rows.get(name, []))
     law_today("20261224")
@@ -55,7 +55,7 @@ def test_scheduled_edition_after_as_of_does_not_block(history):
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 24))
 
 
-def test_inside_window_is_not_rechecked(drf, history, monkeypatch):
+def test_inside_window_is_not_rechecked(drf, history):
     called = []
     drf.history(lambda name: called.append(name) or [])
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 21)) is None
@@ -82,7 +82,7 @@ def test_future_day_with_unreviewed_amendment_blocks(history, row):
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2026, 12, 31)) is None
 
 
-def test_future_day_in_a_later_year_needs_a_reviewed_amendment_of_that_year(law_today, history, monkeypatch):
+def test_future_day_in_a_later_year_needs_a_reviewed_amendment_of_that_year(law_today, history):
     # 다음 해에 시행되는 개정을 대조한 기록이 없으면 연혁이 조용해도 넓히지 않는다(연말 개정을 아직 보지 못한 해)
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1)) is None
     assert verified_window.recheck(("지방세기본법",), VERIFIED, date(2027, 1, 1)) is None
@@ -117,7 +117,7 @@ def test_future_tools_carry_the_note(history):
     assert "future_as_of" in english["edition_history_recheck"]
 
 
-def test_inside_window_tools_make_no_history_call(drf, history, monkeypatch):
+def test_inside_window_tools_make_no_history_call(drf, history):
     def called(name):
         raise AssertionError("확인 기준일 이내에는 연혁을 조회하지 않는다")
 
@@ -153,7 +153,7 @@ def test_earlier_verified_route_is_not_extended_across_a_gap(history, monkeypatc
     assert result["상태"] == "판단 불가" and "연혁 재확인" not in result
 
 
-def test_lookup_failure_or_missing_law_blocks(drf, history, monkeypatch):
+def test_lookup_failure_or_missing_law_blocks(drf, history):
     assert verified_window.recheck(("없는법",), VERIFIED, date(2026, 12, 24)) is None
 
     def fail(name):
@@ -271,7 +271,7 @@ AMENDMENT_22143 = [
 ]
 
 
-def test_reviewed_amendment_needs_a_tool_scope_once_in_force(law_today, history, monkeypatch):
+def test_reviewed_amendment_needs_a_tool_scope_once_in_force(law_today, history):
     history["국세기본법"] += AMENDMENT_22143
     law_today("20270102")
     # 어느 도구인지 밝히지 않으면 시행일부터 막는다
@@ -296,14 +296,14 @@ def test_reviewed_amendment_needs_a_tool_scope_once_in_force(law_today, history,
     ("세무조사", "2027-04-01", True),   # 근거로 싣는 제11조 새 원문을 넣었다
     ("세무조사", "2027-06-23", True), ("세무조사", "2028-01-01", False),
 ])
-def test_reviewed_amendment_boundaries_by_tool(law_today, history, monkeypatch, scope, as_of, answers):
+def test_reviewed_amendment_boundaries_by_tool(law_today, history, scope, as_of, answers):
     history["국세기본법"] += AMENDMENT_22143
     law_today("20280102")
     record = verified_window.recheck(("국세기본법",), VERIFIED, date.fromisoformat(as_of), scope)
     assert bool(record) is answers
 
 
-def test_reviewed_amendment_with_another_promulgation_date_or_unreviewed_law_blocks(law_today, history, monkeypatch):
+def test_reviewed_amendment_with_another_promulgation_date_or_unreviewed_law_blocks(law_today, history):
     law_today("20270102")
     history["국세기본법"].append({"시행일자": "20270101", "공포일자": "20261223", "공포번호": "22143"})
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복") is None
@@ -321,7 +321,7 @@ def test_reviewed_amendment_with_another_promulgation_date_or_unreviewed_law_blo
     assert verified_window.recheck(("국세기본법",), VERIFIED, date(2027, 1, 1), "불복") is None
 
 
-def test_reviewed_amendment_already_inside_a_later_verified_date_is_skipped(law_today, history, monkeypatch):
+def test_reviewed_amendment_already_inside_a_later_verified_date_is_skipped(law_today, history):
     # 확인 기준일을 개정 시행일 뒤로 옮긴 뒤에는 그 시행분을 다시 따지지 않는다
     history["국세기본법"] += AMENDMENT_22143
     law_today("20280105")
@@ -333,7 +333,7 @@ def test_reviewed_amendment_already_inside_a_later_verified_date_is_skipped(law_
     assert verified_window.recheck(("국세기본법",), date(2028, 1, 2), date(2028, 1, 4))
 
 
-def test_tools_answer_on_new_year_day_with_reviewed_amendment(law_today, history, monkeypatch):
+def test_tools_answer_on_new_year_day_with_reviewed_amendment(law_today, history):
     history["국세기본법"] += AMENDMENT_22143
     args = {"disposition": "고지", "received_on": "2026-12-28", "extra_holidays": []}
     law_today("20261231")
@@ -374,7 +374,7 @@ def test_tools_answer_on_new_year_day_with_reviewed_amendment(law_today, history
     assert still.get("상태") != "판단 불가" and len(still["연혁 재확인"]["반영한 개정"]) == 2
 
 
-def test_english_result_translates_reviewed_amendment_keys(law_today, history, monkeypatch):
+def test_english_result_translates_reviewed_amendment_keys(law_today, history):
     history["국세기본법"] += AMENDMENT_22143
     law_today("20270101")
     result = _tool("tax_audit_procedure_check", {
