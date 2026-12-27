@@ -358,7 +358,7 @@ def test_descriptions_say_finished_docx_first():
     assert "~/korean-tax-mcp" in b.split("\n")[0]
     ins = mcp.instructions
     assert "요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo" in ins and "docx를 직접 만들거나" in ins
-    assert "requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo" in ins and "do not build the docx yourself" in ins
+    assert ins.count("tax_memo_guide → build_tax_memo") == 1 and "완성한 .docx의 경로" in ins
     assert "finished .docx" in M.guide("en")["next"] and "Do not write the docx yourself" in M.guide("en")["next"]
 
 

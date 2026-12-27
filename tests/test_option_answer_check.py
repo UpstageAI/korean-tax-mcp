@@ -262,7 +262,7 @@ def test_option_evidence_rejects_ambiguous_ids_and_legacy_flags(option_source):
     assert calls == []
 
 
-def test_option_evidence_exposes_final_answer_checks_over_mcp(option_source):
+def test_option_evidence_exposes_source_checks_over_mcp(option_source):
     import asyncio
 
     from mcp import Client
@@ -288,8 +288,8 @@ def test_option_evidence_exposes_final_answer_checks_over_mcp(option_source):
     assert "답변 직전에 응답 끝 확인 목록을 따르세요" not in instructions
     assert result["보기별"][0]["근거"][0]["원문"] == expected["ㄴ"]
     assert list(result)[-1] == "final_checklist"
-    direction, combination, agreement, missing = result["final_checklist"]
-    assert "옳은 것" in direction and "틀린 것" in direction
-    assert "조합" in combination and "개수" in combination
-    assert "설명" in agreement and "최종 선택" in agreement
-    assert "원문 미확인" in missing and "다시 찾고" in missing
+    statement, edition, exception, citation = result["final_checklist"]
+    assert "원문 문장" in statement and "맞음·다름·판단 불가" in statement
+    assert "기준일" in edition and "시행본" in edition
+    assert "단서" in exception and "예외" in exception
+    assert "조·항·호" in citation and "원문 미확인" in citation and "다시 찾고" in citation

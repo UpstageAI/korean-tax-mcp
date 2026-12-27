@@ -1,9 +1,10 @@
 """MCP 서버 설정, 도구 인자 검사와 한국어·영어 응답 처리."""
 
 import contextvars
+import json
 from typing import Annotated, Literal
 
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
 from . import __version__, _mask_oc, i18n, ntis
@@ -16,21 +17,24 @@ mcp = CatalogServer(
     description="Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, "
                 "point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing.",
     instructions="목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. "
-                 "한국 세법 쟁점의 근거(국세청 해석·판례·통칙·집행기준·조문)를 찾는다. search_tax_rulings로 넓게 찾고, get_tax_ruling으로 본문을 읽고, "
-                 "조문 단위로는 rulings_by_article·basic_rules·law_article을 쓴다. 조문 번호를 모르면 find_article로 먼저 찾고, 긴 조문은 law_article의 keyword/paragraph로 필요한 항만 보라. "
-                 "특정 사업연도 기준 정리는 research_issue, 사실 날짜의 귀속·공급시기는 timing_rules, 쟁점의 납세자 승·패 사례 비교는 compare_outcomes, 초안 검수는 verify_citations, 국제거래는 tax_treaty·search_nts_publications. 문서번호는 결과에 있는 것만 인용하고, "
-                 "해석·판례는 회신·선고 당시 법 기준이므로 적용 연도의 조문(law_article as_of)과 대조하라고 안내한다. "
-                 "귀속·공급시기·성립시기는 직접 정하기 전에 timing_rules를 먼저 본다. "
-                 "계산 도구(korean-tax-calc-mcp) 결과가 직접 계산이나 기억과 다르면 바로 어느 쪽을 고르지 말고, 두 값을 가르는 조문을 law_article로 열어 요건을 사실관계에 하나씩 대조한다. "
-                 "도구가 틀렸다는 조문 근거를 찾지 못하면 도구 값을 따르고, 다른 값을 쓸 때는 그 조문 번호를 밝힌다. "
-                 "세무 질문의 출발점은 이 서버다: 거래·사안에 맞는 요건 안내 도구(이름이 _guide로 끝나는 도구 — 예: 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide)를 먼저 불러 따질 요건과 확인할 사실을 받고, 사용자 자료에서 그 사실을 확인한 뒤, 안내가 알려 주는 계산 도구(korean-tax-calc-mcp)로 금액을 구한다. 요건·소득 구분·적용 세율 판단은 이 서버가, 금액 계산은 계산 서버가 맡는다. "
-                 "사용자가 메모·보고서·의견서·Word(.docx) 파일을 원하면: 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 부른다. build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려주므로, docx를 직접 만들거나 일반 문서 도구로 대신하지 않는다. "
-                 "세무 메모·의견서·검토 보고(Word)를 원하면 tax_memo_guide로 따지는 순서와 구조를 받고 → 이 서버의 요건·조약·조문 도구로 근거를, korean-tax-calc-mcp 계산기로 숫자를 받아 구조를 채운 뒤 → build_tax_memo로 만들고 경고를 고쳐 다시 만든다. Excel을 함께 내면 메모를 쓰기 전에 엑셀을 먼저 끝낸다 — 계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 금액은 korean-tax-calc-mcp 계산 도구로 얻고, 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. 도구 결과나 사용자가 준 사실에 없는 내용은 단정하지 않는다. "
-                 "도구 결과는 한국어로 나오지만, 답변은 사용자가 질문한 언어로 작성한다(국문 용어는 괄호로 병기). "
-                 "Tool results are mostly in Korean; always answer in the language the user asked in, keeping key Korean terms in parentheses. "
-                 "If the user wants a memo, report, opinion or Word (.docx) file: requirement guide (*_guide) → calculators (korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo. "
-                 "build_tax_memo writes the finished .docx and returns its path — do not build the docx yourself or with a generic document tool. "
-                 "If an Excel file goes with the memo, build the workings workbook yourself (the layout is yours — only the lines the reader's questions need), take the amounts from the korean-tax-calc-mcp calculators, save it and run verify_workbook (korean-tax-calc-mcp) on the saved file to check the amount cells, then record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file.")
+                 "조문 번호를 모르면 find_article로 찾고, law_article(as_of=기준일)로 그때의 조문을 읽는다. 긴 조문은 keyword나 paragraph로 좁힌다. "
+                 "위임 하위법령은 with_delegation으로, 사건일에 적용되는 부칙은 article_addenda로, 그 조의 해석·판례는 rulings_by_article로 확인한다. "
+                 "해석·판례를 넓게 찾을 때는 search_tax_rulings로 찾고 get_tax_ruling으로 본문을 읽는다. 통칙은 basic_rules로 찾는다. "
+                 "결과에 나온 문서번호만 인용하고, 회신·선고 당시의 법을 적용 연도의 조문과 대조한다. "
+                 "귀속·공급·성립 시기를 정하기 전에 timing_rules를 먼저 본다. 특정 사업연도 쟁점은 research_issue, 승패 사례 비교는 compare_outcomes, "
+                 "초안 인용 검수는 verify_citations, 국제거래는 tax_treaty와 search_nts_publications를 쓴다. "
+                 "세무 질문은 거래에 맞는 요건 안내 도구(_guide)에서 시작한다. 외국에 지급하는 사용료는 royalty_withholding_guide, 이자는 interest_withholding_guide를 쓴다. "
+                 "사용자 자료로 요건·소득 구분·세율을 확인하고 금액은 korean-tax-calc-mcp로 계산한다. 직접 계산이나 기억과 값이 다르면 "
+                 "law_article로 근거 조문을 열어 요건을 하나씩 대조한다. 계산 도구와 다른 값을 쓸 때는 그 근거 조문을 밝히고, 근거가 없으면 도구 값을 쓴다. "
+                 "메모·보고서·의견서·Word 파일은 요건 안내 도구(_guide) → 계산(korean-tax-calc-mcp) → tax_memo_guide → build_tax_memo 순서로 만든다. "
+                 "tax_memo_guide의 구조에 확인한 사실·근거·금액을 채운다. Excel을 함께 내면 메모보다 먼저 준비한다. "
+                 "계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만), 계산 도구에서 받은 금액을 넣는다. "
+                 "저장한 뒤 계산 서버의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook. "
+                 "docx를 직접 만들거나 일반 문서 도구로 대체하지 않는다. build_tax_memo가 완성한 .docx의 경로를 돌려준다. 경고가 있으면 고쳐 다시 만든다. "
+                 "Answer in the language the user asked in, keeping key Korean terms in parentheses. Use official English texts where available. "
+                 "Without Solar, the host handles translation. In host_ai mode, translate Korean titles, summaries, issues, answers and excerpts when presenting them. Preserve document numbers, "
+                 "article numbers and URLs. Quote the Korean original beside any passage you rely on. Use only the source and the facts supplied. "
+                 "For machine translations, originals of translated fields are in *_ko. Full source texts retain their original language.")
 
 # 모르는 인자는 무시하지 않고 오류로 돌려준다. 기준일을 date로 넣으면 그동안 조용히 오늘 시행본이 나왔다(2026-11-08).
 _ARG_HINT = {"date": "as_of", "기준일": "as_of", "base_date": "as_of", "effective_date": "as_of", "law": "law_name",
@@ -74,7 +78,16 @@ async def _call_tool_strict(name, arguments, context=None):
     is_http = HTTP_MODE.get() or (context is not None and context.request_context.request is not None)
     transport = HTTP_MODE.set(is_http)
     try:
-        return await _call_tool_orig(name, arguments, context)
+        result = await _call_tool_orig(name, arguments, context)
+        if isinstance(result, CallToolResult) and not result.is_error:
+            for block in result.content:
+                if isinstance(block, TextContent) and block.text.startswith(("{\n", "[\n")):
+                    try:
+                        value = json.loads(block.text)
+                    except ValueError:
+                        continue  # 일반 텍스트에는 SDK가 붙인 JSON 서식이 없다.
+                    block.text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        return result
     except Exception as e:
         from mcp.server.mcpserver.exceptions import ToolError
         raise ToolError(_mask_oc(str(e))) from None
@@ -99,8 +112,10 @@ LANG = contextvars.ContextVar("lang", default="ko")
 LangT = Annotated[Literal["ko", "en"], Field(description="Output language. English labels and official texts where available.")]
 
 
-MEMO_NEXT = {"ko": "서면 결과물(메모·보고서·의견서·Word 파일)을 요청받았으면 반드시 tax_memo_guide → build_tax_memo를 부른다 — build_tax_memo가 완성된 .docx를 저장하고 경로를 돌려준다. docx를 직접 만들지 않는다. Excel을 함께 내면 계산 근거 통합 문서는 직접 짜고(구성 자유, 금액은 계산 MCP 도구로 얻음), 저장한 뒤 계산 MCP의 verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook.",
-             "en": "If a written deliverable (memo, report, opinion, Word file) was requested, you must call tax_memo_guide → build_tax_memo — build_tax_memo writes the finished .docx and returns its path. Do not build the docx yourself. If an Excel file goes with it, build the workings workbook yourself (the layout is yours; take the amounts from the calculation server's tools), save it, check the amount cells with the calculation server's verify_workbook and record the result in the memo structure (workings_check). Use export_workbook only when a statutory form (별지 서식) is needed as an Excel file."}
+MEMO_NEXT = {
+    "ko": "서면 결과물(.docx)이면 tax_memo_guide → build_tax_memo",
+    "en": "For a .docx memo, use tax_memo_guide → build_tax_memo",
+}
 NEXT_KEY = "다음에 부를 도구"
 
 

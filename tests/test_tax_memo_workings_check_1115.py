@@ -284,11 +284,11 @@ def test_guide_example_block_passes():
 def test_server_text_points_to_the_check():
     ins = mcp.instructions
     assert "계산 근거 통합 문서는 직접 짜고(구성 자유, 읽는 사람의 질문 단위로 필요한 줄만)" in ins and "verify_workbook으로 금액 칸을 대조한 결과를 메모 구조(workings_check)에 적는다. 법정서식(별지 서식) 엑셀이 필요하면 export_workbook." in ins
-    assert "build the workings workbook yourself" in ins and "run verify_workbook (korean-tax-calc-mcp) on the saved file" in ins and "Use export_workbook only when a statutory form" in ins
+    assert "저장한 뒤 계산 서버의 verify_workbook" in ins and ins.index("verify_workbook") < ins.index("export_workbook")
     assert "export_workbook으로 만들거나" not in ins and "make it with export_workbook" not in ins
     for line in S.MEMO_NEXT.values():
-        assert "export_workbook" in line and "verify_workbook" in line and "workings_check" in line
-        assert line.index("verify_workbook") < line.index("export_workbook")          # 직접 짜고 대조가 먼저
+        assert "tax_memo_guide → build_tax_memo" in line and ".docx" in line
+        assert "verify_workbook" not in line and "workings_check" not in line and "export_workbook" not in line
     r = _call("tax_crime_guide", {})          # 요건 안내 도구의 꼬리(공통 래퍼)
     assert r[S.NEXT_KEY][-1] == S.MEMO_NEXT["ko"]
     tools = {t.name: t for t in asyncio.run(mcp.list_tools())}

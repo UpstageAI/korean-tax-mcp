@@ -11,6 +11,7 @@ import json
 import re
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -163,3 +164,32 @@ def test_data_keyed_tables_keep_input_values():
     assert i18n.localize(fmt) == {"fact_request": {"format": {"사실": [{"후보": "후보 name 그대로", "항목": "거래단계"}]},
                                                     "item": {"거래단계": {"question": "q"}}}}
     assert not HANGUL.search(i18n.localize({"20260401 등록일 조문": 1}).popitem()[0])
+
+
+def _long_sentences(value):
+    if isinstance(value, str):
+        # URL을 뺀 문장 단위로 센다. 60자 미만의 꼬리는 매번 반복돼도 이 시험에 잡히지 않는다.
+        for line in re.split(r"(?<=[.!?。！？])\s+|\n+", value):
+            sentence = " ".join(re.sub(r"https?://\S+", "", line).split())
+            if len(sentence) >= 60:
+                yield sentence
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key not in {"본문", "text", "원문", "original_text", "원문 발췌", "source_excerpt", "문서번호", "doc_no"}:
+                yield from _long_sentences(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _long_sentences(item)
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_long_sentences_repeat_in_fewer_than_one_fifth_of_responses(lang):
+    counts = Counter()
+    total = 0
+    for name, samples in SAMPLES.items():
+        for args in samples:
+            result = _call(name, {**args, "lang": lang})
+            counts.update(set(_long_sentences(result)))
+            total += 1
+    repeated = {sentence: n for sentence, n in counts.items() if 5 * n >= total}
+    assert not repeated, (lang, total, repeated)
