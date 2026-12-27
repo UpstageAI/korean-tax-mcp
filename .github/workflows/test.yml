@@ -18,14 +18,17 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e . pytest
+      - run: python -m pip install -e . pytest pytest-xdist
       - name: Lint (syntax errors, undefined names)
         run: python -m pip install ruff && ruff check . --select E9,F821
+      - name: Type check
+        if: matrix.python-version != '3.11'
+        run: python -m pip install mypy==2.5.0 && python -m mypy korean_tax_mcp
       - name: Test
-        run: python -m pytest -q tests
+        run: python -m pytest -n auto -q tests
 
   test-offline:
-    # 네트워크를 막고(KTM_BLOCK_NET=1 — urlopen이 연결 거부) 같은 스위트를 돈다. 가짜 응답 없이 법제처·국세청에 가는 테스트를 잡는다.
+    # 네트워크를 막고(KOREAN_TAX_MCP_BLOCK_NET=1 — urlopen이 연결 거부) 같은 스위트를 돈다. 가짜 응답 없이 법제처·국세청에 가는 테스트를 잡는다.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -33,11 +36,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e . pytest
+      - run: python -m pip install -e . pytest pytest-xdist
       - name: Test (offline)
-        run: python -m pytest -q tests
+        run: python -m pytest -n auto -q tests
         env:
-          KTM_BLOCK_NET: "1"
+          KOREAN_TAX_MCP_BLOCK_NET: "1"
 
   test-locked:
     runs-on: ubuntu-latest
@@ -52,10 +55,10 @@ jobs:
         shell: bash
         run: |
           uv export --locked --extra pdf --no-emit-project --no-hashes --output-file locked-constraints.txt
-          uv pip install --python .venv/bin/python --constraint locked-constraints.txt pytest
-          .venv/bin/python -m pytest -q tests -k "not live and not real_network"
+          uv pip install --python .venv/bin/python --constraint locked-constraints.txt pytest pytest-xdist
+          .venv/bin/python -m pytest -n auto -q tests -k "not live and not real_network"
         env:
-          KTM_BLOCK_NET: "1"
+          KOREAN_TAX_MCP_BLOCK_NET: "1"
 
   test-minimum:
     runs-on: ubuntu-latest
@@ -65,8 +68,8 @@ jobs:
         with:
           python-version: "3.10"
       - name: Install declared minimum versions
-        run: python -m pip install -e '.[pdf]' 'mcp==2.3.0' 'uvicorn==0.40' 'pypdf==7.0.1' pytest
+        run: python -m pip install -e '.[pdf]' 'mcp==2.3.0' 'uvicorn==0.40' 'pypdf==7.0.1' pytest pytest-xdist
       - name: Test (minimum)
-        run: python -m pytest -q tests -k "not live and not real_network"
+        run: python -m pytest -n auto -q tests -k "not live and not real_network"
         env:
-          KTM_BLOCK_NET: "1"
+          KOREAN_TAX_MCP_BLOCK_NET: "1"
