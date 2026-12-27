@@ -50,9 +50,10 @@ def history(law, article_no, last=8):
 _ADDENDA_HEADING = re.compile(r"^[ \t]*제\s*\d+\s*조(?:의\s*\d+)?[ \t]*\(([^\n)]+)\)", re.M)
 _ADDENDA_OWNER = re.compile(r"^\s*부\s*칙\s*[（(]([^）)]+)[）)]")
 _ADDENDA_ITEM = re.compile(r"^(?:[①-⑳㉑-㉟㊱-㊿]|<\d+>)\s*")
-_ADDENDA_SECTION_TITLE = re.compile(r"(?:.*(?:법률?|법령|시행령|시행규칙)」?\s*의\s*개정|시행일"
+_ADDENDA_SECTION_TITLE = re.compile(r"(?:.*(?:법|령|시행규칙).*의\s*개정|시행일"
                                     r"|.*(?:적용례|경과조치)|다른\s*법(?:률|령)?과의\s*관계)")
 _AMENDMENT_START = re.compile(r"(?:「[^」]+」|[가-힣\d ·ㆍ]+?)\s*(?:일부|전부)를\s*다음과\s*같이\s*개정")
+_QUOTED_LAW = re.compile(r"「([^」]+(?:법|법률|령|규칙|규정|조례))」")
 _OMITTED_ARTICLES = re.compile(r"제\d+조(?:의\d+)?\s*(?:부터\s*제\d+조(?:의\d+)?까지\s*)?생략")
 
 
@@ -63,7 +64,7 @@ def _addenda_text(unit):
 def _foreign_amendment_excerpt(text, name):
     """다른 법 부칙에서는 요청 법령을 명시한 조·항과 그 이어지는 줄만 읽는다."""
     target = re.compile(r"(?<![가-힣])「?" + re.escape(name)
-                        + r"」?(?=\s*(?:일부|전부|중|제\d+조|의\s*개정|에\s*(?:관한|따른|대한)))")
+                        + r"」?(?=\s*(?:일부|전부|중|제\d+조|(?:등\s*)?의\s*개정|에\s*(?:관한|따른|대한)))")
     keep = False
     named_heading = False
     article_paragraphs = False
@@ -83,10 +84,12 @@ def _foreign_amendment_excerpt(text, name):
         item = _ADDENDA_ITEM.match(clause)
         if item:
             clause = clause[item.end():]
+        quoted = _QUOTED_LAW.match(clause) if item else None
         if target.match(clause):
             keep = True
             article_paragraphs = False
-        elif _AMENDMENT_START.match(clause) or _OMITTED_ARTICLES.match(clause):
+        elif (_AMENDMENT_START.match(clause) or _OMITTED_ARTICLES.match(clause)
+              or (quoted and _name_key(quoted[1]) != _name_key(name))):
             keep = named_heading = article_paragraphs = False
         elif item and (not article_paragraphs or clause.startswith(("생략", "부터"))):
             keep = named_heading

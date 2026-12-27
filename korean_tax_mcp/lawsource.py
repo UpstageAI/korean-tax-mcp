@@ -140,7 +140,20 @@ _state = dict(lock=RLock(), source=_DefaultSource(None), clock=SystemClock(), ca
 
 def configure(factory: Callable[[], Source], default_clock: Clock) -> None:
     """호스트가 시작할 때 기본 조회원 공장과 시계를 등록한다."""
-    install(source=_DefaultSource(factory), clock=default_clock)
+    default = _DefaultSource(factory)
+    with _state["lock"]:
+        _state["defaults"] = default, default_clock
+        install(source=default, clock=default_clock)
+
+
+def using_defaults() -> bool:
+    """기본 조회원·시계의 영구 저장분을 읽거나 쓸 수 있는지 확인한다."""
+    with _state["lock"]:
+        if "defaults" not in _state:
+            return False
+        default, default_clock = _state["defaults"]
+        current = _state["source"]
+        return _state["clock"] is default_clock and (current is default or current is default.instance)
 
 
 def source() -> Source:

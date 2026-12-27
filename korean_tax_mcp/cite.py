@@ -28,7 +28,7 @@ DOC = re.compile(r"(?<![가-힣A-Za-z0-9-])(?:(?:서면|사전|기준|질의|법
                  r"|[가-힣]{1,10}법원(?:\([가-힣]+\))?[-\s]?\d{4}[-\s]?[가-힣]{1,3}[-\s]?\d{2,6}"
                  r"|법규[가-힣]{1,4}\d{4}-\d{1,5})(?![\dA-Za-z-])")
 DOC_FRAGMENT = re.compile(r"(?<![\w-])(?!제\d+(?:조|기))"
-                          rf"(?:{_DEPARTMENT}|{_OLD_DEPARTMENT}|서면|사전|기준|질의|법규|법령해석)-[\w-]*")
+                          rf"(?:(?:{_DEPARTMENT}|기준)-(?=\d|XX)|(?:{_OLD_DEPARTMENT}|서면|사전|질의|법규|법령해석)-)[\w-]*")
 LAWREF = re.compile(r"((?:[가-힣]+에\s?관한\s?법률|(?:[가-힣]+\s및\s)?[가-힣]*?[가-힣]법)(?:\s?시행령|\s?시행규칙)?)\s*(제\d+조(?:의\d+)?)"
                     r"(?:\s*(제\d+항|[①-⑳]))?(?:\s*(제\d+호(?:의\d+)?))?")
 JO = re.compile(r"(제\d+조(?:의\d+)?)(?:\s*(제\d+항|[①-⑳]))?(?:\s*(제\d+호(?:의\d+)?))?")
@@ -75,6 +75,10 @@ _TOPIC_ARTICLE = re.compile(r"제\d+조(?:의\d+)?")
 def _topic_words(text):
     articles = set(_TOPIC_ARTICLE.findall(text))
     words = set(casebook._words(re.sub(r"[^가-힣]+", " ", _TOPIC_ARTICLE.sub(" ", text)))) - _COMMON
+    if re.search(r"(?<![가-힣])거주[ \t]+기간", text):
+        words.add("거주기간")
+    if "인정이자" in words:
+        words.add("이자")
     return articles | {w for w in words if not _CASE_TERMS.fullmatch(w)
                        and not w.endswith(("한다", "하다", "하였다", "된다", "하는", "되는"))}
 
@@ -99,13 +103,17 @@ def _doc_contexts(text, spans):
     return contexts
 
 
+def _compound_terms(words):
+    # '부동산'만으로는 종합부동산세와 부동산 양도를 구별할 수 없다.
+    return [w for w in words if w.isalpha() and len(w) >= 3 and w != "부동산"]
+
+
 def _topic_mismatch(hit, contexts):
     topic = _topic_words(f"{hit.get('제목') or ''} {hit.get('요지') or ''}")
-    # 조 번호는 정확히 대조하고, 한글 핵심어는 '이자'와 '인정이자'처럼 한쪽이 붙여 쓴 경우도 인정한다.
-    terms = [t for t in topic if t.isalpha()]
+    terms = _compound_terms(topic)
     return bool(topic) and any(
         words and words.isdisjoint(topic)
-        and not any(w in t or t in w for w in words if w.isalpha() for t in terms)
+        and not any(w in t or t in w for w in _compound_terms(words) for t in terms)
         for words in contexts
     )
 

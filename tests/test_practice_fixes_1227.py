@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from korean_tax_mcp import law, net, ntis, server, tribunal, verified_window
+from korean_tax_mcp import law, lawsource, net, ntis, server, tribunal, verified_window
 
 
 def saved(name):
@@ -57,6 +57,15 @@ def test_verify_hyphenated_prose_and_article_ranges(monkeypatch):
     assert [r["인용"] for r in broken["형식 미인식"]] == ["법인46012-번호누락"]
 
 
+def test_verify_department_fragments_need_a_number_or_mask():
+    text = "성과-보상 체계와 결과-원인 분석, 기준-금액, 운영팀-업무, 법무담당관-의견"
+    result = server.verify_citations(text)
+    assert result["문서번호"] == [] and "형식 미인식" not in result
+    fragments = ["재산세과-XX", "운영팀-XX", "법무담당관-XX", "기준-XX", "기준-23", "사전-번호누락"]
+    result = server.verify_citations(", ".join(fragments))
+    assert [r["인용"] for r in result["형식 미인식"]] == fragments
+
+
 @pytest.mark.parametrize(("cited", "listed", "detail", "expected"), [
     ("법인세과-476", "법인세과-0476", "법인세과-476", "확인"),
     ("법인세과-0476", "법인세과-476", "법인세과-0476", "확인"),
@@ -76,6 +85,11 @@ def test_verify_department_serial_padding(monkeypatch, cited, listed, detail, ex
     ("인정이자", "이자를", "확인"),
     ("이자", "인정이자를", "확인"),
     ("거주기간", "거주 기간을", "확인"),
+    ("소득금액변동통지", "소득 처분 계산", "주제 다름 의심 — 본문 대조 필요"),
+    ("종합부동산세부과처분취소", "부동산 양도 계산", "주제 다름 의심 — 본문 대조 필요"),
+    ("재산세", "재산 요건 판단", "주제 다름 의심 — 본문 대조 필요"),
+    ("재산 요건", "재산 판단", "확인"),
+    ("부동산", "부동산 양도 계산", "확인"),
     ("양도소득세부과처분취소", "가지급금 인정이자 부과처분 취소 청구를", "주제 다름 의심 — 본문 대조 필요"),
 ])
 def test_verify_compound_case_title(monkeypatch, title, claim, expected):
@@ -112,6 +126,28 @@ def test_verify_topic_in_gist(monkeypatch):
     monkeypatch.setattr(tribunal, "detail", lambda doc_id: {"id": doc_id, "요지": "가지급금의 상계"})
     row, = server.verify_citations("가지급금을 다툰다(조심 2000서0001).")["문서번호"]
     assert row["결과"] == "확인"
+
+
+@pytest.mark.parametrize("change", ["source", "clock"])
+def test_tribunal_forgets_case_number_on_change(drf, tmp_path, monkeypatch, change):
+    monkeypatch.setattr(ntis, "CACHE", tmp_path)
+    seq = "123"
+    bill = "조심 2023서1234"
+    cached = tmp_path / "tribunal-bill" / seq
+    cached.parent.mkdir()
+    cached.write_text("조심 2020서5678", encoding="utf-8")
+    detail = {"SpecialDeccService": {"특별행정심판재결례일련번호": seq}}
+    drf.recorded_target("ttSpecialDecc", {"Decc": {"decc": {
+        "특별행정심판재결례일련번호": seq, "청구번호": bill}}}, detail)
+    row, = tribunal.search(bill)["결과"]
+    assert tribunal.detail(row["id"])["문서번호"] == bill
+    if change == "source":
+        replacement = lawsource.RecordedSource({"lawService.do?ID=123&target=ttSpecialDecc": detail})
+    else:
+        replacement = lawsource.FixedClock("20241231")
+    with lawsource.use(**{change: replacement}):
+        assert tribunal.detail(row["id"])["문서번호"] == ""
+    assert cached.read_text(encoding="utf-8") == "조심 2020서5678"
 
 
 @pytest.mark.parametrize(("text", "as_of", "article"), [
@@ -267,6 +303,29 @@ def test_foreign_amendment_includes_each_amended_article(recorded_law, number, b
     assert revision["전문"].splitlines() == amendment
     assert revision["개정 식별 정보"]["공포번호"] == unit["부칙공포번호"]
     assert ("별도로 확인" in revision["안내"]) == (norm == "제137조의2")
+
+
+@pytest.mark.parametrize(("following", "included"), [
+    ("제3조(법인세법 등의 개정) 제3조 중 “소득”을 “수입”으로 한다.", False),
+    ("제3조(조세특례제한법 등의 개정) 제3조 중 “소득”을 “수입”으로 한다.", True),
+    ("제3조(대통령령 등의 개정) 제3조 중 “소득”을 “수입”으로 한다.", False),
+    ("③ 「법인세법」 제3조 중 “소득”을 “수입”으로 한다.", False),
+    ("③ 「조세특례제한법」에 따른다.", True),
+    ("③ 이전 규정에 따른다.", True),
+])
+def test_foreign_amendment_after_inserted_article(recorded_law, following, included):
+    source = recorded_law["281905"]
+    amendment = [
+        "② 조세특례제한법 일부를 다음과 같이 개정한다.",
+        "제136조를 다음과 같이 신설한다.",
+        "제136조(특례) ① 특례를 적용한다.",
+        "② 적용 기간은 다음과 같다.",
+    ]
+    lines = source["부칙"]["부칙단위"][0]["부칙내용"][0]
+    lines[1:] = ["제2조(다른 법률의 개정) ① 생략", *amendment, following]
+    result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
+    expected = [*amendment, following] if included else amendment
+    assert result["부칙 적용례"]["전문"].splitlines() == expected
 
 
 @pytest.mark.parametrize(("name", "number", "paragraph", "jo"), [
