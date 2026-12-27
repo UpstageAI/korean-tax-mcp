@@ -23,7 +23,7 @@ def test_verify_five_rulings_uses_exact_search_and_detail(monkeypatch):
         looked_up.append(doc_id)
         return by_id[doc_id]
 
-    monkeypatch.setattr(ntis, "_search", lambda q, *args: [by_number[q]])
+    monkeypatch.setattr(ntis, "citation_candidates", lambda q, *args: [by_number[q]])
     monkeypatch.setattr(ntis, "document", detail)
     numbers = ["법인세과-476", "법인46012-2035", "부동산거래관리과-0631", "재산세과-646", "서면인터넷방문상담2팀-2239"]
     result = server.verify_citations("근거 예규: " + ", ".join(numbers) + ".", "20241231")
@@ -34,7 +34,7 @@ def test_verify_five_rulings_uses_exact_search_and_detail(monkeypatch):
 
 def test_verify_number_like_fragments_and_mismatched_detail(monkeypatch):
     numbers = ["서면-2024-법규소득-9999", "사전-2022-법규재산-1126", "기준-2023-법무-1"]
-    monkeypatch.setattr(ntis, "_search", lambda q, *args: [{"문서번호": q, "id": "010000000000000001"}])
+    monkeypatch.setattr(ntis, "citation_candidates", lambda q, *args: [{"문서번호": q, "id": "010000000000000001"}])
     monkeypatch.setattr(ntis, "document", lambda _: {"문서번호": "다른과-99"})
     result = server.verify_citations(", ".join([*numbers, "미분류-49-XX", "법인세과-12-XX"]))
     assert [d["인용"] for d in result["문서번호"]] == numbers
@@ -75,7 +75,7 @@ def test_verify_department_fragments_need_a_number_or_mask():
     ("법인세과-476", "법인세과-0476", "법인세과-0477", "국세청 DB 미확인"),
 ])
 def test_verify_department_serial_padding(monkeypatch, cited, listed, detail, expected):
-    monkeypatch.setattr(ntis, "_search", lambda *args: [{"문서번호": listed, "id": "1"}])
+    monkeypatch.setattr(ntis, "citation_candidates", lambda *args: [{"문서번호": listed, "id": "1"}])
     monkeypatch.setattr(ntis, "document", lambda _: {"문서번호": detail})
     row, = server.verify_citations(cited, "20241231")["문서번호"]
     assert row["결과"] == expected
@@ -106,7 +106,7 @@ def test_verify_department_serial_padding(monkeypatch, cited, listed, detail, ex
 ])
 def test_verify_compound_case_title(monkeypatch, title, claim, expected):
     number = "대법원 2019두12345"
-    monkeypatch.setattr(ntis, "_search", lambda *args: [{"문서번호": number, "제목": title}])
+    monkeypatch.setattr(ntis, "citation_candidates", lambda *args: [{"문서번호": number, "제목": title}])
     row, = server.verify_citations(f"{claim} {number} 판결에서 다뤘다.", "20241231")["문서번호"]
     assert row["결과"] == expected
 
@@ -126,14 +126,14 @@ def test_verify_compound_case_title(monkeypatch, title, claim, expected):
 def test_verify_tribunal_topic_in_neighbouring_sentences(monkeypatch, context, expected):
     row = saved("citations")["심판례"]
     monkeypatch.delenv("LAW_OC", raising=False)
-    monkeypatch.setattr(ntis, "_search", lambda *a: [row])
+    monkeypatch.setattr(ntis, "citation_candidates", lambda *a: [row])
     result = server.verify_citations(context, "20241231")
     assert result["문서번호"][0]["결과"] == expected
 
 
 def test_verify_topic_in_gist(monkeypatch):
-    monkeypatch.setattr(ntis, "_search", lambda *args: [])
-    monkeypatch.setattr(tribunal, "search", lambda *args, **kw: {"결과": [
+    monkeypatch.setattr(ntis, "citation_candidates", lambda *args: [])
+    monkeypatch.setattr(tribunal, "search", lambda *args, **kw: {"목록 완전": True, "결과": [
         {"문서번호": "조심 2000서0001", "제목": "경정고지", "id": "tt:123"}]})
     monkeypatch.setattr(tribunal, "detail", lambda doc_id: {"id": doc_id, "요지": "가지급금의 상계"})
     row, = server.verify_citations("가지급금을 다툰다(조심 2000서0001).")["문서번호"]
@@ -237,7 +237,7 @@ def test_national_appeal_quotes_and_conditional_objection(appeal_history, receiv
     assert exception["원문 발췌"] in appeal_history["55"]
     assert "세무서장을 거쳐 국세청장" in result["접수처 안내"]["심사청구·심판청구"]
     assert "세무서장 또는 조세심판원장" in result["접수처 안내"]["심사청구·심판청구"]
-    assert "소득금액변동통지" in result["받은 날 안내"] and "추정" in result["받은 날 안내"]
+    assert "소득금액변동통지" in result["받은 날 안내"] and "2002두1878" in result["받은 날 안내"]
     excluded = server.tax_appeal_path("고지", **args, nts_commissioner_case=True)
     assert excluded["경로"][0]["상태"] == "적용 제외"
 
@@ -246,7 +246,7 @@ def test_local_appeal_separates_decision_period(appeal_history):
     result = server.tax_appeal_path("고지", "2026-12-27", received_on="2026-10-15", extra_holidays=[],
                                     tax_system="지방세", local_jurisdiction="서울특별시", local_tax_item="취득세")
     assert (result["접수처"], result["마지막 날"]) == ("서울특별시장", "2027-01-13")
-    assert "지방세기본법 제96조 원문 대조 안 함" in result["다른 경로"][1]["근거"]
+    assert "제96조제1항·제4항" in result["다른 경로"][1]["근거"]
 
 
 @pytest.fixture

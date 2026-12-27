@@ -158,7 +158,7 @@ def test_verify_citations_reports_unreachable(monkeypatch, sleeps):
     monkeypatch.delenv("LAW_OC", raising=False)
     _urlopen(monkeypatch, lambda req, n: (_ for _ in ()).throw(_reset()))
     r = server.verify_citations("대법원 2002. 9. 24. 선고 2001두489 판결")
-    assert r["문서번호"][0]["결과"] == "조회 실패"
+    assert r["문서번호"][0]["결과"] == "후보 확인 불가"
     _assert_nts_message(json.dumps(r, ensure_ascii=False))
 
 

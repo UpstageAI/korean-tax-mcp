@@ -36,15 +36,18 @@ def documents(fact):
 
 
 def test_corporate_assessment_separates_offset_interest_and_special_lending():
-    business, offset, rate, special = facts_for(CORPORATE, "법인세 가지급금 인정이자·지급이자 손금불산입", "2024-12-31")
+    business, offset, rate, special = facts_for(CORPORATE, "법인세 가지급금 인정이자(대납액)·지급이자 손금불산입", "2024-12-31")
     assert "특수관계인" in business["근거 조문"][0]["원문 발췌"]
-    decree, rule = offset["근거 조문"]
+    statute, decree, rule = offset["근거 조문"]
+    assert statute == business["근거 조문"][0] and statute["조문"] == "법인세법 제28조제1항제4호"
     assert (decree["조문"], decree["원문 대조"]) == ("법인세법 시행령 제53조제3항", "함")
     assert "동일인에 대한 가지급금등과 가수금이 함께 있는 경우에는 이를 상계" in decree["원문 발췌"]
     assert documents(offset)["상대방별 가지급금·가수금 원장과 입출금 내역"] == "실무 예시"
-    assert (rule["조문"], rule["원문 대조"], rule["원문 발췌"]) == ("법인세법 시행규칙 제28조제2항", "안 함", None)
-    assert rule["다음 호출"] == {"도구": "law_article", "인자": {
-        "law_name": "법인세법 시행규칙", "article": "제28조", "paragraph": "제2항", "as_of": "20241231"}}
+    assert (rule["조문"], rule["원문 대조"], rule["원문 발췌"]) == ("법인세법 시행규칙 제28조제2항", "함",
+        "②동일인에 대한 가지급금등과 가수금의 발생시에 각각 상환기간 및 이자율등에 관한 약정이 있어 이를 상계할 수 없는 경우에는 영 제53조제3항 후단의 규정에 의한 상계를 하지 아니한다.")
+    later = facts_for(CORPORATE, "법인세 가수금 상계", "2025-01-01")[0]["근거 조문"][-1]
+    assert later["다음 호출"] == {"도구": "law_article", "인자": {
+        "law_name": "법인세법 시행규칙", "article": "제28조", "paragraph": "제2항", "as_of": "20250101"}}
     assert documents(rate)["당좌대출이자율을 선택한 경우 제출한 가지급금 등의 인정이자조정명세서(갑)"] == "조문 요건"
     assert "제44조제5호" in special["근거 조문"][-1]["조문"]
 
@@ -174,7 +177,7 @@ def test_out_of_scope_or_ambiguous_issue_offers_lookup_only(args, name, day):
 
 @pytest.mark.parametrize("args,name,day,tax,topic,articles", [
     (CORPORATE, "법인세 가수금 상계", "2024-12-31", "법인세", "법인세 가지급금 인정이자·지급이자 손금불산입",
-     {"법인세법": ["제28조"], "법인세법 시행령": ["제53조", "제89조"], "법인세법 시행규칙": ["제28조", "제43조", "제44조"]}),
+     {"법인세법": ["제28조"], "법인세법 시행령": ["제53조", "제89조"], "법인세법 시행규칙": ["제28조", "제43조"]}),
     (ACQUISITION, "대도시 중과 제외 업종", "2024-11-15", "취득세", "취득세 대도시 중과 제외 업종 직접 사용",
      {"지방세법": ["제13조"], "지방세법 시행령": ["제26조"]}),
     (TRANSFER, "양도세 장특공제 거주기간", "2025-06-20", "양도소득세", "1세대 1주택 장기보유특별공제 보유·거주기간",
@@ -444,14 +447,14 @@ def test_each_unmatched_reason_explains_the_next_action(lang):
 
 
 @pytest.mark.parametrize("lang,issue", [("ko", "취득세 대도시 중과"), ("en", "acquisition tax metropolitan surtax")])
-def test_broad_metropolitan_surtax_asks_for_the_disputed_issue(lang, issue):
+def test_broad_metropolitan_surtax_in_acquisition_checklist(lang, issue):
     item, = call(ACQUISITION, lang=lang, issues=[{"issue": issue}])[OUTPUT if lang == "ko" else "evidence_by_issue"]
     if lang == "ko":
-        assert item["미일치 사유"] == "표에 없음" and item["다툴 사실"] == []
-        assert "제외 업종·직접 사용을 다투는지" in item["안내"][0]
+        assert item["맞춘 표 세목"] == "취득세" and item["다툴 사실"]
+        assert "제외 업종 직접 사용" in item["맞춘 표 쟁점"]
     else:
-        assert item["unmatched_reason"] == "not in checklist" and item["disputed_facts"] == []
-        assert "excluded industry or direct use" in item["guidance"][0]
+        assert item["matched_tax"] == "acquisition tax" and item["disputed_facts"]
+        assert "direct use" in item["matched_topic"]
 
 
 def test_direct_use_period_question_starts_at_the_recorded_acquisition_date():

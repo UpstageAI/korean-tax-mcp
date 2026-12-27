@@ -74,6 +74,7 @@ KEYS = {
     "관련 문서": "related_documents", "종전 협정 문서": "superseded_treaty_documents",
     "지방소득세": "local_income_tax", "대상조세 포함": "covered_by_treaty",
     "조항": "clause", "근거(국문)": "basis_ko", "세율 안내": "rates_note", "판례 변경": "overruled_by",
+    "인용 날짜": "cited_date", "기준일 구분": "as_of_type", "목록 완전": "complete_list",
     # verify_citations · casebook_search
     "형식 미인식": "unrecognized", "생략": "omitted", "사례집에 없는 말": "terms_not_in_casebook",
     # residency_check
@@ -173,6 +174,7 @@ KEYS = {
     "위원회 정원": "committee_size", "위촉위원": "appointed_members", "위탁 기관 구분": "agency_type", "위탁제조 요건": "contract_manufacturing_requirements",
     "위험 분석": "risk_analysis", "위험 분석 순서": "risk_analysis_steps", "의존 신호": "dependence_signal", "이 상속개시일": "this_inheritance_date",
     "이 조 관련": "related_to_this_article", "이유들": "reasons", "이의신청": "objection", "이의신청 후 심판청구": "tribunal_after_objection", "일반": "general",
+    "날짜 대조": "date_check",
     "일반 적용례": "general_application", "일부 인용": "partially_granted", "일자 기준": "date_basis", "일치 수준": "match_level",
     "읽는 법": "how_to_read", "읽은 범위": "scope_read", "입력 사실": "input_facts", "입력 안내": "input_guidance", "입력 형식": "input_format", "입력값": "input_values",
     "자산": "assets", "작성방법": "how_to_prepare", "장": "chapter", "장애인 등 구분": "disability_type", "재판소": "tribunal",
@@ -293,6 +295,15 @@ VALUES = {
     "근로소득 수입시기": "receipt timing (employment income)", "연금소득 수입시기": "receipt timing (pension income)",
     "퇴직소득 수입시기": "receipt timing (retirement income)", "동업기업 소득 수입시기": "receipt timing (partnership income)",
     "귀속연도": "attribution year",
+    "검증 범위 밖 법령": "statute outside verification scope", "날짜 불일치": "date mismatch",
+    "여러 건, 날짜 필요": "multiple documents, date required", "후보 확인 불가": "cannot verify candidates",
+    "날짜 대조 안 함(일자 기준 미상)": "date not compared (date basis unknown)",
+    "날짜 대조 안 함(등록일만 있음)": "date not compared (registration date only)",
+    "인용 날짜가 등록일보다 뒤임": "cited date is later than the registration date",
+    "등록일만으로 다른 해에 인용된 문서를 특정할 수 없음": "registration date alone cannot identify a document cited with an earlier year",
+    "인용 날짜 또는 등록일이 유효하지 않음": "invalid citation or registration date",
+    "등록일": "registration date", "문서번호 표기일": "date in document number", "문서번호 색인일": "date in ruling number index",
+    "선고일": "judgment date", "의결일자": "decision date",
     # verify_citations 결과
     "형식 미인식": "format not recognized", "항 없음": "paragraph not found", "호 없음": "item not found",
     # law_article 연결 근거
@@ -394,6 +405,8 @@ def localize(obj, keep=0, parent=None):
                 out[name] = localize(v, sub, k)
         return out
     if isinstance(obj, list): return [localize(v, keep, parent) for v in obj]
+    if parent == "기준일 구분" and not keep:
+        return {"기본": "default", "절차": "procedure"}.get(obj, obj)
     if isinstance(obj, str): return obj if keep >= 99 else _val(obj)   # 99: 되돌려 넣는 형식 — 아래 모든 층의 키·값 그대로
     return obj
 

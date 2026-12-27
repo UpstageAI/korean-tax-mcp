@@ -1,0 +1,184 @@
+문서번호	일자	근거 위치	원문 표기	가이드	구분
+국업46017-135	2001.03.14.	896831b:korean_tax_mcp/interest_withholding.py:14	국업46017-135(2001.3.14.	interest_withholding.py	재대조
+국이22601-403	1991.07.19.	896831b:korean_tax_mcp/royalty_withholding.py:953	국이22601-403, 1991.7.19.	interest_withholding.py,royalty_withholding.py	재대조
+국이22630-170	1989.03.30.	896831b:korean_tax_mcp/royalty_withholding.py:162	국이22630-170(1989.3.30.	royalty_withholding.py	재대조
+국이46524-497	1993.10.15.	0f4f3b56b57fe2199a891fc632af61973dd9f06c6153ff0375787ee8fa59c8b6.json / 010000000000039398 / ntstDcmCntn	국이46524-497(1993.10.15.	interest_withholding.py	재대조
+국제세원관리담당관실-314	2009.06.16.	896831b:korean_tax_mcp/interest_withholding.py:15	국제세원관리담당관실-314(2009.6.16.	interest_withholding.py	재대조
+국총46017-133	1999.02.27.	142b68e0f2aab6eb2ca4a0decbc9abab41b138bc5236ab2ba79379e68fe54bfa.json / 010000000000045791 / CNTN	국총46017-133, 1999.02.27	interest_withholding.py	재대조
+금융세제과-549	2024.10.23.	896831b:korean_tax_mcp/dividend_income.py:130	금융세제과-549(2024.10.23.	dividend_income.py	재대조
+기준-2017-법령해석재산-0273	2017.11.09.	896831b:korean_tax_mcp/one_house_exemption.py:60	기준-2017-법령해석재산-0273(2017.11.9.	one_house_exemption.py	재대조
+기준-2020-법령해석소득-0004	2020.06.18.	896831b:korean_tax_mcp/business_income.py:132	기준-2020-법령해석소득-0004(2020.6.18.	business_income.py	재대조
+기준-2020-법령해석재산-0102		국세청 010000000000434828 / 등록일만 확인		one_house_exemption.py	재대조
+기준-2021-법무국조-0039	2022.06.15.	896831b:korean_tax_mcp/wage_income.py:94	기준-2021-법무국조-0039(2022.6.15.	wage_income.py	재대조
+법규과-803	2014.07.29.	103fb5cd9e7bab92a530c3690089ef9d79f32df36c58fc642d0a2a374e79f98d.json / 200000000000008596 / dcmFleByte	법규과-803, 2014.07.29.	employment_requirements.py	재대조
+법인46013-1633	1994.06.01.	896831b:korean_tax_mcp/wage_income.py:92	법인46013-1633(1994.6.1.	wage_income.py	재대조
+법인세과-476	2010.05.25.	V_A1_사례번호만.json / response.문서번호 + appeal_retest.json / 010000000000141191.DOCU_NO_STR1	법인세과-476, 2010.05.25.	data/appeal_evidence.json,data/appeal_evidence_en.json	재대조
+부가46015-2085	1997.09.09.	896831b:korean_tax_mcp/seeding.py:8	부가46015-2085(1997.9.9.	sponsorship.py,seeding.py	재대조
+부가46015-2902	1997.12.26.	896831b:korean_tax_mcp/seeding.py:10	부가46015-2902(1997.12.26.	sponsorship.py,seeding.py	재대조
+부동산거래관리과-0631	2011.07.20.	ecde11c7b4c54c7a81e98eaed0302aa379d5b63ab91b9d33e62ea999596af1e9.json / 000000000000574313 / FILE_CN	부동산거래관리과-0631, 2011.7.20.	data/appeal_evidence.json,data/appeal_evidence_en.json	재대조
+사전-2016-법령해석소득-0360		국세청 010000000000505071 / 등록일만 확인		business_income.py	재대조
+사전-2018-법령해석소득-0250	2018.05.11.	1c484f2b9d797d5eed47dd788c5de8c86275023af1825e100bc6878eddd43360.json / 200000000000014901 / FILE_CN	사전-2018-법령해석소득-0250, 2018. 5. 11.	dividend_income.py	재대조
+사전-2020-법령해석재산-0604	2020.11.17.	896831b:korean_tax_mcp/one_house_exemption.py:56	사전-2020-법령해석재산-0604(2020.11.17.	one_house_exemption.py	재대조
+사전-2021-법령해석소득-1205	2021.10.21.	51c85d0df4347e724e11f8ea98f3e4771aa6421a946176fcf8bf0a717ed51b94.json / 200000000000010921 / dcmFleByte	사전-2021-법령해석소득-1205, 2021.10.21.	dividend_income.py	재대조
+사전-2021-법령해석재산-1190	2021.10.21.	896831b:korean_tax_mcp/one_house_exemption.py:62	사전-2021-법령해석재산-1190(2021.10.21.	one_house_exemption.py	재대조
+사전-2023-법규소득-0333	2023.08.30.	896831b:korean_tax_mcp/retirement_income.py:78	사전-2023-법규소득-0333(2023.8.30.	retirement_income.py	재대조
+사전-2025-법규소득-0773		국세청 200000000000016392 / 등록일만 확인		employment_requirements.py	재대조
+사전-2026-법규법인-0729		국세청 200000000000022557 / 등록일만 확인		employment_requirements.py	재대조
+사전-2026-법규소득-0804	2026.10.28.	896831b:korean_tax_mcp/dividend_income.py:132	사전-2026-법규소득-0804(2026.10.28.	dividend_income.py	재대조
+상속증여세과-77		국세청 010000000000151149 / 등록일만 확인		family_business_succession.py	재대조
+서면-2015-국제세원-0001	2015.04.13.	896831b:korean_tax_mcp/wage_income.py:93	서면-2015-국제세원-0001(2015.4.13.	wage_income.py	재대조
+서면-2015-법령해석법인-0123·0172	2016.02.29.	896831b:korean_tax_mcp/nominee_trust.py:95	"서면-2015-법령해석법인-0123·0172"", ""2016.2.29."	nominee_trust.py	재대조
+서면-2015-소득지원-1440	2015.09.07.	896831b:korean_tax_mcp/wage_income.py:84	서면-2015-소득지원-1440(2015.9.7.	wage_income.py	재대조
+서면-2016-상속증여-5376	2016.10.21.	896831b:korean_tax_mcp/nominee_trust.py:87	"서면-2016-상속증여-5376"", ""2016.10.21."	nominee_trust.py	재대조
+서면-2017-법인-2477		국세청 010000000000314899 / 등록일만 확인		rnd_requirements.py	재대조
+서면-2017-소득-0523	2017.03.22.	896831b:korean_tax_mcp/sme_incentives.py:149	서면-2017-소득-0523(2017.3.22.	sme_incentives.py	재대조
+서면-2019-법인-2363	2020.09.08.	6f5495645330c4381482ef5fbdba8b397b840cd1e7ef91afbcb492754bece491.json / 010000000000564744 / dcmFleByte	서면-2019-법인-2363, 2020.09.08	employment_requirements.py	재대조
+서면-2021-부동산-2222	2021.07.06.	896831b:korean_tax_mcp/one_house_exemption.py:60	서면-2021-부동산-2222(2021.7.6.	one_house_exemption.py	재대조
+서면-2022-법규소득-4192	2023.05.17.	896831b:korean_tax_mcp/interest_income.py:105	서면-2022-법규소득-4192(2023.5.17.	interest_income.py	재대조
+서면-2022-법규소득-5504	2023.06.14.	896831b:korean_tax_mcp/wage_income.py:89	서면-2022-법규소득-5504(2023.6.14.	wage_income.py	재대조
+서면-2022-법규소득-5651	2023.11.07.	896831b:korean_tax_mcp/pension_income.py:103	"서면-2022-법규소득-5651"", ""일자"": ""2023.11.07."	pension_income.py	재대조
+서면-2022-법인-2176		국세청 010000000000564744 / 등록일만 확인		employment_requirements.py	재대조
+서면-2023-원천-0652	2023.06.13.	896831b:korean_tax_mcp/wage_income.py:77	서면-2023-원천-0652(2023.6.13.	wage_income.py	재대조
+서면-2023-원천-1195	2023.10.05.	896831b:korean_tax_mcp/retirement_income.py:80	서면-2023-원천-1195(2023.10.5.	retirement_income.py	재대조
+서면-2023-원천-1534	2023.07.10.	896831b:korean_tax_mcp/wage_income.py:83	서면-2023-원천-1534(2023.7.10.	wage_income.py	재대조
+서면-2023-원천-3866	2024.12.09.	896831b:korean_tax_mcp/retirement_income.py:76	서면-2023-원천-3866(2024.12.9.	retirement_income.py	재대조
+서면-2024-법인-3478		국세청 200000000000016002 / 등록일만 확인		employment_requirements.py	재대조
+서면-2024-소득-0033	2024.05.02.	103fb5cd9e7bab92a530c3690089ef9d79f32df36c58fc642d0a2a374e79f98d.json / 200000000000008596 / dcmFleByte	서면-2024-소득-0033(2024.05.02	employment_requirements.py	재대조
+서면-2024-소득-1229	2024.05.07.	896831b:korean_tax_mcp/business_income.py:127	서면-2024-소득-1229(2024.5.7.	business_income.py	재대조
+서면-2024-소득-2359		국세청 200000000000018848 / 등록일만 확인		dividend_income.py	재대조
+서면-2024-원천-1030	2024.12.19.	896831b:korean_tax_mcp/retirement_income.py:68	서면-2024-원천-1030(2024.12.19.	retirement_income.py	재대조
+서면-2024-원천-3790	2025.05.09.	896831b:korean_tax_mcp/wage_income.py:86	서면-2024-원천-3790(2025.5.9.	wage_income.py	재대조
+서면-2025-법규소득-1241		국세청 200000000000015657 / 등록일만 확인		employment_requirements.py	재대조
+서면-2026-소득-0703		국세청 200000000000020322 / 등록일만 확인		sponsorship.py	재대조
+서면법규과-881		국세청 010000000000151589 / 등록일만 확인		interest_withholding.py	재대조
+서면인터넷방문상담1팀-1245	2006.09.12.	896831b:korean_tax_mcp/wage_income.py:80	서면인터넷방문상담1팀-1245(2006.9.12.	wage_income.py	재대조
+서면인터넷방문상담1팀-1603	2007.11.22.	896831b:korean_tax_mcp/wage_income.py:70	서면인터넷방문상담1팀-1603(2007.11.22.	wage_income.py	재대조
+서면인터넷방문상담1팀-48	2008.01.10.	896831b:korean_tax_mcp/wage_income.py:91	서면인터넷방문상담1팀-48(2008.1.10.	wage_income.py	재대조
+서면인터넷방문상담2팀-1549	2005.09.27.	896831b:korean_tax_mcp/interest_withholding.py:14	서면인터넷방문상담2팀-1549(2005.9.27.	interest_withholding.py	재대조
+서면인터넷방문상담2팀-1656	2004.08.11.	896831b:korean_tax_mcp/interest_withholding.py:14	서면인터넷방문상담2팀-1656(2004.8.11.	interest_withholding.py	재대조
+서면인터넷방문상담4팀-82	2006.01.19.	896831b:korean_tax_mcp/one_house_exemption.py:58	서면인터넷방문상담4팀-82(2006.1.19.	one_house_exemption.py	재대조
+서이46017-10386	2002.03.05.	896831b:korean_tax_mcp/interest_withholding.py:14	서이46017-10386(2002.3.5.	interest_withholding.py	재대조
+서이46017-11059	2003.05.27.	896831b:korean_tax_mcp/interest_withholding.py:15	서이46017-11059(2003.5.27.	interest_withholding.py	재대조
+소득46011-2238	1999.06.15.	03a462f3fd2e9728e5dd7f69173717dec0841c69c09be905ac66d29ed78d1292.json / 010000000000050309 / CNTN	소득46011-2238, 1999.06.15	business_income.py	재대조
+소득세과-1068	2011.12.21.	896831b:korean_tax_mcp/business_income.py:129	소득세과-1068(2011.12.21.	business_income.py	재대조
+소득세과-1354		국세청 010000000000136439 / 등록일만 확인		business_income.py	재대조
+소득세과-296	2014.05.26.	201ea9a93d4109bb0d42c7efa641ebd07fb16e791cff2a9c3e7c74e5a34b745c.json / 010000000000515533 / FILE_CN	소득세과-296, 2014.05.26.	business_income.py	재대조
+소득세과-477	2014.08.28.	896831b:korean_tax_mcp/dividend_income.py:128	소득세과-477(2014.8.28.	dividend_income.py	재대조
+소득세과-668	2009.02.18.	896831b:korean_tax_mcp/wage_income.py:90	소득세과-668(2009.2.18.	wage_income.py	재대조
+소득세과-846		국세청 010000000000504880 / 등록일만 확인		dividend_income.py	재대조
+소득세제과-831	2024.08.12.	896831b:korean_tax_mcp/wage_income.py:79	소득세제과-831(2024.8.12.	wage_income.py	재대조
+소득세제과-893	2025.09.23.	896831b:korean_tax_mcp/wage_income.py:81	소득세제과-893(2025.9.23.	wage_income.py	재대조
+소득세제과-972	2026.09.09.	896831b:korean_tax_mcp/wage_income.py:82	소득세제과-972(2026.9.9.	wage_income.py	재대조
+원천세과-1735		국세청 010000000000073024 / 등록일만 확인		dividend_income.py	재대조
+원천세과-303	2009.04.09.	896831b:korean_tax_mcp/wage_income.py:75	원천세과-303(2009.4.9.	wage_income.py	재대조
+원천세과-336	2022.05.23.	896831b:korean_tax_mcp/dividend_income.py:126	원천세과-336(2022.5.23.	dividend_income.py	재대조
+원천세과-425	2012.08.16.	896831b:korean_tax_mcp/retirement_income.py:88	원천세과-425(2012.8.16.	retirement_income.py	재대조
+원천세과-503	2011.08.18.	896831b:korean_tax_mcp/wage_income.py:76	원천세과-503(2011.8.18.	wage_income.py	재대조
+원천세과-745	2024.07.09.	896831b:korean_tax_mcp/wage_income.py:71	원천세과-745(2024.7.9.	wage_income.py	재대조
+재국조46017-184	2001.11.06.	1ac531ff42af834b50f31b4578ce6d672ddcac41db0fc5f6efaf12dc2cc9c904.json / 010000000000057051 / CNTN	재국조46017-184 (2001.11.06	interest_withholding.py	재대조
+재산세과-646	2009.02.24.	247adf2995fd1af6f9cdf890a8e5945ef66d8c7280f97974bc876ad339e3b281.json / 010000000000145628 / FILE_CN	재산세과-646, 2009.02.24.	data/appeal_evidence.json,data/appeal_evidence_en.json	재대조
+조세특례제도과-511		국세청 200000000000005019 / 등록일만 확인		employment_requirements.py	재대조
+국세46017-101	2003.07.08.	896831b:korean_tax_mcp/royalty_withholding.py:164	국세46017-101(2003.7.8.	royalty_withholding.py	기존
+국업46017-27	2001.01.17.	896831b:korean_tax_mcp/royalty_withholding.py:897	국업46017-27(2001.1.17.	royalty_withholding.py	기존
+국업46017-54	2001.02.03.	896831b:korean_tax_mcp/royalty_withholding.py:162	국업46017-54(2001.2.3.	royalty_withholding.py	기존
+국제세원관리담당관실-346	2010.07.26.	896831b:korean_tax_mcp/royalty_withholding.py:425	국제세원관리담당관실-346, 2010.7.26.	royalty_withholding.py	기존
+국제세원관리담당관실-449	2009.08.31.	896831b:korean_tax_mcp/interest_withholding.py:679	국제세원관리담당관실-449, 2009.8.31.	interest_withholding.py,royalty_withholding.py	기존
+국제세원관리담당관실-85	2014.03.10.	896831b:korean_tax_mcp/royalty_withholding.py:897	국제세원관리담당관실-85(2014.3.10.	royalty_withholding.py	기존
+기준-2015-법령해석재산-0042	2015.05.07.	896831b:korean_tax_mcp/nominee_trust.py:94	"기준-2015-법령해석재산-0042"", ""2015.5.7."	nominee_trust.py	기존
+기준-2017-법령해석재산-0282	2018.06.11.	896831b:korean_tax_mcp/nominee_trust.py:93	"기준-2017-법령해석재산-0282"", ""2018.6.11."	nominee_trust.py	기존
+기준-2020-법규재산-0216	2022.01.07.	896831b:korean_tax_mcp/family_business_succession.py:38	기준-2020-법규재산-0216(2022.1.7.	family_business_succession.py	기존
+기준-2021-법령해석재산-0014	2022.01.11.	896831b:korean_tax_mcp/family_business_succession.py:38	기준-2021-법령해석재산-0014(2022.1.11.	family_business_succession.py	기존
+기준-2024-법규재산-0061	2026.08.20.	896831b:korean_tax_mcp/one_house_exemption.py:78	기준-2024-법규재산-0061(2026.8.20.	one_house_exemption.py	기존
+법규과-1088	2014.10.14.	896831b:korean_tax_mcp/family_business_succession.py:42	법규과-1088(2014.10.14.	family_business_succession.py	기존
+법규과-562	2010.04.02.	896831b:korean_tax_mcp/business_income.py:125	법규과-562(2010.4.2.	business_income.py	기존
+법인22601-2483	1991.12.26.	896831b:korean_tax_mcp/royalty_withholding.py:949	법인22601-2483, 1991.12.26.	royalty_withholding.py	기존
+부동산납세과-352	2014.05.20.	896831b:korean_tax_mcp/nominee_trust.py:262	부동산납세과-352(2014.5.20.	nominee_trust.py	기존
+사전-2018-법령해석소득-0193	2018.06.28.	896831b:korean_tax_mcp/wage_income.py:74	사전-2018-법령해석소득-0193(2018.6.28.	wage_income.py	기존
+사전-2020-법령해석소득-0124	2020.04.03.	896831b:korean_tax_mcp/business_income.py:130	사전-2020-법령해석소득-0124(2020.4.3.	business_income.py	기존
+사전-2020-법령해석소득-0473	2020.06.12.	896831b:korean_tax_mcp/business_income.py:128	사전-2020-법령해석소득-0473(2020.6.12.	business_income.py	기존
+사전-2020-법령해석소득-0491	2020.08.07.	896831b:korean_tax_mcp/pension_income.py:79	"사전-2020-법령해석소득-0491"", ""일자"": ""2020.08.07."	pension_income.py	기존
+사전-2021-법령해석소득-0933	2021.12.10.	896831b:korean_tax_mcp/interest_income.py:99	사전-2021-법령해석소득-0933(2021.12.10.	interest_income.py	기존
+사전-2021-법령해석재산-1220	2021.09.02.	896831b:korean_tax_mcp/nominee_trust.py:99	"사전-2021-법령해석재산-1220"", ""2021.9.2."	nominee_trust.py	기존
+사전-2024-법규소득-0083	2025.02.11.	896831b:korean_tax_mcp/interest_income.py:103	사전-2024-법규소득-0083(2025.2.11.	interest_income.py	기존
+사전-2026-법규소득-0698	2026.09.07.	896831b:korean_tax_mcp/dividend_income.py:132	사전-2026-법규소득-0698(2026.9.7.	dividend_income.py	기존
+상속증여세과-33	2015.01.22.	896831b:korean_tax_mcp/nominee_trust.py:86	"상속증여세과-33"", ""2015.1.22."	nominee_trust.py	기존
+서면-2015-법령해석부가-1700	2016.02.03.	896831b:korean_tax_mcp/sponsorship.py:80	서면-2015-법령해석부가-1700(2016.2.3.	sponsorship.py	기존
+서면-2015-법령해석소득-1802	2017.01.31.	896831b:korean_tax_mcp/pension_income.py:77	"서면-2015-법령해석소득-1802"", ""일자"": ""2017.01.31."	pension_income.py,retirement_income.py	기존
+서면-2016-상속증여-5107	2016.09.30.	896831b:korean_tax_mcp/family_business_succession.py:44	서면-2016-상속증여-5107(2016.9.30.	family_business_succession.py	기존
+서면-2017-법령해석소득-0780	2017.07.10.	896831b:korean_tax_mcp/wage_income.py:88	서면-2017-법령해석소득-0780(2017.7.10.	wage_income.py	기존
+서면-2017-법령해석재산-1278	2018.10.16.	896831b:korean_tax_mcp/family_business_succession.py:46	서면-2017-법령해석재산-1278(2018.10.16.	family_business_succession.py	기존
+서면-2018-국제세원-2267	2018.08.20.	896831b:korean_tax_mcp/royalty_withholding.py:680	서면-2018-국제세원-2267(2018.8.20.	royalty_withholding.py	기존
+서면-2019-법규재산-2914	2022.05.31.	896831b:korean_tax_mcp/family_business_succession.py:48	서면-2019-법규재산-2914(2022.5.31.	family_business_succession.py	기존
+서면-2020-법령해석소득-1222	2021.03.19.	896831b:korean_tax_mcp/interest_income.py:107	서면-2020-법령해석소득-1222(2021.3.19.	interest_income.py	기존
+서면-2020-법령해석소득-3560	2021.03.31.	896831b:korean_tax_mcp/pension_income.py:81	"서면-2020-법령해석소득-3560"", ""일자"": ""2021.03.31."	pension_income.py	기존
+서면-2021-법규소득-0786	2022.01.28.	896831b:korean_tax_mcp/pension_income.py:93	"서면-2021-법규소득-0786"", ""일자"": ""2022.01.28."	pension_income.py	기존
+서면-2021-법규재산-6258	2023.09.05.	896831b:korean_tax_mcp/family_business_succession.py:52	서면-2021-법규재산-6258(2023.9.5.	family_business_succession.py	기존
+서면-2021-법령해석소득-5080	2021.11.25.	896831b:korean_tax_mcp/interest_income.py:101	서면-2021-법령해석소득-5080(2021.11.25.	interest_income.py	기존
+서면-2021-법령해석소득-5868	2021.12.10.	896831b:korean_tax_mcp/interest_income.py:101	서면-2021-법령해석소득-5868(2021.12.10.	interest_income.py	기존
+서면-2021-원천-4385	2021.11.02.	896831b:korean_tax_mcp/interest_income.py:109	서면-2021-원천-4385(2021.11.2.	interest_income.py	기존
+서면-2021-원천-5592	2023.02.06.	896831b:korean_tax_mcp/retirement_income.py:74	서면-2021-원천-5592(2023.2.6.	retirement_income.py	기존
+서면-2022-법규소득-1615	2024.03.07.	896831b:korean_tax_mcp/retirement_income.py:72	서면-2022-법규소득-1615(2024.3.7.	retirement_income.py	기존
+서면-2022-법규재산-0547	2023.03.15.	896831b:korean_tax_mcp/family_business_succession.py:50	서면-2022-법규재산-0547(2023.3.15.	family_business_succession.py	기존
+서면-2022-원천-2442	2023.06.29.	896831b:korean_tax_mcp/pension_income.py:97	"서면-2022-원천-2442"", ""일자"": ""2023.06.29."	pension_income.py	기존
+서면-2022-원천-3612	2023.02.27.	896831b:korean_tax_mcp/pension_income.py:83	"서면-2022-원천-3612"", ""일자"": ""2023.02.27."	pension_income.py	기존
+서면-2023-법규소득-1318	2024.11.04.	896831b:korean_tax_mcp/dividend_income.py:130	서면-2023-법규소득-1318(2024.11.4.	dividend_income.py	기존
+서면-2023-원천-0640	2023.07.27.	896831b:korean_tax_mcp/retirement_income.py:84	서면-2023-원천-0640(2023.7.27.	retirement_income.py	기존
+서면-2023-원천-0689	2023.08.16.	896831b:korean_tax_mcp/pension_income.py:85	"서면-2023-원천-0689"", ""일자"": ""2023.08.16."	pension_income.py	기존
+서면-2023-원천-1000	2023.09.25.	896831b:korean_tax_mcp/retirement_income.py:82	서면-2023-원천-1000(2023.9.25.	retirement_income.py	기존
+서면-2023-원천-1024	2023.08.25.	896831b:korean_tax_mcp/pension_income.py:101	"서면-2023-원천-1024"", ""일자"": ""2023.08.25."	pension_income.py	기존
+서면-2023-원천-3035	2024.04.15.	896831b:korean_tax_mcp/pension_income.py:87	"서면-2023-원천-3035"", ""일자"": ""2024.04.15."	pension_income.py	기존
+서면-2024-소득-2982	2026.01.28.	896831b:korean_tax_mcp/pension_income.py:89	"서면-2024-소득-2982"", ""일자"": ""2026.01.28."	pension_income.py	기존
+서면-2024-원천-1054	2026.01.12.	896831b:korean_tax_mcp/pension_income.py:95	"서면-2024-원천-1054"", ""일자"": ""2026.01.12."	pension_income.py	기존
+서면-2024-원천-1182	2025.04.07.	896831b:korean_tax_mcp/pension_income.py:91	"서면-2024-원천-1182"", ""일자"": ""2025.04.07."	pension_income.py	기존
+서면-2024-원천-1850	2024.06.25.	896831b:korean_tax_mcp/wage_income.py:87	서면-2024-원천-1850(2024.6.25.	wage_income.py	기존
+서면-2024-원천-2483	2025.03.05.	896831b:korean_tax_mcp/retirement_income.py:70	서면-2024-원천-2483(2025.3.5.	retirement_income.py	기존
+서면-2024-원천-2579	2024.09.25.	896831b:korean_tax_mcp/wage_income.py:79	서면-2024-원천-2579(2024.9.25.	wage_income.py	기존
+서면-2024-원천-3357	2025.03.25.	896831b:korean_tax_mcp/wage_income.py:73	서면-2024-원천-3357(2025.3.25.	wage_income.py	기존
+서면-2024-원천-3608	2024.10.07.	896831b:korean_tax_mcp/pension_income.py:99	"서면-2024-원천-3608"", ""일자"": ""2024.10.07."	pension_income.py	기존
+서면-2025-법규소득-1763	2025.11.06.	896831b:korean_tax_mcp/retirement_income.py:66	서면-2025-법규소득-1763(2025.11.6.	retirement_income.py	기존
+서면-2025-법규소득-2393	2025.09.16.	896831b:korean_tax_mcp/business_income.py:131	서면-2025-법규소득-2393(2025.9.16.	business_income.py	기존
+서면-2025-소득-3140	2026.02.20.	896831b:korean_tax_mcp/business_income.py:126	서면-2025-소득-3140(2026.2.20.	business_income.py	기존
+서면4팀-2165	2007.07.13.	896831b:korean_tax_mcp/nominee_trust.py:98	"서면4팀-2165"", ""2007.7.13."	nominee_trust.py	기존
+서면4팀-2850	2006.08.18.	896831b:korean_tax_mcp/nominee_trust.py:260	서면4팀-2850(2006.8.18.	nominee_trust.py	기존
+서면4팀-3979	2006.12.08.	896831b:korean_tax_mcp/nominee_trust.py:260	서면4팀-3979(2006.12.8.	nominee_trust.py	기존
+서면법규과-705	2013.06.19.	896831b:korean_tax_mcp/royalty_withholding.py:148	서면법규과-705, 2013.6.19.	royalty_withholding.py	기존
+서면인터넷방문상담3팀-109	2007.01.11.	896831b:korean_tax_mcp/royalty_withholding.py:991	서면인터넷방문상담3팀-109, 2007.1.11.	royalty_withholding.py	기존
+서면인터넷방문상담3팀-500	2005.04.14.	896831b:korean_tax_mcp/sponsorship.py:81	서면인터넷방문상담3팀-500(2005.4.14.	sponsorship.py	기존
+서면인터넷방문상담4팀-2054	2004.12.16.	896831b:korean_tax_mcp/one_house_exemption.py:56	서면인터넷방문상담4팀-2054(2004.12.16.	one_house_exemption.py	기존
+서이46017-11392	2002.07.19.	896831b:korean_tax_mcp/royalty_withholding.py:949	서이46017-11392, 2002.7.19.	royalty_withholding.py	기존
+원천세과-486	2009.06.04.	896831b:korean_tax_mcp/wage_income.py:96	원천세과-486(2009.6.4.	wage_income.py	기존
+원천세과-669	2010.08.26.	896831b:korean_tax_mcp/wage_income.py:72	원천세과-669(2010.8.26.	wage_income.py	기존
+원천세과-706	2009.08.28.	896831b:korean_tax_mcp/wage_income.py:85	원천세과-706(2009.8.28.	wage_income.py	기존
+재국조46017-61	2000.04.20.	896831b:korean_tax_mcp/interest_withholding.py:15	재국조46017-61(2000.4.20.	interest_withholding.py	기존
+재산세제과-1039	2023.09.04.	896831b:korean_tax_mcp/family_business_succession.py:53	재산세제과-1039(2023.9.4.	family_business_succession.py	기존
+재산세제과-739	2014.11.14.	896831b:korean_tax_mcp/nominee_trust.py:63	"재산세제과-739"", ""2014.11.14."	nominee_trust.py	기존
+재산세제과-906	2024.07.31.	896831b:korean_tax_mcp/one_house_exemption.py:72	재산세제과-906(2024.7.31.	one_house_exemption.py	기존
+조세법령운용과-10	2022.01.05.	896831b:korean_tax_mcp/family_business_succession.py:39	조세법령운용과-10(2022.1.5.	family_business_succession.py	기존
+징세과-223	2009.10.28.	896831b:korean_tax_mcp/nominee_trust.py:92	"징세과-223"", ""2009.10.28."	nominee_trust.py	기존
+징세과-662	2011.07.01.	896831b:korean_tax_mcp/nominee_trust.py:91	"징세과-662"", ""2011.7.1."	nominee_trust.py	기존
+기준-2021-법령해석부가-0012	2021.02.09.	6ffe207bba6a1477d87030b16d9725c037bee2219eadc2475f19d9d0be46e2f3.json / 010000000000465131 / DOCU_NO_STR1	기준-2021-법령해석부가-0012 기준-2021-법령해석부가-0012 기준2021법령해석부가0012 20210209 202102 2021 02 09	vat_exempt_zero_rate.py	기존
+기준-2023-법무소득-0014	2023.08.10.	f209930c25f1238c1f732cbb2c2a930f6a8e7533ea707b3f377a10cfe8683ce7.json / 010000000000575061 / DOCU_NO_STR1	기준-2023-법무소득-0014 기준-2023-법무소득-0014 기준2023법무소득0014 20230810 202308 2023 08 10	other_income.py	기존
+부가46015-1456	1999.05.21.	04b160914716bf8e173bd23e549930c78c47e6f1ed26e071bbe59c4c3e7f403c.json / 010000000000073951 / FILE_CN	부가46015-1456, 1999.05.21	seeding.py	기존
+사전-2021-법규소득-1877	2022.03.30.	1597f22ccf5418ceb70503468cf410743ca41742c54980731425a645a8874f87.json / 010000000000525020 / DOCU_NO_STR1	사전-2021-법규소득-1877 사전-2021-법규소득-1877 사전2021법규소득1877 20220330 202203 2022 03 30	other_income.py	기존
+사전-2021-법령해석부가-1143	2021.08.31.	02831cb3b531d464d07515fbf316550dd56a375c236123f7cc883a245e0c01d5.json / 010000000000514765 / DOCU_NO_STR1	사전-2021-법령해석부가-1143 사전-2021-법령해석부가-1143 사전2021법령해석부가1143 20210831 202108 2021 08 31	vat_exempt_zero_rate.py	기존
+사전-2021-법령해석부가-1414	2021.11.29.	79d3742fbfb0d81a4d99763d95fb2c255f2930e90461f4b5aeabf3050cf208b2.json / 000000000000605539 / dcmFleByte	사전-2021-법령해석부가-1414, 2021.11.29.	vat_exempt_zero_rate.py	기존
+사전-2021-법령해석소득-0239	2021.06.29.	1597f22ccf5418ceb70503468cf410743ca41742c54980731425a645a8874f87.json / 010000000000474693 / DOCU_NO_STR1	사전-2021-법령해석소득-0239 사전-2021-법령해석소득-0239 사전2021법령해석소득0239 20210629 202106 2021 06 29	other_income.py	기존
+사전-2023-법규부가-0258	2023.07.24.	6ffe207bba6a1477d87030b16d9725c037bee2219eadc2475f19d9d0be46e2f3.json / 010000000000575039 / DOCU_NO_STR1	사전-2023-법규부가-0258 사전-2023-법규부가-0258 사전2023법규부가0258 20230724 202307 2023 07 24	vat_exempt_zero_rate.py	기존
+사전-2024-법규부가-0714	2024.11.27.	071dd1bf3b97ce95dc4aec647c70e1b0825e05b02439e95eeab0fae6a2576e62.json / 200000000000016097 / DOCU_NO_STR1	사전-2024-법규부가-0714 사전-2024-법규부가-0714 사전2024법규부가0714 20241127 202411 2024 11 27	vat_exempt_zero_rate.py	기존
+사전-2024-법규재산-0409	2024.06.27.	0ba64fcbe1c781473a83d1216081c921dbdd9e8b41f2ff2c91ec85316c618a6f.json / 200000000000013527 / CNTN	사전-2024-법규재산-0409, 2024.06.27.	foreign_asset_transfer.py	기존
+서면-2017-법령해석부가-2671	2017.11.17.	0119b12ab53d2f04208c2c72de019b87b56f331b3f97d76a187459d0fd880f70.json / 010000000000324921 / DOCU_NO_STR1	서면-2017-법령해석부가-2671 서면-2017-법령해석부가-2671 서면2017법령해석부가2671 20171117 201711 2017 11 17	vat_exempt_zero_rate.py	기존
+서면-2018-부가-1349	2018.05.14.	2b516da0d90ee0421eb774944602690d2f03015ec88afc0e2f59cc4e6ec25a6f.json / 010000000000344702 / DOCU_NO_STR1	서면-2018-부가-1349 서면-2018-부가-1349 서면2018부가1349 20180514 201805 2018 05 14	vat_exempt_zero_rate.py	기존
+서면-2018-부가-1754	2018.06.08.	0119b12ab53d2f04208c2c72de019b87b56f331b3f97d76a187459d0fd880f70.json / 010000000000315371 / DOCU_NO_STR1	서면-2018-부가-1754 서면-2018-부가-1754 서면2018부가1754 20180608 201806 2018 06 08	vat_exempt_zero_rate.py	기존
+서면-2019-법령해석부가-2631	2019.12.31.	028e7bdb44ad70941e18f4645972a078f8e979760ec2ad541354e138cc8452b4.json / 010000000000414939 / DOCU_NO_STR1	서면-2019-법령해석부가-2631 서면-2019-법령해석부가-2631 서면2019법령해석부가2631 20191231 201912 2019 12 31	vat_exempt_zero_rate.py	기존
+서면-2023-법규소득-2543	2024.01.11.	0ad8d7b9c6fa87c1e16483612cf62c4f4473fd22d496f6a0a78585e41472faeb.json / 200000000000002090 / DOCU_NO_STR1	서면-2023-법규소득-2543 서면-2023-법규소득-2543 서면2023법규소득2543 20240111 202401 2024 01 11	other_income.py	기존
+서면-2024-부가-5065	2025.11.27.	6ffe207bba6a1477d87030b16d9725c037bee2219eadc2475f19d9d0be46e2f3.json / 200000000000016299 / DOCU_NO_STR1	서면-2024-부가-5065 서면-2024-부가-5065 서면2024부가5065 20251127 202511 2025 11 27	vat_exempt_zero_rate.py	기존
+서면-2024-소득-1034	2024.05.08.	a8aa977214c0caca702c2924970525a7167fbe4ee4357f83a46767704fab20ec.json / 200000000000009145 / DOCU_NO_STR1	서면-2024-소득-1034 서면-2024-소득-1034 서면2024소득1034 20240508 202405 2024 05 08	other_income.py	기존
+서면-2025-소득-1045	2026.05.28.	3c94882b68f964f1f7418d58e575a97b8533973c47bd558f63b5ae69783aedc4.json / 200000000000022043 / DOCU_NO_STR1	서면-2025-소득-1045 서면-2025-소득-1045 서면2025소득1045 20260528 202605 2026 05 28	other_income.py	기존
+서면인터넷방문상담3팀-887	2005.06.20.	04b160914716bf8e173bd23e549930c78c47e6f1ed26e071bbe59c4c3e7f403c.json / 010000000000038520 / DOCU_NO_STR1	서면인터넷방문상담3팀-887 서면인터넷방문상담3팀-887 서면인터넷방문상담3팀887 20050620 200506 2005 06 20	seeding.py	기존
+서삼46015-10546	2003.04.02.	0afe184b8c313b770121a773bb7aa7176a83a94c379937c131246f805b7afb57.json / 010000000000051327 / DOCU_NO_STR1	서삼46015-10546 서삼46015-10546 서삼4601510546 20030402 200304 2003 04 02	vat_exempt_zero_rate.py	기존
+소득세과-0973	2011.11.23.	345a57bdcc9335a2defad203d14559b2ae218274a61dfbf8c0c11dd8fceaf462.json / 010000000000574967 / dcmFleByte	소득세과-0973, 2011.11.23.	other_income.py	기존
+소득세과-524	2009.04.09.	215c37be66de54f9c0ebb29e2bc24dce35ed56fb99ba1bd92ca1ce0b7f6938ff.json / 010000000000424901 / CNTN	소득세과-524, 2009.04.09	other_income.py	기존
+소득세제과-26	2024.01.10.	0ad8d7b9c6fa87c1e16483612cf62c4f4473fd22d496f6a0a78585e41472faeb.json / 200000000000002090 / CNTN	소득세제과-26, 2024.01.10.	other_income.py	기존
+원천세과-381	2010.04.30.	966cb46897af2489b83e42c37179667d708a97d1774ff20abfed5a58bd6d8335.json / 010000000000139346 / DOCU_NO_STR1	원천세과-381 원천세과-381 원천세과381 20100430 201004 2010 04 30	other_income.py	기존
+원천세과-385	2013.07.02.	0ad8d7b9c6fa87c1e16483612cf62c4f4473fd22d496f6a0a78585e41472faeb.json / 010000000000151294 / DOCU_NO_STR1	원천세과-385 원천세과-385 원천세과385 20130702 201307 2013 07 02	other_income.py	기존
+원천세과-569	2011.09.15.	2230c635514621133392e6b50cfcecebc623278305687492706ff1b7a2f3acd8.json / 010000000000145719 / DOCU_NO_STR1	원천세과-569 원천세과-569 원천세과569 20110915 201109 2011 09 15	other_income.py	기존

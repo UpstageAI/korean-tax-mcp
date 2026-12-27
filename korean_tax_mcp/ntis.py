@@ -312,11 +312,9 @@ def _excerpt(text, limit):
     return text if len(text) <= limit else text[:max(0, limit - len("…[생략]"))] + "…[생략]"
 
 
-def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, start="", end="", article=None, law=None):
-    """→ [{구분, 문서번호, 제목, 요지, 세목, 일자, id, 링크}]. sort: 최신 | 정확도. start/end: YYYYMMDD(등록일).
-    article+law: 그 조문을 관련 법령으로 인용한 문서만."""
+def _search_collections(query, kinds, tax, sort, n, start="", end="", article=None, law=None, *, offset=1):
     p = {"schVcb": re.sub(r"[A-Z]+", lambda m: m.group().lower(), query),   # 국세청 검색은 영문 대문자(NFT 등)를 0건 처리
-          "startCount": 1, "collection": ",".join(KINDS[k] for k in kinds), "sortField": "DATE/DESC" if sort == "최신" else "SCORE/DESC",
+          "startCount": offset, "collection": ",".join(KINDS[k] for k in kinds), "sortField": "DATE/DESC" if sort == "최신" else "SCORE/DESC",
          "searchType": "", "viewCount": str(max(1, min(int(n), 30))), "useSynonymYn": "Y", "mainIdCtl": [], "icldVcbCtl": [], "exclVcbCtl": [],
          "rltnStttCtl": [], "ntstTlawClCdList": [TAX_CODES[tax]] if tax else []}
     if start: p["bltnStrtDtm"] = start + "000000"
@@ -326,19 +324,125 @@ def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, st
         if not lid: raise ValueError(f"NTIS에 없는 법령명: {law}")
         p["rltnStttCtl"] = [f"{lid}_{jo_code(article)}"]
     d = _act("ASEISA001MR01", p)
+    return d["searchResultVO"]["collectionList"]
+
+
+_NUMBER_DATE = re.compile(r"\s*\(\s*(\d{4})\s*[.-]\s*(\d{1,2})\s*[.-]\s*(\d{1,2})\.?\s*\)$")
+
+
+def number_date(number):
+    """문서번호에 원자료가 명시한 일자를 분리한다. 등록일은 별도 칸이다."""
+    number = (number or "").strip()
+    match = _NUMBER_DATE.search(number)
+    if match:
+        return number[:match.start()], _ymd(*match.groups())
+    return number, ""
+
+
+def _header_number_date(number, body):
+    # 예규 표제부의 자기 문서번호에 붙은 날짜. 참고자료 속 다른 예규 인용은 제외한다.
+    match = re.search(r"(?:^|\n)[ \t]*\[\s*문서번호\s*\]\s*([^\n\[]+)", body)
+    if match:
+        cited, day = number_date(match[1])
+        if cited.strip() == number:
+            return day
+    return ""
+
+
+def _ruling_index_date(number, index):
+    """국세청 해석 문서번호 색인의 '번호 숫자일자 연월 연 월 일' 꼬리를 읽는다."""
+    parts = _clean(index).split()
+    if len(parts) < 6:
+        return ""
+    compact, day, ym, y, m, d = parts[-6:]
+    if (compact == re.sub(r"[\s-]", "", number) and re.fullmatch(r"\d{8}", day)
+            and day == y + m + d and ym == day[:6]):
+        return _date(day)
+    return ""
+
+
+def _search_rows(collections, kinds, *, for_citation=False):
     out = []
-    collections = d["searchResultVO"]["collectionList"]
     for i, c in enumerate(collections):
-        category = next((k for k, code in KINDS.items() if c.get("collectionName") == code), None)
+        collection = c.get("collectionName") or c.get("nameEn")
+        category = next((k for k, code in KINDS.items() if collection == code), None)
         category = category or (kinds[i] if i < len(kinds) else c.get("nameKr", ""))
         for r in c.get("resultList") or []:
             did = r.get("DOC_ID") or ""
             gist = _clean(r.get("GIST_CNTN"))
-            out.append(overruled.mark({"검색 종류": category, "일자 기준": "등록일", "구분": r.get("LBL1_TTL") or c.get("nameKr"), "문서번호": re.sub(r"\(\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?\)$", "", _clean(r.get("NTST_DCM_DSCM_CNTN", ""))).strip(), "제목": _clean(r.get("TTL")),
-                        "요지": _excerpt(gist, 400), **({"잘림": True} if len(gist) > 400 else {}), "세목": r.get("NTST_TLAW_CL_NM", ""), "일자": _date(r.get("NTST_DCM_RGT_DT", "")),
+            number = _clean(r.get("NTST_DCM_DSCM_CNTN", ""))
+            registered = _date(r.get("NTST_DCM_RGT_DT", ""))
+            basis = "등록일"
+            if for_citation:
+                number, signed = number_date(number)
+                if signed:
+                    basis = "문서번호 표기일"
+                elif category == "해석":
+                    signed = _header_number_date(number, _clean(r.get("FILE_CN")))
+                    if signed:
+                        basis = "문서번호 표기일"
+                    else:
+                        signed = _ruling_index_date(number, r.get("DOCU_NO_STR1"))
+                        if signed:
+                            basis = "문서번호 색인일"
+            else:
+                number = re.sub(r"\(\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?\)$", "", number).strip()
+                signed = ""
+            out.append(overruled.mark({"검색 종류": category, "일자 기준": basis,
+                        "구분": r.get("LBL1_TTL") or c.get("nameKr"), "문서번호": number, "제목": _clean(r.get("TTL")),
+                        "요지": _excerpt(gist, 400), **({"잘림": True} if len(gist) > 400 else {}), "세목": r.get("NTST_TLAW_CL_NM", ""), "일자": signed or registered,
                         "id": did, "링크": f"{BASE}/qt/USEQTA002P.do?ntstDcmId={did}", "전체건수": c.get("totalCount")}))
+    return out
+
+
+def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, start="", end="", article=None, law=None):
+    """→ [{구분, 문서번호, 제목, 요지, 세목, 일자, id, 링크}]. sort: 최신 | 정확도. start/end: YYYYMMDD(등록일).
+    article+law: 그 조문을 관련 법령으로 인용한 문서만."""
+    collections = _search_collections(query, kinds, tax, sort, n, start, end, article, law)
+    out = _search_rows(collections, kinds)
     if sort == "최신": out.sort(key=lambda x: x["일자"], reverse=True)   # 종류(해석·판례)를 섞어 등록일 내림차순
     return out
+
+
+def _citation_collection(query, kind):
+    """번호를 확인할 검색 종류의 전체 목록을 읽는다. 완전성을 확인할 수 없으면 실패한다."""
+    rows = []
+    seen = set()
+    total = None
+    page_size = 30
+    for _ in range(5):
+        collections = _search_collections(query, (kind,), None, "정확도", page_size, offset=len(rows) + 1)
+        if len(collections) != 1:
+            raise ValueError("요청한 검색 종류의 결과를 특정할 수 없음")
+        collection = collections[0]
+        if (collection.get("collectionName") or collection.get("nameEn")) != KINDS[kind]:
+            raise ValueError("요청한 검색 종류와 응답이 다름")
+        count = str(collection.get("totalCount"))
+        if not count.isdecimal() or (total is not None and total != int(count)):
+            raise ValueError("검색 전체건수 누락 또는 변동")
+        total = int(count)
+        page = _search_rows(collections, (kind,), for_citation=True)
+        ids = {row["id"] for row in page}
+        if (len(page) != min(page_size, total - len(rows)) or len(ids) != len(page)
+                or "" in ids or ids & seen or any(not row["문서번호"] for row in page)):
+            raise ValueError("검색 결과 누락 또는 중복")
+        rows.extend(page)
+        if len(rows) == total:
+            return rows
+        seen.update(ids)
+    raise ValueError("검색 결과가 조회 상한을 넘음")
+
+
+def citation_candidates(query):
+    """같은 문서가 양쪽 검색 목록에 있으면 ID로 합치고, 어느 쪽이든 불완전하면 확인을 보류한다."""
+    unique = {}
+    for kind in KINDS:
+        for row in _citation_collection(query, kind):
+            previous = unique.get(row["id"])
+            if previous and (row["문서번호"], row["일자"]) != (previous["문서번호"], previous["일자"]):
+                raise ValueError("같은 ID의 검색 결과가 서로 다름")
+            unique[row["id"]] = row
+    return list(unique.values())
 
 
 def document(doc_id, limit=20000):
@@ -349,9 +453,21 @@ def document(doc_id, limit=20000):
     if not re.fullmatch(r"\d{12,20}", str(doc_id)): raise ValueError("id는 숫자(검색 결과의 id)")
     d = _act("ASIQTB002PR01", {"dcmDVO": {"ntstDcmId": str(doc_id)}})
     v = d.get("dcmDVO") or {}
-    body = next((x["dcmFleByte"] for x in d.get("dcmHwpEditorDVOList") or [] if x.get("dcmFleByte")), "") or v.get("ntstDcmCntn", "")
+    # 질의·회신은 각각 독립된 칸이다. 한쪽이 다른 쪽 문장에 쓰였어도 둘 다 싣는다.
+    fields = [_clean(v.get(k)) for k in ("ntstDcmCntn", "ntstDcmRplyCntn")]
+    field_keys = {part: "".join(part.split()) for part in fields if part}
+    # 편집기 사본에서만 공백·줄바꿈 차이를 무시한다. 같은 내용은 본래 칸의 서식을 따른다.
+    editors = {}
+    for item in d.get("dcmHwpEditorDVOList") or []:
+        part = _clean(item.get("dcmFleByte"))
+        key = "".join(part.split())
+        if key and key not in field_keys.values():
+            editors.setdefault(key, part)
+    parts = [part for part, key in field_keys.items() if not any(key in editor for editor in editors)]
+    all_keys = [*field_keys.values(), *editors]
+    parts.extend(part for key, part in editors.items() if not any(key != other and key in other for other in all_keys))
+    body = "\n".join(parts)
     rel = [x.get("ntstTextNm") for x in d.get("dcmRltnStttList") or [] if x.get("ntstTextNm")]
-    body = _clean(body)
     return overruled.mark({"문서번호": v.get("ntstDcmDscmCntn", ""), "제목": _clean(v.get("ntstDcmTtl")), "요지": _clean(v.get("ntstDcmGistCntn")),
                            "등록일": _date(v.get("ntstDcmRgtDt", "")), "관련조문": rel, "본문": _excerpt(body, limit), **({"잘림": True} if len(body) > limit else {}),
                            "링크": f"{BASE}/qt/USEQTA002P.do?ntstDcmId={doc_id}"})

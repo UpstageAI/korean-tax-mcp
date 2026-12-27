@@ -8,7 +8,7 @@ from korean_tax_mcp import law, net, server
 import pytest
 
 
-NAME = "예시법"
+NAME = "법인세법"
 
 
 def _row(**extra):
@@ -27,7 +27,7 @@ def _article_payload(paragraphs, **basic):
 
 @pytest.fixture
 def example_law(drf, monkeypatch):
-    """예시법 제7조 하나만 있는 법제처 응답. 조문 응답을 시험마다 바꾼다."""
+    """법인세법 제7조 하나만 있는 법제처 응답. 조문 응답을 시험마다 바꾼다."""
     state = {"payload": _article_payload(["① 사업자는 신고한다."], 시행일자="20260101")}
 
     def fetch(mst, effective, jo):
@@ -110,7 +110,7 @@ def test_undetermined_appeal_path_states_status_and_reason(as_of, received_on, s
 ])
 def test_unconfirmed_citation_states_result_and_reason(example_law, payload, phrase):
     example_law["payload"] = payload
-    row = server.verify_citations("예시법 제7조", as_of="20260610")["조문"][0]
+    row = server.verify_citations("법인세법 제7조", as_of="20260610")["조문"][0]
     # 조회 실패를 조문 내용의 부정 판정(‘항 없음’ 등)으로 바꾸지 않고, 사유에 실패 원인을 적는다.
     assert row["결과"] != "확인" and "없음" not in row["결과"]
     assert phrase in row["이유"]

@@ -292,7 +292,7 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
                        "근거": b + ", " + f"{_D} 제50조제2항"})
         else:
             판정.append({"항목": "퇴직판정 특례", "판정": "퇴직으로 보지 않을 수 있음", "사유": f"'{ev}' 사유가 생겼으나 퇴직급여를 실제로 받지 않음 — 근속기간을 이어서 나중 현실적 퇴직 때 퇴직소득으로 과세할 수 있음",
-                       "근거": b + (", 사전-2023-법규소득-0333" if ev == "조직변경·전출" else ", 서면-2023-원천-3866" if ev == "상근임원이 비상근임원" else "")})
+                       "근거": b + (", 사전-2023-법규소득-0333(2023.08.30.)" if ev == "조직변경·전출" else ", 서면-2023-원천-3866(2024.12.09.)" if ev == "상근임원이 비상근임원" else "")})
     elif ev == "중간정산":
         b = f"{_D} 제43조제2항"
         if interim_reason is None:
@@ -303,7 +303,7 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
                        "근거": b + "(제2호 삭제, 2016.1.1. 이후 중간지급분 — 대통령령 제26067호 부칙 제8조제2항)"})
         else:
             row = {"항목": "중간정산", "판정": "퇴직소득", "사유": f"{interim_reason} — {t}(지급받은 날)에 퇴직한 것으로 봄. 이후 근속연수는 중간지급일 다음 날부터 기산",
-                   "근거": b + ", " + f"{_D} 제105조제1항, 서면-2023-원천-1195"}
+                   "근거": b + ", " + f"{_D} 제105조제1항, 서면-2023-원천-1195(2023.10.05.)"}
             if interim_reason == INTERIM[0]:
                 row["제3조제1항 사유(지급일 시행본)"] = interim_reasons(t)
                 row["근거"] += ", 근로자퇴직급여 보장법 제8조제2항, 같은 법 시행령 제3조제1항"
@@ -317,7 +317,7 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
         mult = executive_multipliers(t, s)
         item = {"항목": "임원 퇴직소득 한도", "기간별 배수": mult}
         if s is None:
-            item.update({"판정": "확인 필요", "사유": "한도 계산 근무기간의 시작일(service_start_date) 확인 — 임원 취임 때 퇴직금을 정산받았으면 임원 근무 시작일(서면-2024-원천-1030)",
+            item.update({"판정": "확인 필요", "사유": "한도 계산 근무기간의 시작일(service_start_date) 확인 — 임원 취임 때 퇴직금을 정산받았으면 임원 근무 시작일(서면-2024-원천-1030(2024.12.19.))",
                          "근거": f"{_L} 제22조제3항·제4항"})
         else:
             lim, rows, need = executive_limit(t, s, salary_3y_to_2019, salary_3y_before_retirement)
@@ -378,7 +378,7 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
                 ok = dd <= lim
                 판정.append({"항목": "과세이연", "판정": "대상" if ok else "대상 아님",
                            "사유": f"지급 {pd_} → 입금 {dd}, 60일이 되는 날 {lim}(초일불산입)" + (" — 이미 원천징수한 세액은 과세이연계좌신고서로 환급 신청(시행령 제202조의3)" if ok else
-                                                                                          " — 60일 경과. 60일째가 공휴일이어도 다음 날 입금은 안 된다는 해석(원천세과-425, 구 규정 당시)"),
+                                                                                          " — 60일 경과. 60일째가 공휴일이어도 다음 날 입금은 안 된다는 해석(원천세과-425(2012.08.16.), 구 규정 당시)"),
                            "근거": b + "제2호"})
 
     if 판정:
