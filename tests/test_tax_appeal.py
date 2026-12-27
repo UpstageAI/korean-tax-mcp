@@ -332,7 +332,7 @@ def test_prior_preassessment_requires_calendar_confirmation():
         pytest.param(
             {"received_on": "2026-10-05"},
             [
-                ("이의신청", "판단 불가", "2027-01-04"),
+                ("이의신청", "기한 내", "2027-01-04"),
                 ("심사청구", "기한 내", "2027-01-04"),
                 ("심판청구", "기한 내", "2027-01-04"),
                 ("행정소송", "전치 필요", None),

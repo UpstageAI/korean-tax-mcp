@@ -50,6 +50,7 @@ from .server_runtime import (
     bilingual,
     mcp,
 )
+from .core.law_article import formula_body as _formula_body, show_formula_sources as _show_formula_sources
 from .settings import get_setting
 from .tool_catalog import startup_selection
 from .tools import (
@@ -110,7 +111,7 @@ def law_article(
     부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.
     전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.
     """
-    with net.budget(LAW_ARTICLE_BUDGET):
+    with net.budget(LAW_ARTICLE_BUDGET), _show_formula_sources():
         result = _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
                               with_addenda, event_date)
     if with_addenda and "부칙 적용례" not in result:
@@ -146,7 +147,7 @@ def _reading_body(source, *fields):
     if result.get("error"):
         return result
     body = source.get("본문", "")
-    result["본문"] = _truncate_text(body)
+    result["본문"] = _truncate_text(_formula_body(source))
     return reading.attach_reading_notes(result, body, compact=True)
 
 
@@ -195,7 +196,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                 law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
                 annotate=reading.attach_reading_notes, edition=edition
             )
-            out["본문"] = _truncate_text(out.get("본문", ""))
+            out["본문"] = _truncate_text(_formula_body(out))
         if hang and not paragraph:
             out["요청 항"] = hang
         scope = law.article_scope(article) if not paragraph else ""

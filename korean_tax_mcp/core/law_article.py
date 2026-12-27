@@ -1,18 +1,63 @@
 """시행일 기준 조문 조회와 법제처 응답 가공."""
 
+import html
 import re
 import urllib.parse
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 
 _IMG = re.compile(r"<img\b[^>]*?src=\"([^\"]+)\"[^>]*>", re.I)
+_FORMULA_IMG = re.compile(r"""<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)["'][^>]*>""", re.I)
+_ALT = re.compile(r"""\s(?:alt|title)\s*=\s*(["'])(.*?)\1""", re.I)
+_FORMULA = re.compile(r"산식|계산식|수식|[=＝×÷]")
+_FORMULA_NOTES = ContextVar("article_formula_notes", default=None)
+_IMAGE_LABEL = re.compile(r"\[그림 \d+\]")
 
 
-def _strip_img(body):
+@contextmanager
+def show_formula_sources():
+    """law_article 요청 동안 조문별 그림 설명을 보관한다. 범위 선택을 마친 본문에만 넣는다."""
+    token = _FORMULA_NOTES.set({})
+    try:
+        yield
+    finally:
+        _FORMULA_NOTES.reset(token)
+
+
+def formula_body(row):
+    body = row.get("본문", "")
+    notes = (_FORMULA_NOTES.get() or {}).get((row.get("법령"), row.get("조"), row.get("적용 시행일")))
+    return _IMAGE_LABEL.sub(lambda m: notes.get(m[0], m[0]), body) if notes else body
+
+
+def _strip_img(body, source="", key=None):
     """본문의 <img …> 태그를 '[그림 N]' 표시로 바꾸고 링크 목록을 따로 돌려준다(계산식 그림 — 글자 상자는 본문에 남음)."""
     links = []
+    notes = {}
+    collected = _FORMULA_NOTES.get()
+
     def rep(m):
-        links.append(m.group(1)); return f"[그림 {len(links)}]"
-    body = _IMG.sub(rep, body)
+        links.append(m[1])
+        label = f"[그림 {len(links)}]"
+        if collected is None:
+            return label
+        descriptions = [html.unescape(a[2]).strip() for a in _ALT.finditer(m[0])]
+        line = body[body.rfind("\n", 0, m.start()) + 1:m.start()]
+        if not line.strip():
+            line = body[:m.start()].rstrip().rsplit("\n", 1)[-1]
+        if not _FORMULA.search(" ".join([line, *descriptions])):
+            return label
+        for desc in descriptions:
+            if desc and not re.fullmatch(r"(?:img|image|그림|이미지|산식|계산식|수식)[\s_\d.-]*(?:png|gif|jpg)?", desc, re.I):
+                notes[label] = f"{label} {desc}"
+                return label
+        notes[label] = f"{label} [그림 산식 — 원문 확인: {source}]"
+        return label
+
+    body = (_FORMULA_IMG if collected is not None else _IMG).sub(rep, body)
+    if notes:
+        collected[key] = notes
     body = re.sub(r"</?img\b[^>]*>", "", body, flags=re.I)
     return body, [f"[그림 {i}] {u}" for i, u in enumerate(links, 1)]
 
@@ -134,7 +179,9 @@ def article(law, article_no, as_of, *, normalize_article, version_row, jo6,
         # 머리말 라인에서 개정/신설 표시 제거 (완전 태그 + 잘린 꺾쇠)
         head = re.sub(r'<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b', '', head).strip()
         body_lines.insert(0, head)
-    body, imgs = _strip_img("\n".join(body_lines))
+    source = (f"https://www.law.go.kr/LSW/lsSideInfoP.do?lsiSeq={mst}&efYd={ef}"
+              f"&joNo={jo[:4]}&joBrNo={jo[4:]}&docCls=jo&urlMode=lsScJoRltInfoR")
+    body, imgs = _strip_img("\n".join(body_lines), source, (name, norm, ef))
     out = {"법령": name, "조": norm, "적용 시행일": ef, "본문": body or "조문 없음 — 조번호 확인",
            "링크": f"https://www.law.go.kr/법령/{urllib.parse.quote(name)}/{norm}"}
     # 검색 결과의 상세링크에는 인증 인자가 붙을 수 있어 공개 열람 주소만 구성한다.

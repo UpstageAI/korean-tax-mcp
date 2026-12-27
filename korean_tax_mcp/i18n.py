@@ -270,6 +270,7 @@ VALUES = {
     "배당": "dividends", "이자": "interest", "사용료": "royalties",
     "법률": "Act", "시행령": "Enforcement Decree", "시행규칙": "Enforcement Rule",
     "확인": "verified", "국세청 DB 미확인": "not found in NTS database", "조회 실패": "lookup failed", "조문 없음": "article not found",
+    "주제 다름 의심 — 본문 대조 필요": "possible topic mismatch — compare the full text",
     "미검증": "not verified", "법령명 미확인": "law name not found", "지지": "supports", "반대": "contradicts", "구별 필요": "distinguish",
     "같은 시행본": "same version", "등록일 미상": "date unknown", "확인 불가": "cannot check",
     "법인세": "corporate tax", "부가가치세": "VAT", "종합소득세": "income tax", "양도소득세": "capital gains tax",

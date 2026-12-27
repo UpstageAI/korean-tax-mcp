@@ -711,6 +711,94 @@ def history(law, article_no, last=8):
 
 
 _ADDENDA_HEADING = re.compile(r"^[ \t]*제\s*\d+\s*조(?:의\s*\d+)?[ \t]*\(([^\n)]+)\)", re.M)
+_ADDENDA_OWNER = re.compile(r"^\s*부\s*칙\s*[（(]([^）)]+)[）)]")
+_ADDENDA_ITEM = re.compile(r"^(?:[①-⑳㉑-㉟㊱-㊿]|<\d+>)\s*")
+_ADDENDA_SECTION_TITLE = re.compile(r"(?:.*(?:법률?|법령|시행령|시행규칙)」?\s*의\s*개정|시행일"
+                                    r"|.*(?:적용례|경과조치)|다른\s*법(?:률|령)?과의\s*관계)")
+_AMENDMENT_START = re.compile(r"(?:「[^」]+」|[가-힣\d ·ㆍ]+?)\s*(?:일부|전부)를\s*다음과\s*같이\s*개정")
+_OMITTED_ARTICLES = re.compile(r"제\d+조(?:의\d+)?\s*(?:부터\s*제\d+조(?:의\d+)?까지\s*)?생략")
+
+
+def _addenda_text(unit):
+    return "\n".join(_texts({"부칙내용": unit.get("부칙내용")}))
+
+
+def _foreign_amendment_excerpt(text, name):
+    """다른 법 부칙에서는 요청 법령을 명시한 조·항과 그 이어지는 줄만 읽는다."""
+    target = re.compile(r"(?<![가-힣])「?" + re.escape(name)
+                        + r"」?(?=\s*(?:일부|전부|중|제\d+조|의\s*개정|에\s*(?:관한|따른|대한)))")
+    keep = False
+    named_heading = False
+    article_paragraphs = False
+    excerpt = []
+    for line in text.splitlines()[1:]:
+        clause = line.strip()
+        heading = _ADDENDA_HEADING.match(clause)
+        if heading:
+            clause = clause[heading.end():].lstrip()
+            names_target = bool(target.search(heading[1]))
+            if names_target or _ADDENDA_SECTION_TITLE.fullmatch(heading[1]):
+                keep = named_heading = names_target
+                article_paragraphs = False
+            else:
+                # 신설 조문의 '제N조(제목) ① …'와 다음 줄의 '② …'는 같은 개정 본문이다.
+                article_paragraphs = keep and (not clause or bool(_ADDENDA_ITEM.match(clause)))
+        item = _ADDENDA_ITEM.match(clause)
+        if item:
+            clause = clause[item.end():]
+        if target.match(clause):
+            keep = True
+            article_paragraphs = False
+        elif _AMENDMENT_START.match(clause) or _OMITTED_ARTICLES.match(clause):
+            keep = named_heading = article_paragraphs = False
+        elif item and (not article_paragraphs or clause.startswith(("생략", "부터"))):
+            keep = named_heading
+            article_paragraphs = False
+        if keep:
+            excerpt.append(line)
+    return "\n".join(excerpt)
+
+
+def _amendment_mentions_article(line, norm):
+    # _article_mentioned는 부칙 자체의 조 번호를 제외한다. 개정 본문의 조 제목은 번호도 대조한다.
+    heading = _ADDENDA_HEADING.match(line)
+    if heading and not _ADDENDA_SECTION_TITLE.fullmatch(heading[1]):
+        if re.sub(r"\s+", "", heading[0].split("(", 1)[0]) == norm:
+            return True
+    return _article_mentioned(line, norm)
+
+
+def _own_article_addenda(edition, units, norm, raw):
+    """타법개정이 다른 조를 바꾼 경우, 시행된 자체 개정 중 이 조를 명시한 가장 최근 부칙을 찾는다."""
+    name = edition.get("법령명한글") or raw.get("기본정보", {}).get("법령명_한글")
+    candidates = {}
+    for unit in units:
+        if not isinstance(unit, dict):
+            continue
+        text = _addenda_text(unit)
+        owner = _ADDENDA_OWNER.match(text)
+        if owner and _name_key(owner[1]) != _name_key(name):
+            continue
+        if not (any(_article_mentioned(line, norm) for line in text.splitlines())
+                or any(_article_mentioned(m[1], norm) for m in _ADDENDA_HEADING.finditer(text))):
+            continue
+        candidates[(unit.get("부칙공포일자"), str(unit.get("부칙공포번호")).lstrip("0"))] = text
+    if not candidates:
+        return None
+    content, _ = law_article._article_content(raw, jo6(norm), norm)
+    dates = [f"{int(y):04}{int(m):02}{int(d):02}"
+             for line in _texts(content) for tag in _AMEND_TAG.findall(line)
+             for y, m, d in re.findall(r"(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})", tag)]
+    enacted = [row for row in _versions(name) if row.get("시행일자", "99999999") <= edition["시행일자"]
+               and row.get("제개정구분명") != "타법개정"]
+    # 조문에 개정일 표시가 없으면 가장 최근에 공포되어 시행 중인 자체 개정까지만 본다.
+    latest_change = max(dates, default=None) or max((r.get("공포일자") or "" for r in enacted), default="")
+    matches = []
+    for row in enacted:
+        key = (row.get("공포일자"), str(row.get("공포번호")).lstrip("0"))
+        if key in candidates and key[0] == latest_change:
+            matches.append((row, candidates[key]))
+    return max(matches, key=lambda pair: (pair[0]["시행일자"], pair[0]["공포일자"]), default=None)
 
 
 def edition_addenda(edition, norm, event_date=""):
@@ -770,10 +858,34 @@ def edition_addenda(edition, norm, event_date=""):
     ]
     if not matched:
         return unverified("해당 공포일과 공포번호에 일치하는 부칙을 찾지 못했습니다.")
-    texts = ["\n".join(_texts({"부칙내용": unit.get("부칙내용")})) for unit in matched]
+    texts = [_addenda_text(unit) for unit in matched]
     if not any(text.strip() for text in texts):
         return unverified("일치하는 부칙의 본문이 비어 있습니다.")
     full_text = "\n".join(text for text in texts if text.strip())
+    owner = _ADDENDA_OWNER.match(full_text)
+    name = edition.get("법령명한글") or metadata.get("법령명_한글", "")
+    if edition.get("제개정구분명") == "타법개정" or owner and _name_key(owner[1]) != _name_key(name):
+        excerpt = _foreign_amendment_excerpt(full_text, name) if name else ""
+        own = None
+        mentions_article = any(_amendment_mentions_article(line, norm) for line in excerpt.splitlines())
+        if name and not mentions_article:
+            try:
+                own = _own_article_addenda(edition, units, norm, raw)
+            except (OSError, RuntimeError, ValueError):
+                return unverified("타법개정과 이 조의 자체 개정 연혁을 대조하지 못했습니다.")
+        if own:
+            row, full_text = own
+            result["개정 식별 정보"] = {"공포일": row["공포일자"], "공포번호": row["공포번호"]}
+            result["안내"] = (f"시행일은 조회한 시행본의 날짜입니다. {norm}의 적용례는 "
+                            f"법령 자체 개정(제{row['공포번호']}호)의 부칙에서 발췌했습니다.")
+        else:
+            if not excerpt:
+                return unverified("타법개정 부칙에서 이 법에 해당하는 조항을 특정할 수 없습니다.")
+            result["전문"] = excerpt
+            note = "타법개정 부칙 중 이 법 관련 문구만 발췌했습니다."
+            if not mentions_article:
+                note += " 요청한 조의 적용례는 별도로 확인하세요."
+            return unverified(note)
     result["전문"] = full_text
     headings = list(_ADDENDA_HEADING.finditer(full_text))
     for index, heading in enumerate(headings):

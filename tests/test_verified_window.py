@@ -186,7 +186,7 @@ def test_national_appeal_answers_after_verified_date(history):
         "disposition": "고지", "as_of": "2026-12-24", "received_on": "2026-10-05", "extra_holidays": [],
     })
     assert "상태" not in result
-    assert [row["상태"] for row in result["경로"]].count("기한 내") == 2
+    assert {row["경로"] for row in result["경로"] if row["상태"] == "기한 내"} == {"이의신청", "심사청구", "심판청구"}
     assert result["연혁 재확인"]["기준일 시행본"] == [{"법령": "국세기본법", "시행일": "2026-10-02"}]
     history["국세기본법"].append({"시행일자": "20261223", "공포일자": "20261223"})
     changed = _tool("tax_appeal_path", {
