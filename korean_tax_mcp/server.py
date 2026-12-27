@@ -177,11 +177,12 @@ def _with_korean_original(translation, korean):
 
 def _attach_related(out, fetched, partial):
     """받은 목차·연결·기본통칙과 조회 실패를 원문 결과에 붙인다."""
-    NETERR = (net.Unreachable, net.BudgetExceeded)
     for key, (result, error) in fetched.items():
         if error is not None:
             out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": _mask_oc(str(error))}
-            if isinstance(error, NETERR):
+            if isinstance(error, net.CallBudgetExceeded):
+                partial.append(f"{key} ({error})")
+            elif isinstance(error, net.INTERRUPTED):
                 partial.append(key)
         elif key == "기본통칙" and "통칙" in result:
             out[key] = {**result, "통칙": [{"통칙": t["통칙"], "본문": _truncate_text(t.get("본문", ""))} for t in result["통칙"]]}
@@ -344,7 +345,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     _attach_related(out, fetched, partial)
     if partial:
         missing = ", ".join(dict.fromkeys(partial))
-        if practice:
+        if practice or any("조회 상한 도달" in note for note in partial):
             out["부분 결과"] = "확인하지 못한 항목: " + missing
         else:
             out["부분 결과"] = (f"시간 예산({LAW_ARTICLE_BUDGET:.0f}초)·연결 문제로 받지 못한 항목: {missing}. "
@@ -370,6 +371,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             out["시행 예정 개정 안내"] = (f"{fmt(first)} 시행 예정 개정 있음(공포 {fmt(pub)})"
                                   + (f", 그 뒤 {', '.join(fmt(e) for e, _ in ahead[1:4])}{' 등' if len(ahead) > 4 else ''} 시행분도 있음" if len(ahead) > 1 else "")
                                   + f" — 이 조회는 {fmt(ef)} 기준 시행본. 이 조가 바뀌는지는 article_history, 시행 뒤 조문은 law_article(as_of='{first}')")
+    except net.CallBudgetExceeded as error:
+        out["부분 결과"] = " ".join(filter(None, (out.get("부분 결과"), f"시행 예정 개정 조회 중단: {error}")))
     except Exception:
         pass        # 알림을 만들지 못해도 받은 조문 응답은 그대로 돌려준다
 

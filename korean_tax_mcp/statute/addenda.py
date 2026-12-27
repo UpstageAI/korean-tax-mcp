@@ -1,12 +1,12 @@
 """기존 이름으로 같은 함수와 객체를 제공한다."""
 # ruff: noqa: F401
 from .edition import _ttl_cache
+from ..lawcore.law_text import jo_label as _jo_str
 from ..lawcore.addenda import (
     re,
     _texts,
     _AMEND_TAG,
     _article_mentioned,
-    _jo_str,
     _list,
     _name_key,
     normalize_article,

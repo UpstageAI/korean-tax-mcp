@@ -25,6 +25,7 @@ from functools import wraps
 
 from . import __version__
 from .lawcore import runtime
+from .lawcore.calls import CallBudgetExceeded, attempt, counts_own_attempts
 
 USER_AGENT = f"korean-tax-mcp/{__version__} (+https://github.com/UpstageAI/korean-tax-mcp)"
 TIMEOUT = 12.0          # 요청당(연결·응답 대기) 시간 제한, 초
@@ -79,6 +80,7 @@ class BudgetExceeded(RuntimeError):
 
 
 # request()의 연결·시간 오류와 그대로 전달되는 urllib 요청 오류.
+INTERRUPTED = (Unreachable, BudgetExceeded, CallBudgetExceeded)
 REQUEST_ERRORS = (Unreachable, BudgetExceeded, urllib.error.URLError)
 
 
@@ -280,6 +282,7 @@ def _read(r):
         chunks.extend(data)
 
 
+@counts_own_attempts
 def request(req, *, site, ctx=None, timeout=TIMEOUT):
     """urllib Request → 응답 bytes. 연결 끊김·시간 초과만 최대 MAX_ATTEMPTS회 시도.
     다 실패하면 Unreachable, 예산을 다 쓰면 BudgetExceeded, 그 밖의 오류(HTTP 오류 등)는 그대로."""
@@ -302,6 +305,8 @@ def request(req, *, site, ctx=None, timeout=TIMEOUT):
         try:
             with _http_slot():
                 left = remaining()
+                if site in ("law", "nts"):
+                    attempt(site, req)
                 with urllib.request.urlopen(req, context=ctx, timeout=timeout if left is None else min(timeout, left)) as r:
                     data = _read(r)
             _clear(site)                                 # 이 사이트에 닿았으니 지난 실패 기억은 지움
