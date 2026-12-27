@@ -350,9 +350,15 @@ AI가 도구를 언제 부르고, 도구의 답을 언제 믿을지 정해 주�
 </details>
 
 <details>
-<summary><b>작성 주체(Solar Pro 4·Claude)와 평가 방법</b></summary>
+<summary><b>작성 주체(Solar Pro 4·Claude·Codex)와 검토(Antigravity·Claude)·평가 방법</b></summary>
 
-**작성 주체(정확한 고지):** 0.7.0부터 0.11.1까지(2026-10-13부터 10-19까지)는 **Solar Pro 4**(Solar Work CLI)가 코드를 쓰고 CodeSolar가 리뷰, Claude가 테스트로 교차 검증했습니다(0.10.0은 목차만 Solar, 나머지는 Claude 작성). **0.12.0(2026-10-28)부터는 기존 세법 MCP 뼈대는 Solar Pro 4 그대로이고, 점검·버그 수정·보완은 Claude(Anthropic)가 작성**하며 CodeSolar가 리뷰합니다. **0.12.15(2026-11-10)부터 보강은 Claude가 명세·정답 테스트를 먼저 쓰고 Solar Pro 4가 뼈대를 구현한 뒤 Claude가 검수·보완합니다**(커밋별 작성자 표기). 버전별 작성 주체는 [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md) 각 절 머리에 적혀 있습니다.
+**작성 주체(정확한 고지)**
+
+- 코드 작성: Upstage Solar Pro 4가 처음 짠 뼈대 위에 Anthropic Claude와 OpenAI Codex가 도구 추가·고침·정리를 씁니다.
+- 코드 검토: 만든 AI와 다른 모델이 검토합니다. Google Antigravity가 맡고, Antigravity를 쓸 수 없을 때는 만든 쪽과 다른 Claude 모델이 새 창에서 맡습니다. 예전 판은 CodeSolar(서비스 종료)가 검토했습니다.
+- 합치는 조건: 검토 통과와 전체 시험 통과. 동작을 바꾸지 않는 정리는 이전 판과 도구 출력을 견줘 다른 곳이 없어야 합칩니다.
+- 정답·근거: 시험 정답과 결과의 근거는 법제처 법령 원문(시행본·부칙)과 국세청 해석·조세심판원 재결례 원문에서 가져옵니다.
+- 버전별 변경 내용은 [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md)에 있습니다.
 
 **평가 방법:** Solar Pro 4가 이 MCP 서버들을 도구로 써서 세법 질문에 답하는 종합 평가는 `eval/` 폴더를 참고합니다. 도구 하나하나의 정확도는 `bench/`에서 측정합니다.
 
