@@ -24,6 +24,7 @@ from concurrent.futures import Future, ThreadPoolExecutor, wait
 from functools import wraps
 
 from . import __version__
+from .lawcore import runtime
 
 USER_AGENT = f"korean-tax-mcp/{__version__} (+https://github.com/UpstageAI/korean-tax-mcp)"
 TIMEOUT = 12.0          # 요청당(연결·응답 대기) 시간 제한, 초
@@ -88,7 +89,7 @@ _deadline = contextvars.ContextVar("ktm_deadline", default=None)   # (monotonic 
 @contextlib.contextmanager
 def budget(seconds):
     """이 블록 안의 모든 요청이 합쳐서 seconds 안에 끝나게. 바깥 예산이 더 짧으면 그것을 따른다."""
-    end = time.monotonic() + seconds
+    end = runtime.active.monotonic() + seconds
     cur = _deadline.get()
     if cur and cur[0] < end: end, seconds = cur
     tok = _deadline.set((end, seconds))
@@ -98,7 +99,7 @@ def budget(seconds):
 
 def remaining():
     d = _deadline.get()
-    return None if d is None else d[0] - time.monotonic()
+    return None if d is None else d[0] - runtime.active.monotonic()
 
 
 def expired():
@@ -128,7 +129,7 @@ def ttl_cache(maxsize, ttl):
             key = (args, frozenset(kwargs.items()))
             with lock:
                 hit = cache.pop(key, None)
-                if hit and time.monotonic() < hit[1]:
+                if hit and runtime.active.monotonic() < hit[1]:
                     cache[key] = hit
                     return hit[0]
                 future = inflight.get(key)
@@ -150,7 +151,7 @@ def ttl_cache(maxsize, ttl):
             else:
                 with lock:
                     if inflight.get(key) is future:
-                        cache[key] = (result, time.monotonic() + ttl)
+                        cache[key] = (result, runtime.active.monotonic() + ttl)
                         if len(cache) > maxsize:
                             cache.popitem(last=False)
                 future.set_result(result)
@@ -225,14 +226,14 @@ def reset():
 
 def _active(site):
     """지금 기억 중인 이 사이트의 실패 종류들."""
-    now = time.monotonic()
+    now = runtime.active.monotonic()
     with _lock:
         for k in [k for k, until in _down.items() if until <= now]: del _down[k]
         return [k[1] for k in _down if k[0] == site]
 
 
 def _trip(site, kind):
-    with _lock: _down[(site, kind)] = time.monotonic() + COOLDOWN
+    with _lock: _down[(site, kind)] = runtime.active.monotonic() + COOLDOWN
 
 
 def _clear(site):
@@ -259,7 +260,7 @@ def _read(r):
     from .security import MAX_RESPONSE_BYTES
 
     left = remaining()
-    end = None if left is None else time.monotonic() + left
+    end = None if left is None else runtime.active.monotonic() + left
     chunks = bytearray()
     while True:
         try:
@@ -272,7 +273,7 @@ def _read(r):
             return bytes(chunks) + data
         if len(chunks) + len(data) > MAX_RESPONSE_BYTES:
             raise ValueError("HTTP 응답 크기 상한을 초과했습니다")
-        if end is not None and time.monotonic() > end:
+        if end is not None and runtime.active.monotonic() > end:
             raise _over()
         if not data:
             return bytes(chunks)
@@ -316,7 +317,7 @@ def request(req, *, site, ctx=None, timeout=TIMEOUT):
         if left is not None and left - wait < MIN_LEFT:
             by_budget = True
             break
-        time.sleep(wait)
+        runtime.active.sleep(wait)
     # 재시도할 수 있었는데 시간 예산이 모자라 멈춘 경우는 사이트 장애가 아니라 예산 소진으로 알린다
     if by_budget and kind in ("reset", "timeout") and attempts < tries:
         raise _over() from last
