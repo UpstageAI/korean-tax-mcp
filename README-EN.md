@@ -395,3 +395,5 @@ This tool does not perform **tax agent services under Article 2 of the Certified
 Sources: NTS Tax Law Information System (taxlaw.nts.go.kr) · Ministry of Government Legislation, National Law Information Open API · NTS "2025 Casebook of Tax Interpretations" · OECD "Transfer Pricing Guidelines for Multinational Enterprises and Tax Administrations 2022"
 
 MIT © 2026 Upstage · Created by Mia (Seungmi Yoon)
+
+Maintainer / Contact: Seungmi Yoon (Upstage) · seungmi.yoon@upstage.ai — bug reports and feature requests via GitHub Issues, business inquiries by email
