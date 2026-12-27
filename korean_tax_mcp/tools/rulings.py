@@ -96,6 +96,9 @@ def search_rulings_by_issue(
             try:
                 tt, t_ids = [], set()
                 local_results = net.batch(lambda issue: tribunal.search(issue, n_per, local_only=True), issues)
+                for _, error in local_results:
+                    if isinstance(error, net.CallBudgetExceeded):
+                        raise error
                 if all(error is not None for _, error in local_results):
                     raise local_results[0][1]
                 for x in (row for t, error in local_results if error is None for row in t["결과"]):                               # 중복 id 제거, 기존 쟁점별 결과는 그대로

@@ -7,7 +7,7 @@ from contextvars import ContextVar
 from functools import partial
 
 from . import _mask_oc, net, scrub_oc
-from .lawcore import source
+from .lawcore import calls, source
 from .lawcore.runtime import NoKey, Profile, Runtime, configure
 from .settings import get_setting
 
@@ -78,8 +78,13 @@ def _start_job(job):
     return wait
 
 
+@calls.counts_own_attempts
+def _open_request(req, **options):
+    return net.request(req, **options)
+
+
 _runtime = Runtime(
-    open_request=lambda req, **options: net.request(req, **options),
+    open_request=_open_request,
     monotonic=lambda: net.time.monotonic(),
     sleep=lambda seconds: net.time.sleep(seconds),
     start_job=_start_job,
@@ -87,7 +92,7 @@ _runtime = Runtime(
     batch=lambda fn, items: net.batch(fn, items),
     max_concurrent=net.MAX_CONCURRENT,
     ttl_cache=_ttl_cache,
-    interrupted=(net.Unreachable, net.BudgetExceeded),
+    interrupted=net.INTERRUPTED,
     request_errors=net.REQUEST_ERRORS,
     mask=_mask_oc,
     profile=Profile(

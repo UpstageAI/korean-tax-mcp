@@ -31,6 +31,15 @@ KOREAN_TAX_MCP_BLOCK_NET=1 python -m pytest -q tests   # same suite with the net
 
 Run the full suite locally before opening a pull request.
 
+법제처·국세청 실조회가 필요한 작업 스크립트는 사람의 승인을 받은 뒤 두 변수를 설정하고 시작합니다.
+
+```bash
+export LAWCORE_CALL_LOG=lawcore-calls.jsonl
+export LAWCORE_CALL_BUDGET=10
+```
+
+두 사이트가 한 프로세스의 상한을 공유하며 재시도도 한 번씩 셉니다. 처음에는 10회로 두고, 더 조회할 계획을 승인받은 뒤에만 올립니다. 로그에는 한국 시각, 조회 대상과 식별 값, 시도 순서, 차단 여부가 한 줄씩 쌓입니다. 상한을 0으로 두면 첫 요청부터 막습니다.
+
 ## Pull request rules
 
 - **Cite the statute for every rule and number.** Give the law name, article, 공포번호 and 시행일, checked against the statute text. Do not rely on summaries or memory.

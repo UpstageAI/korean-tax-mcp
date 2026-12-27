@@ -18,18 +18,19 @@ STATUTE_IMPORTS = {
     "edition": {"lawcore.edition", "_law_host", "_mask_oc", "scrub_oc", "net", "lawsource"},
     "text": {"statute.edition", "lawcore.text", "_mask_oc", "net", "core.law_article", "core.law_toc"},
     "links": {"statute.edition", "lawcore.links", "net"},
-    "addenda": {"statute.edition", "lawcore.addenda", "net", "reading", "core.law_article"},
+    "addenda": {"statute.edition", "lawcore.addenda", "lawcore.law_text.jo_label", "net", "reading", "core.law_article"},
     "find": {"lawcore.find", "_mask_oc", "net"},
 }
 
 
 CORE = PKG / "lawcore"
 ENGINE_IMPORTS = {
-    "edition": {"source", "law_text", "runtime"},
-    "text": {"edition", "runtime", "law_article", "law_toc", "law_text"},
-    "links": {"edition", "text", "runtime", "law_text"},
-    "addenda": {"edition", "text", "runtime", "reading", "law_article", "law_text"},
-    "find": {"edition", "text", "addenda", "law_text"},
+    "calls": set(),
+    "edition": {"calls.CallBudgetExceeded", "source", "law_text", "runtime"},
+    "text": {"calls.CallBudgetExceeded", "edition", "runtime", "law_article", "law_toc", "law_text"},
+    "links": {"calls.CallBudgetExceeded", "edition", "text", "runtime", "law_text"},
+    "addenda": {"calls.CallBudgetExceeded", "edition", "text", "runtime", "reading", "law_article", "law_text"},
+    "find": {"calls.CallBudgetExceeded", "edition", "text", "addenda", "law_text"},
 }
 
 

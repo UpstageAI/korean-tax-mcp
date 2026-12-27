@@ -8,6 +8,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
 from . import __version__, _mask_oc, i18n, ntis
+from .lawcore.calls import CallBudgetExceeded
 from .security import HTTP_MODE
 from .tool_catalog import CatalogServer
 
@@ -138,8 +139,12 @@ def bilingual(fn):
     def wrapper(*a, lang="ko", **k):
         if lang == "en" and "english" in sig.parameters: k["english"] = True
         tok = LANG.set(lang)
-        try: r = fn(*a, **k)
-        finally: LANG.reset(tok)
+        try:
+            r = fn(*a, **k)
+        except CallBudgetExceeded as error:
+            r = {"error": str(error)}
+        finally:
+            LANG.reset(tok)
         if fn.__name__ == "judge_options" and k.get("mode") == "evidence":
             return r  # 조문 인용을 번역하거나 바꾸지 않는다.
         r = _memo_next(fn.__name__, r, lang)

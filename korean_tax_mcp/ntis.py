@@ -240,7 +240,7 @@ def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_
 
 def _msg(e):
     """오류 문구 — 연결 실패·시간 예산 초과는 안내문 그대로, 그 밖은 '유형: 내용'."""
-    if isinstance(e, (net.Unreachable, net.BudgetExceeded)): return str(e)
+    if isinstance(e, net.INTERRUPTED): return str(e)
     return f"{type(e).__name__}: {str(e)}"
 
 
@@ -265,7 +265,7 @@ def _pooled(query, kinds, tax, n, start, end, *, notes=None):
 
     first, = net.batch(fetch, variants[:1])
     failure = first[1]
-    if isinstance(failure, net.BudgetExceeded):
+    if isinstance(failure, (net.BudgetExceeded, net.CallBudgetExceeded)):
         raise failure
     if isinstance(failure, net.Unreachable):
         if failure.kind != "timeout" or len(variants) == 1:
@@ -277,6 +277,8 @@ def _pooled(query, kinds, tax, n, start, end, *, notes=None):
     successful = False
     for v, (rs, error) in zip(variants, responses):
         if error is not None:
+            if isinstance(error, net.CallBudgetExceeded) and notes is None:
+                raise error
             last_exc = error
             if notes is not None:
                 notes.append(_mask_oc(f"{v}: {_msg(error)}"))

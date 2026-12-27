@@ -152,7 +152,7 @@ def _research_result(law_name, article, day, why, results, tier_notes, dated_art
         value, error = result
         if error is None:
             return value
-        if not isinstance(error, net.REQUEST_ERRORS):
+        if not isinstance(error, (*net.REQUEST_ERRORS, net.CallBudgetExceeded)):
             raise error
         partial[key] = _mask_oc(str(error))
         return default

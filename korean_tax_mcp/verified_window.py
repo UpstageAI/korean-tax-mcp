@@ -8,6 +8,7 @@ import re
 from datetime import date, datetime
 
 from . import law
+from .lawcore.calls import CallBudgetExceeded
 
 _DAY = re.compile(r"[0-9]{8}")
 # 확인 기준일 뒤에 공포됐지만 개정문·부칙을 원문으로 대조한 개정 — {법령: {공포번호: 대조 기록}}.
@@ -310,6 +311,8 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | Non
             if not current:
                 return None
             editions.append({"법령": name, "시행일": _iso(str(current["시행일자"]))})
+    except CallBudgetExceeded:
+        raise
     except Exception:
         return None
     # 앞날이 다음 해 이후면 그 해에 시행되는 개정을 원문으로 대조한 기록이 있어야 한다(연말 세법 개정을 본 해까지만).

@@ -89,6 +89,8 @@ def _tidy(t):
 
 def analyze(row, limit=600):
     try: d = ntis.document(row["id"], 40000)
+    except net.CallBudgetExceeded:
+        raise
     except Exception as e: return {**_base(row), "결과": OTHER, "주문": "", "오류": f"본문 조회 실패: {str(e)[:60]}"}
     b = d.get("본문", "")
     res, order = verdict(b)

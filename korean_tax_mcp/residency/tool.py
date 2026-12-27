@@ -1,6 +1,9 @@
 """residency_check 도구의 조립 — 조세조약 거주자 조문 조회와 결과 틀. 판정 규칙은 judgment에 있다."""
 
 
+from ..lawcore.calls import CallBudgetExceeded
+
+
 def treaty_lookup(country, treaty):
     """상대국이 있으면 조세조약 거주자 조문을 찾아 stage3에 넘길 정보를 만든다. treaty는 ntis.treaty."""
     treaty_info: dict | None = None
@@ -33,6 +36,8 @@ def treaty_lookup(country, treaty):
                         "link": t.get("링크", ""),
                         "source": "tax_treaty (실제 NTIS 조회 — 거주자 조문 특정 안 됨)",
                     }
+        except CallBudgetExceeded:
+            raise
         except Exception:
             # tax_treaty 조회 실패: treaty_info 없음 → stage3에서 미체결국/확인 필요로 처리
             pass
