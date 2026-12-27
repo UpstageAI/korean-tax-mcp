@@ -228,7 +228,7 @@ def test_rule_changes_already_enacted_are_hard_stops(drf, law_today, history):
     law_today("20310105")
     assert "연혁 재확인" in other_income.guide("2028-12-31", "강연료", 1_000_000)
     crypto = other_income.guide("2029-01-01", "강연료", 1_000_000)
-    assert set(crypto) == {"error"} and "확인되지 않았습니다" in crypto["error"]
+    assert set(crypto) == {"error", "오류 종류"} and crypto["오류 종류"] == "범위 밖" and "확인되지 않았습니다" in crypto["error"]
     assert "연혁 재확인" in business_income.guide(2029, "도매·소매업")
     for year in (2030, 10000):
         late = business_income.guide(year, "도매·소매업")
@@ -238,3 +238,53 @@ def test_rule_changes_already_enacted_are_hard_stops(drf, law_today, history):
 @pytest.mark.parametrize("year", [0, -1, 10000, 10**20])
 def test_interest_year_out_of_calendar_range_is_input_error(year):
     assert "error" in interest_income.guide(year=year)
+
+
+@pytest.mark.parametrize(("tool", "args"), [
+    ("interest_income_guide", {"payment_date": "2030-01-02"}),
+    ("dividend_income_guide", {"date": "2027-01-02"}),
+    ("other_income_guide", {"date": "2027-01-02", "income_item": "상금"}),
+    ("pension_income_guide", {"receipt_date": "2027-01-02"}),
+    ("retirement_income_guide", {"retirement_date": "2027-01-02"}),
+    ("business_income_guide", {"year": 2027}),
+    ("interest_withholding_guide", {"payment_date": "2027-01-02"}),
+    ("royalty_withholding_guide", {"payment_date": "2027-01-02"}),
+    ("family_business_succession_guide", {"inheritance_date": "2027-01-02"}),
+    ("vat_exempt_zero_rate_guide", {"supply_date": "2027-01-02"}),
+    ("nominee_trust_guide", {"registration_date": "2027-01-02", "trust_type": "타인명의"}),
+    ("sponsorship_payment_guide", {"payment_date": "2027-01-02", "rows": [{}]}),
+])
+def test_future_date_distinguishes_missing_key_and_unreviewed_history(tool, args, law_today,
+                                                                     monkeypatch, request):
+    from korean_tax_mcp import server
+
+    law_today("20261227")
+    monkeypatch.delenv("LAW_OC", raising=False)
+    invoke = getattr(server, tool)
+    missing_key = invoke(**args)
+    assert missing_key["오류 종류"] == "조회 실패"
+    drf = request.getfixturevalue("drf")
+    drf.history(lambda name: _rows([("20270101", "20261228", "99001")]))
+    unreviewed = invoke(**args)
+    assert unreviewed == {**missing_key, "오류 종류": "범위 밖"}
+
+    # 새 개정이 없어도 해당 연도의 개정을 대조한 기록이 없으면 범위를 넓히지 않는다.
+    drf.history(lambda name: _rows([("20200101", "20191231", "10001")]))
+    assert invoke(**args) == unreviewed
+
+
+def test_future_date_keeps_lookup_exception_and_limit_distinct(drf):
+    from korean_tax_mcp import net, server
+
+    def check_exception(error):
+        def unavailable(name):
+            raise error
+
+        drf.history(unavailable)
+        return server.interest_income_guide(payment_date="2030-01-02")
+
+    failed = check_exception(OSError("연혁 조회 실패"))
+    assert failed["오류 종류"] == "조회 실패" and "확인되지 않았습니다" in failed["error"]
+    limit = net.CallBudgetExceeded(1, 1)
+    assert check_exception(limit) == {"error": str(limit), "오류 종류": "조회 상한",
+                                      "오류 안내": "다시 시도해도 같음, 승인된 상한을 올려야 함"}

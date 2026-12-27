@@ -21,6 +21,7 @@
 """
 import datetime
 
+from .errors import ErrorKind, failure
 from . import verified_window
 from .periods import add_years as _add_years
 from .rows import row as _j, won as _won
@@ -399,17 +400,20 @@ def guide(receipt_date=None, pension_type=None, age=None, join_date=None, source
           actual_receipt_year=None, deposit_date=None, emigration_date=None, public_benefit=None, public_fund=None):
     if receipt_date is None and pension_type is None:
         return _overview()
+    error_kind: ErrorKind = "입력"
     문제 = []
     if receipt_date is None:
         문제.append("receipt_date(수령일 YYYY-MM-DD)가 필요 — 수령일의 시행본으로 판정")
     d = _d(receipt_date, "receipt_date", 문제) if receipt_date is not None else None
     rechecked = None
     if d and d < DATE_MIN:
+        error_kind = "범위 밖"
         문제.append("receipt_date — 2016-01-01부터(그 전은 시행본을 대조하지 않음)")
     elif d:
         rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
         if blocked:
-            문제.append(f"receipt_date {d} — {blocked}")
+            error_kind = blocked.kind
+            문제.append(f"receipt_date {d} — {blocked.message}")
     if pension_type is not None and pension_type not in TYPES:
         문제.append(f"pension_type — {' | '.join(TYPES)}")
     if source is not None and source not in SOURCES:
@@ -430,7 +434,7 @@ def guide(receipt_date=None, pension_type=None, age=None, join_date=None, source
         if v is not None and (not isinstance(v, int) or isinstance(v, bool) or v < 1):
             문제.append(f"{k} — 1 이상의 정수(연차)")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제, "입력 안내": {"pension_type": list(TYPES), "source": list(SOURCES), "reason": list(REASONS)}}
+        return {**failure("입력 확인 필요", error_kind), "문제": 문제, "입력 안내": {"pension_type": list(TYPES), "source": list(SOURCES), "reason": list(REASONS)}}
     if pension_type is None:
         return {"수령일": d.isoformat(), "안내": "pension_type을 주면 판정합니다.", "입력 안내": _overview()["입력 안내"], "한계": _LIMITS, "확인 시행본": VERIFIED,
                 **({"연혁 재확인": rechecked} if rechecked else {})}

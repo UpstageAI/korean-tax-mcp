@@ -23,6 +23,7 @@ Claude 작성(2026-11-14).
 """
 import datetime
 
+from .errors import failure, input_error, out_of_scope
 from . import periods, verified_window
 from .periods import iso_text_or_problem as _d
 
@@ -308,7 +309,7 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
     if asset_value is not None and (isinstance(asset_value, bool) or not isinstance(asset_value, (int, float)) or asset_value < 0):
         문제.append("asset_value — 0 이상의 금액(원)")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return input_error("입력 확인 필요", 문제=문제)
 
     # 토지·건물·예금은 날짜와 관계없이 대상 아님
     if asset_type in ASSETS_RE:
@@ -322,11 +323,11 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
                 "한계": ["차명 금융자산의 증여 추정 등 다른 조문은 이 도구 범위 밖"], "확인 시행본": VERIFIED}
 
     if trust_type is None:
-        return {"error": "입력 확인 필요", "문제": ["trust_type — 타인명의 | 명의개서해태"]}
+        return input_error("입력 확인 필요", 문제=["trust_type — 타인명의 | 명의개서해태"])
     if trust_type == "타인명의" and reg_d is None:
-        return {"error": "입력 확인 필요", "문제": ["registration_date — 명의자 명의로 등기등·명의개서를 한 날(YYYY-MM-DD)"]}
+        return input_error("입력 확인 필요", 문제=["registration_date — 명의자 명의로 등기등·명의개서를 한 날(YYYY-MM-DD)"])
     if trust_type == "명의개서해태" and acq_d is None:
-        return {"error": "입력 확인 필요", "문제": ["acquisition_date — 실제소유자의 소유권취득일(YYYY-MM-DD)"]}
+        return input_error("입력 확인 필요", 문제=["acquisition_date — 실제소유자의 소유권취득일(YYYY-MM-DD)"])
     dd = deemed_date(trust_type, reg_d, acq_d)
     # 주주명부·사원명부가 없는 법인: 증여일은 신고서상 소유권이전일, 없으면 주식등변동상황명세서 거래일(제45조의2④ 후단, 시행령 제34조의2 — 2020.1.1. 이후 증여분)
     by_transfer = bool(no_shareholder_register and trust_type == "타인명의" and tr_d and tr_d >= D2020)
@@ -334,10 +335,10 @@ def guide(trust_type=None, asset_type=None, registration_date=None, acquisition_
         dd = tr_d
     date_open = bool(no_shareholder_register and not by_transfer and dd >= D2020)
     if dd < D2016:
-        return {"error": "입력 확인 필요", "문제": [f"증여의제일 {dd} — 2016-01-01부터 지원(그 전 시행본은 대조하지 않음)"]}
+        return out_of_scope("입력 확인 필요", 문제=[f"증여의제일 {dd} — 2016-01-01부터 지원(그 전 시행본은 대조하지 않음)"])
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, dd, SCOPE)
     if blocked:
-        return {"error": "입력 확인 필요", "문제": [f"증여의제일 {dd} — {blocked}"]}
+        return failure("입력 확인 필요", blocked.kind, 문제=[f"증여의제일 {dd} — {blocked.message}"])
     reg, why = regime(dd, trust_type, acq_d)
 
     판정 = []

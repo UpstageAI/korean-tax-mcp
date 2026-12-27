@@ -19,6 +19,7 @@ import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
+from .errors import ClassifiedValueError, exception_name, out_of_scope
 from .settings import get_setting
 from . import _mask_oc, law as drf, net, overruled
 
@@ -81,7 +82,7 @@ def _date(s): return f"{s[:4]}.{s[4:6]}.{s[6:8]}." if s and len(s) >= 8 else ""
 def jo_code(article):
     """'제52조' → '0052005', '제28조의2' → '0028025' (NTIS 조문 고유번호: 조 4자리 + 가지 2자리 + 5)."""
     m = re.fullmatch(r"제?(\d+)조(?:의(\d+))?", (article or "").strip())
-    if not m: raise ValueError("조문은 '제52조' 형식")
+    if not m: raise ClassifiedValueError("조문은 '제52조' 형식", "입력")
     return f"{int(m.group(1)):04d}{int(m.group(2) or 0):02d}5"
 
 
@@ -193,7 +194,7 @@ def _drf_document(target, seq, limit):
         _clean(row.get(key)) for key in ("질의요지", "회답", "이유")
     ).strip()
     if not row:
-        raise ValueError("법제처 응답에서 해당 문서의 상세 정보를 찾지 못했습니다")
+        raise ClassifiedValueError("법제처 응답에서 해당 문서의 상세 정보를 찾지 못했습니다", "조회 실패")
     return {"제목": row.get("사건명" if prec else "안건명", ""),
             "문서번호": row.get("사건번호" if prec else "안건번호", ""),
             "요지": _clean(row.get("판결요지" if prec else "회답")),
@@ -201,7 +202,7 @@ def _drf_document(target, seq, limit):
             "출처": "법제처", "id": f"{target}:{seq}"}
 
 
-def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_years=3):
+def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_years=3, *, raise_if_all_failed=False, notes=None):
     """쟁점마다 search(정확도)와 _search(최신·최근연도)를 따로 호출해 쟁점별로 묶는다.
 
     모델이 나눈 쟁점 여러 개를 각각 검색해 쟁점별 결과로 반환. 쟁점 하나면 search_tax_rulings 사용.
@@ -209,6 +210,7 @@ def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_
     """
     from datetime import timedelta
 
+    first_failure = None
     out = []
     for issue in issues:
         try:
@@ -232,16 +234,24 @@ def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_
                     acc += rec
                 except Exception as e:
                     item["최근_오류"] = _msg(e)
+                    if notes is not None and isinstance(e, net.CallBudgetExceeded):
+                        notes.append(f"쟁점 {len(out) + 1} 최근 검색: {e}")
             out.append(item)
         except Exception as e:
+            if notes is not None and isinstance(e, net.CallBudgetExceeded):
+                notes.append(f"쟁점 {len(out) + 1} 검색: {e}")
+            if first_failure is None:
+                first_failure = e
             out.append({"쟁점": issue, "결과": [], "오류": _msg(e)})
+    if raise_if_all_failed and first_failure is not None and all("오류" in item for item in out):
+        raise first_failure
     return out
 
 
 def _msg(e):
     """오류 문구 — 연결 실패·시간 예산 초과는 안내문 그대로, 그 밖은 '유형: 내용'."""
     if isinstance(e, net.INTERRUPTED): return str(e)
-    return f"{type(e).__name__}: {str(e)}"
+    return f"{exception_name(e)}: {str(e)}"
 
 
 def _bigrams(t):
@@ -323,7 +333,7 @@ def _search_collections(query, kinds, tax, sort, n, start="", end="", article=No
     if end: p["bltnEndDtm"] = end + "999999"
     if article and law:
         lid = law_id(law)
-        if not lid: raise ValueError(f"NTIS에 없는 법령명: {law}")
+        if not lid: raise ClassifiedValueError(f"NTIS에 없는 법령명: {law}", "범위 밖")
         p["rltnStttCtl"] = [f"{lid}_{jo_code(article)}"]
     d = _act("ASEISA001MR01", p)
     return d["searchResultVO"]["collectionList"]
@@ -415,24 +425,24 @@ def _citation_collection(query, kind):
     for _ in range(5):
         collections = _search_collections(query, (kind,), None, "정확도", page_size, offset=len(rows) + 1)
         if len(collections) != 1:
-            raise ValueError("요청한 검색 종류의 결과를 특정할 수 없음")
+            raise ClassifiedValueError("요청한 검색 종류의 결과를 특정할 수 없음", "조회 실패")
         collection = collections[0]
         if (collection.get("collectionName") or collection.get("nameEn")) != KINDS[kind]:
-            raise ValueError("요청한 검색 종류와 응답이 다름")
+            raise ClassifiedValueError("요청한 검색 종류와 응답이 다름", "조회 실패")
         count = str(collection.get("totalCount"))
         if not count.isdecimal() or (total is not None and total != int(count)):
-            raise ValueError("검색 전체건수 누락 또는 변동")
+            raise ClassifiedValueError("검색 전체건수 누락 또는 변동", "조회 실패")
         total = int(count)
         page = _search_rows(collections, (kind,), for_citation=True)
         ids = {row["id"] for row in page}
         if (len(page) != min(page_size, total - len(rows)) or len(ids) != len(page)
                 or "" in ids or ids & seen or any(not row["문서번호"] for row in page)):
-            raise ValueError("검색 결과 누락 또는 중복")
+            raise ClassifiedValueError("검색 결과 누락 또는 중복", "조회 실패")
         rows.extend(page)
         if len(rows) == total:
             return rows
         seen.update(ids)
-    raise ValueError("검색 결과가 조회 상한을 넘음")
+    raise ClassifiedValueError("검색 결과가 조회 상한을 넘음", "시간 초과")
 
 
 def citation_candidates(query):
@@ -442,7 +452,7 @@ def citation_candidates(query):
         for row in _citation_collection(query, kind):
             previous = unique.get(row["id"])
             if previous and (row["문서번호"], row["일자"]) != (previous["문서번호"], previous["일자"]):
-                raise ValueError("같은 ID의 검색 결과가 서로 다름")
+                raise ClassifiedValueError("같은 ID의 검색 결과가 서로 다름", "조회 실패")
             unique[row["id"]] = row
     return list(unique.values())
 
@@ -452,7 +462,7 @@ def document(doc_id, limit=20000):
     match = re.fullmatch(r"(prec|expc):([0-9]{1,12})", str(doc_id))
     if match:
         return _drf_document(match[1], match[2], limit)
-    if not re.fullmatch(r"\d{12,20}", str(doc_id)): raise ValueError("id는 숫자(검색 결과의 id)")
+    if not re.fullmatch(r"\d{12,20}", str(doc_id)): raise ClassifiedValueError("id는 숫자(검색 결과의 id)", "입력")
     d = _act("ASIQTB002PR01", {"dcmDVO": {"ntstDcmId": str(doc_id)}})
     v = d.get("dcmDVO") or {}
     # 질의·회신은 각각 독립된 칸이다. 한쪽이 다른 쪽 문장에 쓰였어도 둘 다 싣는다.
@@ -500,7 +510,7 @@ def basic_rules(law, article="", keyword=""):
     """기본통칙(최신 고시본). article: 법 조문('제52조') — 그 조에 딸린 통칙. keyword: 제목·본문 검색."""
     law, article, note = _guidance_scope(law, article, keyword)
     lid = law_id(law)
-    if not lid: raise ValueError(f"NTIS에 없는 법령명: {law}")
+    if not lid: raise ClassifiedValueError(f"NTIS에 없는 법령명: {law}", "범위 밖")
     year, L = _rules(lid)
     jo = jo_code(article) if article else None
     out = []
@@ -524,7 +534,7 @@ def exec_standards(law, article="", keyword=""):
     law, article, note = _guidance_scope(law, article, keyword)
     m = {x["ntstNm"]: x["ntstBscId"] for x in _act("ASISTE001MR01", {}).get("exeBaseDVOList") or []}
     lid = m.get(law) or m.get({"소득세법": "종합소득세"}.get(law, ""))
-    if not lid: return {"error": f"집행기준 없는 법령: {law} — 가능: {sorted(m)}"}
+    if not lid: return out_of_scope(f"집행기준 없는 법령: {law} — 가능: {sorted(m)}")
     year, L = _standards(lid)
     no = re.match(r"제?(\d+)조(?:의(\d+))?", article or "")
     pre = (f"{no.group(1)}의{no.group(2)}-" if no.group(2) else f"{no.group(1)}-") if no else ""
@@ -629,7 +639,7 @@ def treaty(country, article="", keyword="", english=False):
     """country: 국가명(예: '미국', '중국'). article: '제10조'·'의정서' 등. keyword: 조문 제목·본문 검색."""
     t = treaties()
     name = country if country in t else next((n for n in t if country and (country in n or n in country)), None)
-    if not name: return {"error": f"조약 체결국에서 '{country}'를 찾지 못함", "체결국": sorted(t)}
+    if not name: return out_of_scope(f"조약 체결국에서 '{country}'를 찾지 못함", 체결국=sorted(t))
     rows = _act("ASISTC002MR01", {"txaAgrmBscId": t[name]["id"]}).get("txaTraDVOList") or []
 
     # keyword 동의어 확장
@@ -786,7 +796,7 @@ INTEREST_NEXT = ("이자는 interest_withholding_guide(payment_date, recipient_c
 def withholding_rates(country, income=None):
     t = treaties()
     name = country if country in t else next((n for n in t if country and (country in n or n in country)), None)
-    if not name: return {"error": f"조약 체결국에서 '{country}'를 찾지 못함", "체결국": sorted(t)}
+    if not name: return out_of_scope(f"조약 체결국에서 '{country}'를 찾지 못함", 체결국=sorted(t))
     rows = _act("ASISTC002MR01", {"txaAgrmBscId": t[name]["id"]}).get("txaTraDVOList") or []
     meta, superseded = treaty_meta(t[name]["발효일"], rows)
     # 종전 협정 원문(최초협정 등)은 같은 소득 조문을 언급해도 현행 조문을 고친 문서가 아니다(실사용 점검 #108)

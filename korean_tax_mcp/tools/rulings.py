@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from ..errors import err as _err, exception_error, input_error, out_of_scope
 from .. import _mask_oc, casebook, law, localtax, net, ntis, outcome, solar, tribunal
-from ..errors import err as _err
 from ..law_text import _kw_split
 from ..server_runtime import ART, Kind, LAW, TAXES, Tax, bilingual
 
@@ -30,14 +30,14 @@ def search_tax_rulings(
     반환: {결과: [{구분, 문서번호, 제목, 요지(400자), 세목, 일자, id, 링크}], 주의}. 본문은 get_tax_ruling(id).
     읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시.
     """
-    if tax and tax not in TAXES: return {"error": f"tax는 {TAXES} 중 하나"}
-    kinds = tuple(kinds or ["해석", "판례"])
-    if any(k not in ntis.KINDS for k in kinds): return {"error": "kinds: 해석 | 판례"}
-    if sort not in ("최신", "정확도"): return {"error": "sort: 최신 | 정확도"}
+    if tax and tax not in TAXES: return out_of_scope(f"tax는 {TAXES} 중 하나")
+    selected_kinds = tuple(kinds or ["해석", "판례"])
+    if any(k not in ntis.KINDS for k in selected_kinds): return input_error("kinds: 해석 | 판례")
+    if sort not in ("최신", "정확도"): return input_error("sort: 최신 | 정확도")
     try:
-        failures = []
+        failures: list[str] = []
         with net.budget(45):
-            results = ntis.search(query, kinds, tax, sort, max(1, min(int(n), 30)), re.sub(r"\D", "", since), re.sub(r"\D", "", until), notes=failures)
+            results = ntis.search(query, selected_kinds, tax, sort, max(1, min(int(n), 30)), re.sub(r"\D", "", since), re.sub(r"\D", "", until), notes=failures)
         partial = {"부분 결과": failures} if failures else {}
         note = localtax.local_tax_note(query, results)
         if note is not None:
@@ -47,6 +47,9 @@ def search_tax_rulings(
                         "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
             except Exception as e:
+                if isinstance(e, net.CallBudgetExceeded):
+                    failures.append(f"조세심판원: {e}")
+                    partial = {"부분 결과": failures}
                 return {**partial, "결과": results, "조세심판원 결정례": [],
                         "조세심판원 오류": _mask_oc(str(e)),
                         "지방세 안내": note,
@@ -70,15 +73,16 @@ def search_rulings_by_issue(
     반환: {'쟁점별': [{쟁점, 결과: [{선정, 구분, 문서번호, 제목, 요지, 세목, 일자, id, 링크, ...}]}, ...], '주의': ...}.
     '선정: 정확도'는 검색 점수순, '선정: 최근'은 recent_years년 내 최근 등록 문서. 읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시.
     """
-    if not issues: return {"error": "issues는 1개 이상 필요"}
-    if len(issues) > 6: return {"error": "issues는 1~6개"}
-    if tax and tax not in TAXES: return {"error": f"tax는 {TAXES} 중 하나"}
-    kinds = tuple(kinds or ["해석", "판례"])
-    if any(k not in ntis.KINDS for k in kinds): return {"error": "kinds: 해석 | 판례"}
+    if not issues: return input_error("issues는 1개 이상 필요")
+    if len(issues) > 6: return input_error("issues는 1~6개")
+    if tax and tax not in TAXES: return out_of_scope(f"tax는 {TAXES} 중 하나")
+    selected_kinds = tuple(kinds or ["해석", "판례"])
+    if any(k not in ntis.KINDS for k in selected_kinds): return input_error("kinds: 해석 | 판례")
+    failures: list[str] = []
     try:
-        result = ntis.search_issues(issues, kinds, tax, max(1, min(int(n_per), 10)), max(0, min(int(recent_years), 10)))
-        if all("오류" in item for item in result):
-            return {"error": result[0]["오류"]}
+        result = ntis.search_issues(issues, selected_kinds, tax, max(1, min(int(n_per), 10)), max(0, min(int(recent_years), 10)),
+                                    raise_if_all_failed=True, notes=failures)
+        partial = {"부분 결과": failures} if failures else {}
         # 쟁점별 결과를 평평하게 합쳐 중복 id 제거 + localtax note 확인
         combined_query = " ".join(issues)
         flat: list[dict] = []
@@ -105,16 +109,22 @@ def search_rulings_by_issue(
                     if x.get("id") in t_ids:
                         continue
                     t_ids.add(x.get("id")); tt.append(x)
-                return {"쟁점별": result, "조세심판원 결정례": tt,
+                return {**partial, "쟁점별": result, "조세심판원 결정례": tt,
                         "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
             except Exception as e:
-                return {"쟁점별": result, "조세심판원 결정례": [],
+                if isinstance(e, net.CallBudgetExceeded):
+                    failures.append(f"조세심판원: {e}")
+                    partial = {"부분 결과": failures}
+                return {**partial, "쟁점별": result, "조세심판원 결정례": [],
                         "조세심판원 오류": _mask_oc(str(e)), "지방세 안내": note,
                         "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
-        return {"쟁점별": result, "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
+        return {**partial, "쟁점별": result, "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조. '선정: 최근'은 최근 등록 문서"}
     except Exception as e:
-        return _err(e)
+        error = _err(e)
+        if failures:
+            error["부분 결과"] = failures
+        return error
 
 
 def _tribunal_keywords(query):
@@ -137,9 +147,9 @@ def search_tribunal_decisions(
     """Search Tax Tribunal decisions, national and local taxes. 조세심판원 재결례(법제처 특별행정심판재결례) — 국세·지방세. 언제: 취득세·재산세 등 지방세 쟁점의 결정례, 또는 조세심판원 결정만 모아 볼 때, 사건번호를 알고 결정을 찾을 때. 지방세는 local_only=True. 반환: {결과: [{구분, 문서번호, 제목, 일자, id, 링크, 지방세}], 전체건수, 검색 방식(사건번호|키워드), 출처, 주의}. 본문은 get_tribunal_decision(id). 읽기 전용. 법제처 DRF(target=ttSpecialDecc) — LAW_OC 필요.
     """
     if n < 1 or n > 30:
-        return {"error": "n은 1~30"}
+        return input_error("n은 1~30")
     if sort not in ("최신", "정확도"):
-        return {"error": "sort: 최신 | 정확도"}
+        return input_error("sort: 최신 | 정확도")
     try:
         t = tribunal.search(query, n, sort=sort, local_only=local_only)
         note = "재결례는 결정 당시 법 기준 — 적용 연도 조문과 대조. 본문은 get_tribunal_decision(id)"
@@ -208,16 +218,16 @@ def rulings_by_article(
     반환: {법령, 조, 결과: [{구분, 문서번호, 제목, 요지, 세목, 일자, id, 링크}]}.
     읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시.
     """
-    kinds = tuple(kinds or ["해석", "판례"])
-    if any(k not in ntis.KINDS for k in kinds): return {"error": "kinds: 해석 | 판례"}
+    selected_kinds = tuple(kinds or ["해석", "판례"])
+    if any(k not in ntis.KINDS for k in selected_kinds): return input_error("kinds: 해석 | 판례")
     try:
         norm, hang = law.normalize_article(article)
-        r = {"법령": law_name, "조": norm, "결과": ntis.search(keyword or law_name, kinds, tax, sort, max(1, min(int(n), 30)),
+        r = {"법령": law_name, "조": norm, "결과": ntis.search(keyword or law_name, selected_kinds, tax, sort, max(1, min(int(n), 30)),
                                                                    article=norm, law=law_name)}
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return exception_error(e, "입력")
     except Exception as e:
         return _err(e)
 
@@ -243,7 +253,7 @@ def basic_rules(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return exception_error(e, "입력")
     except Exception as e: return _err(e)
 
 
@@ -268,7 +278,7 @@ def execution_standards(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return exception_error(e, "입력")
     except Exception as e: return _err(e)
 
 
@@ -283,7 +293,7 @@ def casebook_search(
     반환: {결과: [{문서번호, 회신일, 분야, 쟁점, 답변요지, 쪽, 점수, 인용}], 안내?, 사례집에 없는 말?}. 검색어 낱말 절반 이상(드문 말일수록 무겁게)이 든 사례만 — 없으면 0건과 안내.
     읽기 전용, 외부 호출 없음.
     """
-    if area and area not in casebook.AREAS: return {"error": f"area는 {casebook.AREAS} 중 하나"}
+    if area and area not in casebook.AREAS: return input_error(f"area는 {casebook.AREAS} 중 하나")
     out = {"결과": casebook.search(query, area, max(1, min(int(k), 10)))}
     _, absent = casebook.coverage_weights(query)
     if absent: out["사례집에 없는 말"] = absent
@@ -307,7 +317,7 @@ def compare_outcomes(
     explain=True: Solar 설정이 없으면 mode="host_ai" — 갈린 지점에 사용자 AI용 판단 안내(발췌는 위 목록). 설정 시 Solar 요약(mode=solar_cloud/solar_onprem).
     읽기 전용. 국세법령정보시스템 조회, 약 5~10초.
     """
-    if not issue.strip(): return {"error": "issue 필요"}
+    if not issue.strip(): return input_error("issue 필요")
     try: r = outcome.compare(issue, tax, n)
     except Exception as e: return _err(e)
     r["주의"] = "결정 당시 법 기준 — 적용 연도 조문(law_article as_of)과 대조. 사실관계가 다르면 결론도 다를 수 있음"
@@ -350,7 +360,7 @@ def compare_with_case(
     반환: {mode, 해석: [{문서번호, 구분, 관계, 이유, 사실관계 차이, 링크}], 요약, 주의}. 문서번호는 검색 결과에 있는 것만. 약 10초.
     읽기 전용.
     """
-    if not facts.strip() or not our_view.strip(): return {"error": "facts·our_view 둘 다 필요"}
+    if not facts.strip() or not our_view.strip(): return input_error("facts·our_view 둘 다 필요")
     try:
         pool = ntis.search(f"{our_view[:60]}", ("해석", "판례"), tax, "정확도", 6)[:10]
     except Exception as e:

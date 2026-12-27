@@ -10,6 +10,7 @@
 """
 from datetime import date
 
+from .errors import input_error, out_of_scope
 from .periods import iso_date_prefix as _d
 from .rows import row as _j
 
@@ -64,17 +65,17 @@ def guide(gift_date=None, donor_resident=None, recipient_resident=None, property
     try:
         d = _d(gift_date, "gift_date")
         if d > LAST:
-            raise ValueError("gift_date는 2027-12-31까지 — 2027.1.1. 시행본까지만 대조")
+            return out_of_scope("입력 확인 필요", 문제=["gift_date는 2027-12-31까지 — 2027.1.1. 시행본까지만 대조"])
         if relation is not None and relation not in RELATIONS:
             raise ValueError(f"relation은 {'|'.join(RELATIONS)}")
         for k, v in (("gift_value", gift_value), ("foreign_tax_paid", foreign_tax_paid), ("foreign_tax_base", foreign_tax_base)):
             if v is not None and int(v) < 0:
                 raise ValueError(f"{k}는 0 이상(원)")
     except ValueError as e:
-        return {"error": "입력 확인 필요", "문제": [str(e)]}
+        return input_error("입력 확인 필요", 문제=[str(e)])
     if d < ASSUMED_FROM:
-        return {"error": "입력 확인 필요", "문제": [f"gift_date {d} — 2017.1.1. 전 증여분은 구 {LAW} 제21조 그 시행본을 대조하지 않아 판정하지 않음 "
-                                               f"(law_article(law_name='{LAW}', article='제21조', as_of='{d:%Y%m%d}'))"]}
+        return out_of_scope("입력 확인 필요", 문제=[f"gift_date {d} — 2017.1.1. 전 증여분은 구 {LAW} 제21조 그 시행본을 대조하지 않아 판정하지 않음 "
+                                               f"(law_article(law_name='{LAW}', article='제21조', as_of='{d:%Y%m%d}'))"])
 
     J, check = [], []
     if d < VERIFIED_FROM:

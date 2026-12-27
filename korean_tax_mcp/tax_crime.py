@@ -15,6 +15,7 @@
 import datetime
 import re
 
+from .errors import input_error, out_of_scope
 from . import law as _law
 
 DATE_MIN = datetime.date(2016, 1, 1)
@@ -186,20 +187,20 @@ def guide(act_date=None, offense=None, evaded_tax=None, tax_due=None, annual_eva
     if act_date is None and offense is None:
         return _overview()
     if offense is not None and offense not in OFFENSES:
-        return {"error": f"offense는 다음 중 하나: {' | '.join(OFFENSES)}"}
+        return input_error(f"offense는 다음 중 하나: {' | '.join(OFFENSES)}")
     if act_date is None:
-        return {"error": "act_date(행위일 YYYY-MM-DD)가 필요합니다 — 행위일의 시행본으로 안내합니다. 조세포탈은 기수 시기(제3조제5항)를 넣으세요."}
+        return input_error("act_date(행위일 YYYY-MM-DD)가 필요합니다 — 행위일의 시행본으로 안내합니다. 조세포탈은 기수 시기(제3조제5항)를 넣으세요.")
     try:
         d = datetime.date.fromisoformat(str(act_date))
     except ValueError:
-        return {"error": "act_date는 YYYY-MM-DD 형식"}
+        return input_error("act_date는 YYYY-MM-DD 형식")
     if d < DATE_MIN:
-        return {"error": "2016.1.1. 전의 행위는 그 시행본을 대조하지 않아 안내하지 않습니다. law_article(law_name='조세범 처벌법', as_of=행위일)로 원문을 확인하세요."}
+        return out_of_scope("2016.1.1. 전의 행위는 그 시행본을 대조하지 않아 안내하지 않습니다. law_article(law_name='조세범 처벌법', as_of=행위일)로 원문을 확인하세요.")
     if d > _law.today_date():        # 한국 날짜 기준
-        return {"error": "act_date가 오늘 이후입니다."}
+        return input_error("act_date가 오늘 이후입니다.")
     for k, v in (("evaded_tax", evaded_tax), ("tax_due", tax_due), ("annual_evaded_tax", annual_evaded_tax), ("supply_amount_total", supply_amount_total), ("unreported_amount", unreported_amount)):
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
-            return {"error": f"{k}는 0 이상의 금액(원)"}
+            return input_error(f"{k}는 0 이상의 금액(원)")
     period, version = _period(d)
     if offense is None:
         return {"행위일": d.isoformat(), "적용 시행본": version, "범칙행위": list(OFFENSES), "안내": "offense를 주면 그 범칙행위의 조문·법정형을 돌려줍니다.", "공통 규정": _common(None, d), "한계": _LIMITS, "확인 시행본": VERIFIED}
@@ -245,7 +246,7 @@ def guide(act_date=None, offense=None, evaded_tax=None, tax_due=None, annual_eva
             judg.append({"항목": "특정범죄 가중처벌", "판정": "해당 아님", "사유": f"연간 포탈세액등 {_won(amt)} — 5억원 미만", "근거": ref})
     if offense in ("세금계산서 미발급·거짓기재", "세금계산서 미수취·거짓수취") and document is not None:
         if document not in ("세금계산서", "계산서"):
-            return {"error": "document는 세금계산서 | 계산서"}
+            return input_error("document는 세금계산서 | 계산서")
         if document == "계산서" and d < datetime.date(2019, 1, 1):
             judg.append({"항목": "계산서", "판정": "대상 아님", "사유": "2018년까지 제10조제1항·제2항은 부가가치세법에 따른 세금계산서와 세금계산서합계표만 정함. 계산서는 2019.1.1. 시행본부터", "근거": f"{_L} 제10조(2015.12.29. 시행본, 2019.1.1. 시행본)"})
         else:

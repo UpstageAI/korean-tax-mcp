@@ -18,6 +18,7 @@
 
 import datetime as _dt
 
+from .errors import input_error, out_of_scope
 from .periods import HOLIDAY_TABLE_NOTE, in_holiday_table, roll_deadline
 from .periods import add_years as _add_years, last_day_counting_first_day, reached_counting_first_day
 from .periods import iso_date_or_problem as _date
@@ -211,9 +212,11 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
     if transfer_date is None:
         return {"양도일별 변화": [x.strip() for x in __doc__.split("양도일·취득일에 따라 달라지는 것:")[1].strip().split("\n")],
                 "입력": "transfer_date(2016-01-01 이후)를 주면 그 양도일의 요건과 사실관계 판정", "특례 구분": list(SPECIALS), "확인 시행본": VERIFIED}
+    make_error = input_error
     문제 = []
     t = _date(transfer_date, "transfer_date", 문제)
     if t and t < DATE_MIN:
+        make_error = out_of_scope
         문제.append("transfer_date — 2016-01-01 이후 양도분만")
     acq = _date(acquisition_date, "acquisition_date", 문제)
     cd = _date(contract_date, "contract_date", 문제)
@@ -242,7 +245,7 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
     if na and acq and na < acq:
         문제.append("new_house_acquisition_date가 종전 주택 acquisition_date보다 앞섬 — 양도하는 주택이 먼저 취득한 종전 주택이어야 일시적 2주택")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return make_error("입력 확인 필요", 문제=문제)
 
     out = {"양도일": t.isoformat(), "요건": _requirements(t)}
     판정 = []

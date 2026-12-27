@@ -11,7 +11,7 @@ from typing import Literal
 
 from .models import (
     AddrJudgment, DualStatus, ResidenceJudgment, ResidencyInput, Stage1Overall,
-    TreatyOutcome, TreatyStage,
+    TreatyStage,
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -296,6 +296,8 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
             "해당 여부를 자산 성격·규모, 다른 생활관계 요소와 종합 판단할 필요가 있음"
         )
 
+    overall: Stage1Overall
+    addr: AddrJudgment
     if section4_condition:
         addr = "주소 없음"
         addr_reason = (
@@ -368,6 +370,7 @@ def stage1(inp: "ResidencyInput") -> Stage1Result:
     if year < 2018:
         reached = None   # 2017년 이전 소득은 앞 해의 일수와 더해 세므로 이 해의 일수만으로 183일이 되는 날을 정하지 못한다
 
+    res: ResidenceJudgment
     if year < 2015:
         # 법률 제12852호(2015.1.1. 시행) 전 소득세법 제1조의2①1호는 '1년 이상의 거소', 시행령 제4조③은 2과세기간에 걸쳐 1년 이상
         res = "판단 보류"
@@ -560,7 +563,7 @@ class Stage3Result:
     treaty_concluded: bool
     tie_break_applied: bool
     decisive_stage: TreatyStage | None   # 결정된 단계
-    outcome: TreatyOutcome
+    outcome: str
     reason: str
     article_note: str                  # 조문 번호/근거 안내
     pending_items: list[str]
@@ -619,7 +622,7 @@ def stage3(inp: "ResidencyInput", s1: Stage1Result, s2: Stage2Result,
     nat = inp.nationality
 
     applied_stage: TreatyStage | None = None
-    outcome: TreatyOutcome = "판정 보류"
+    outcome: str = "판정 보류"
     reason_lines: list[str] = []
 
     # ① 항구적 주거

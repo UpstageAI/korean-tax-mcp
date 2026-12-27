@@ -10,6 +10,7 @@
 """
 import datetime as _dt
 
+from .errors import input_error, out_of_scope
 from . import law as _law
 from . import royalty_withholding as _rw
 from .periods import HOLIDAY_TABLE_NOTE, iso_date_or_none as _parse, roll_deadline
@@ -94,24 +95,24 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
                 "적용 기준": APPLICATION, "안내": "payment_date(YYYY-MM-DD)와 recipient(외국법인·비거주자)를 넣으면 요건별 판정을 돌려줍니다.", "한계": LIMITS, "확인 시행본": VERIFIED}
     d = _parse(payment_date)
     if d is None:
-        return {"error": "payment_date는 YYYY-MM-DD"}
+        return input_error("payment_date는 YYYY-MM-DD")
     if not DATE_MIN <= d <= DATE_MAX:
-        return {"error": "payment_date는 2016-01-01~2026-12-31"}
+        return out_of_scope("payment_date는 2016-01-01~2026-12-31")
     a = None
     if accrual_date is not None:
         a = _parse(accrual_date)
         if a is None:
-            return {"error": "accrual_date는 YYYY-MM-DD"}
+            return input_error("accrual_date는 YYYY-MM-DD")
     if recipient not in RECIPIENTS:
-        return {"error": f"recipient는 {' | '.join(RECIPIENTS)}"}
+        return input_error(f"recipient는 {' | '.join(RECIPIENTS)}")
     if benefit not in BENEFITS:
-        return {"error": f"benefit은 {' | '.join(BENEFITS)}"}
+        return input_error(f"benefit은 {' | '.join(BENEFITS)}")
     if income_kind is not None and income_kind not in INCOME_KINDS:
-        return {"error": f"income_kind는 {' | '.join(INCOME_KINDS)}"}
+        return input_error(f"income_kind는 {' | '.join(INCOME_KINDS)}")
     if fund_case is not None and fund_case not in FUND_CASES:
-        return {"error": f"fund_case는 {' | '.join(FUND_CASES)}"}
+        return input_error(f"fund_case는 {' | '.join(FUND_CASES)}")
     if fund_case is not None and through_fund is False:
-        return {"error": "fund_case는 국외투자기구를 통해 지급받는 경우(through_fund=True)에만"}
+        return input_error("fund_case는 국외투자기구를 통해 지급받는 경우(through_fund=True)에만")
     if fund_case is not None:
         through_fund = True
     A = _arts(recipient)
@@ -231,7 +232,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     claim_basis, claim_period = _claim(d, benefit, A)
     today = _parse(today or _law.today_date())        # 기한은 한국 날짜 기준(비어 있으면 오늘)
     if today is None or isinstance(today, _dt.datetime):
-        return {"error": "today는 YYYY-MM-DD"}
+        return input_error("today는 YYYY-MM-DD")
     claim_last, _skipped, claim_outside = _claim_deadline(d)
     expired = today > claim_last
     if expired:

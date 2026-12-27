@@ -13,6 +13,7 @@
   · 부칙: 법률 제15221호(2017.12.19.) 제1조·제2조, 제16843호(2019.12.31.) 제1조·제2조, 제17651호(2020.12.22.) 제1조·제2조·제6조·제24조, 제19191호(2022.12.31.) 제1조·제7조, 제20612호(2024.12.31.) 제4조
 이 모듈은 사실 판단을 하지 않는다 — 넣은 사실을 요건에 대어 보고, 모르는 사실은 '확인 필요'로 둔다.
 """
+from .errors import input_error, out_of_scope
 from .rows import row as _j
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
@@ -69,11 +70,11 @@ def guide(year=None, borrower="내국법인", from_controlling_shareholder=None,
     try:
         year = int(year)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2026 정수"}
+        return input_error("year는 2016~2026 정수")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2026"}
+        return out_of_scope("year는 2016~2026")
     if borrower not in BORROWERS:
-        return {"error": f"borrower는 {' | '.join(BORROWERS)}"}
+        return input_error(f"borrower는 {' | '.join(BORROWERS)}")
     A = _arts(year)
     new = year >= NEW_LAW_FROM
     J, check, calc = [], [], []

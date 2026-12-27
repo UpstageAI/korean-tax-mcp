@@ -7,6 +7,7 @@
 """
 from datetime import date
 
+from .errors import input_error, out_of_scope
 from .rows import row as _j, won as _won
 
 DATE_MIN, DATE_MAX = date(2020, 8, 12), date(2026, 12, 31)      # 제13조의2 신설(2020.8.12.)부터 대조
@@ -146,33 +147,33 @@ def guide(acquisition_date=None, case=None, standard_rate=None, house_count=None
     try:
         d = acquisition_date if isinstance(acquisition_date, date) else date.fromisoformat(str(acquisition_date))
     except ValueError:
-        return {"error": "acquisition_date는 YYYY-MM-DD"}
+        return input_error("acquisition_date는 YYYY-MM-DD")
     if not DATE_MIN <= d <= DATE_MAX:
-        return {"error": f"acquisition_date는 {DATE_MIN.isoformat()}~{DATE_MAX.isoformat()}(제13조의2가 생긴 2020.8.12. 시행본부터 대조)"}
+        return out_of_scope(f"acquisition_date는 {DATE_MIN.isoformat()}~{DATE_MAX.isoformat()}(제13조의2가 생긴 2020.8.12. 시행본부터 대조)")
     if case not in CASES:
-        return {"error": f"case는 {' | '.join(CASES)}"}
+        return input_error(f"case는 {' | '.join(CASES)}")
     if standard_rate is not None and not 0 < standard_rate <= 10:
-        return {"error": "standard_rate는 표준세율(%) — 예: 유상 일반 4, 원시취득 2.8, 증여 3.5"}
+        return input_error("standard_rate는 표준세율(%) — 예: 유상 일반 4, 원시취득 2.8, 증여 3.5")
     if standard_rate is not None and standard_rate < 2 and case not in ("법인 주택", "다주택", "주택 무상취득", "주택 중과+사치성재산") and not is_housing and not (
             case == "사치성재산" and luxury_kind in ("고급주택", "별장") and is_housing is not False):
-        return {"error": "standard_rate 2% 미만은 주택 유상거래 세율(제11조제1항제8호, 1~3%)뿐 — 주택이면 is_housing=True로 넣거나 주택 유형(case)으로 판정"}
+        return input_error("standard_rate 2% 미만은 주택 유상거래 세율(제11조제1항제8호, 1~3%)뿐 — 주택이면 is_housing=True로 넣거나 주택 유형(case)으로 판정")
     if house_count is not None and house_count < 1:
-        return {"error": "house_count는 1 이상(취득하는 주택을 포함한 세대의 주택 수)"}
+        return input_error("house_count는 1 이상(취득하는 주택을 포함한 세대의 주택 수)")
     if official_price is not None and official_price < 0:
-        return {"error": "official_price는 0 이상(원, 주택 전체의 시가표준액)"}
+        return input_error("official_price는 0 이상(원, 주택 전체의 시가표준액)")
     if years_since_event is not None and years_since_event < 0:
-        return {"error": "years_since_event는 0 이상(설립·설치·전입일부터 취득일까지의 햇수) — 설립·설치·전입 전에 본점·지점 용도로 직접 쓰려고 취득한 것은 0"}
+        return input_error("years_since_event는 0 이상(설립·설치·전입일부터 취득일까지의 햇수) — 설립·설치·전입 전에 본점·지점 용도로 직접 쓰려고 취득한 것은 0")
     if luxury_kind is not None and luxury_kind not in LUXURY:
-        return {"error": f"luxury_kind는 {' | '.join(LUXURY)}"}
+        return input_error(f"luxury_kind는 {' | '.join(LUXURY)}")
     if corp_event is not None and corp_event not in EVENTS:
-        return {"error": f"corp_event는 {' | '.join(EVENTS)}"}
+        return input_error(f"corp_event는 {' | '.join(EVENTS)}")
     if case == "대도시 법인+사치성재산" and luxury_kind == "고급선박":
-        return {"error": "고급선박은 부동산이 아니어서 대도시 법인 중과(제13조제2항 — 부동산 취득)와 함께 적용되지 않음 — case='사치성재산'으로 판정"}
+        return input_error("고급선박은 부동산이 아니어서 대도시 법인 중과(제13조제2항 — 부동산 취득)와 함께 적용되지 않음 — case='사치성재산'으로 판정")
     if case == "주택 중과+사치성재산" and luxury_kind in ("골프장", "고급오락장", "고급선박"):
-        return {"error": f"{luxury_kind}은 주택이 아니어서 주택 중과(제13조의2)와 함께 적용되지 않음 — 주택이면 luxury_kind='고급주택', 아니면 case='사치성재산'"}
+        return input_error(f"{luxury_kind}은 주택이 아니어서 주택 중과(제13조의2)와 함께 적용되지 않음 — 주택이면 luxury_kind='고급주택', 아니면 case='사치성재산'")
     if case == "대도시 법인+사치성재산" and luxury_kind in ("골프장", "고급오락장"):
         if is_housing:
-            return {"error": f"{luxury_kind}은 주택이 아님 — is_housing=True와 함께 넣을 수 없음"}
+            return input_error(f"{luxury_kind}은 주택이 아님 — is_housing=True와 함께 넣을 수 없음")
         is_housing = False
 
     J, check, calc, recapture = [], [], [], []

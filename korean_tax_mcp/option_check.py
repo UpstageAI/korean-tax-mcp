@@ -2,17 +2,18 @@
 
 도구 이름·인자 설명·안내문은 server.py에 있고, 여기에는 계산만 있다.
 """
+from .errors import err as _err, input_error, lookup_error
+from ._law_host import law_value_error
 import re
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import _mask_oc, claims, law, net
-from .errors import err as _err
 
 
 def verify_statement(statement, law_name, article, as_of='', paragraph=''):
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return input_error(_mask_oc(str(e)))
     try:
         norm, hang = law.normalize_article(article)
         units = law._full_units(law_name, ef)
@@ -61,7 +62,7 @@ def verify_statement(statement, law_name, article, as_of='', paragraph=''):
                     호_n = _ho_num(pn[1])
                     filtered = [u for u in filtered if _match(u, 항_c, 호_n)]
         if not filtered:
-            return {"error": f"{norm} 조문 단위를 {ef} 시행본에서 찾지 못함"}
+            return input_error(f"{norm} 조문 단위를 {ef} 시행본에서 찾지 못함")
         r = claims.compare(statement, filtered)
         r["법령"] = law_name
         r["조"] = norm
@@ -69,9 +70,9 @@ def verify_statement(statement, law_name, article, as_of='', paragraph=''):
         r["주의"] = "글자 대조 결과 — 법적 판단은 원문으로 확인"
         return r
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return law_value_error(e)
     except law.NoKey as e:
-        return {"error": _mask_oc(str(e))}
+        return lookup_error(_mask_oc(str(e)))
     except Exception as e: return _err(e)
 
 
@@ -146,26 +147,26 @@ def _option_evidence(stmts, references, as_of):
 
 
 def judge_options(statements, law_name='', articles=None, as_of='', also_decree=None, check_options=None, selected_answer=None, answer_target=None, *, mode='auto', references=None):
-    if not statements: return {"error": "statements 필요"}
+    if not statements: return input_error("statements 필요")
     if isinstance(statements, str):                       # ①②③④⑤ / ㄱ.ㄴ.ㄷ.ㄹ. / 1. 2. 로 이어 붙인 문장 하나 → 분리 (보기를 통째로 넘긴 경우)
         statements = _split_options(statements)
     if mode == "evidence":
         if as_of is None or not str(as_of).strip():
-            return {"error": "원문 모드에는 as_of(기준일)가 필요합니다"}
+            return input_error("원문 모드에는 as_of(기준일)가 필요합니다")
         if law_name or any(arg is not None for arg in (articles, also_decree, check_options, selected_answer, answer_target)):
-            return {"error": "원문 모드에는 references를 사용하고 자동 대조 인자는 생략하세요"}
+            return input_error("원문 모드에는 references를 사용하고 자동 대조 인자는 생략하세요")
     else:
         if not law_name or not articles or len(articles) > 5:
-            return {"error": "자동 대조에는 law_name과 articles 1~5개가 필요합니다"}
+            return input_error("자동 대조에는 law_name과 articles 1~5개가 필요합니다")
         if references is not None:
-            return {"error": "references는 원문 모드에서 사용하세요"}
+            return input_error("references는 원문 모드에서 사용하세요")
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return input_error(_mask_oc(str(e)))
 
     # 보기를 {'id','text'} 형태로 정리 — 문자열 또는 {'text', 'id'?} dict만 허용, 그 외는 계산하지 않고 안내 (CodeSolar PR #11)
     bad = [i for i, s in enumerate(statements)
            if not (isinstance(s, str) and s.strip()) and not (isinstance(s, dict) and isinstance(s.get("text"), str) and s["text"].strip())]
-    if bad: return {"error": f"statements 항목 {bad}: 문자열 또는 {{'id': 보기번호, 'text': 문장}} 형식이어야 함"}
+    if bad: return input_error(f"statements 항목 {bad}: 문자열 또는 {{'id': 보기번호, 'text': 문장}} 형식이어야 함")
     ids = [law.hang_circled(i) if i <= 5 else str(i) for i in range(1, len(statements) + 1)]
     stmts = []
     for i, item in enumerate(statements):
@@ -174,41 +175,41 @@ def judge_options(statements, law_name='', articles=None, as_of='', also_decree=
         if mode == "evidence" and label is not None and (
             not isinstance(label, str) or not label or label.strip() != label
         ):
-            return {"error": f"statements 항목 {i}: 공백으로 시작하거나 끝나지 않는 보기 id를 입력하세요"}
+            return input_error(f"statements 항목 {i}: 공백으로 시작하거나 끝나지 않는 보기 id를 입력하세요")
         match = re.match(r"^([①-⑤]|[ㄱㄴㄷㄹㅁ]\.|[1-5]\.)\s*(.*)$", text, re.S)
         if match:
             label = label or match[1].rstrip(".")
             text = match[2].strip()
         if not text or re.fullmatch(r"[ㄱㄴㄷㄹㅁ]", text):
-            return {"error": f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요"}
+            return input_error(f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요")
         if mode == "evidence" and (
             not re.search(r"[^\W\d_]", text) or re.fullmatch(r"[ㄱ-ㅎ\W\d_]+", text)
         ):
-            return {"error": f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요"}
+            return input_error(f"statements 항목 {i}: 보기 기호 뒤에 진술을 입력하세요")
         stmts.append({"id": str(label or ids[i]), "text": text})
 
     if mode == "evidence":
         option_ids = {stmt["id"] for stmt in stmts}
         if not stmts or len(option_ids) != len(stmts):
-            return {"error": "원문 모드에는 서로 다른 보기 id가 필요합니다"}
+            return input_error("원문 모드에는 서로 다른 보기 id가 필요합니다")
         if references is None or references.keys() - option_ids:
-            return {"error": "references에 등록된 보기 id만 사용하세요"}
+            return input_error("references에 등록된 보기 id만 사용하세요")
         try:
             refs = {key: [OptionReference.model_validate(ref) for ref in values]
                     for key, values in references.items()}
         except ValueError:
-            return {"error": "references의 각 참조에 law_name과 조·항·호 형식의 article을 입력하세요"}
+            return input_error("references의 각 참조에 law_name과 조·항·호 형식의 article을 입력하세요")
         return _option_evidence(stmts, refs, ef)
 
     selected_answer = (selected_answer or "").strip()
     answer_target = answer_target or "correct"
     if selected_answer and len({stmt["id"] for stmt in stmts}) != len(stmts):
-        return {"error": "최종 답 검증에는 서로 다른 보기 id가 필요합니다"}
+        return input_error("최종 답 검증에는 서로 다른 보기 id가 필요합니다")
 
     norm_articles = []
     for a in articles:
         n, _ = law.normalize_article(a)
-        if not n: return {"error": f"'{a}'는 조문 형식을 인식하지 못함"}
+        if not n: return input_error(f"'{a}'는 조문 형식을 인식하지 못함")
         norm_articles.append(n)
 
     try:
@@ -259,8 +260,8 @@ def judge_options(statements, law_name='', articles=None, as_of='', also_decree=
         if partial: r["부분 결과"] = partial
         return r
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return law_value_error(e)
     except law.NoKey as e:
-        return {"error": _mask_oc(str(e))}
+        return lookup_error(_mask_oc(str(e)))
     except Exception as e:
         return _err(e)

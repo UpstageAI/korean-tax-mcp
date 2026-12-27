@@ -8,6 +8,7 @@
 """
 import datetime as _dt
 
+from .errors import input_error, out_of_scope
 from .periods import HOLIDAY_TABLE_NOTE, iso_date_or_none as _parse, roll_deadline
 from .rows import row as _j
 
@@ -83,21 +84,21 @@ def guide(fiscal_year_start=None, prior_revenues_eur=None, multinational=None, l
                 "안내": "fiscal_year_start(YYYY-MM-DD)와 prior_revenues_eur(직전 4개 사업연도 연결매출액, 유로)를 넣으면 요건별 판정을 돌려줍니다.", "한계": LIMITS, "확인 시행본": VERIFIED}
     start = _parse(fiscal_year_start)
     if start is None:
-        return {"error": "fiscal_year_start는 YYYY-MM-DD"}
+        return input_error("fiscal_year_start는 YYYY-MM-DD")
     if start > DATE_MAX:
-        return {"error": "fiscal_year_start는 2026-12-31까지(대조한 시행본 범위)"}
+        return out_of_scope("fiscal_year_start는 2026-12-31까지(대조한 시행본 범위)")
     end = None
     if fiscal_year_end is not None:
         end = _parse(fiscal_year_end)
         if end is None or end < start:
-            return {"error": "fiscal_year_end는 YYYY-MM-DD이고 개시일 이후"}
+            return input_error("fiscal_year_end는 YYYY-MM-DD이고 개시일 이후")
     revs = list(prior_revenues_eur) if prior_revenues_eur is not None else None
     if revs is not None and (len(revs) > 4 or any(v is None or v < 0 for v in revs)):
-        return {"error": "prior_revenues_eur는 직전 4개 사업연도의 연결매출액(유로, 0 이상) — 최대 4개"}
+        return input_error("prior_revenues_eur는 직전 4개 사업연도의 연결매출액(유로, 0 이상) — 최대 4개")
     if excluded_entity is not None and excluded_entity not in EXCLUDED:
-        return {"error": f"excluded_entity는 {' | '.join(EXCLUDED)}"}
+        return input_error(f"excluded_entity는 {' | '.join(EXCLUDED)}")
     if role is not None and role not in ROLES:
-        return {"error": f"role은 {' | '.join(ROLES)}"}
+        return input_error(f"role은 {' | '.join(ROLES)}")
 
     rules = _rules(start)
     if start < IIR_FROM:

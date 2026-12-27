@@ -115,7 +115,7 @@ def assess(
     today = as_of or _law.today_date()
     ordinary = reason in ORDINARY
     checks = ["선택한 사유의 원문 요건에 실제 사실관계와 증빙이 들어맞는지 확인."]
-    result = {
+    result: dict = {
         "세목": tax, "구분": "통상" if ordinary else "후발적", "기준일": today.isoformat(),
         "원문 대조 기준일": VERIFIED.isoformat(), "근거": [], "적용례": [],
         "기간 규칙": None, "달력상 말일": None, "청구 마감일": None, "기한 경과": None, "확인 필요": checks,
@@ -215,7 +215,8 @@ def assess(
                 if (event_on or known_on or today) < date(2019, 2, 12):
                     checks.append("2019-02-12 전 시행령상 유사 사유는 당시 호 번호와 범위 확인.")
                 checks.append("시행령 제1호부터 제3호까지와의 유사성은 구체적 사실관계로 확인.")
-            if (event_on or known_on) and (event_on or known_on) <= filing_deadline:
+            event_day = event_on or known_on
+            if event_day is not None and event_day <= filing_deadline:
                 checks.append("제2항제5호는 법정신고기한 후에 발생한 사유에 적용.")
                 return result
             if event_on is None:

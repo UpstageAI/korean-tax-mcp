@@ -6,6 +6,7 @@
 국제조세조정에 관한 법률 제27조제1항·제2항(2021.1.1.·2022.1.1.·2026.1.2.·2027.1.1. 시행본, 부칙 제22146호 제2조)·제17조(2016.1.1.·2020.6.9. 시행본).
 귀속 판단의 세 가지 사정은 판결 이유에서 읽은 범위만 옮긴다(RULINGS). 이 도구는 사실 판단을 하지 않고 넣은 사실을 요건에 대어 줄 세운다.
 """
+from .errors import input_error, out_of_scope
 from .rows import percent as _pct, row as _j, won as _won
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
@@ -179,18 +180,18 @@ def guide(year=None, scenario=None, cross_border=None, nominee_lacks_control=Non
     try:
         year = int(year)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2026 정수"}
+        return input_error("year는 2016~2026 정수")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2026"}
+        return out_of_scope("year는 2016~2026")
     if scenario not in SCENARIOS:
-        return {"error": f"scenario는 {' | '.join(SCENARIOS)}"}
+        return input_error(f"scenario는 {' | '.join(SCENARIOS)}")
     if tax_burden_ratio is not None and tax_burden_ratio < 0:
-        return {"error": "tax_burden_ratio는 0 이상(우회거래 조세부담 ÷ 경제적 실질에 따른 조세부담)"}
+        return input_error("tax_burden_ratio는 0 이상(우회거래 조세부담 ÷ 경제적 실질에 따른 조세부담)")
     for k, v in (("transaction_amount", transaction_amount), ("tax_reduction", tax_reduction)):
         if v is not None and v < 0:
-            return {"error": f"{k}는 0 이상(원)"}
+            return input_error(f"{k}는 0 이상(원)")
     if cross_border is False and scenario in ("기지회사", "도관회사"):
-        return {"error": f"{scenario}는 외국에 둔 법인을 거치는 국제거래 구조 — cross_border=False와 함께 쓸 수 없음(국내 명의 문제는 scenario='차명재산' 또는 '명의위장 사업자')"}
+        return input_error(f"{scenario}는 외국에 둔 법인을 거치는 국제거래 구조 — cross_border=False와 함께 쓸 수 없음(국내 명의 문제는 scenario='차명재산' 또는 '명의위장 사업자')")
     if cross_border is None:
         cross_border = scenario in ("기지회사", "도관회사", "우회거래")
     intl, dec = _intl(year), _dec(year)

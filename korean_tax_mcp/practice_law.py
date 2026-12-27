@@ -6,9 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .errors import err, input_error, out_of_scope
 from . import _mask_oc, admrul, law, net
 from ._law_host import YEAR_ONLY_NOTES
-from .errors import err
+from ._law_host import law_result
 from .lawcore import runtime
 from .lawcore.addenda import _issue_number, _valid_issue_date, selected_provisions
 from .lawcore.edition import _group_as_of, _version_order
@@ -259,12 +260,12 @@ def dated_addenda(name, article, decision, promulgated, since, n, line_offset):
     day = decision["기준일"]
 
     def filtered():
-        return law.addenda(
+        return law_result(law.addenda(
             name, article or None, day if promulgated else None, day if since else None, n, line_offset=line_offset
-        )
+        ), "입력")
 
     if not article and not promulgated:
-        return {"error": "when은 article 또는 promulgated와 함께"}
+        return input_error("when은 article 또는 promulgated와 함께")
 
     group = edition_group(name, day)
     administrative = not (group.selected or group.peers)
@@ -293,7 +294,7 @@ def dated_addenda(name, article, decision, promulgated, since, n, line_offset):
                 edition = None
     else:
         if not edition and article:
-            return {"error": "해당 법령의 기준일 시행본을 확인할 수 없습니다.", "기준일 결정": decision}
+            return {**out_of_scope("해당 법령의 기준일 시행본을 확인할 수 없습니다."), "기준일 결정": decision}
 
         def primary():
             if promulgated or since:
@@ -306,6 +307,8 @@ def dated_addenda(name, article, decision, promulgated, since, n, line_offset):
     (out, error), *results = net.batch(lambda job: job(), [primary, *provisions.values()])
     if error:
         out = err(error)
+    else:
+        out = law_result(out, "입력")
     event_scope = out.pop("찾아본 범위", "")
     out["기준일 결정"] = decision
     missing = ["부칙"] if out.get("error") else []

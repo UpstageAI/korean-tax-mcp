@@ -6,6 +6,7 @@
 2019.1.1. 시행 전부개정으로 정의 조문이 제1조에서 제2조로 옮겨졌고, 시행령의 외국법인 기준 제3호는 2019.2.12. 개정으로 삭제됐고 그 삭제는 2020.1.1. 시행(대통령령 제29529호 부칙 제1조 단서).
 실질적 관리장소의 뜻과 고려 사정은 판결 이유에서 읽은 범위만 옮긴다(RULINGS).
 """
+from .errors import input_error, out_of_scope
 from .rows import row as _j
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
@@ -113,18 +114,18 @@ def guide(year=None, head_office_in_korea=None, main_office_in_korea=None, board
     try:
         year = int(year)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2026 정수"}
+        return input_error("year는 2016~2026 정수")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2026"}
+        return out_of_scope("year는 2016~2026")
     facts = {"board_meeting_place": board_meeting_place, "executive_work_place": executive_work_place,
              "senior_management_place": senior_management_place, "accounting_records_place": accounting_records_place}
     for k, v in facts.items():
         if v is not None and v not in PLACES:
-            return {"error": f"{k}는 {' | '.join(PLACES)}"}
+            return input_error(f"{k}는 {' | '.join(PLACES)}")
     criteria = None if foreign_entity_criteria is None else list(dict.fromkeys(foreign_entity_criteria))
     for v in criteria or []:
         if v not in ENTITY_CRITERIA:
-            return {"error": f"foreign_entity_criteria 값은 {' | '.join(ENTITY_CRITERIA)}"}
+            return input_error(f"foreign_entity_criteria 값은 {' | '.join(ENTITY_CRITERIA)}")
     dom, frn, dec = _basis(year)
     J, check = [], []
 

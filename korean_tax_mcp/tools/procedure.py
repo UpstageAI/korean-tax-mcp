@@ -61,8 +61,8 @@ def tax_appeal_path(
     # 확인 기준일이 여럿이면 가장 늦은 날에서 재확인한다. 더 이른 확인 기준일을 쓰는 경로는 구간이 이어지지 않아 넓어지지 않는다.
     verified = (date.fromisoformat(tax_appeal._LOCAL_RULES["확인 기준일"]) if local
                 else max(tax_appeal.CURRENT_LAW_VERIFIED_THROUGH, tax_appeal.TRIBUNAL_VERIFIED_THROUGH))
-    rechecked = day and _verified_window.recheck(
-        ("지방세기본법" if local else "국세기본법",), verified, day, None if local else "불복")
+    rechecked = _verified_window.recheck(
+        ("지방세기본법" if local else "국세기본법",), verified, day, None if local else "불복") if day is not None else None
     span = _verified_window.span(rechecked)
     if local:
         result = tax_appeal.local_objection(

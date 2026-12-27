@@ -5,8 +5,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from ..errors import err as _err, input_error, lookup_error
 from .. import _mask_oc, admrul, law, net, practice_law, timing_rules as _timing_rules_data
-from ..errors import err as _err
+from .._law_host import law_result, law_value_error, _runtime
 from ..server_runtime import ART, LAW, bilingual
 
 
@@ -45,14 +46,17 @@ def find_article(
     결과 길이 4,000자 이내. 읽기 전용. 법제처 공식 API — LAW_OC 필요, 없으면 오류.
     """
     if not keyword.strip():
-        return {"error": "keyword 필요"}
+        return input_error("keyword 필요")
     if n < 1 or n > 20:
-        return {"error": "n은 1~20"}
+        return input_error("n은 1~20")
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return input_error(_mask_oc(str(e)))
+    if not law._kw_split(keyword):
+        return input_error("keyword 필요")
     try:
         with net.budget(45):
             result = law.find_article(keyword, law_name, ef, n, include_subordinate, hybrid)
+            result = law_result(result, "조회 실패" if result.get("다음 단계") == _runtime.profile.find_key_hint else "입력")
     except Exception as e:
         return _err(e)
     # 행정규칙(고시·훈령) 폴백: law_name이 주어졌고 법령에 없음 → 행정규칙 전 조문 키워드 탐색
@@ -62,6 +66,7 @@ def find_article(
             if as_of:            # 기준일을 받았으면 그 날짜에 시행 중이던 연혁본에서 찾음
                 adm, _next, _n = admrul.version_as_of(law_name, ef)
                 if adm is None and _n:                    # 연혁은 있는데 그 날짜에 시행 중인 판이 없음 — 현행본으로 답하지 않는다(law_article 폴백과 같게)
+                    result = law_result(result, "범위 밖")
                     result["error"] = result["error"] + f" / 행정규칙 '{law_name}'은(는) {ef} 당시 시행본 없음(가장 이른 등록 판 시행일 {_next})"
                     return result
             if adm is None:
@@ -104,7 +109,7 @@ def timing_rules(
     현행 조문 기준 표(지난 때의 규칙 없음). 맞는 규칙이 없거나(0건) 세목 고유 규칙이 없으면(양도·상증·국기·종부) '안내'에 볼 조문을 알려 줌 — law_article로 확인.
     읽기 전용. data/timing_rules.json 기반, 외부 호출 없음.
     """
-    return _timing_rules_data.lookup(_TIMING_TAX_EN.get(tax, tax), kind or None, keyword, as_of)
+    return _timing_rules_data.lookup(_TIMING_TAX_EN.get(tax, tax) if tax is not None else None, kind or None, keyword, as_of)
 
 
 @bilingual
@@ -122,10 +127,10 @@ def article_history(
         norm, hang = law.normalize_article(article)
         r = law.history(law_name, norm, last)
         if hang: r["요청 항"] = hang
-        return r
+        return law_result(r, "입력")
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
-    except law.NoKey as e: return {"error": _mask_oc(str(e))}
+        return law_value_error(e)
+    except law.NoKey as e: return lookup_error(_mask_oc(str(e)))
     except Exception as e: return _err(e)
 
 
@@ -155,12 +160,12 @@ def article_addenda(
             with net.budget(45):
                 return practice_law.dated_addenda(law_name, article, decision, promulgated, since, n, line_offset)
         if event_date:
-            if not article: return {"error": "event_date는 article과 함께"}
-            return law.addenda_for_event(law_name, article, event_date)
+            if not article: return input_error("event_date는 article과 함께")
+            return law_result(law.addenda_for_event(law_name, article, event_date), "입력")
         if not article and not promulgated:
-            return {"error": "article 또는 promulgated 중 하나는 필요"}
-        return law.addenda(law_name, article or None, promulgated or None, since or None, n, line_offset=line_offset)
+            return input_error("article 또는 promulgated 중 하나는 필요")
+        return law_result(law.addenda(law_name, article or None, promulgated or None, since or None, n, line_offset=line_offset), "입력")
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
-    except law.NoKey as e: return {"error": _mask_oc(str(e))}
+        return law_value_error(e)
+    except law.NoKey as e: return lookup_error(_mask_oc(str(e)))
     except Exception as e: return _err(e)

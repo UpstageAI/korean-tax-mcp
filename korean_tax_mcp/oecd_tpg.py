@@ -10,6 +10,8 @@ import json
 import os
 import re
 
+from .errors import input_error
+
 _PATH = os.path.join(os.path.dirname(__file__), "data", "oecd_tpg_2022.json")
 _ROWS = None
 CITATION = ("OECD (2022), OECD Transfer Pricing Guidelines for Multinational Enterprises and Tax Administrations 2022, "
@@ -107,7 +109,7 @@ def lookup(paragraph, limit=12):
     try:
         want = _parse_ids(paragraph)
     except ValueError as e:
-        return {"error": str(e)}
+        return input_error(str(e))
     by = {(r["_ch"], r["_no"]): r for r in _rows()}
     found = [by[k] for k in want if k in by]
     missing = [f"{c}.{n}" for c, n in want if (c, n) not in by]
@@ -125,7 +127,7 @@ def search(keyword, chapter=None, n=6):
         key = "".join(w.split())
         words.append([x.lower() for x in KO_TERMS.get(key, [w])])
     if not words:
-        return {"error": "keyword — 찾을 말(영어, 또는 표에 있는 한국어: " + "·".join(list(KO_TERMS)[:12]) + " …)"}
+        return input_error("keyword — 찾을 말(영어, 또는 표에 있는 한국어: " + "·".join(list(KO_TERMS)[:12]) + " …)")
     hits = []
     for r in _rows():
         if chapter and r["_ch"] != chapter:
@@ -163,7 +165,7 @@ def chapters():
 def sections(chapter):
     xs = [r for r in _rows() if r["_ch"] == chapter]
     if not xs:
-        return {"error": f"chapter={chapter!r} — 1~10"}
+        return input_error(f"chapter={chapter!r} — 1~10")
     secs = []
     for r in xs:
         if r["절"] and (not secs or secs[-1]["절"] != r["절"]):

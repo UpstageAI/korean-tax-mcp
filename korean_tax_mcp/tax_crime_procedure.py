@@ -19,6 +19,7 @@
 """
 import datetime
 
+from .errors import input_error, out_of_scope
 from .periods import HOLIDAY_TABLE_NOTE, iso_text_or_problem as _d, roll_deadline
 
 _P = "조세범 처벌절차법"
@@ -153,6 +154,7 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
           expected_evaded_tax=None, filed_return=None, registered=None, in_progress=None, flight_or_destroy_risk=None,
           prison_likely=None, cannot_pay=None, unreachable=None, investigation_end_date=None, committee_resolution_date=None,
           notice_date=None, notice_served_date=None, paid_date=None, accused_date=None, offense_paragraph=None):
+    make_error = input_error
     문제 = []
     d = _d(decision_date, "decision_date", 문제)
     if decision_date is None:
@@ -165,6 +167,7 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
                                         {"날짜": "2026.10.2.", "내용": "세무공무원 지명권자 지방검찰청의 검사장 → 지방공소청장, 고발 때 압수물건 인계처 검사 → 사법경찰관(법률 제21857호)"}],
                 "확인 시행본": VERIFIED}
     if d and d < DATE_MIN:
+        make_error = out_of_scope
         문제.append(f"decision_date={decision_date} — 2016-01-01 이후(그 전 시행본은 대조하지 않음)")
     dates = {k: _d(v, k, 문제) for k, v in (("investigation_end_date", investigation_end_date), ("committee_resolution_date", committee_resolution_date),
                                             ("notice_date", notice_date), ("notice_served_date", notice_served_date), ("paid_date", paid_date), ("accused_date", accused_date))}
@@ -182,7 +185,7 @@ def guide(decision_date=None, offense_article=None, evasion_proviso=None, annual
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
             문제.append(f"{n} — 0 이상의 금액(원)")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return make_error("입력 확인 필요", 문제=문제)
     판정 = []
     in_scope = None
     if art is not None:

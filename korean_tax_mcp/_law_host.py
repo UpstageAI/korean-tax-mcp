@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import partial
 
+from .errors import ErrorKind, exception_error, failure
 from . import _mask_oc, net, scrub_oc
 from .lawcore import calls, source
 from .lawcore.runtime import NoKey, Profile, Runtime, configure
@@ -44,6 +45,43 @@ CTX = ssl.create_default_context()
 CTX.verify_flags &= ~ssl.VERIFY_X509_STRICT
 
 
+def law_result(result: dict, kind: ErrorKind) -> dict:
+    """정본이 오류 사전만 돌려주는 호출에서, 그 호출의 실패 원인을 붙인다."""
+    if "error" in result:
+        return {**result, **failure(result["error"], kind)}
+    return result
+
+
+# 정본 4판은 조문·날짜 입력과 불완전한 시행본에 같은 ValueError를 쓴다.
+_EDITION_RESPONSE_ERRORS = {
+    "법령 연혁의 전체 범위를 확인할 수 없습니다",
+    "법령 연혁 페이지가 완전하지 않습니다",
+    "시행본 날짜 형식이 올바르지 않습니다",
+    "부칙 원문과 선택한 시행본의 정보가 다릅니다.",
+    "선택 판 부칙의 날짜 또는 번호를 확인할 수 없습니다.",
+    "선택 판의 공포일 또는 개정 연혁을 확인할 수 없습니다.",
+    "선택 판을 개정 연혁에서 확인할 수 없습니다.",
+}
+
+
+def law_value_error(error: ValueError) -> dict:
+    kind: ErrorKind = "조회 실패" if str(error) in _EDITION_RESPONSE_ERRORS else "입력"
+    return exception_error(error, kind)
+
+
+def tier_error_kind(row: dict, partial: list[str]) -> ErrorKind:
+    # 정본 4판은 위임 조회에서 예외를 문자열로 바꾼다. 중단된 단계만 이 호환 처리에 들어온다.
+    stage = f"위임체계: {row['법령']} {row['조']}"
+    message = row["error"]
+    if f"{stage} ({message})" in partial and message.startswith("조회 상한 도달 ("):
+        return "조회 상한"
+    if stage in partial:
+        if message.startswith("시간 예산(") or "제한 시간 안에 응답하지 않았습니다(" in message:
+            return "시간 초과"
+        return "조회 실패"
+    return "조회 실패" if "적용 시행일" in row else "입력"
+
+
 def _oc():
     oc = os.environ.get("LAW_OC", "").strip()
     if not oc:
@@ -53,7 +91,7 @@ def _oc():
 
 _CACHE_TTL = int(get_setting("KOREAN_TAX_MCP_CACHE_TTL"))
 _ttl_cache = partial(net.ttl_cache, ttl=_CACHE_TTL)
-_pool = ContextVar("law_job_pool")
+_pool: ContextVar[ThreadPoolExecutor] = ContextVar("law_job_pool")
 
 
 @contextmanager

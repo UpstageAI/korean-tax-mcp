@@ -6,8 +6,10 @@
 
 import re
 from datetime import date, datetime
+from typing import Literal, NamedTuple, TypedDict
 
 from . import law
+from .errors import ErrorKind
 from .lawcore.calls import CallBudgetExceeded
 
 _DAY = re.compile(r"[0-9]{8}")
@@ -19,7 +21,8 @@ _DAY = re.compile(r"[0-9]{8}")
 # 2026-12-24에 2026-10-02 시행본과 2027-01-01 시행본의 조문 전체를 조 단위로 견주어, 달라진 조가 아래 열 개뿐임을 확인했다.
 # 불복 경로는 제4조·제5조·제12조·제55조·제56조·제61조·제66조·제68조·제81조의15를, 세무조사 절차는 제11조·제81조의7·
 # 제81조의8·제81조의12를 쓴다. 세무조사 절차는 제11조 원문을 근거로 싣기 때문에 제11조가 바뀌는 2027-04-01부터 새 원문을 싣는다(2026-12-25 대조).
-REVIEWED = {"국세기본법": {"22143": {
+ReviewedEdition = TypedDict("ReviewedEdition", {"공포일": str, "원문 대조일": str, "시행": dict[str, dict]})
+REVIEWED: dict[str, dict[str, ReviewedEdition]] = {"국세기본법": {"22143": {
     "공포일": "20261222", "원문 대조일": "2026-12-24",
     "시행": {
         "20270101": {
@@ -38,7 +41,7 @@ REVIEWED = {"국세기본법": {"22143": {
 }}}
 
 
-def _same_day(numbers: dict[str, str], day: str, part: dict, checked: str = "2026-12-24") -> dict:
+def _same_day(numbers: dict[str, str], day: str, part: dict, checked: str = "2026-12-24") -> dict[str, ReviewedEdition]:
     """한 시행일에 여러 공포번호가 함께 시행될 때 — 그 시행일의 통합 시행본을 통째로 견준 기록을 공포번호마다 건다."""
     return {number: {"공포일": promulgated, "원문 대조일": checked, "시행": {day: part}}
             for number, promulgated in numbers.items()}
@@ -249,32 +252,37 @@ for _law_name in ("소득세법", "소득세법 시행령", "조세특례제한�
 
 
 def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | None = None) -> dict | None:
-    """확인 기준일 뒤 as_of까지 laws에 새로 시행되거나 공포된 시행본이 없으면 재확인 기록을, 아니면 None을 돌려준다.
-
-    앞날 기준일(오늘 한국 날짜보다 뒤)은 오늘 공포돼 있는 개정까지만 알 수 있다. 그래서 같은 대조를 거친 뒤 올해 안이거나, 그 해에 시행되는
-    개정의 원문 대조를 마친 해일 때만 넓히고 기록에 '앞날 기준일' 한 줄을 붙인다 — 연말 개정을 아직 보지 못한 해는 넓히지 않는다.
-    키가 없거나 조회에 실패하면 넓히지 않는다.
-    scope: 부르는 도구("불복"·"세무조사"·"기타소득" 등). 원문 대조를 마친 개정이 시행된 뒤에는 그 도구에 영향 없음이 적혔거나
-    그 개정을 도구 규칙에 반영했다고 적힌 경우에만 넓힌다.
-    """
-    today = datetime.strptime(law.today(), "%Y%m%d").date()
+    """절차 도구에는 재확인 기록만 전달한다. 조회 상한 예외는 호출한 도구에서 알린다."""
     if as_of <= verified:
         return None
+    result = recheck_history(laws, verified, as_of, scope)
+    return result if isinstance(result, dict) else None
+
+
+def recheck_history(laws: tuple[str, ...], verified: date, as_of: date,
+                     scope: str | None) -> dict | Literal["조회 실패", "범위 밖"]:
+    """확인 기준일 이후의 연혁을 대조해 기록 또는 거절 원인을 돌려준다.
+
+    앞날은 현재 공포된 개정까지만 대조한다. 다음 해 이후에는 그 해에 시행되는 개정의 원문을
+    대조했고, 이 도구(scope)에 영향이 없거나 이미 반영했다고 기록한 경우에만 답한다.
+    """
+    today = datetime.strptime(law.today(), "%Y%m%d").date()
     future = as_of > today
     lower, upper = verified.strftime("%Y%m%d"), as_of.strftime("%Y%m%d")
-    editions, scheduled, applied, grouped = [], [], [], {}
+    editions, scheduled, applied = [], [], []
+    grouped: dict[tuple[str, str, int], dict[str, str]] = {}
     try:
         for name in laws:
             reviewed = REVIEWED.get(name, {})
             rows = law._versions(name)
             if not rows:
-                return None
-            upcoming = {}
+                return "조회 실패"
+            upcoming: dict[str, str] = {}
             for row in rows:
                 effective = str(row.get("시행일자") or "")
                 promulgated = str(row.get("공포일자") or "")
                 if not (_DAY.fullmatch(effective) and _DAY.fullmatch(promulgated)):
-                    return None
+                    return "조회 실패"
                 # 확인 기준일까지 이미 공포·시행된 시행본은 손으로 대조한 범위 안이다.
                 if promulgated <= lower and effective <= lower:
                     continue
@@ -287,7 +295,7 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | Non
                     part = record["시행"].get(effective)
                     reflected = (part or {}).get("반영", {})
                     if not part or (scope not in part["영향 없음"] and scope not in reflected):
-                        return None
+                        return "범위 밖"
                     merged = grouped.get((name, effective, id(part)))
                     if merged:   # 같은 날 함께 시행된 개정은 통합 시행본 대조 한 건으로 묶는다
                         merged["공포번호"] += f", {number}"
@@ -303,21 +311,21 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | Non
                     continue
                 # 확인 기준일 뒤에 공포된 개정은 시행 전이어도 부칙·경과조치를 대조하지 않았으므로 넓히지 않는다.
                 if promulgated > lower or lower < effective <= upper:
-                    return None
+                    return "범위 밖"
             for number, effective in sorted(upcoming.items()):
                 scheduled.append({"법령": name, "공포번호": number, "공포일": _iso(reviewed[number]["공포일"]),
                                   "시행일": _iso(effective)})
             current = law.version_row(name, upper)
             if not current:
-                return None
+                return "조회 실패"
             editions.append({"법령": name, "시행일": _iso(str(current["시행일자"]))})
     except CallBudgetExceeded:
         raise
     except Exception:
-        return None
+        return "조회 실패"
     # 앞날이 다음 해 이후면 그 해에 시행되는 개정을 원문으로 대조한 기록이 있어야 한다(연말 세법 개정을 본 해까지만).
     if future and as_of.year > today.year and not any(entry["시행일"][:4] == str(as_of.year) for entry in applied):
-        return None
+        return "범위 밖"
     content = f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 새로 시행된 시행본이 없음을 법제처 연혁으로 확인"
     if applied:
         content = (f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 원문 대조를 마친 개정 말고는 "
@@ -325,20 +333,20 @@ def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | Non
     if future:
         content = (f"{verified.isoformat()} 뒤 {as_of.isoformat()}까지 시행되는 개정 가운데 {today.isoformat()} 현재 공포된 것은 "
                    + ("원문 대조를 마친 개정뿐임" if applied else "없음") + "을 법제처 연혁으로 확인")
-    record = {
+    result: dict = {
         "확인 시작일": verified.isoformat(), "확인 끝일": as_of.isoformat(),
         "확인한 날": today.isoformat(),
         "내용": content,
         "기준일 시행본": editions,
     }
     if future:
-        record["앞날 기준일"] = future_note(today)
+        result["앞날 기준일"] = future_note(today)
     if applied:
-        record["반영한 개정"] = applied
+        result["반영한 개정"] = applied
     if scheduled:
-        record["시행 예정 개정"] = scheduled
-        record["안내"] = "시행 예정 개정의 시행일부터는 그 시행본과 부칙을 다시 확인하세요."
-    return record
+        result["시행 예정 개정"] = scheduled
+        result["안내"] = "시행 예정 개정의 시행일부터는 그 시행본과 부칙을 다시 확인하세요."
+    return result
 
 
 def future_note(today: date) -> str:
@@ -346,7 +354,12 @@ def future_note(today: date) -> str:
     return f"{today.isoformat()} 현재 공포된 개정 기준 — 이후 공포되는 개정(특히 2월쯤 시행령)은 반영 안 됨"
 
 
-def beyond(laws: tuple[str, ...], verified: date, limit: date, day: date, scope: str) -> tuple[dict | None, str | None]:
+class BlockedDate(NamedTuple):
+    message: str
+    kind: ErrorKind
+
+
+def beyond(laws: tuple[str, ...], verified: date, limit: date, day: date, scope: str) -> tuple[dict | None, BlockedDate | None]:
     """내장 규칙의 범위 끝(limit) 뒤 기준일 — (재확인 기록, 막힌 이유). 범위 안이면 (None, None).
 
     범위 끝을 날짜 상수로 늘리지 않는다. 그 뒤 기준일은 부를 때마다 연혁을 보고, 원문 대조를 마친 개정 말고 새 개정이 없을 때만 답한다.
@@ -355,13 +368,14 @@ def beyond(laws: tuple[str, ...], verified: date, limit: date, day: date, scope:
     """
     if day <= limit:
         return None, None
-    record = recheck(laws, verified, day, scope)
-    if record:
+    record = recheck_history(laws, verified, day, scope)
+    if isinstance(record, dict):
         return record, None
-    return None, (f"{limit.isoformat()} 뒤의 기준일은 법제처 연혁에 원문 대조를 마친 개정 말고 새로 공포·시행된 개정이 없을 때만 답합니다"
-                  "(앞날은 올해 말까지, 다음 해 이후는 그 해에 시행되는 개정의 원문 대조를 마친 해만) — "
-                  f"{day.isoformat()}은 확인되지 않았습니다(대조하지 않은 개정이 있거나, 대조를 마치지 않은 해이거나, LAW_OC가 없거나 조회 실패). "
-                  "원문은 law_article(as_of=기준일)로 확인하세요.")
+    message = (f"{limit.isoformat()} 뒤의 기준일은 법제처 연혁에 원문 대조를 마친 개정 말고 새로 공포·시행된 개정이 없을 때만 답합니다"
+               "(앞날은 올해 말까지, 다음 해 이후는 그 해에 시행되는 개정의 원문 대조를 마친 해만) — "
+               f"{day.isoformat()}은 확인되지 않았습니다(대조하지 않은 개정이 있거나, 대조를 마치지 않은 해이거나, LAW_OC가 없거나 조회 실패). "
+               "원문은 law_article(as_of=기준일)로 확인하세요.")
+    return None, BlockedDate(message, record)
 
 
 def _iso(day: str) -> str:

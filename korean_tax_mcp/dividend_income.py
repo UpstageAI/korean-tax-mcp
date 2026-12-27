@@ -22,6 +22,7 @@
 
 import datetime as _dt
 
+from .errors import failure, input_error, out_of_scope
 from . import verified_window
 from .periods import iso_date_or_problem as _date
 
@@ -214,10 +215,12 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
                 "배당 유형": {k: f"{v[0]} — {v[1]}" for k, v in TYPES.items()},
                 "입력": "date(지급일, 2016-01-01~2026-12-31, 그 뒤는 연혁 재확인이 될 때)와 dividend_type을 주면 그 지급일의 요건과 사실관계 판정", "확인 시행본": VERIFIED}
     facts = facts or {}
+    make_error = input_error
     문제 = []
     paid = _date(date, "date", 문제)
     acc = _date(accrual_date, "accrual_date", 문제)
     if paid and paid < DATE_MIN:
+        make_error = out_of_scope
         문제.append("date — 2016-01-01 이후 지급분만")
     if dividend_type is not None and dividend_type not in TYPES:
         문제.append(f"dividend_type={dividend_type!r} — {' | '.join(TYPES)}")
@@ -243,10 +246,10 @@ def guide(date=None, dividend_type=None, facts=None, accrual_date=None):
     if tfi is not None and (not _num(tfi) or tfi < 0):
         문제.append(f"facts.total_financial_income={tfi!r} — 0 이상의 금액(원)")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return make_error("입력 확인 필요", 문제=문제)
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, paid, SCOPE)
     if blocked:
-        return {"error": f"지급일 {paid} — {blocked}"}
+        return failure(f"지급일 {paid} — {blocked.message}", blocked.kind)
     facts = {**facts, "treasury_acquired_on": bought}
 
     out = {"지급일": paid.isoformat()}

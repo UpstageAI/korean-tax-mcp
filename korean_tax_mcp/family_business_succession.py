@@ -18,6 +18,7 @@
 
 from datetime import date
 
+from .errors import ErrorKind, failure, input_error
 from . import verified_window
 from .periods import add_years as _add_years
 from .periods import dotted_date as _d
@@ -155,6 +156,7 @@ def guide(inheritance_date=None, company_size=None, avg_revenue=None, prior_year
           heir_succeeded_ceo=None, decedent_age_at_death=None, unavoidable_death=None, heir_age=None, heir_years_in_business=None,
           heir_officer_by_deadline=None, heir_ceo_within_2y=None, spouse_qualifies=None, business_property_value=None,
           other_property_exceeds_twice_tax=None, assessed_before_2023=None, post_events=None):
+    error_kind: ErrorKind = "입력"
     문제 = []
     if inheritance_date is None:
         return {"상속개시일별 변화": [x.strip(" ·") for x in __doc__.split("상속개시일별로 달라진 것(법):")[1].strip().split("\n")],
@@ -163,14 +165,16 @@ def guide(inheritance_date=None, company_size=None, avg_revenue=None, prior_year
     try:
         d = _d(inheritance_date)
     except Exception:
-        return {"error": "입력 확인 필요", "문제": [f"inheritance_date={inheritance_date!r} — YYYY-MM-DD"]}
+        return input_error("입력 확인 필요", 문제=[f"inheritance_date={inheritance_date!r} — YYYY-MM-DD"])
     rechecked = None
     if d < DATE_MIN:
+        error_kind = "범위 밖"
         문제.append(f"inheritance_date={inheritance_date!r} — 2016-01-01부터")
     else:
         rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
         if blocked:
-            문제.append(f"inheritance_date={inheritance_date!r} — {blocked}")
+            error_kind = blocked.kind
+            문제.append(f"inheritance_date={inheritance_date!r} — {blocked.message}")
     if company_size is not None and company_size not in SIZES:
         문제.append(f"company_size={company_size!r} — {' | '.join(SIZES)}")
     for i, e in enumerate(post_events or []):
@@ -186,7 +190,7 @@ def guide(inheritance_date=None, company_size=None, avg_revenue=None, prior_year
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
             문제.append(f"{k}={v!r} — 0 이상의 숫자")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return failure("입력 확인 필요", error_kind, 문제=문제)
 
     if d >= JULY_2027:
         return _from_july_2027(d, company_size, avg_revenue, years_managed, business_property_value, post_events, rechecked)

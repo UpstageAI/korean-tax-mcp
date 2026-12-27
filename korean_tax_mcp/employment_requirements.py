@@ -17,6 +17,7 @@
 
 from datetime import date, timedelta
 
+from .errors import input_error, out_of_scope
 from .periods import add_years
 
 YEAR_MIN, YEAR_MAX = 2018, 2026
@@ -263,15 +264,18 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
         return {"연도별 변화": [x.strip() for x in __doc__.split("연도별로 달라진 것:")[1].strip().split("\n")], "입력": f"year({YEAR_MIN}~{YEAR_MAX})를 주면 그 과세연도 요건과 사실관계 판정",
                 "제도 구분": list(CREDITS), "기업 규모 구분": list(SIZES), "장애인 등 구분": list(DISABLED_KINDS), "확인 시행본": "2018~2025 각 연말과 2026.11.12. 시행본",
                 "2027.1.1. 시행 개정": AMEND_2027}
+    make_error = input_error
     문제 = []
     if isinstance(year, int) and not isinstance(year, bool) and year > YEAR_MAX:
-        return {"error": "입력 확인 필요", "문제": [f"year={year!r} — 이 도구는 {YEAR_MIN}~{YEAR_MAX} 과세연도만 대조함"], "2027.1.1. 시행 개정": AMEND_2027 + (". 통합고용세액공제의 적용기간은 2028.12.31.이 속하는 과세연도까지(2027.1.1. 시행본 제29조의8제1항)" if year >= 2029 else ""),
+        return {**out_of_scope("입력 확인 필요"), "문제": [f"year={year!r} — 이 도구는 {YEAR_MIN}~{YEAR_MAX} 과세연도만 대조함"], "2027.1.1. 시행 개정": AMEND_2027 + (". 통합고용세액공제의 적용기간은 2028.12.31.이 속하는 과세연도까지(2027.1.1. 시행본 제29조의8제1항)" if year >= 2029 else ""),
                 "다음 단계": [f"law_article(law_name='{_L}', article='제29조의8', as_of='{year}1231')", f"article_addenda(law_name='{_L}', article='제29조의8')"]}
     if not isinstance(year, int) or isinstance(year, bool) or not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "입력 확인 필요", "문제": [f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도(2017년 이전은 다른 제도)"]}
+        year_error = out_of_scope if type(year) is int else input_error
+        return year_error("입력 확인 필요", 문제=[f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도(2017년 이전은 다른 제도)"])
     if credit is not None and credit not in CREDITS:
         문제.append(f"credit={credit!r} — {' | '.join(CREDITS)}")
     if credit == "통합고용" and year <= 2022:
+        make_error = out_of_scope
         문제.append("통합고용세액공제는 2023 과세연도부터(법률 2022.12.31. 신설)")
     if size is not None and size not in SIZES:
         문제.append(f"size={size!r} — {' | '.join(SIZES)}")
@@ -303,9 +307,10 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
     if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
         문제.append(f"fiscal_start_month={fiscal_start_month!r} — 1~12(사업연도가 시작하는 달)")
     elif fiscal_start_month not in (None, 1) and year == YEAR_MIN:
+        make_error = out_of_scope
         문제.append(f"year={year}, fiscal_start_month={fiscal_start_month} — 사업연도가 {year - 1}년에 개시함. {year - 1}년 개시 사업연도는 대조하지 않음({YEAR_MIN}~{YEAR_MAX} 과세연도만)")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return make_error("입력 확인 필요", 문제=문제)
     # 사업연도가 역년이 아니면 year(그 사업연도가 끝나는 해) 대신 시작한 해로 규정을 고른다.
     # 법 문언의 'Y.12.31.이 속하는 과세연도'(제29조의7①·제29조의8①, 법률 제21223호 부칙 제34조)와 일반적 적용례·'최초 공제연도' 적용례의 'Y.1.1. 이후 개시하는 과세연도'가
     # 모두 Y년에 시작한 사업연도를 가리키기 때문이다. 신고일 기준 적용례(이월공제 10년)만 따로 본다.
@@ -314,7 +319,7 @@ def guide(year=None, credit=None, size=None, consumer_service=None, workers=None
         fy_start, fy_end = date(year - 1, fiscal_start_month, 1), date(year, fiscal_start_month, 1) - timedelta(days=1)
         year = year - 1
         if credit == "통합고용" and year <= 2022:
-            return {"error": "입력 확인 필요", "문제": [f"{fy_start.isoformat()}~{fy_end.isoformat()} 사업연도는 {year}년에 개시 — 통합고용세액공제는 2023.1.1. 이후 개시하는 과세연도부터(법률 제19199호 부칙 제2조)"]}
+            return out_of_scope("입력 확인 필요", 문제=[f"{fy_start.isoformat()}~{fy_end.isoformat()} 사업연도는 {year}년에 개시 — 통합고용세액공제는 2023.1.1. 이후 개시하는 과세연도부터(법률 제19199호 부칙 제2조)"])
     else:
         fy_start, fy_end = date(year, 1, 1), date(year, 12, 31)
     usable, usable_text = available(year)

@@ -6,6 +6,7 @@
 법인세법 제98조제1항은 2020.1.1.·2022.2.18.·2024.1.1. 시행본도 2026.7.1. 시행본과 문언이 같고, 두 조 제1항의 개정 표시는 2019.12.31. 개정이 마지막이다).
 2021·2023·2025 연말 시행본은 대조하지 않았고 2017 연말 시행본은 인적용역 호(제93조제6호·제119조제6호, 원천징수 제2호)만 대조했다 — 개정이 처음 보인 시행본을 그대로 적는다.
 """
+from .errors import input_error, out_of_scope
 from .rows import row as _j
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
@@ -240,7 +241,7 @@ def _method(kind, recipient, year, has_pe, attributable, payer_individual):
 def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=None, performed_in_korea=None, asset_in_korea=None,
           used_in_korea=None, paid_in_korea=None, has_pe=None, attributable_to_pe=None, payer_is_individual=None, treaty_country=None):
     if recipient not in RECIPIENTS:
-        return {"error": "recipient는 외국법인 | 비거주자"}
+        return input_error("recipient는 외국법인 | 비거주자")
     col = 0 if recipient == "외국법인" else 1
     law, art = ("법인세법", "제93조") if recipient == "외국법인" else ("소득세법", "제119조")
     table = [{"소득": k, "근거": f"{law} {art}{v[col]}", "기준": v[2]} for k, v in KINDS.items() if v[col]]
@@ -250,13 +251,13 @@ def guide(year=None, recipient="외국법인", income_kind=None, payer_in_korea=
     try:
         year = int(year)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2026 정수"}
+        return input_error("year는 2016~2026 정수")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2026"}
+        return out_of_scope("year는 2016~2026")
     if income_kind not in KINDS:
-        return {"error": f"income_kind는 {' | '.join(KINDS)}"}
+        return input_error(f"income_kind는 {' | '.join(KINDS)}")
     if recipient == "외국법인" and income_kind in PERSONAL_ONLY:
-        return {"error": f"{income_kind}소득은 비거주자(소득세법 제119조제7호·제8호·제8호의2)에만 있음 — recipient='비거주자'"}
+        return input_error(f"{income_kind}소득은 비거주자(소득세법 제119조제7호·제8호·제8호의2)에만 있음 — recipient='비거주자'")
     ho = KINDS[income_kind][col]
     facts = {"payer_in_korea": payer_in_korea, "performed_in_korea": performed_in_korea, "asset_in_korea": asset_in_korea,
              "used_in_korea": used_in_korea, "paid_in_korea": paid_in_korea}

@@ -27,6 +27,7 @@
 """
 from __future__ import annotations
 
+from .errors import input_error, out_of_scope
 from .rows import row as _j
 
 YEAR_MIN, YEAR_MAX = 2016, 2026
@@ -186,28 +187,28 @@ def guide(year=None, taxpayer="외국법인", fixed_place=None, place_types=None
     try:
         year = int(year)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2026 정수"}
+        return input_error("year는 2016~2026 정수")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2026"}
+        return out_of_scope("year는 2016~2026")
     if taxpayer not in ("외국법인", "비거주자"):
-        return {"error": "taxpayer는 외국법인 | 비거주자"}
+        return input_error("taxpayer는 외국법인 | 비거주자")
     place_types = list(place_types or [])
     specific_activities = list(specific_activities or [])
     agent_types = list(agent_types or [])
     for v in place_types:
         if v not in PLACE_TYPES:
-            return {"error": f"place_types 값은 {' | '.join(PLACE_TYPES)}"}
+            return input_error(f"place_types 값은 {' | '.join(PLACE_TYPES)}")
     for v in specific_activities:
         if v not in ACTIVITIES:
-            return {"error": f"specific_activities 값은 {' | '.join(ACTIVITIES)}"}
+            return input_error(f"specific_activities 값은 {' | '.join(ACTIVITIES)}")
     for v in agent_types:
         if v not in AGENT_TYPES:
-            return {"error": f"agent_types 값은 {' | '.join(AGENT_TYPES)}"}
+            return input_error(f"agent_types 값은 {' | '.join(AGENT_TYPES)}")
     for k, v in (("construction_months", construction_months), ("service_months_in_12", service_months_in_12), ("similar_service_years", similar_service_years)):
         if v is not None and v < 0:
-            return {"error": f"{k}는 0 이상"}
+            return input_error(f"{k}는 0 이상")
     if service_months_in_12 is not None and service_months_in_12 > 12:
-        return {"error": "service_months_in_12는 0~12(개월)"}
+        return input_error("service_months_in_12는 0~12(개월)")
     law, art = _law(taxpayer)
     p = _period(year)
     prep = "예비적이며 보조적" if p != "2020 이후" else "예비적 또는 보조적"

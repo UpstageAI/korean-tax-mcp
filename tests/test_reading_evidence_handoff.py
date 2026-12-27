@@ -130,7 +130,7 @@ def test_whole_delegation_error_preserves_only_available_evidence(drf, evidence)
     drf.edition(ACT, "101", "20240101", **({"법령상세링크": ACT_URL} if evidence else {}))
     drf.article_response = lambda *_: {"error": ERROR}
     result = server.law_article(ACT, "제1조", as_of="20241231", with_delegation=True)
-    expected = {"error": ERROR}
+    expected = {"error": ERROR, "오류 종류": "조회 실패"}
     if evidence:
         expected["위임체계"] = [tier]
     assert result == expected

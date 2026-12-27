@@ -277,7 +277,7 @@ def test_option_evidence_exposes_source_checks_over_mcp(option_source):
             auto_response = await client.call_tool("judge_options", auto_args)
             assert not auto_response.is_error
             assert json.loads(auto_response.content[0].text) == {
-                "error": "references는 원문 모드에서 사용하세요",
+                "error": "references는 원문 모드에서 사용하세요", "오류 종류": "입력",
             }
             response = await client.call_tool("judge_options", {**args, "lang": "en"})
             assert not response.is_error

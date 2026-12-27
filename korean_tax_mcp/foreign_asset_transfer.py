@@ -18,6 +18,7 @@
 import calendar
 from datetime import date, timedelta
 
+from .errors import input_error, out_of_scope
 from .exit_tax_requirements import _years_end
 from .periods import iso_date_prefix as _d
 from .periods import residence_period_dates
@@ -134,7 +135,7 @@ def guide(transfer_date=None, asset_kind=None, resident=None, residence_periods=
     try:
         d = _d(transfer_date, "transfer_date")
         if not START <= d <= LAST:
-            raise ValueError("transfer_date는 2016-01-01~2027-12-31 — 그 밖의 시행본은 대조하지 않음")
+            return out_of_scope("입력 확인 필요", 문제=["transfer_date는 2016-01-01~2027-12-31 — 그 밖의 시행본은 대조하지 않음"])
         if asset_kind not in KINDS:
             raise ValueError(f"asset_kind는 {' | '.join(KINDS)}")
         given = _d(residence_start, "residence_start") if residence_start else None
@@ -145,7 +146,7 @@ def guide(transfer_date=None, asset_kind=None, resident=None, residence_periods=
             if v is not None and int(v) < 0:
                 raise ValueError(f"{k}는 0 이상")
     except ValueError as e:
-        return {"error": "입력 확인 필요", "문제": [str(e)]}
+        return input_error("입력 확인 필요", 문제=[str(e)])
 
     share_new = asset_kind == "국외주식" and d >= SHARES_MOVED
     J, check = [], []

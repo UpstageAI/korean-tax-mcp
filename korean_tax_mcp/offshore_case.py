@@ -10,6 +10,7 @@
 """
 from datetime import date, timedelta
 
+from .errors import input_error, out_of_scope
 from . import law as _law
 
 from .periods import roll_deadline
@@ -201,21 +202,21 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
     try:
         year = int(year)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2027 정수"}
+        return input_error("year는 2016~2027 정수")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2027"}
+        return out_of_scope("year는 2016~2027")
     if actor not in ACTORS:
-        return {"error": "actor는 개인 | 법인"}
+        return input_error("actor는 개인 | 법인")
     if status is not None and status not in STATUSES:
-        return {"error": f"status는 {' | '.join(STATUSES)}"}
+        return input_error(f"status는 {' | '.join(STATUSES)}")
     structures, holdings = list(structures or []), list(holdings or [])
     unreported = list(unreported or [])
     for name, vals, ok in (("structures", structures, STRUCTURES), ("holdings", holdings, HOLDINGS), ("unreported", unreported, HOLDINGS)):
         for v in vals:
             if v not in ok:
-                return {"error": f"{name} 값은 {' | '.join(ok)}"}
+                return input_error(f"{name} 값은 {' | '.join(ok)}")
     if unreported_account_amount is not None and unreported_account_amount < 0:
-        return {"error": "unreported_account_amount는 0 이상(원)"}
+        return input_error("unreported_account_amount는 0 이상(원)")
     if unreported_account_amount and "해외금융계좌" not in unreported:
         unreported.append("해외금융계좌")          # 미신고 금액을 넣었으면 계좌 미신고로 본다
     holdings = list(dict.fromkeys(holdings + unreported))

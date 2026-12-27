@@ -19,6 +19,7 @@
 
 from datetime import date, datetime
 
+from .errors import ErrorKind, failure
 from . import law, verified_window
 from .rows import won_fixed as _won
 
@@ -437,11 +438,15 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
                                        "단순경비율(직전 수입금액 미만)": {"가": SIMPLE["가"], "나": SIMPLE["나"], "다": SIMPLE["다"]}},
                 "입력": "year(2016~2026, 그 뒤 과세기간은 연혁 재확인이 될 때)와 industry, 수입금액(직전·해당), 주택임대 사실(house_count, house_prices, deposit_total, rental_revenue, registered_rental)",
                 "확인 시행본": VERIFIED}
+    error_kind: ErrorKind = "입력"
     문제 = []
     rechecked = as_of = None
     if isinstance(year, bool) or not isinstance(year, int) or year < YEARS[0]:
+        if type(year) is int:
+            error_kind = "범위 밖"
         문제.append(f"year={year!r} — 2016 이후의 정수")
     elif year > SMALL_HOUSE_UNTIL:
+        error_kind = "범위 밖"
         문제.append(f"year={year!r} — 소형주택 특례 기한(2029.12.31.) 뒤 과세기간은 원문과 대조하지 않아 적용 규칙이 확인되지 않았습니다")
     elif year not in YEARS:
         # 과세기간(귀속연도) 기준 — 끝난 과세기간은 12.31. 시행본, 진행 중인 과세기간은 오늘 시행본, 시작 전 과세기간은 1.1. 시행 예정본(대조를 마친 해만)
@@ -449,7 +454,8 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
         as_of = date(year, 12, 31) if year < today.year else today if year == today.year else date(year, 1, 1)
         rechecked, blocked = verified_window.beyond(LAWS, CHECKED, date(YEARS[-1], 12, 31), as_of, SCOPE)
         if blocked:
-            문제.append(f"year={year!r} — 2016~{YEARS[-1]} 과세기간은 내장 연도표로 답하고, 그 뒤 과세기간은 연혁 재확인이 될 때만 답함: {blocked}")
+            error_kind = blocked.kind
+            문제.append(f"year={year!r} — 2016~{YEARS[-1]} 과세기간은 내장 연도표로 답하고, 그 뒤 과세기간은 연혁 재확인이 될 때만 답함: {blocked.message}")
     if industry is not None and industry not in INDUSTRIES:
         문제.append(f"industry={industry!r} — {' | '.join(INDUSTRIES)}")
     nums = {}
@@ -476,7 +482,7 @@ def guide(year=None, industry=None, revenue_prev=None, revenue_curr=None, new_bu
     if nums["asset_sale_curr"] and nums["revenue_curr"] is not None and nums["asset_sale_curr"] > nums["revenue_curr"]:
         문제.append("asset_sale_curr가 revenue_curr보다 큼")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return failure("입력 확인 필요", error_kind, 문제=문제)
     y = year
     hc = int(nums["house_count"]) if nums["house_count"] is not None else None
     if industry is None and hc is not None:

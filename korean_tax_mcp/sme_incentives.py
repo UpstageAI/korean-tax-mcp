@@ -5,6 +5,8 @@
 시행령 제5조(2017.2.7.·2018.2.13.·현행)·시행규칙 제4조의2(2017·2026)·구 시행규칙 제2조제1항(2016), 제6조 2018.2.9. 시행본(2018.1.1.~5.28. 창업분), 제7조(2016·2018·2020·2022·2024·2026)·시행령 제6조, 제127조·제132조·제144조(2026), 법인세법 제72조(2016·2020·2021·2026)·시행령 제110조."""
 from datetime import date
 
+from .errors import input_error, out_of_scope
+
 REGIONS = ("수도권과밀억제권역", "수도권", "수도권 인구감소지역", "수도권 밖")
 INDUSTRIES = ("제조업", "위탁제조", "통신판매업", "도매업", "소매업", "그 밖의 대상 업종")
 _J = "조세특례제한법"
@@ -100,6 +102,7 @@ def _rate(founded, region, youth):
 
 
 def guide(founded_on="", region="", youth=False, industry="", oem=None, venture_confirmed_on="", size="", hq_in_capital_area=None):
+    make_error = input_error
     문제 = []
     founded = _parse(founded_on, "founded_on", 문제) if founded_on else None
     venture = _parse(venture_confirmed_on, "venture_confirmed_on", 문제) if venture_confirmed_on else None
@@ -110,11 +113,12 @@ def guide(founded_on="", region="", youth=False, industry="", oem=None, venture_
     if size and size not in ("소기업", "중기업"):
         문제.append("size — 소기업 | 중기업")
     if founded and not date(2016, 1, 1) <= founded <= date(2027, 12, 31):
+        make_error = out_of_scope
         문제.append("founded_on — 2016.1.1.~2027.12.31.(지원 연도 2016년부터)")
     if founded and not (region and industry):
         문제.append("founded_on을 주면 region과 industry도 필요")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제, "입력 안내": {"region": list(REGIONS), "industry": list(INDUSTRIES), "oem": OEM_REQUIREMENTS}}
+        return {**make_error("입력 확인 필요"), "문제": 문제, "입력 안내": {"region": list(REGIONS), "industry": list(INDUSTRIES), "oem": OEM_REQUIREMENTS}}
 
     base = {"함께 볼 것": _COMMON, "결손금 소급공제": _CARRYBACK, "한계": _LIMITS, "확인 시행본": _VERIFIED,
             "다음 단계": [f"원문: law_article(law_name='{_J}', article='제6조', as_of=창업일) — 창업 당시 시행본으로 확인",

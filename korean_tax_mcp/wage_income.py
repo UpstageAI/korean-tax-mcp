@@ -22,6 +22,7 @@
 
 import datetime as _dt
 
+from .errors import input_error, out_of_scope
 from .periods import add_years as _add_years
 from .rows import row as _row, won_fixed as _won
 
@@ -490,35 +491,35 @@ def guide(year=None, payment_date=None, items=None, employee=None):
     문제 = []
     pay = _date(payment_date, "payment_date", 문제)
     if 문제:
-        return {"error": "; ".join(문제)}
+        return input_error("; ".join(문제))
     if year is None and pay is None:
         if items or employee:
-            return {"error": "year(귀속연도) 또는 payment_date(지급일)를 넣어 주세요."}
+            return input_error("year(귀속연도) 또는 payment_date(지급일)를 넣어 주세요.")
         return {"범위": "근로소득 범위·비과세 근로소득·일용근로자·외국인 단일세율 요건(2016~2026년)", "항목 구분": list(ITEMS), "연도별 변화": _changes(),
                 "다음 단계": "year 또는 payment_date와 items를 넣으면 항목별 비과세 한도·과세분 판정", "확인 시행본": VERIFIED}
     if 문제:
-        return {"error": "; ".join(문제)}
+        return input_error("; ".join(문제))
     try:
         y = int(year) if year is not None else pay.year
     except (TypeError, ValueError):
-        return {"error": f"year={year!r} — 정수(2016~2026)"}
+        return input_error(f"year={year!r} — 정수(2016~2026)")
     if not YEAR_MIN <= y <= YEAR_MAX:
-        return {"error": f"year={y} — 2016~2026년만 지원", **({"2027.1.1. 시행 개정": FOREIGN_2027} if y > YEAR_MAX else {})}
+        return {**out_of_scope(f"year={y} — 2016~2026년만 지원"), **({"2027.1.1. 시행 개정": FOREIGN_2027} if y > YEAR_MAX else {})}
     if pay is None:
         pay = D(y, 1, 1)   # 지급일 기준 개정은 모두 1월 1일 시행 — 연도만 주면 그 해 지급으로 봄
     elif not D(YEAR_MIN, 1, 1) <= pay <= D(YEAR_MAX + 1, 12, 31):
-        return {"error": f"payment_date={pay} — 2016.1.1.~2027.12.31.만 지원"}
+        return out_of_scope(f"payment_date={pay} — 2016.1.1.~2027.12.31.만 지원")
     if items is not None and not isinstance(items, list):
-        return {"error": "items는 [{항목, 월금액|연금액|금액, ...}] 목록"}
+        return input_error("items는 [{항목, 월금액|연금액|금액, ...}] 목록")
     for it in items or []:
         if not isinstance(it, dict) or it.get("항목") not in ITEMS:
-            return {"error": f"항목은 {', '.join(ITEMS)} 중 하나 — {it!r}"}
+            return input_error(f"항목은 {', '.join(ITEMS)} 중 하나 — {it!r}")
         for k in ("월금액", "연금액", "금액", "월정액급여", "직전연도총급여", "할인금액", "시가합계"):
             v = it.get(k)
             if v is not None and (_num(v) is None or _num(v) < 0):
-                return {"error": f"{it['항목']}의 {k}={v!r} — 0 이상의 금액(원)"}
+                return input_error(f"{it['항목']}의 {k}={v!r} — 0 이상의 금액(원)")
     if employee is not None and not isinstance(employee, dict):
-        return {"error": "employee는 {일급_시급, 업종, 계속고용개월, 외국인, 최초근로일, ...} dict"}
+        return input_error("employee는 {일급_시급, 업종, 계속고용개월, 외국인, 최초근로일, ...} dict")
 
     out = {"귀속연도": y, "지급일": str(pay) if payment_date else f"{y}년 지급으로 봄(payment_date 생략)",
            "조문": f"{_L} 제12조제3호·제14조제3항제2호·제20조·제22조제3항, {_D} 제12조·제16조·제17조~제17조의5·제20조·제38조, {_J} 제18조의2",
@@ -541,7 +542,7 @@ def guide(year=None, payment_date=None, items=None, employee=None):
         elif k == "주식매수선택권": 판정.append(_stock_option(it, y))
         else: 판정.append(_exec_retire(it, _date(it.get("퇴직일"), "퇴직일", 문제) or p))
     if 문제:
-        return {"error": "; ".join(문제)}
+        return input_error("; ".join(문제))
     if 판정:
         out["판정"] = 판정
         tot = {}
@@ -558,7 +559,7 @@ def guide(year=None, payment_date=None, items=None, employee=None):
         out["일용근로자"] = daily
     fx = _foreign(employee or {}, y, is_daily, 문제)
     if 문제:
-        return {"error": "; ".join(문제)}
+        return input_error("; ".join(문제))
     if fx:
         out["외국인 단일세율"] = fx
     out["한계"] = [
