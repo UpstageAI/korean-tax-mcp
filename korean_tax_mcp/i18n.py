@@ -160,6 +160,8 @@ KEYS = {
     "예외 근거": "exception_basis", "예외 유형": "exception_types", "오류": "errors", "왜 합산인가": "why_combined",
     "외국법인 기준": "foreign_corporation_test", "요구 판정": "required_verdict", "요청 법령": "requested_statute", "용역 PE": "service_pe", "우편 제출": "postal_filing",
     "우회·다단계 거래(제3항)": "indirect_multistep_para3", "우회거래 추정(제4항)": "indirect_presumption_para4", "원문 대조": "source_comparison",
+    "쟁점별 증빙 목록": "evidence_by_issue", "사실 기준일": "fact_date", "다툴 사실": "disputed_facts",
+    "증빙": "supporting_documents", "근거 조문": "supporting_articles", "다음 호출": "next_call",
     "원문 대조 기준일": "source_comparison_date", "원문 발췌": "source_excerpt", "원문 위치": "source_location", "원문 위치(미열람)": "source_location_unread",
     "원문 판정": "source_verdict", "원본전체건수": "original_total_count", "원천징수 시점": "withholding_timing", "원천징수세액(소득세)": "withholding_income_tax",
     "위원회 정원": "committee_size", "위촉위원": "appointed_members", "위탁 기관 구분": "agency_type", "위탁제조 요건": "contract_manufacturing_requirements",

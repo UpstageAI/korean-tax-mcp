@@ -4698,6 +4698,11 @@
     "필수": false,
     "기본값": null
    },
+   "issues": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
    "lang": {
     "꼴": "string",
     "필수": false,
@@ -4723,7 +4728,8 @@
    "확인 기준일?",
    "연혁 재확인?",
    "다시 조회?",
-   "제출 특례 안내?"
+   "제출 특례 안내?",
+   "쟁점별 증빙 목록?"
   ]
  },
  "tax_audit_procedure_check": {

@@ -23,6 +23,11 @@ from scripts.tool_io_contract import FIXTURE
 
 SAMPLES = json.loads((Path(__file__).parent / "fixtures" / "tool_io_samples.json").read_text(encoding="utf-8"))
 SAMPLES = {k: v if isinstance(v, list) else [v] for k, v in SAMPLES.items()}
+# 기존 국세·지방세 표본에 선택 출력의 한국어·영어 경로를 추가한다.
+SAMPLES["tax_appeal_path"].append({
+    **SAMPLES["tax_appeal_path"][0],
+    "issues": [{"issue": "가지급금 인정이자", "fact_date": "2024-12-31"}, {"issue": "부가세 매입세액 안분"}],
+})
 KEYS_FIXTURE = Path(__file__).parent / "fixtures" / "tool_io_sample_keys.json"
 # 입력의 고를 수 있는 값과 글자가 같지만 결과에서는 칸 이름인 것 — 영어로 바꾼다
 STRUCTURAL = {"소득", "국내", "지방세", "해석", "판례", "별표", "제한세율"}
