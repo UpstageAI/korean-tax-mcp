@@ -135,6 +135,91 @@ def test_timed_out_waiter_leaves_owner_and_other_waiters_running():
     assert drf.calls == [(PATH, FULL)]
 
 
+@pytest.mark.parametrize(("failure", "seconds", "retry"), [
+    (net.BudgetExceeded(3), 30, True),
+    (net.BudgetExceeded(3), None, True),
+    (net.BudgetExceeded(3), 3, False),
+    (net.BudgetExceeded(3), 2, False),
+    (calls.CallBudgetExceeded(3, 3), 30, False),
+    (OSError("전송 실패"), 30, False),
+])
+def test_waiter_retries_only_with_a_larger_time_budget(failure, seconds, retry):
+    from contextlib import nullcontext
+
+    started, waiting = Event(), Event()
+
+    def fetch(path, query):
+        if not started.is_set():
+            started.set()
+            assert waiting.wait(5)
+            raise failure
+        return DOCUMENT
+
+    def wait(future):
+        waiting.set()
+        return net.wait_for_response(future)
+
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader), memo.request_scope(wait=wait), runtime.active.job_scope(1):
+        owner = runtime.active.start_job(lambda: edition.get(PATH, FULL))
+        assert started.wait(5)
+        with net.budget(seconds) if seconds is not None else nullcontext():
+            if retry:
+                assert edition.get(PATH, FULL) == DOCUMENT
+            else:
+                with pytest.raises(type(failure)) as waiter_error:
+                    edition.get(PATH, FULL)
+                assert waiter_error.value is failure
+        assert owner()[1] is failure
+    assert reader.calls == [(PATH, FULL)] * (2 if retry else 1)
+
+
+@pytest.mark.parametrize("second_failure", [False, True])
+def test_waiters_share_one_retry_after_owner_budget_failure(second_failure):
+    from threading import Lock
+
+    failure, again = net.BudgetExceeded(3), net.BudgetExceeded(3)
+    release, rejoined, lock, waiting = Event(), Event(), Lock(), []
+    attempts = []
+
+    def fetch(path, query):
+        attempts.append(query)
+        assert release.wait(5)
+        if len(attempts) == 1:
+            raise failure
+        assert rejoined.wait(5)  # 다른 대기자가 다시 받는 요청을 기다리는 중이다.
+        if second_failure:
+            raise again
+        return DOCUMENT
+
+    def wait(future):
+        with lock:
+            waiting.append(future)
+            if len(waiting) == 2:
+                release.set()
+            if len(waiting) == 3:
+                rejoined.set()
+        return net.wait_for_response(future)
+
+    def waiter():
+        with net.budget(30):
+            return edition.get(PATH, FULL)
+
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader), memo.request_scope(wait=wait), runtime.active.job_scope(3):
+        owner = runtime.active.start_job(lambda: edition.get(PATH, FULL))
+        waiters = [runtime.active.start_job(waiter) for _ in range(2)]
+        results = [job() for job in waiters]
+        assert owner()[1] is failure
+    # 실패한 소유자 뒤에는 대기자 하나만 다시 받고, 다른 대기자는 그 응답을 함께 쓴다.
+    assert reader.calls == [(PATH, FULL)] * 2
+    if second_failure:
+        # 다시 받은 대기자도 예산 오류로 실패하면 나머지 대기자는 한 번 더 재시도하지 않는다.
+        assert sorted(error is again for _, error in results) == [True, True]
+    else:
+        assert results == [(DOCUMENT, None)] * 2
+
+
 def test_unserializable_success_is_returned_but_not_shared():
     from datetime import date
 

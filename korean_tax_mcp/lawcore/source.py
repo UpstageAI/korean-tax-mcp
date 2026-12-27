@@ -217,7 +217,7 @@ def get_response(path: str, query: str) -> dict:
 
 
 def valid_document(document: dict) -> bool:
-    return memo._successful({"법령": document})
+    return memo.successful({"법령": document})
 
 
 def received_response(path: str, query: str, *, reader: Source | None = None) -> dict | None:

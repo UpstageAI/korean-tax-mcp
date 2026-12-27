@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from ..errors import err as _err, exception_error, input_error, out_of_scope
+from ..errors import err as _err, exception_error, input_error
 from .. import _mask_oc, casebook, law, localtax, net, ntis, outcome, solar, tribunal
 from ..law_text import _kw_split
 from ..server_runtime import ART, Kind, LAW, TAXES, Tax, bilingual
@@ -30,7 +30,7 @@ def search_tax_rulings(
     반환: {결과: [{구분, 문서번호, 제목, 요지(400자), 세목, 일자, id, 링크}], 주의}. 본문은 get_tax_ruling(id).
     읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시.
     """
-    if tax and tax not in TAXES: return out_of_scope(f"tax는 {TAXES} 중 하나")
+    if tax and tax not in TAXES: return input_error(f"tax는 {TAXES} 중 하나")
     selected_kinds = tuple(kinds or ["해석", "판례"])
     if any(k not in ntis.KINDS for k in selected_kinds): return input_error("kinds: 해석 | 판례")
     if sort not in ("최신", "정확도"): return input_error("sort: 최신 | 정확도")
@@ -75,7 +75,7 @@ def search_rulings_by_issue(
     """
     if not issues: return input_error("issues는 1개 이상 필요")
     if len(issues) > 6: return input_error("issues는 1~6개")
-    if tax and tax not in TAXES: return out_of_scope(f"tax는 {TAXES} 중 하나")
+    if tax and tax not in TAXES: return input_error(f"tax는 {TAXES} 중 하나")
     selected_kinds = tuple(kinds or ["해석", "판례"])
     if any(k not in ntis.KINDS for k in selected_kinds): return input_error("kinds: 해석 | 판례")
     failures: list[str] = []

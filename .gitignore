@@ -11,3 +11,6 @@ release.sh
 /tests/fixtures/recorded_inputs/.writer.lock
 /tests/fixtures/.record-network-*/
 *.progress.jsonl
+# 로컬 검증 실행이 작업 트리에 남기는 파일
+/.law_patch_sites.json
+/.대조_후.jsonl

@@ -11,6 +11,178 @@ MST = "267821"
 PATH = "lawService.do"
 
 
+def title_pages(pages, totals=None):
+    def fetch(path, query):
+        page = int(parse_qs(query)["page"][0])
+        rows = [{"법령명한글": name, "법령ID": "1"} for name in pages[page - 1]]
+        total = totals[page - 1] if totals else sum(map(len, pages))
+        return {"LawSearch": {"totalCnt": total, "law": rows}}
+
+    return source.RecordedSource(handler=fetch)
+
+
+def requested(reader):
+    return sorted(int(parse_qs(q)["page"][0]) for _, q in reader.calls)
+
+
+def eight_pages(head, filler):
+    """701행 8쪽. 첫 쪽 뒤 묶음은 [2, 3], [4..8]이다."""
+    pages = [list(head)] + [[filler] * 100 for _ in range(6)] + [[filler]]
+    pages[0] += [filler] * (100 - len(head))
+    return pages
+
+
+@pytest.mark.parametrize("boundary", [2, 3, 4])
+def test_hangul_name_search_continues_at_equal_key_and_stops_per_batch(boundary):
+    law = "가나법 시행령"
+    variants = ["가나법\u3000시행령", "가나법\t시행령", "가나법시행령", "가 나법 시행령"]
+    assert {edition._search_order_key(name) for name in variants} == {"가나법시행령"}
+    later = "가나법시행령 특례"
+    pages = [[law] * 100] + [variants * 25 for _ in range(6)] + [[later]]
+    pages[boundary - 1] = pages[boundary - 1][:10] + [later] * 90
+    for page in range(boundary, 7):
+        pages[page] = [later] * 100
+    reader = title_pages(pages)
+    with source.use(source=reader):
+        rows = edition.versions(law)
+    # 같은 키는 계속 받는다. 경계를 지난 묶음에서 멈추고, 4쪽에서 지나면 마지막 묶음까지 받는다.
+    assert requested(reader) == ([1, 2, 3] if boundary <= 3 else list(range(1, 9)))
+    assert len(rows) == 100 + 100 * (boundary - 2) + 10
+
+
+@pytest.mark.parametrize("dot", ["ㆍ", "·", "・"])
+def test_dot_name_reads_past_server_order_that_ignores_dots(dot):
+    # 검토 재현: 서버가 가운뎃점을 무시하면 점 없는 '가나법' 100건 뒤에 '가ㆍ나법' 5건이 온다.
+    law = f"가{dot}나법"
+    reader = title_pages([["가나법"] * 100, [law] * 5])
+    with source.use(source=reader):
+        rows = edition.versions(law)
+    assert [row["법령명한글"] for row in rows] == [law] * 5
+    assert requested(reader) == [1, 2]
+
+
+def _filler(key):
+    """찾는 키보다 크고, 처음 갈리는 자리가 한글 음절끼리인 이름."""
+    last = max(i for i, char in enumerate(key) if edition._syllable(char))
+    return key[:last] + "힣"
+
+
+@pytest.mark.parametrize(("law", "stops"), [
+    ("가나법", True), ("가ㆍ나법", False), ("가·나법", False), ("가나법 2", False),
+    ("가나법A", False), ("가나법(가)", False), ("「가나법」", False),
+])
+def test_only_hangul_syllable_names_stop_early(law, stops):
+    filler = _filler(edition._search_order_key(law))
+    assert edition._past(filler, edition._search_order_key(law))
+    pages = eight_pages([law], filler)
+    pages[-1] = [law]  # 서버 정렬이 다르면 뒤쪽에 같은 이름이 올 수 있다.
+    reader = title_pages(pages)
+    with source.use(source=reader):
+        rows = edition.versions(law)
+    assert requested(reader) == ([1] if stops else list(range(1, 9)))
+    assert len(rows) == (1 if stops else 2)
+
+
+@pytest.mark.parametrize("matched", [True, False])
+def test_name_search_does_not_stop_before_a_matching_row(matched):
+    pages = eight_pages(["나법"] if matched else [], "다법")
+    pages[-1] = ["나법"]
+    reader = title_pages(pages)
+    with source.use(source=reader):
+        rows = edition.versions("나법")
+    assert requested(reader) == ([1] if matched else list(range(1, 9)))
+    assert len(rows) == 1  # 일치 행이 없으면 끝까지 받아 마지막 쪽의 판을 찾는다.
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_changed_total_count_reads_to_the_end(changed):
+    pages = [["가나법"] * 100, ["가나법"] * 100, ["다법"] * 100, *([["다법"] * 100] * 4), ["가나법"]]
+    totals = [701] * 8
+    if changed:
+        totals[1] = 702
+    reader = title_pages(pages, totals)
+    with source.use(source=reader):
+        rows = edition.versions("가나법")
+    assert requested(reader) == (list(range(1, 9)) if changed else [1, 2, 3])
+    assert len(rows) == (201 if changed else 200)
+
+
+@pytest.mark.parametrize("inversion", ["first", "later", "boundary"])
+def test_seen_inversion_disables_early_stop_for_rest_of_search(inversion):
+    pages = eight_pages(["나법"] * 100, "하법")
+    pages[1] = ["나법"] * 100
+    pages[-1] = ["나법"]
+    if inversion == "first":
+        pages[0][0] = "다법"
+    elif inversion == "later":
+        pages[1][1] = "다법"
+    else:
+        pages[1][0] = "가"
+    reader = title_pages(pages)
+    with source.use(source=reader):
+        rows = edition.versions("나법")
+    assert requested(reader) == list(range(1, 9))
+    assert rows[-1]["법령명한글"] == "나법"
+
+
+def _round_trips(monkeypatch, pages, law):
+    from dataclasses import replace
+
+    sizes = []
+    active = edition.runtime
+
+    def batch(fn, items):
+        sizes.append(len(items))
+        return active.batch(fn, items)
+
+    monkeypatch.setattr(edition, "runtime", replace(active, batch=batch, max_concurrent=6))
+    reader = title_pages(pages)
+    with source.use(source=reader):
+        edition.versions(law)
+    return sizes, requested(reader)
+
+
+@pytest.mark.parametrize("count", range(1, 21))
+@pytest.mark.parametrize("law", ["가나법", "가ㆍ나법"])
+def test_unstopped_search_needs_no_more_round_trips_than_full_batches(monkeypatch, count, law):
+    # 멈추지 않는 검색: 같은 이름만 계속 나오거나(멈출 수 있는 이름), 가운뎃점이 든 이름.
+    pages = [[law] * 100 for _ in range(count)]
+    sizes, pages_read = _round_trips(monkeypatch, pages, law)
+    assert pages_read == list(range(1, count + 1))
+    assert sum(sizes) == count - 1 and max(sizes, default=1) <= 6
+    assert len(sizes) == -(-(count - 1) // 6)  # 기존: 2쪽부터 동시 6칸씩
+    if law == "가나법":  # 남는 칸을 앞 묶음에서 줄여 일찍 판정한다(최소 2쪽).
+        assert sizes == sorted(sizes)
+        assert sizes[:1] == {8: [2], 10: [3], 20: [2]}.get(count, sizes[:1])
+        assert count != 20 or sizes == [2, 5, 6, 6]
+    else:
+        assert all(size == 6 for size in sizes[:-1])
+
+
+@pytest.mark.parametrize("by_id", [False, True])
+def test_identity_search_keeps_candidates_beyond_name_boundary(by_id):
+    law = "가·나법 시행령"
+    later = "가ㆍ나법시행령 특례"
+    variants = ["가・나법 시행령", "가ㆍ나법시행령", "가·나법시행령"]
+    reader = title_pages([[later] * 100, variants])
+    with source.use(source=reader):
+        rows = edition.versions(law, law_id="1") if by_id else edition.versions(law, by_identity=True)
+    assert [row["법령명한글"] for row in rows] == ([later] * 100 if by_id else []) + variants
+    assert [parse_qs(q)["page"][0] for _, q in reader.calls] == ["1", "2"]
+
+
+def test_name_search_keeps_twenty_page_limit():
+    def fetch(path, query):
+        page = int(parse_qs(query)["page"][0])
+        return {"LawSearch": {"totalCnt": 2100, "law": [{"법령명한글": "예시법", "쪽": page}] * 100}}
+
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader):
+        rows = edition.versions("예시법")
+    assert [row["쪽"] for row in rows] == [page for page in range(1, 21) for _ in range(100)]
+    assert sorted(int(parse_qs(q)["page"][0]) for _, q in reader.calls) == list(range(1, 21))
+
+
 def test_full_document_matches_recorded_single_article_readers():
     # 같은 판의 전문과 각 JO에서 독립적으로 발췌한 장·절, 조, 첫 항·호, 삭제 조문.
     responses = fixture("decree_article_readings.json")
@@ -59,10 +231,13 @@ PARENT = "예시법"
 CHILD = "예시법 시행령"
 
 
-def search_source(*, issue=""):
+def search_source(*, issue="", ordered=False):
     # 제명이 더 긴 관련법과 옛 띄어쓰기도 검색 순위에 포함된다.
+    names = [CHILD + " 임시조치령", *([CHILD] * 99), "예시법시행령"]
+    if ordered:
+        names = [CHILD] * 100 + ["예시법시행령", CHILD + " 임시조치령"]
     direct = [{"법령명한글": name, "id": str(i), "법령일련번호": str(i), "시행일자": DAY, "법령ID": "1"}
-              for i, name in enumerate([CHILD + " 임시조치령", *([CHILD] * 99), "예시법시행령"], 1)]
+              for i, name in enumerate(names, 1)]
     other = {"법령명한글": PARENT, "법령일련번호": "200", "시행일자": DAY}
     parent = [{**row, "id": str(i)} for i, row in enumerate([other, *direct], 1)]
     if issue == "first_page":
@@ -87,6 +262,17 @@ def search_source(*, issue=""):
                               "totalCnt": str(total), "law": part}}
 
     return source.RecordedSource(handler=fetch)
+
+
+def test_partial_parent_search_fetches_child_tail_independently():
+    with source.use(source=search_source(ordered=True)):
+        expected = edition.versions(CHILD, by_identity=True)
+    reader = search_source(ordered=True)
+    with source.use(source=reader), memo.request_scope():
+        assert [row["법령명한글"] for row in edition.versions(PARENT)] == [PARENT]
+        assert edition.versions(CHILD) == expected
+    queries = [parse_qs(query) for _, query in reader.calls]
+    assert [(q["query"][0], q["page"][0]) for q in queries] == [(PARENT, "1"), (CHILD, "1"), (CHILD, "2")]
 
 
 @pytest.mark.parametrize("by_identity", [False, True])
@@ -338,7 +524,7 @@ def test_recorded_search_pages_keep_every_child_in_order():
                                   "totalCnt": str(total), "law": rows}}
 
         with source.use(source=source.RecordedSource(handler=fetch)), memo.request_scope():
-            edition.versions(parent)
+            edition.versions(parent, by_identity=True)  # 상위 검색 전체를 받은 경우의 재사용을 확인한다.
             for name, child in data["children"].items():
                 pages = list(edition._version_pages("query=" + quote(name), require_complete=True, law=name))
                 assert [r["id"] for page in pages for r in page] == [str(i + 1) for i in range(child["total"])]

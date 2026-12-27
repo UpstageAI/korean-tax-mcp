@@ -32,17 +32,20 @@ from .law_text import (
 from .calls import CallBudgetExceeded
 from .edition import (
     runtime,
-    _en_versions,
-    _version_order,
-    _get,
-    _received_response,
     as_of_or_today,
     edition_day,
+    en_versions,
+    get,
     jo6,
     name_notes,
+    received_response,
     version,
+    version_order,
     version_row,
 )
+
+# 기존 statute 모듈이 다시 내보내는 이름.
+_en_versions, _get = en_versions, get
 
 _ARTICLE_CHANGE_NOTE = re.compile(r"[ 	]*<(?:개정|신설)[ 	]+[\d., 	]+>(?=[ 	]*$)", re.M)
 
@@ -63,7 +66,7 @@ def article(law, article_no, as_of="", *, edition=None, fetch_article=None):
 @cached(maxsize=256)
 def _jo(mst, ef, jo):
     """시행본의 조 하나(lawService eflaw JO) 응답 — law_article·verify_citations·article_history가 같은 조를 다시 받지 않게."""
-    return _get("lawService.do", f"{_edition_query(mst, ef)}&JO={jo}")
+    return get("lawService.do", f"{_edition_query(mst, ef)}&JO={jo}")
 
 
 def _edition_query(mst, ef):
@@ -75,11 +78,11 @@ def _article_for_reading(mst, ef, jo, *, document=None):
     기본정보 전체나 편·장·절 머리까지 비교하는 호출자는 단건 응답(_jo)을 쓴다.
     """
     query = _edition_query(mst, ef)
-    single = _received_response("lawService.do", f"{query}&JO={jo}")
+    single = received_response("lawService.do", f"{query}&JO={jo}")
     if single is not None:
         return deepcopy(single)
     if document is None:
-        full = _received_response("lawService.do", query)
+        full = received_response("lawService.do", query)
         doc = (full or {}).get("법령", {})
     else:
         doc = document
@@ -102,7 +105,7 @@ def _article_for_reading(mst, ef, jo, *, document=None):
 def _eflaw(mst, ef):
     """시행본 전문(lawService eflaw — 조문단위·부칙단위) 1회 다운로드 → '법령' 객체.
     _raw_units·_full_units·_fetch_law_articles가 모두 여기서 나눠 쓴다(전에는 각자 받아 같은 전문을 최대 3번 내려받았음)."""
-    d = _get("lawService.do", _edition_query(mst, ef))
+    d = get("lawService.do", _edition_query(mst, ef))
     return d.get("법령", d)
 
 
@@ -314,11 +317,11 @@ def evidence_excerpt(units, article):
 
 def article_en(law, article_no):
     norm, _ = normalize_article(article_no)
-    vs = _en_versions(law)
+    vs = en_versions(law)
     if not vs:
         return {"error": runtime.profile.english_key_error}
-    v = max(vs, key=_version_order)
-    d = _get("lawService.do", f"target=elaw&MST={v['법령일련번호']}&JO={jo6(norm)}")
+    v = max(vs, key=version_order)
+    d = get("lawService.do", f"target=elaw&MST={v['법령일련번호']}&JO={jo6(norm)}")
     body = "\n".join(t.strip() for t in _texts(d) if t.strip())
     if not body:
         # 2026-11-15: 영문법령 응답이 {"Law": {"JoSection": {"Jo": [{joNo, joBrNo, joYn, joCts}]}}} 형식으로 오고 JO 인자와 관계없이 전문이 옴 —

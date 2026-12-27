@@ -442,7 +442,7 @@ def _citation_collection(query, kind):
         if len(rows) == total:
             return rows
         seen.update(ids)
-    raise ClassifiedValueError("검색 결과가 조회 상한을 넘음", "시간 초과")
+    raise ClassifiedValueError("검색 결과가 조회 상한을 넘음", "범위 밖")
 
 
 def citation_candidates(query):

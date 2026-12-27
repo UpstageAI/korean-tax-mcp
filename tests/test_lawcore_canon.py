@@ -154,7 +154,11 @@ def check_names():
     import portable
 
     shared = {
-        "edition": {"_get": "get", "_versions": "versions", "jo6": "jo6"},
+        "edition": {"_get": "get", "_versions": "versions", "jo6": "jo6",
+                    "_received_response": "received_response", "_valid_document": "valid_document",
+                    "_search_page_query": "search_page_query", "_en_versions": "en_versions",
+                    "_version_order": "version_order"},
+        "memo": {"_successful": "successful"},
         "law_text": {"_ARTICLE_RE": "ARTICLE_RE", "_list": "as_list", "_payload_units": "payload_units",
                      "_jo_str": "jo_label", "_title_compress": "title_compress", "_title_score": "title_score"},
         "text": {"_structured_units": "structured_units"},
