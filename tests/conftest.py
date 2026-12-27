@@ -9,11 +9,23 @@ import errno
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from threading import Lock
 
 import pytest
 
 from korean_tax_mcp.settings import SETTINGS, get_setting
+
+
+# 한쪽만 생긴 불완전한 녹화도 수집하여 오류로 알린다.
+_fixtures = Path(__file__).parent / "fixtures"
+if not any((_fixtures / name).exists() for name in ("recorded", "recorded_outputs.json")):
+    collect_ignore = ["test_recorded_network_tools.py"]
+
+    def pytest_pycollect_makeitem(collector, name, obj):
+        # 파일을 직접 지정하면 pytest가 collect_ignore를 거치지 않는다.
+        if collector.path.name in collect_ignore:
+            return []
 
 
 @pytest.fixture

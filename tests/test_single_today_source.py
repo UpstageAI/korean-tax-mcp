@@ -24,7 +24,12 @@ def _clock_calls(path):
     time.strftime·time.asctime, fromtimestamp(time.time()), getattr(date, 'today')까지."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     allowed = set()
-    if path == PKG / "law.py":
+    edition = PKG / "statute" / "edition.py"
+    uses_today = path == edition or (path.parent == edition.parent and any(
+        isinstance(node, ast.ImportFrom) and node.level == 1 and node.module == "edition"
+        and any(alias.name == "today" and alias.asname is None for alias in node.names)
+        for node in tree.body))
+    if path == edition:
         for node in tree.body:
             if isinstance(node, ast.FunctionDef) and node.name in ("today", "today_date"):
                 allowed.update(id(n) for n in ast.walk(node))
@@ -52,7 +57,7 @@ def _clock_calls(path):
             f = node.func
             if isinstance(f, ast.Name) and f.id in CLOCK - {"today"}:         # from datetime import … 뒤의 맨 이름 now()
                 hit(node)
-            elif isinstance(f, ast.Name) and f.id == "today" and path != PKG / "law.py":
+            elif isinstance(f, ast.Name) and f.id == "today" and not uses_today:
                 hit(node)
             elif isinstance(f, ast.Name) and f.id == "getattr" and len(node.args) > 1 \
                     and isinstance(node.args[1], ast.Constant) and node.args[1].value in CLOCK:
