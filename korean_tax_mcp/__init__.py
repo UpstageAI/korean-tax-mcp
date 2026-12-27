@@ -36,4 +36,5 @@ def scrub_oc(obj):
 
 
 # 패키지에서 lawsource만 가져와도 세법 기본 조회원 공장과 시계가 등록되어 있어야 한다.
+from . import _law_host as _law_host  # 조회 엔진의 캐시를 만들기 전에 호스트 설정을 등록한다.
 from . import law as law

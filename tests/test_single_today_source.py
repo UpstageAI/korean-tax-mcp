@@ -24,7 +24,7 @@ def _clock_calls(path):
     time.strftime·time.asctime, fromtimestamp(time.time()), getattr(date, 'today')까지."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     allowed = set()
-    edition = PKG / "statute" / "edition.py"
+    edition = PKG / "lawcore" / "edition.py"
     uses_today = path == edition or (path.parent == edition.parent and any(
         isinstance(node, ast.ImportFrom) and node.level == 1 and node.module == "edition"
         and any(alias.name == "today" and alias.asname is None for alias in node.names)
@@ -33,7 +33,7 @@ def _clock_calls(path):
         for node in tree.body:
             if isinstance(node, ast.FunctionDef) and node.name in ("today", "today_date"):
                 allowed.update(id(n) for n in ast.walk(node))
-    if path == PKG / "lawsource.py":
+    if path == PKG / "lawcore" / "source.py":
         for cls in tree.body:
             if isinstance(cls, ast.ClassDef) and cls.name == "SystemClock":
                 for method in cls.body:

@@ -1,4 +1,4 @@
-"""법제처 법령 조회의 기존 진입점. 새 기능은 주제에 맞는 statute 모듈에 둔다.
+"""법제처 법령 조회의 기존 진입점. 조회 구현은 lawcore에 둔다.
 
 시행본·기준일은 edition.py, 조문 본문·목차는 text.py, 위임·연결은 links.py,
 부칙·연혁은 addenda.py, 조문 찾기는 find.py에 둔다. 이곳에서 예전 이름으로
@@ -23,6 +23,7 @@ from functools import partial
 from . import _mask_oc, lawsource, net, reading, scrub_oc
 from .core import law_article, law_toc
 from .core.law_article import texts as _texts
+from .lawcore.runtime import clear_caches
 from .settings import get_setting
 from .law_text import (
     _AMEND_TAG,
@@ -160,14 +161,4 @@ from .statute.find import (
 
 _LAW_CACHES = (_versions, _three_tier, _jo, _eflaw, _raw_units, _full_units, _phrase_defs, _en_versions)
 
-
-def clear_caches():
-    """메모리 캐시 전부 비움 — 연혁·3단비교·전문(_eflaw)·조(_jo)·파생 목록·find_article 조문·영문 연혁.
-    가짜 응답으로 도는 테스트가 테스트마다 부른다(이름으로 하나씩 비우던 곳은 그대로 두어도 됨)."""
-    for f in _LAW_CACHES:
-        (f.clear if hasattr(f, "clear") else f.cache_clear)()
-    _FIND_CACHE.clear()
-
-
 lawsource.configure(_drf_source, lawsource.SystemClock("KOREAN_TAX_MCP_TODAY"))
-lawsource.on_change(clear_caches)
