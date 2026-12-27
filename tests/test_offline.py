@@ -110,7 +110,7 @@ def test_descriptions_complete():
 def test_instructions_answer_in_user_language():
     """도구 결과가 한국어라도 답변은 질문한 언어로 — 일본어 질문에 한국어 답이 나온 사례(2026-11-14)."""
     assert "language the user asked" in (mcp.instructions or "")
-    assert "질문한 언어" in (mcp.instructions or "")
+    assert "keeping key Korean terms in parentheses" in (mcp.instructions or "")
 
 
 def test_descriptions_start_in_english():
@@ -1802,3 +1802,52 @@ def test_law_article_paragraph_with_missing_ho_lists_ho(drf, monkeypatch):
     a = law._article_body_with_scope("법인세법", "제52조", None, "20240101", "②9호", None)
     dump = str(a)
     assert "1" in dump and "3" in dump and ("호" in dump), f"호 목록 안내 없음: {a}"
+
+
+def test_translation_notes_depend_on_the_returned_text():
+    from korean_tax_mcp import i18n
+
+    ready = i18n.english({"items": [{"title": "English title", "url": "https://example.org/법령"}]}, translate=False)
+    assert (ready["language_note"], ready["host_ai_translate"]) == ("No translation text sent to Upstage Solar.", "none")
+    mixed = i18n.english({"items": [{"title": "한국어 제목"}]}, translate=False)
+    assert (mixed["language_note"], mixed["host_ai_translate"]) == (
+        "Korean sources retained. No translation text sent to Upstage Solar.",
+        "Pair translations with Korean originals. Preserve document numbers, article numbers and URLs.",
+    )
+
+
+@pytest.mark.parametrize("onprem", [False, True])
+def test_solar_translation_notice_follows_the_request(monkeypatch, onprem):
+    from korean_tax_mcp import i18n, solar
+
+    _no_solar(monkeypatch)
+    if onprem:
+        monkeypatch.setenv("KOREAN_TAX_MCP_SOLAR_BASE_URL", "https://solar.invalid/v1")
+    else:
+        monkeypatch.setenv("UPSTAGE_API_KEY", "test")
+    destination = "on-prem Solar" if onprem else "Upstage cloud Solar"
+    calls = []
+
+    def translate(prompt, **kwargs):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return {"0": "Link"}
+        raise TimeoutError
+
+    monkeypatch.setattr(solar, "chat_json", translate)
+    ready = i18n.english({"title": "Link"})
+    assert not calls and ready["language_note"] == "No translation text sent to Upstage Solar."
+    # URL에만 한글이 있어 번역 후 표시할 한국어가 없어도 전송·번역 주체를 밝힌다.
+    source = {"title": "https://example.org/자료"}
+    result = i18n.english(source)
+    assert len(calls) == 1 and result["title_ko"] == source["title"]
+    assert result["language_note"] == f"Text sent to {destination}. Translated by {solar.where('en')}."
+    failed = i18n.english({"title": "자료"})
+    assert len(calls) == 2 and failed["translation_mode"] == "host_ai"
+    assert failed["language_note"].endswith(f"Translation request to {destination} failed. Delivery unconfirmed.")
+
+
+def test_mcp_response_uses_compact_json():
+    response = asyncio.run(mcp.call_tool("casebook_search", {"query": "가지급금 인정이자"}))
+    text = response.content[0].text
+    assert text == json.dumps(json.loads(text), ensure_ascii=False, separators=(",", ":"))

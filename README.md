@@ -96,7 +96,7 @@ flowchart LR
 | "해외 모회사 차입금 이자, 신청서를 3년 전에 받았는데 제한세율 그대로 써도 되나? 미지급 이자도 지금 떼나?" | `interest_withholding_guide` → `treaty_withholding_rates` |
 | "미국 판매법인에 제품을 공급하는데 정상가격 산출방법은 뭘 먼저 봐야 해? 결정례도" | `transfer_pricing_guide` → `transfer_pricing_cases` |
 
-여러 진술의 근거를 원문으로 직접 대조하려면 `judge_options`에 `mode="evidence"`, `as_of`(기준일), `statements`(ID와 진술), `references`(ID별 `law_name`·`article` 참조 목록)를 넣으세요. 반환된 원문과 시행일을 읽고, 답하기 직전에 `final_checklist`를 따르세요. ‘원문 미확인’이 표시된 근거는 다시 조회하세요.
+조문을 읽은 뒤에는 `law_article(with_delegation=True)`로 위임 하위법령을 확인하세요. `article_addenda`에 사건일(`event_date`)을 넣어 적용례·경과조치를 살핀 뒤, `rulings_by_article`로 그 조문의 해석·판례를 찾으세요.
 
 **링크** — [English README](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md) · [사이트](https://upstageai.github.io/korean-tax-mcp/) · [영문 사례(외국 기업·주재원)](https://upstageai.github.io/korean-tax-mcp/use-cases/) · [llms.txt](https://github.com/UpstageAI/korean-tax-mcp/blob/main/llms.txt) · [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md) · 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(계산) · [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx)(공문서 HWPX)
 

@@ -421,10 +421,21 @@ def untranslated_keys(obj, keep=0, parent=None, found=None):
     return found
 
 
-def translate_short(items, fields=("title", "summary", "issue", "answer", "rule", "item", "excerpt")):
-    """결과 안의 짧은 한국어 필드를 Solar로 영어 번역(한 번 호출에 묶음). 키 없으면 그대로."""
+_NO_TRANSLATION_SENT = "No translation text sent to Upstage Solar."
+_SHORT_FIELDS = ("title", "summary", "issue", "answer", "rule", "item", "excerpt")
+
+
+def translate_short(items, fields=_SHORT_FIELDS):
+    """기존 호출에는 Solar 처리 여부만 반환한다."""
+    done, _ = _translate_short_with_note(items, fields)
+    return done
+
+
+def _translate_short_with_note(items, fields):
+    """짧은 한국어 필드를 한 번에 번역하고, Solar 처리 여부와 번역 요청의 전송 안내를 돌려준다."""
     from . import solar
-    if not solar.available(): return False
+    if not solar.available():
+        return False, _NO_TRANSLATION_SENT
     slots = []
     def walk(o):
         if isinstance(o, dict):
@@ -435,34 +446,55 @@ def translate_short(items, fields=("title", "summary", "issue", "answer", "rule"
         elif isinstance(o, list):
             for v in o: walk(v)
     walk(items)
-    if not slots: return True
+    if not slots:
+        return True, _NO_TRANSLATION_SENT
     src = {str(i): o[k] for i, (o, k) in enumerate(slots[:60])}
+    destination = "on-prem Solar" if solar.mode() == "solar_onprem" else "Upstage cloud Solar"
     try:
         out = solar.chat_json("Translate each Korean tax-law string to concise professional English. Keep document numbers and article numbers as is. "
                               "Return JSON with the same keys.\n" + json.dumps(src, ensure_ascii=False), max_tokens=4000)
     except Exception:
-        return False
+        return False, f"Translation request to {destination} failed. Delivery unconfirmed."
+    note = f"Text sent to {destination}."
+    translated = False
     for i, (o, k) in enumerate(slots[:60]):
-        t = out.get(str(i))
-        if isinstance(t, str) and t.strip(): o[k + "_ko"] = o[k]; o[k] = t.strip()
-    return True
+        t = out.get(str(i)) if isinstance(out, dict) else None
+        if isinstance(t, str) and t.strip():
+            o[k + "_ko"] = o[k]
+            o[k] = t.strip()
+            translated = True
+    if translated:
+        note += f" Translated by {solar.where('en')}."
+    return True, note
+
+
+def _has_korean_text(value):
+    """영문 응답에 표시할 한국어가 남았는지 본다. URL은 인용할 때 그대로 쓴다."""
+    if isinstance(value, str):
+        return bool(re.search("[가-힣ㄱ-ㅣᄀ-ᇿ]", re.sub(r"https?://[^\s<>]+", "", value)))
+    if isinstance(value, dict):
+        return any(_has_korean_text(k) or _has_korean_text(v) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return any(_has_korean_text(item) for item in value)
+    return False
 
 
 def english(result, translate=True):
     r = localize(result)
     if isinstance(r, dict) and "error" not in r:
         from . import solar
-        done = translate_short(r) if translate else False
+        done, note = _translate_short_with_note(r, _SHORT_FIELDS) if translate else (False, _NO_TRANSLATION_SENT)
         if done:
-            r["language_note"] = f"Titles and summaries machine-translated by {solar.where('en')} (originals in *_ko); full texts are original Korean."
+            r["language_note"] = note
             r.setdefault("translation_mode", solar.mode())
             if solar.mode() in ("solar_cloud", "solar_onprem"):
                 r["ai_generated_notice"] = "Judgments, summaries and translations in this result were written by generative AI (Upstage Solar Pro 4). Check them against the cited sources."
         else:
-            r["language_note"] = ("Official English texts (tax treaties, English statutes) are returned as is. Other source texts are original Korean "
-                                  "(nothing was sent to Upstage).")
+            has_korean = _has_korean_text(r)
+            r["language_note"] = f"Korean sources retained. {note}" if has_korean else note
             r["translation_mode"] = "host_ai"
-            r["host_ai_translate"] = ("Translate the Korean strings (titles, summaries, issues, answers, excerpts) into English yourself when presenting them. "
-                                      "Keep document numbers, article numbers and URLs unchanged; quote the Korean original next to any sentence you rely on; "
-                                      "do not add content that is not in the text.")
+            r["host_ai_translate"] = (
+                "Pair translations with Korean originals. Preserve document numbers, article numbers and URLs."
+                if has_korean else "none"
+            )
     return r

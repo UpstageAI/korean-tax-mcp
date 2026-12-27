@@ -96,7 +96,7 @@ Judgment and conclusions stay with your AI and a professional. This server fetch
 | *"We pay interest on a loan from our overseas parent. The reduced-rate application is three years old — can we still use the treaty rate? Do we withhold on accrued interest now?"* | `interest_withholding_guide` → `treaty_withholding_rates` |
 | *"Which transfer pricing method applies to sales to our US distributor? Show decisions too."* | `transfer_pricing_guide` → `transfer_pricing_cases` |
 
-To check several statements against the statute text yourself, call `judge_options` with `mode="evidence"`, `as_of` (base date), `statements` (ids and statements) and `references` (per id, a list of `law_name` and `article`). Read the returned text and in-force dates, and follow `final_checklist` just before you answer. Look up again any source marked ‘원문 미확인’ (text not confirmed).
+After reading an article, use `law_article(with_delegation=True)` to check its delegated provisions. Use `article_addenda` with the event date (`event_date`) to check application and transitional rules, then `rulings_by_article` to find rulings and decisions on that article.
 
 **Links** — [Korean README](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md) · [Site](https://upstageai.github.io/korean-tax-mcp/) · [Use cases for foreign companies and expats](https://upstageai.github.io/korean-tax-mcp/use-cases/) · [llms.txt](https://github.com/UpstageAI/korean-tax-mcp/blob/main/llms.txt) · [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md) · companions [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (calculation) · [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx) (HWPX documents)
 

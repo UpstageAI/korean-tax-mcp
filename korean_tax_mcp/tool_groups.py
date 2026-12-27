@@ -38,7 +38,7 @@ GROUPS = {
         "transfer_pricing_guide", "transfer_pricing_far", "transfer_pricing_report",
         "transfer_pricing_cases", "tp_comparability_review", "oecd_tp_guidelines",
     )),
-    "verification": ("진술·보기·인용 검증", ("verify_statement", "judge_options", "verify_citations")),
+    "verification": ("진술·인용 검증", ("verify_statement", "judge_options", "verify_citations")),
     "documents": ("서식·발간책자·문서 검색·메모 작성", (
         "search_forms", "search_nts_publications", "search_local_documents", "tax_memo_guide", "build_tax_memo",
     )),

@@ -199,18 +199,16 @@ def summarize(raw):
             tool = {**tool, "inputSchema": historical_input_schema(tool)}
         tools.append(tool)
     raw = {**raw, "tools_list": {**raw["tools_list"], "tools": tools}}
-    if compact_sdk:
-        # The same JSON text is compact in 2.4 and indented in the 2.3 snapshot.
-        # Preserve the MCP envelope and every content block when hashing it.
-        wire = {}
-        for key, result in raw["wire"].items():
-            content = []
-            for block in result["content"]:
-                if block["type"] == "text":
-                    block = {**block, "text": json.dumps(json.loads(block["text"]), ensure_ascii=False, indent=2)}
-                content.append(block)
-            wire[key] = {**result, "content": content}
-        raw["wire"] = wire
+    # Compare JSON values across wire formats using the snapshot's historical indentation.
+    wire = {}
+    for key, result in raw["wire"].items():
+        content = []
+        for block in result["content"]:
+            if block["type"] == "text":
+                block = {**block, "text": json.dumps(json.loads(block["text"]), ensure_ascii=False, indent=2)}
+            content.append(block)
+        wire[key] = {**result, "content": content}
+    raw["wire"] = wire
 
     return {
         "initialize": raw["initialize"],
