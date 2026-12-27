@@ -9,6 +9,50 @@ from threading import Lock
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 from korean_tax_mcp import _mask_oc
+from korean_tax_mcp.lawcore import calls
+
+
+class SampleError(RuntimeError):
+    """요청 주소·응답 본문 없이 표시할 수 있는 녹화 오류."""
+
+
+class InputFailure(SampleError):
+    """이 입력의 전송이 실패했거나 도구가 오류 결과를 반환했다."""
+
+
+def check_result(label, result):
+    """MCP 오류 표시와 구조화된 결과·텍스트 JSON의 최상위 오류 칸을 확인한다."""
+    texts = [part["text"] for part in result.get("content", []) if part.get("type") == "text"]
+    payloads = [result.get("structuredContent"), result]
+    for text in texts:
+        try:
+            payloads.append(json.loads(text))
+        except ValueError:
+            pass
+    message = None
+    for payload in payloads:
+        if isinstance(payload, dict):
+            for key in ("error", "오류 종류", "error_kind"):
+                if key in payload:
+                    detail = payload[key]
+                    if isinstance(detail, dict):
+                        detail = detail.get("message")
+                    if key != "error" and isinstance(payload.get("message"), str):
+                        detail = payload["message"]
+                    message = detail if isinstance(detail, str) and detail.strip() else key
+                    break
+        if message is not None:
+            break
+    if message is None:
+        if not result.get("isError"):
+            return
+        message = next((s for s in texts if s.strip()), "MCP isError")
+    line = _mask_oc(message.strip().splitlines()[0])
+    try:
+        check_clean(line.encode())
+    except ValueError:
+        line = "인증 정보가 포함된 오류"
+    raise InputFailure(f"{label}: 도구 오류 — {line[:240]}")
 
 
 def check_clean(raw):
@@ -55,7 +99,7 @@ class SampleTape:
         self.transport = transport
         self.counts = Counter()
         self.entries = defaultdict(deque)
-        self.failed = False
+        self.failure = None
         self.lock = Lock()
         if mode == "replay":
             for row in json.loads(self.manifest.read_bytes()):
@@ -63,14 +107,25 @@ class SampleTape:
                 self.entries[key].extend(row["responses"])
 
     def unexpected_http(self, *args, **kwargs):
-        self.failed = True
-        raise RuntimeError("오프라인 실행에서 HTTP 연결을 시도했습니다.")
+        self.failure = SampleError("오프라인 실행에서 연결을 시도했습니다.")
+        raise self.failure
+
+    def record_attempt(self, site, req):
+        # net.request 안의 재시도마다 호출된다. 상한에 막힌 시도는 전송 횟수에서 빠진다.
+        with self.lock:
+            if self.failure:
+                raise self.failure
+            calls.attempt(site, req)
+            self.counts[site] += 1
 
     def request(self, req, *, site, **options):
+        if self.failure:
+            raise self.failure
         try:
             key = request_key(req, site)
             with self.lock:
-                self.counts[site] += 1
+                if self.mode == "estimate":
+                    self.counts[site] += 1
                 if self.mode == "replay":
                     digest = self.entries[key].popleft()
             if self.mode == "replay":
@@ -80,7 +135,12 @@ class SampleTape:
                 if hashlib.sha256(data).hexdigest() != digest:
                     raise ValueError("응답 바이트 불일치")
                 return data
-            raw = self.transport(req, site=site, **options)
+            try:
+                raw = self.transport(req, site=site, **options)
+            except calls.CallBudgetExceeded:
+                raise
+            except Exception:
+                raise InputFailure(f"{self.manifest.stem}: 전송 실패") from None
             if self.mode == "estimate":
                 return raw
             data = safe_response(raw)
@@ -94,16 +154,22 @@ class SampleTape:
                     blob.write_bytes(data)
                 self.entries[key].append(digest)
             return raw  # 실조회 도구에는 원래 바이트를 주어 실제 출력을 기준으로 삼는다.
-        except Exception:
-            # 도구가 조회 오류를 결과 안에 담아도 녹화·재생 전체가 실패해야 한다.
-            self.failed = True
-            raise RuntimeError("표본 요청 또는 응답을 확인하지 못했습니다.") from None
+        except calls.CallBudgetExceeded as error:
+            self.failure = error
+            raise
+        except Exception as error:
+            # 도구가 오류를 출력 안에 담더라도 실패 원인을 입력 경계까지 전달한다.
+            with self.lock:
+                if self.failure is None:
+                    self.failure = (error if isinstance(error, InputFailure) else
+                                    SampleError(f"{self.manifest.stem}: 녹화와 다른 요청·응답 또는 저장 실패"))
+            raise self.failure from None
 
     def finish(self):
-        if self.failed:
-            raise RuntimeError(f"{self.manifest.stem}: 전송 실패 또는 녹화와 다른 요청")
+        if self.failure:
+            raise self.failure
         if self.mode == "replay" and any(self.entries.values()):
-            raise ValueError(f"{self.manifest.stem}: 사용하지 않은 응답이 있습니다.")
+            raise SampleError(f"{self.manifest.stem}: 사용하지 않은 응답이 있습니다.")
         if self.mode == "record":
             rows = [dict(site=site, method=method, url=url, body=body, responses=list(responses))
                     for (site, method, url, body), responses in sorted(self.entries.items())]
