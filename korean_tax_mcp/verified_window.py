@@ -253,6 +253,7 @@ for _law_name in ("소득세법", "소득세법 시행령", "조세특례제한�
 
 def recheck(laws: tuple[str, ...], verified: date, as_of: date, scope: str | None = None) -> dict | None:
     """절차 도구에는 재확인 기록만 전달한다. 조회 상한 예외는 호출한 도구에서 알린다."""
+    # 절차 도구가 앞날 조회 거절을 오류로 반환할 때는 recheck_history를 직접 써서 원인 종류를 보존한다.
     if as_of <= verified:
         return None
     result = recheck_history(laws, verified, as_of, scope)

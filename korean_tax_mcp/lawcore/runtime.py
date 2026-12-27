@@ -19,6 +19,13 @@ class NoKey(RuntimeError):
     pass
 
 
+class TimeBudgetExceeded(RuntimeError):
+    """개별 작업이 소진한 시간 예산(초)과 호스트의 오류 문구."""
+    def __init__(self, seconds: float, message: str):
+        self.seconds = seconds
+        super().__init__(message)
+
+
 def _no_transport(request, **options):
     raise RuntimeError("법령 전송 함수를 등록하세요")
 

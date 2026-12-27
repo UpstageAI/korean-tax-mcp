@@ -180,6 +180,27 @@ def test_source_decode_error(offline, monkeypatch):
     assert result["오류 종류"] == "조회 실패"
 
 
+def test_citation_search_over_page_limit_is_out_of_scope(monkeypatch):
+    from korean_tax_mcp.errors import ClassifiedValueError
+
+    def collection(query, kinds, tax, sort, n, *, offset):
+        rows = [{"DOC_ID": str(i), "NTST_DCM_DSCM_CNTN": f"예시-{i}"} for i in range(offset, offset + n)]
+        return [{"collectionName": ntis.KINDS[kinds[0]], "totalCount": 151, "resultList": rows}]
+
+    monkeypatch.setattr(ntis, "_search_collections", collection)
+    with pytest.raises(ClassifiedValueError) as caught:
+        ntis.citation_candidates("예시")
+    assert (str(caught.value), caught.value.kind) == ("검색 결과가 조회 상한을 넘음", "범위 밖")
+
+
+def test_ruling_search_invalid_tax_is_input():
+    from korean_tax_mcp.tools import rulings
+
+    expected = {"error": f"tax는 {rulings.TAXES} 중 하나", "오류 종류": "입력"}
+    assert rulings.search_tax_rulings("예시", tax="미등록") == expected
+    assert rulings.search_rulings_by_issue(["예시"], tax="미등록") == expected
+
+
 def test_runtime_preserves_unclassified_error_in_production(monkeypatch, capsys):
     from korean_tax_mcp.server_runtime import TaxServer
 

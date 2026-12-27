@@ -19,6 +19,7 @@ PUBLIC_NAMES = (
     "get", "versions", "jo6", "version", "version_row", "upcoming", "name_notes",
     "today", "today_date", "as_of_or_today", "edition_day", "title_key", "named_editions",
     "concurrent_version_searches", "edition_order", "is_repeal", "effective_edition", "document_matches", "record_matches",
+    "received_response", "valid_document", "search_page_query", "en_versions", "version_order",
 )
 
 
@@ -28,8 +29,8 @@ def _get(path, query):
 
 
 get = _get
-_received_response = lawsource.received_response
-_valid_document = lawsource.valid_document
+received_response = _received_response = lawsource.received_response
+valid_document = _valid_document = lawsource.valid_document
 
 
 def jo6(article):
@@ -44,6 +45,9 @@ def _search_page_query(lookup, page):
     return f"target=eflaw&display=100&page={page}&nw=1,2,3&{lookup}"
 
 
+search_page_query = _search_page_query
+
+
 # 병렬 검색은 갈라지는 시점의 완료된 쪽만 공유한다. 별도 하위 검색은 첫 쪽에서 확인한다.
 _parallel_parent: ContextVar[tuple | None] = ContextVar("parallel_parent_search", default=None)
 
@@ -52,7 +56,7 @@ def _parent_pages(reader, parent):
     lookup = "query=" + urllib.parse.quote(parent)
 
     def saved(page):
-        response = _received_response("lawSearch.do", _search_page_query(lookup, page), reader=reader)
+        response = received_response("lawSearch.do", search_page_query(lookup, page), reader=reader)
         return (response or {}).get("LawSearch", {})
 
     first = saved(1)
@@ -124,13 +128,78 @@ def _subordinate_rows(law, first, total):
     return None
 
 
+def _search_order_key(title):
+    # 녹화에는 '소득세법시행규칙' 다음에 '소득세법 시행령'이 온다. 원문자열은 공백 때문에 역전된다.
+    # 가운뎃점은 비교용으로 한 표기(ㆍ)로 모을 뿐이다. 코드 값은 ·(00B7) < ㆍ(318D) < ・(30FB)라
+    # ㆍ가 가장 큰 값은 아니다. 가운뎃점이 든 이름은 아래 _NameBoundary가 멈추지 않는다.
+    return title_key(title).replace("·", "ㆍ")
+
+
+def _syllable(char):
+    return "\uac00" <= char <= "\ud7a3"
+
+
+def _past(last, target):
+    """마지막 행 키가 찾는 키를 지났고, 처음 갈리는 자리가 한글 음절끼리일 때만 참."""
+    for a, b in zip(last, target):
+        if a != b:
+            return a > b and _syllable(a) and _syllable(b)
+    return len(last) > len(target) and _syllable(last[len(target)])
+
+
+class _NameBoundary:
+    """이름 검색을 일찍 마쳐도 되는지 쪽마다 판정한다.
+
+    정렬 증거는 녹화된 한글 세법 이름 9개 검색(공백을 뺀 이름 순, 2,762쌍 역전 0)뿐이다.
+    그래서 찾는 이름이 한글 음절과 공백으로만 되어 있고, 같은 이름 행을 이미 받았고,
+    쪽마다 총수가 같고, 받은 행이 이 키 순서를 지키고, 마지막 행이 한글 음절 자리에서
+    찾는 이름을 지났을 때만 멈춘다. 그 밖의 이름(가운뎃점·숫자·영문·괄호·「」 등)은 끝까지 받는다.
+    """
+
+    def __init__(self, law, first):
+        key = _search_order_key(law)
+        self.target = key if key and all(map(_syllable, key)) else None
+        self.total = str(first.get("totalCnt"))
+        self.previous = ""
+        self.matched = False
+
+    def read(self, data, rows):
+        if self.target is None:
+            return
+        if str(data.get("totalCnt")) != self.total:
+            self.target = None
+            return
+        for row in rows:
+            key = _search_order_key(row.get("법령명한글"))
+            if not key or key < self.previous:
+                self.target = None
+                return
+            self.matched = self.matched or key == self.target
+            self.previous = key
+
+    def passed(self):
+        return self.target is not None and self.matched and _past(self.previous, self.target)
+
+
+# 멈출 수 있는 검색이 둘째 묶음에서 받는 쪽 수. 녹화에서 멈춘 쪽은 소득세법 3쪽, 법인세법 2쪽,
+# 국세징수법 1쪽이라 1쪽 뒤 두 쪽이면 모두 판정된다. 묶음 수는 늘리지 않는다(_batch_size).
+_STOP_BATCH = 2
+
+
+def _batch_size(left, stoppable):
+    """남은 쪽을 기존(동시 칸 수 묶음)과 같은 묶음 수 안에서 앞 묶음을 작게 나눈다."""
+    width = max(1, runtime.max_concurrent)
+    if not stoppable:
+        return min(left, width)
+    rounds = -(-left // width)
+    return min(width, max(min(_STOP_BATCH, left), left - width * (rounds - 1)))
+
+
 def _version_pages(lookup, *, require_complete, law=""):
-    # 연혁은 한 페이지 100건까지라 끝까지 넘겨 읽는다 — 첫 페이지만 읽으면 개정이 잦은 시행령은
-    # 몇 년 전 시행본이 통째로 빠진다.
     # 2026-10-30: 법제처 eflaw 검색이 nw 없이는 현행본 1건만 돌려주게 바뀜 → nw=1,2,3(연혁·시행예정·현행) 명시.
     # 빠지면 as_of 과거 시행본 조회·article_history·article_addenda가 전부 현행본으로 답하는 조용한 오류가 난다.
     def fetch(page):
-        data = _get("lawSearch.do", _search_page_query(lookup, page))
+        data = _get("lawSearch.do", search_page_query(lookup, page))
         return data.get("LawSearch", {})
 
     first = fetch(1)
@@ -146,24 +215,33 @@ def _version_pages(lookup, *, require_complete, law=""):
             raise ValueError("법령 연혁의 전체 범위를 확인할 수 없습니다")
     else:
         last_page = min(last_page, 20)
-    if len(rows) >= 100:
-        if law and last_page > 1:
+    # 식별 조회(by_identity·LID)는 비슷한 이름·개명 전 이름까지 쓰므로 끝까지 받는다.
+    boundary = None if require_complete or not law else _NameBoundary(law, first)
+    if boundary is not None:
+        boundary.read(first, rows)
+    page = 1
+    while len(rows) >= 100 and page < last_page:
+        if page == 1 and law:
             reused = _subordinate_rows(law, first, total)
             if reused is not None:
                 for offset in range(100, last_page * 100, 100):
                     yield reused[offset:offset + 100]
                 return
-        for page_start in range(2, last_page + 1, runtime.max_concurrent):
-            pages = range(page_start, min(page_start + runtime.max_concurrent, last_page + 1))
-            for page, (data, error) in zip(pages, runtime.batch(fetch, pages)):
-                if error:
-                    raise error
-                page_rows = _list(data.get("law"))
-                if require_complete and len(page_rows) < min(100, total - (page - 1) * 100):
-                    raise ValueError("법령 연혁 페이지가 완전하지 않습니다")
-                yield page_rows
-                if len(page_rows) < 100:
-                    return
+        if boundary is not None and boundary.passed():
+            return
+        stoppable = boundary is not None and boundary.target is not None
+        pages = range(page + 1, page + 1 + _batch_size(last_page - page, stoppable))
+        for page, (data, error) in zip(pages, runtime.batch(fetch, pages)):
+            if error:
+                raise error
+            rows = _list(data.get("law"))
+            if require_complete and len(rows) < min(100, total - (page - 1) * 100):
+                raise ValueError("법령 연혁 페이지가 완전하지 않습니다")
+            if boundary is not None:
+                boundary.read(data, rows)
+            yield rows
+            if len(rows) < 100:
+                return
 
 
 @cached(maxsize=128)
@@ -267,6 +345,9 @@ def _version_order(row):
     # 숫자 MST끼리는 자릿수 제한 없이 비교한다. 문자 식별자는 기존의 문자열 순서를 쓴다.
     serial_key = (0, int(serial or 0)) if not serial or serial.isdecimal() else (1, serial)
     return _edition_key(row, _day_key, serial_key)
+
+
+version_order = _version_order
 
 
 def _group_as_of(rows, day):
@@ -373,3 +454,6 @@ def _en_versions(law):
     except Exception: return []
     # 2026-11-15: 영문법령 검색 응답의 법령명에 검색어 강조 태그(<strong class="tbl_tx_type">)가 붙어 이름 비교가 모두 실패했음 → 태그를 떼고, 띄어쓰기만 다른 이름도 같은 법령으로 봄
     return [v for v in _list(d.get("LawSearch", {}).get("law")) if _name_key(re.sub(r"<[^>]+>", "", v.get("법령명한글") or "")) == _name_key(law)]
+
+
+en_versions = _en_versions

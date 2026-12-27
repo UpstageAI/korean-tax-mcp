@@ -70,12 +70,11 @@ class Unreachable(RuntimeError):
             "다음 단계: ① 잠시 후 다시 시도 ② 이 MCP 서버를 로컬 PC에서 실행(uvx korean-tax-mcp)")
 
 
-class BudgetExceeded(RuntimeError):
+class BudgetExceeded(runtime.TimeBudgetExceeded):
     """도구 호출 전체 시간 예산을 다 씀."""
 
     def __init__(self, seconds):
-        self.seconds = seconds
-        super().__init__(f"시간 예산({seconds:.0f}초) 안에 응답을 다 받지 못했습니다 — 잠시 후 다시 시도하거나, "
+        super().__init__(seconds, f"시간 예산({seconds:.0f}초) 안에 응답을 다 받지 못했습니다 — 잠시 후 다시 시도하거나, "
                          "범위를 좁혀(keyword·paragraph, with_delegation 없이) 조회하세요")
 
 

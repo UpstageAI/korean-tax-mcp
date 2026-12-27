@@ -6,8 +6,14 @@ from functools import partial
 from .calls import CallBudgetExceeded
 from .runtime import cached, job_result
 from .law_text import _jo_str, _list, normalize_article
-from .edition import runtime, _get, _valid_document, _versions, as_of_or_today, concurrent_version_searches, jo6, today, version, version_row
+from .edition import (
+    as_of_or_today, concurrent_version_searches, get, jo6, runtime, today, valid_document,
+    version, version_row, versions,
+)
 from .text import _article_for_reading, _eflaw, _full_units, _jo, article
+
+# 기존 statute 모듈이 다시 내보내는 이름.
+_get, _versions = get, versions
 
 
 def _three_tier(law):
@@ -17,7 +23,7 @@ def _three_tier(law):
 
 @cached(maxsize=64)
 def _three_tier_rows(mst):
-    d = _get("lawService.do", f"target=thdCmp&MST={mst}&knd=2")
+    d = get("lawService.do", f"target=thdCmp&MST={mst}&knd=2")
     return _list(d.get("LspttnThdCmpLawXService", {}).get("위임조문삼단비교", {}).get("법률조문"))
 
 
@@ -170,7 +176,7 @@ def _tier_document(name, as_of):
     if row is None:
         return None, None
     doc = _eflaw(row["법령일련번호"], row["시행일자"])
-    if not _valid_document(doc):
+    if not valid_document(doc):
         return row, None
     return row, doc
 
@@ -196,7 +202,7 @@ def tiers(law, article_no, as_of="", notes=None, *, edition=None):
         if notes is not None:
             primary = runtime.start_job(partial(article, law, norm, as_of, edition=edition))
         for name in names:
-            runtime.start_job(partial(_versions, name))
+            runtime.start_job(partial(versions, name))
         try:
             rows = job_result(tier)
         except (CallBudgetExceeded, *runtime.interrupted) as error:

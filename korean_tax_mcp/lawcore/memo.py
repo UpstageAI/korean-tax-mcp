@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl
 if TYPE_CHECKING:
     from .source import Source
 
-PUBLIC_NAMES = ("request_scope", "in_request", "received")
+PUBLIC_NAMES = ("request_scope", "in_request", "received", "successful")
 
 _Key = tuple[int, str, tuple[tuple[str, str], ...]]
 _Wait = Callable[[Future[str | None]], str | None]
@@ -79,6 +79,9 @@ def _successful(body: dict) -> bool:
     return True
 
 
+successful = _successful
+
+
 def _key(reader: Source, path: str, query: str) -> _Key:
     # 인증 정보는 조회원이 전송할 때 붙인다. 같은 이름이 반복된 인자의 순서는 보존한다.
     # 잘못된 UTF-8 바이트도 서로 다른 키가 되도록 surrogateescape로 푼다.
@@ -107,6 +110,10 @@ def received(reader: Source, path: str, query: str) -> dict | None:
 
 
 def get(reader: Source, path: str, query: str) -> dict:
+    return _get(reader, path, query, retried=False)
+
+
+def _get(reader: Source, path: str, query: str, *, retried: bool) -> dict:
     memo = _active.get()
     if memo is None:
         return reader.get(path, query)
@@ -118,7 +125,18 @@ def get(reader: Source, path: str, query: str) -> dict:
         if future is None:
             future = memo.entries[key] = Future()
     if not owner:
-        shared = memo.wait(future)
+        from .runtime import TimeBudgetExceeded, active
+        try:
+            shared = memo.wait(future)
+        except TimeBudgetExceeded as error:
+            # 대기 자체의 시간 초과와 먼저 요청한 작업의 시간 초과를 구분한다.
+            if not future.done() or future.cancelled() or future.exception() is not error:
+                raise
+            left = active.remaining()
+            if retried or (left is not None and left <= error.seconds):
+                raise
+            # 실패한 소유자는 이미 항목을 지웠다. 다시 들어온 대기자 중 하나만 받고 나머지는 그 응답을 기다린다.
+            return _get(reader, path, query, retried=True)
         if shared is None:  # JSON으로 옮길 수 없는 응답은 공유하지 않고 각자 받는다.
             return reader.get(path, query)
         # 응답을 수정하는 호출자에게도 원본과 독립된 사본을 준다.
@@ -130,7 +148,7 @@ def get(reader: Source, path: str, query: str) -> dict:
             snapshot: str | None = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
         except (TypeError, ValueError):
             snapshot = None
-        reusable = snapshot is not None and _successful(body)
+        reusable = snapshot is not None and successful(body)
     except BaseException as error:
         memo.discard(key)
         future.set_exception(error)
