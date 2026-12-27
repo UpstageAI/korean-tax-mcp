@@ -433,6 +433,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             own = out.get("선택 판 부칙")
             if isinstance(own, dict) and detail.get("개정 식별 정보") == {key: own[key] for key in ("공포일", "공포번호")}:
                 detail["일반 적용례"] = list(dict.fromkeys(detail["일반 적용례"] + own["일반 적용례"]))
+            if note := detail.pop("부분 결과", None):
+                out["부분 결과"] = " ".join(filter(None, (out.get("부분 결과"), note)))
             out["부칙 적용례"] = detail
 
     return out

@@ -9,8 +9,9 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
 from .errors import ERROR_KINDS, exception_error, localize_error_kind, strict_error_kinds
-from . import __version__, _mask_oc, i18n, ntis
+from . import __version__, _mask_oc, i18n, net, ntis
 from .lawcore.calls import CallBudgetExceeded
+from .lawcore.memo import request_scope
 from .security import HTTP_MODE
 from .tool_catalog import CatalogServer
 
@@ -71,7 +72,8 @@ class TaxServer(CatalogServer):
         is_http = HTTP_MODE.get() or (context is not None and context.request_context.request is not None)
         transport = HTTP_MODE.set(is_http)
         try:
-            result = await super().call_tool(name, arguments, context)
+            with request_scope(wait=net.wait_for_response):
+                result = await super().call_tool(name, arguments, context)
             if isinstance(result, CallToolResult) and not result.is_error:
                 values = [result.structured_content]
                 for block in result.content:

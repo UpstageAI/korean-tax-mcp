@@ -231,3 +231,53 @@ def test_tool_reports_blocked_lookup(name, args, settings, monkeypatch, tmp_path
     assert "조회 상한 도달" in message and "상한 1회, 사용 1회" in message
     assert "승인된 상한" in message
     assert "없음" not in message and "확인" not in message
+
+
+def test_one_budget_slot_completes_both_edition_searches(settings, tmp_path):
+    from korean_tax_mcp.lawcore import edition, memo, source
+
+    log = tmp_path / "calls.jsonl"
+    row = {"법령명한글": "예시법", "법령일련번호": "5", "시행일자": "20260101"}
+    remote = source.DrfSource(oc="", base=BASE, request=lambda *a, **k: json.dumps(
+        {"LawSearch": {"law": [row], "totalCnt": 1}}).encode())
+
+    with source.use(source=remote):
+        settings(budget=1)
+        assert edition.versions("예시법") == [row]
+        with pytest.raises(calls.CallBudgetExceeded):
+            edition.versions("예시법", by_identity=True)
+
+        settings(budget=1, log=log)
+        law.clear_caches()
+        with memo.request_scope():
+            assert edition.versions("예시법") == [row]
+            assert edition.versions("예시법", by_identity=True) == [row]
+            with pytest.raises(calls.CallBudgetExceeded):
+                edition.get("lawSearch.do", "target=eflaw&page=2")
+    assert [r["blocked"] for r in records(log)] == [False, True]
+
+
+def test_addenda_budget_reason_reaches_tool_result(drf):
+    drf.edition("예시법", "9", "20260101", 공포일자="20251201", 공포번호="9")
+    drf.article("9", "제1조", "제1조(목적) 적용 범위를 정한다.")
+    blocked = calls.CallBudgetExceeded(1, 1)
+    drf.documents["9"] = blocked
+    args = {"law_name": "예시법", "article": "제1조", "as_of": "20260101", "with_addenda": True}
+    response = asyncio.run(server.mcp.call_tool("law_article", args))
+    body = json.loads(response.content[0].text)
+    assert "적용 범위를 정한다." in body["본문"]
+    assert str(blocked) in body["부분 결과"]
+    assert body["부칙 적용례"]["안내"] == str(blocked)
+
+
+def test_identifier_failure_only_affects_log(settings, monkeypatch, tmp_path, capsys):
+    settings(budget=1, log=tmp_path / "calls.jsonl")
+
+    def failed(*args):
+        raise ValueError("malformed identifier")
+
+    monkeypatch.setattr(calls, "_identifiers", failed)
+    calls.attempt("law", BASE)
+    with pytest.raises(calls.CallBudgetExceeded):
+        calls.attempt("law", BASE)
+    assert capsys.readouterr().err.count("LAWCORE_CALL_LOG") == 1
