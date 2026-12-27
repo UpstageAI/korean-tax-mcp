@@ -353,9 +353,15 @@ When answering Korean tax questions, use korean-tax-mcp and korean-tax-calc-mcp 
 </details>
 
 <details>
-<summary><b>Authorship and evaluation</b></summary>
+<summary><b>Authorship (Solar Pro 4, Claude, Codex), review (Antigravity, Claude) and evaluation</b></summary>
 
-**Authorship notice:** Versions 0.7.0–0.11.1 (2026-10-13 to 10-19) were written by **Solar Pro 4** (Solar Work CLI), reviewed by CodeSolar and cross-checked with tests by Claude (in 0.10.0 only the table of contents was Solar's; the rest was written by Claude). **From 0.12.0 (2026-10-28) on, the existing skeleton remains Solar Pro 4's, while audits, bug fixes and additions are written by Claude (Anthropic)** and reviewed by CodeSolar. **From 0.12.15 (2026-11-10), additions start with Claude writing the spec and answer tests, Solar Pro 4 implementing the skeleton, and Claude reviewing and completing it** (author marked per commit). Each [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md) section states who wrote it.
+**Authorship notice**
+
+- Code: Anthropic Claude and OpenAI Codex write new tools, fixes and cleanups on top of the original skeleton written by Upstage Solar Pro 4.
+- Code review: a model other than the one that wrote the change reviews it. Google Antigravity does this; when Antigravity is unavailable, a different Claude model than the author reviews it in a fresh session. Earlier versions were reviewed by CodeSolar (service since discontinued).
+- Merge conditions: the review passes and the full test suite passes. Changes that should not alter behavior are merged only when tool output matches the previous version.
+- Answer keys and sources: test answers and result citations come from the original texts of Korean statutes (in-force versions and addenda) from the Ministry of Government Legislation, and from National Tax Service rulings and Tax Tribunal decisions.
+- Per-version changes are in the [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md).
 
 **Evaluation:** an end-to-end evaluation in which Solar Pro 4 uses these MCP servers as tools to answer Korean tax questions is in the `eval/` folder. Per-tool accuracy is measured in `bench/`.
 
