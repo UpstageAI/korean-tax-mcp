@@ -11,6 +11,7 @@ from ._law_host import YEAR_ONLY_NOTES
 from .errors import err
 from .lawcore import runtime
 from .lawcore.addenda import _issue_number, _valid_issue_date, selected_provisions
+from .lawcore.edition import _group_as_of, _version_order
 from .lawcore.law_article import _same_edition
 
 
@@ -81,13 +82,15 @@ def edition_group(name, day, *, administrative=False):
     """기준일의 시행본을 모은 뒤 공포일과 비교 가능한 번호로만 인용 판을 고른다."""
     history = admrul.versions(name) if administrative else law._versions(name)
     date_key, number_key = ("발령일자", "발령번호") if administrative else ("공포일자", "공포번호")
-    effective = max((r["시행일자"] for r in history if r.get("시행일자") and r["시행일자"] <= day), default=None)
-    group = [r for r in history if effective and r.get("시행일자") == effective]
+    group = _group_as_of((r for r in history if r.get("시행일자")), day)
     if len(group) < 2:
         return EditionGroup(history, next(iter(group), None), [])
     if any(not _valid_issue_date(r.get(date_key)) for r in group):
         return EditionGroup(history, None, group, f"같은 시행일 판의 {date_key}를 확인할 수 없어 선후를 가릴 수 없습니다.")
-    group.sort(key=lambda r: (r[date_key], _issue_number(r.get(number_key))))
+    if administrative:
+        group.sort(key=lambda r: (r[date_key], _issue_number(r.get(number_key))))
+    else:
+        group.sort(key=_version_order)
     latest = [r for r in group if r[date_key] == group[-1][date_key]]
     if len(latest) > 1:
         numbers = [_issue_number(r.get(number_key)) for r in latest]
