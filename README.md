@@ -392,3 +392,5 @@ AI가 도구를 언제 부르고, 도구의 답을 언제 믿을지 정해 주�
 출처: 국세청 국세법령정보시스템 · 법제처 국가법령정보 공동활용 · 국세청 「2025 세법해석 사례집」 · OECD 「Transfer Pricing Guidelines for Multinational Enterprises and Tax Administrations 2022」
 
 MIT © 2026 Upstage · Created by Mia(윤승미)
+
+만든 사람·문의: 윤승미(업스테이지) · seungmi.yoon@upstage.ai — 버그·기능 요청은 GitHub 이슈, 업무 협의는 메일
