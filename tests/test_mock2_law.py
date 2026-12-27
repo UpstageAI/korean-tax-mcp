@@ -48,7 +48,7 @@ def nts(monkeypatch):
         if query.startswith("국심"):
             return [{"문서번호": "국심-1998-서-0164", "제목": "국심 결정", "일자": "1998-03-01", "링크": "https://x"}]
         return []
-    monkeypatch.setattr(ntis, "_search", fake)
+    monkeypatch.setattr(ntis, "citation_candidates", fake)
 
 
 def _call(name, args):

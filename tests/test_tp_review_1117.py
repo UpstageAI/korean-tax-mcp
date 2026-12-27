@@ -364,11 +364,11 @@ def test_cite_court_abbreviation_is_read_and_expanded():
 def test_cite_tribunal_falls_back_to_moleg(monkeypatch):
     """조심 번호가 국세청 DB에 없으면 법제처 재결례로 한 번 더 찾는다."""
     from korean_tax_mcp import cite
-    monkeypatch.setattr(cite.ntis, "_search", lambda *a, **k: [])
-    monkeypatch.setattr(cite.tribunal, "search", lambda q, n=5, sort="": {"결과": [{"문서번호": "조심 2023서9158", "제목": "t", "일자": "2025.04.09.", "링크": "u"}]})
+    monkeypatch.setattr(cite.ntis, "citation_candidates", lambda *a, **k: [])
+    monkeypatch.setattr(cite.tribunal, "search", lambda q, n=5, **kwargs: {"목록 완전": True, "결과": [{"문서번호": "조심 2023서9158", "제목": "t", "일자": "2025.04.09.", "링크": "u"}]})
     r = cite._check_doc("조심 2023서9158")
     assert r["결과"] == "확인" and "법제처" in r["출처"]
-    monkeypatch.setattr(cite.tribunal, "search", lambda q, n=5, sort="": {"결과": []})
+    monkeypatch.setattr(cite.tribunal, "search", lambda q, n=5, **kwargs: {"목록 완전": True, "결과": []})
     assert cite._check_doc("조심 2030서1234")["결과"] == "국세청 DB 미확인"
 
 

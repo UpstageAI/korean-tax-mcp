@@ -118,7 +118,8 @@ After reading an article, use `law_article(with_delegation=True)` to check its d
 6. **Treaties, residency and PE** — text of 96 tax treaties (Korean and English), reduced rates on dividends, interest and royalties, and a 3-step resident / non-resident test (`residency_check`). `permanent_establishment_guide` tests a Korean permanent establishment element by element under Corporate Tax Act Art. 94 and Income Tax Act Art. 120 (2016–2026).
 7. **Compare and verify** — checks statements against the statute text word by word (`verify_statement`, `judge_options`) and checks that cited document numbers and articles exist (`verify_citations`).
    - `judge_options`: checks several statements against articles in one call. In the default mode, with `check_options=True` or the evaluation-only parameter `selected_answer`, each statement gets a verdict checked against the text, and when the sources point different ways both are shown as `상반 근거` (conflicting evidence) and the verdict stays ‘판단 불가’ (cannot decide). `mode="evidence"` gathers the source text for each statement without a verdict.
-   - `verify_citations`: finds the document numbers and articles cited in a draft and gives a result for each citation; why a citation could not be confirmed appears in the status and reason fields of the result. Check any article you will rely on directly with `law_article`.
+   - `verify_citations` uses the cited date to distinguish documents with the same number. Use `as_of` for statutes and `procedure_as_of` for procedural articles.
+     If a single candidate has only a registration date, a later cited date gives “date mismatch”, an earlier year gives “cannot verify candidates”, and a date in the same year up to and including registration confirms only the document number.
    - `correction_claim_deadline` classifies the grounds for a correction claim and gives its filing deadline.
 
 More example questions:

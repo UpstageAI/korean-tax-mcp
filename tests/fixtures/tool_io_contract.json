@@ -5595,6 +5595,11 @@
     "필수": false,
     "기본값": ""
    },
+   "procedure_as_of": {
+    "꼴": "string",
+    "필수": false,
+    "기본값": ""
+   },
    "lang": {
     "꼴": "string",
     "필수": false,

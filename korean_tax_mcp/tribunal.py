@@ -162,7 +162,7 @@ def _search_raw(query: str, n: int, sort: str, page: int = 1) -> dict:
     return law._get("lawSearch.do", qstr)
 
 
-def search(query: str, n: int = 10, sort: str = "정확도", local_only: bool = False) -> dict:
+def search(query: str, n: int = 10, sort: str = "정확도", local_only: bool = False, *, check_complete=False) -> dict:
     """조세심판원 재결례 검색. 반환 {"결과": [...], "전체건수": int, "검색 방식": "사건번호"|"키워드"}.
 
     사건번호('2023서9158', '조심2023서9158')를 넣으면 접두어를 떼고 번호로 찾고, 청구번호가 그 번호와 같은 것만 남긴다
@@ -173,6 +173,8 @@ def search(query: str, n: int = 10, sort: str = "정확도", local_only: bool = 
     total = int((decc.get("totalCnt") if isinstance(decc, dict) else 0) or 0)
     items = parse_search(d, local_only=local_only)
     raw_total = total
+    complete = (check_complete and decc.get("totalCnt") is not None and raw_total == len(items) <= n
+                and len({row["id"] for row in items}) == len(items) and all(row["문서번호"] for row in items))
     if local_only and not cn:
         for page in range(2, 4):
             if len(items) >= n or (page - 1) * n >= raw_total:
@@ -196,6 +198,8 @@ def search(query: str, n: int = 10, sort: str = "정확도", local_only: bool = 
             items, total = exact, len(exact)
         mode = "사건번호" if exact else "사건번호(유사 후보)"
         flags["정확일치"] = bool(exact)
+        if check_complete:
+            flags["목록 완전"] = complete
     return {"결과": items[:n], "전체건수": total, "원본전체건수": raw_total,
             "필터후건수": len(items), "검색 방식": mode, **flags}
 

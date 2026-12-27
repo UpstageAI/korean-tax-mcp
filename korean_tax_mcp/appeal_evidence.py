@@ -278,6 +278,22 @@ def _unmatched_guidance(reason, conflicts, tax, issue):
     return ["표에 없는 쟁점입니다. find_article로 조문 번호를 찾은 뒤 law_article로 사실 기준일의 원문을 읽고 요건별로 입증할 사실을 정리하세요."]
 
 
+def _issue_facts(topic, issue):
+    facts = topic["다툴 사실"]
+    if topic["세목"] != "법인세":
+        return facts
+    phrase = _normalized(issue)
+    terms = {
+        "인정이자": ("인정이자", "deemedinterest", "imputedinterest"),
+        "지급이자": ("지급이자", "손금불산입", "업무무관"),
+        "대납액": ("소득세대납", "대납액", "상여처분"),
+    }
+    groups = {group for group, words in terms.items() if any(w in phrase for w in words)}
+    if not groups:
+        groups = {"상계"} if "상계" in phrase else {"지급이자", "인정이자"}
+    return [fact for fact in facts if groups.intersection(fact["쟁점 구분"])]
+
+
 def _issue_evidence(item: AppealIssue, tax_system, local_tax_item, local_tax_scope, disposition):
     name, day = item.issue, item.fact_date
     issue = _REFERENCE.sub(" ", name)
@@ -288,8 +304,10 @@ def _issue_evidence(item: AppealIssue, tax_system, local_tax_item, local_tax_sco
     if topic:
         result["맞춘 표 세목"] = topic["세목"]
         result["맞춘 표 쟁점"] = topic["표 쟁점"]
-        facts = topic["다툴 사실"]
+        facts = _issue_facts(topic, issue)
         notes = topic.get("안내", [])
+        if tax == "법인세" and not any("인정이자" in row["쟁점 구분"] for row in facts):
+            notes = []
     else:
         result["미일치 사유"] = reason or "표에 없음"
         notes = _unmatched_guidance(reason, conflicts, tax, issue)

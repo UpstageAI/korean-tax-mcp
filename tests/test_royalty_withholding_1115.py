@@ -341,7 +341,7 @@ def test_labuan_setoff_and_filled_items():
     p = J(g())["절차 — 미이행 가산세"]["사유"]
     assert "1일 1만분의 3" in p and "10만분의 25(2019.2.12.~2022.2.14.)" in p and "10만분의 22(2022.2.15. 이후)" in p and "이자율은 미확인" not in p
     t = J(g(net_of_tax="법인세+지방소득세"))["세금부담 약정"]["사유"]
-    assert "국이22601-403 문서 전체를 확인" in t and "확인하지 못함" not in t
+    assert "국이22601-403(1991.7.19.) 문서 전체를 확인" in t and "확인하지 못함" not in t
 
 
 def test_closed_items_carry_where_and_when():

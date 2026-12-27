@@ -24,7 +24,7 @@ from .periods import iso_date_or_problem as _date
 
 _L, _D = "소득세법", "소득세법 시행령"
 D = _dt.date
-_ROLL_BASIS = "민법 제161조, 사전-2021-법령해석재산-1190"
+_ROLL_BASIS = "민법 제161조, 사전-2021-법령해석재산-1190(2021.10.21.)"
 DATE_MIN = D(2016, 1, 1)
 SPECIALS = ("상속주택", "동거봉양", "혼인", "농어촌주택")
 VERIFIED = ("소득세법 시행령 2026.10.1. 시행본(대통령령 제36737호 반영) 제152조의3·제154조·제155조·제156조 전문과 개정 연혁 표시, 같은 시행본의 2016~2026년 개정 부칙 — "
@@ -261,7 +261,7 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
         ok = reached_counting_first_day(start, t, 2)
         until = last_day_counting_first_day(start, 2)
         판정.append({"항목": "보유기간 2년", "판정": "충족" if ok else "미충족",
-                   "사유": f"{start_why} {start} → 양도일 {t}. 2년이 되는 날 {until}(취득일을 넣어 셈 — 사전-2020-법령해석재산-0604)" + ("" if ok else " — 일시적 2주택이어도 양도하는 종전 주택은 이 요건을 갖춰야 함")
+                   "사유": f"{start_why} {start} → 양도일 {t}. 2년이 되는 날 {until}(취득일을 넣어 셈 — 사전-2020-법령해석재산-0604(2020.11.17.))" + ("" if ok else " — 일시적 2주택이어도 양도하는 종전 주택은 이 요건을 갖춰야 함")
                            + (". 다른 주택을 처분한 뒤 1주택이 된 경우 — 대법원-2024-두-65645" if start is od else ""),
                    "근거": f"{_D} 제154조제1항·제5항, {_L} 제95조제4항"})
     elif od and FINAL_FROM <= t <= FINAL_TO:
@@ -341,7 +341,7 @@ def guide(transfer_date=None, acquisition_date=None, adjusted_area_at_acquisitio
     if 판정:
         out["판정"] = 판정
     out["한계"] = [
-        "보유·거주기간은 취득일·전입일을 넣어 셈(초일 산입 — 사전-2020-법령해석재산-0604, 서면인터넷방문상담4팀-82). 여러 번 나눠 거주하면 날수를 합산해 전입일을 넣어도 730일 미만이면 미충족, 전입일을 빼도 731일 이상이면 충족, 그 사이는 확인 필요. 일시적 2주택의 1년·처분기한과 합가 특례 기한은 초일을 빼고 셈(서면-2021-부동산-2222)",
+        "보유·거주기간은 취득일·전입일을 넣어 셈(초일 산입 — 사전-2020-법령해석재산-0604(2020.11.17.), 서면인터넷방문상담4팀-82(2006.01.19.)). 여러 번 나눠 거주하면 날수를 합산해 전입일을 넣어도 730일 미만이면 미충족, 전입일을 빼도 731일 이상이면 충족, 그 사이는 확인 필요. 일시적 2주택의 1년·처분기한과 합가 특례 기한은 초일을 빼고 셈(서면-2021-부동산-2222(2021.07.06.))",
         "소득세법 제88조제6호·제89조와 시행령 제152조의3(그 전 제154조제1항·제2항)은 2016~2026년 연말 시행본을 법제처 원문으로 대조함 — 1세대 정의는 2017.1.1. 법률로 옮겨졌고(그 전은 시행령), "
         "고가주택 12억원은 2021.12.8. 법 제89조제1항제3호에 직접 규정. 시행령 제154조·제155조는 2016~2024 시행본을 법제처 연혁본으로 대조함",
         "2019.12.17.~ 취득분의 1년 양도·전입 기한은 신규 주택 취득일 현재 기존 임차인이 살고 있고 그 임대차 종료일이 취득일부터 1년 뒤이면 임대차 종료일까지(취득일부터 2년 한도, 취득 후 갱신한 계약 제외)로 늘어남 — "
@@ -392,7 +392,7 @@ def _residence(spans, acq, t, basis):
         a, b = held[0]
         ok = reached_counting_first_day(a, b, 2)
         return {"항목": "거주기간 2년", "판정": "충족" if ok else "미충족",
-                "사유": f"{'보유기간 중 거주' if cut else '전입'} {a} ~ {'' if cut else '전출 '}{b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}({'첫날' if cut else '전입일'}을 넣어 셈 — 서면인터넷방문상담4팀-82)" + note, "근거": basis}
+                "사유": f"{'보유기간 중 거주' if cut else '전입'} {a} ~ {'' if cut else '전출 '}{b} — 2년이 되는 날 {last_day_counting_first_day(a, 2)}({'첫날' if cut else '전입일'}을 넣어 셈 — 서면인터넷방문상담4팀-82(2006.01.19.))" + note, "근거": basis}
     low = sum((b - a).days for a, b in held)            # 전입일을 넣지 않은 날수
     days = sum((b - a).days + 1 for a, b in held)        # 전입일을 넣은 날수
     res = "충족" if low >= 731 else "미충족" if days < 730 else "확인 필요"
@@ -408,7 +408,7 @@ def _temporary(t, acq, na, nc, both, mi, tle=None):
         ok = na > _add_years(acq, 1)
         same = na == _add_years(acq, 1)
         out.append({"항목": "일시적 2주택 — 종전 주택 취득 후 1년", "판정": "충족" if ok else "미충족",
-                    "사유": f"종전 주택 취득 {acq} → 신규 주택 취득 {na}" + (f" — '1년 이상이 지난 후'는 {na + _dt.timedelta(days=1)}부터(기준-2017-법령해석재산-0273)" if same else "")
+                    "사유": f"종전 주택 취득 {acq} → 신규 주택 취득 {na}" + (f" — '1년 이상이 지난 후'는 {na + _dt.timedelta(days=1)}부터(기준-2017-법령해석재산-0273(2017.11.09.))" if same else "")
                             + ("" if ok else ". 수용·건설임대주택·부득이한 사유(제154조제1항제1호·제2호가목·제3호)는 이 요건 없음"),
                     "근거": basis})
     if na > t:

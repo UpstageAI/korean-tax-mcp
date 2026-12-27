@@ -635,7 +635,8 @@ def appeal_path(disposition, as_of, received_on=None, stage="없음", decision_r
                        "접수처는 국세기본법 제62조(심사청구)·제69조(심판청구)를 확인하세요 — 이 도구가 원문을 대조하지 않았습니다.")
         if disposition == "고지":
             result["받은 날 안내"] += (" 법인세 경정과 함께 대표자 상여 등 소득처분이 있으면 소득금액변동통지서도 확인하세요. "
-                                 "추정 — 별개 처분으로 통지 수령일부터 별도 불복 기한이 진행될 수 있으므로 통지 상대방·수령일과 판례 원문을 대조하세요.")
+                                 "원천징수의무자인 법인에 대한 소득금액변동통지는 별도로 다툴 수 있는 처분입니다(대법원 2006. 4. 20. 선고 2002두1878 전원합의체 판결). "
+                                 "국세기본법 제55조제1항·제61조제1항·제68조제1항에 따라 법인이 통지받은 날을 확인해 불복 기한을 따로 계산하세요.")
     if office:
         result["접수처 안내"] = office
     if names == ["심판청구"]:                      # 직전 시행본에 걸친 고지 — 심판청구 기한만 대조했다
@@ -649,6 +650,10 @@ def local_objection(as_of, received_on=None, **options) -> dict:
     """지방세 이의신청 안내 — 이의신청 기한 계산에 심판청구·행정소송 경로(지방세기본법 제91조·제98조)를 붙인다."""
     result = _local_objection(as_of, received_on, **options)
     if "기산사실일" in result or result.get("상태") in ("기한 내", "기한 지남", "추가 사실 필요"):
-        result["다른 경로"] = LOCAL_OTHER_ROUTES
+        routes = [dict(route) for route in LOCAL_OTHER_ROUTES]
+        if result["법령 시행본"]["공포번호"] == _LOCAL_RULES["공포번호"]:
+            routes[1]["근거"] = "지방세기본법 제91조제1항·제2항, 제96조제1항·제4항."
+            routes[1]["근거 조문"] = _LOCAL_RULES["결정기간 근거"]
+        result["다른 경로"] = routes
         result["다른 경로 안내"] = LOCAL_NOTE
     return result

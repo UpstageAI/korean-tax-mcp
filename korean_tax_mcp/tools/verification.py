@@ -14,18 +14,24 @@ from ..server_runtime import LAW, bilingual
 def verify_citations(
     text: Annotated[str, Field(description="보고서·의견서·답변 초안 (해석·판례 문서번호와 '법인세법 제52조' 같은 조문 인용이 들어간 글, 최대 2만 자)")],
     as_of: Annotated[str, Field(description="기준일 YYYYMMDD. 생략하면 오늘")] = "",
+    procedure_as_of: Annotated[str, Field(description="불복·기간·송달 등 절차 조문의 기준일 YYYYMMDD. 생략하면 as_of")] = "",
 ) -> dict:
     """Check that cited rulings, decisions and statute articles actually exist. 인용 검증 — 초안의 문서번호·조문이 실제로 있는지 확인.
     언제: AI나 사람이 쓴 초안을 내보내기 전. 지어낸 문서번호·없는 조문을 걸러낸다.
     읽는 형식: 해석 번호(서면-2024-법규소득-2019 등), 판결문 표준 인용('대법원 2002. 9. 24. 선고 2001두489 판결', '88누3123'처럼 두 자리 연도 포함), 조심·국심 번호, 조문 인용의 항·호('제25조 제4항 제2호' — 그 항·호까지 확인).
-    반환: {문서번호: [{인용, 결과(확인/국세청 DB 미확인/조회 실패), 문서번호, 제목, 일자, 링크, 비슷한 번호}], 조문: [{인용, 결과(확인/조문 없음/항 없음/호 없음/미검증…), 적용 시행일}], 형식 미인식?: [{인용, 결과, 이유}], 요약, 주의}.
+    반환: {문서번호: [{인용, 결과(확인/주제 다름 의심 — 본문 대조 필요/국세청 DB 미확인/날짜 불일치/여러 건, 날짜 필요/후보 확인 불가), 문서번호?, 제목?, 일자?, 링크?, 비슷한 번호?, 인용 날짜?, 일자 기준?, 날짜 대조?, 후보?}], 조문: [{인용, 결과(확인/조문 없음/항 없음/호 없음/미검증/조회 실패/검증 범위 밖 법령…), 적용 시행일?, 기준일?, 기준일 구분?}], 형식 미인식?: [{인용, 결과, 이유}], 요약, 주의}.
+    단일 후보에 등록일만 있으면 인용일이 등록일보다 뒤일 때 ‘날짜 불일치’, 앞선 해면 ‘후보 확인 불가’, 같은 해 등록일 당일이나 그 전이면 번호를 ‘확인’한다. 뒤의 두 경우에는 ‘날짜 대조 안 함(등록일만 있음)’을 표시한다. 번호가 맞아도 주제가 다르면 본문 대조를 안내한다.
+    후보에는 문서번호·일자·일자 기준·제목·요지를 표시한다. 같은 번호가 여러 건이고 날짜로 구별할 수 없거나 문서번호 조회 중 연결이 실패하면 ‘후보 확인 불가’로 반환한다. 날짜를 생략한 복수 후보는 ‘여러 건, 날짜 필요’다.
+    procedure_as_of는 국세기본법·지방세기본법의 불복·기한·송달 등 지정 조문에 적용한다. 나머지는 as_of로 확인한다. 두 종류가 섞이면 조문마다 기준일을 표시한다.
     번호를 못 읽은 판결 언급·법령명 없는 조문('같은 법 제5조')은 '형식 미인식'으로 세어 요약의 '확인 안 된 것'에 넣는다.
     '확인'은 존재만 뜻함 — 내용 일치는 get_tax_ruling·law_article 본문으로 확인. 읽기 전용. 조문 확인은 LAW_OC 필요.
     """
     try: ef = law.as_of_or_today(as_of)
     except ValueError as e: return {"error": _mask_oc(str(e))}
+    try: procedure_day = law.as_of_or_today(procedure_as_of) if procedure_as_of else ""
+    except ValueError as e: return {"error": _mask_oc(str(e)).replace("as_of", "procedure_as_of", 1)}
     try:
-        r = cite.verify(text[:20000], ef)
+        r = cite.verify(text[:20000], ef, procedure_day)
         if len(text) > 20000:
             r["생략"] = (r.get("생략", "") + " " if r.get("생략") else "") + f"2만 자를 넘는 뒷부분({len(text) - 20000:,}자)은 검증 안 함 — 나눠서 다시 검증"
         return r
