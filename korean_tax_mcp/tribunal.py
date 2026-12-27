@@ -19,7 +19,14 @@ _LOCAL_TAX_CODE_RE = re.compile(r"지")
 _CASE_NO_RE = re.compile(r"^\s*(?:(조심|국심)\s*-?\s*)?((?:19|20)\d{2})\s*-?\s*([가-힣]{1,2})\s*-?\s*(\d{1,5})\s*호?\s*$")
 # 일련번호 → 청구번호. 상세 응답(lawService)은 청구번호·사건번호 칸이 비어 오므로 검색 결과에서 기억해 둔다(2026-11-16 확인)
 _BILL: dict[str, str] = {}
-lawsource.on_change(_BILL.clear)
+
+
+def _reset_bills():
+    global _BILL
+    _BILL = {}
+
+
+lawsource.on_change(_reset_bills)
 
 
 def case_number(query: str):
@@ -51,12 +58,16 @@ def _bill_cache_path(seq):
 
 
 def _remember_bill(seq, bill):
-    if not re.fullmatch(r"[0-9]{1,12}", seq) or _BILL.get(seq) == bill:
+    bills = _BILL
+    if not re.fullmatch(r"[0-9]{1,12}", seq) or bills.get(seq) == bill:
         return
-    if len(_BILL) >= 5000:
-        _BILL.clear()
-    _BILL[seq] = bill
     path = _bill_cache_path(seq)
+    # 조회원 교체와 저장 판정이 겹치면 두 곳 모두 건너뛴다. 이후의 교체는 새 사전을 쓴다.
+    if bills is not _BILL:
+        return
+    if len(bills) >= 5000:
+        bills.clear()
+    bills[seq] = bill
     if path is None:
         return
     tmp = None
@@ -221,8 +232,9 @@ def _read_bill(seq: str) -> str:
 
 def _number_for(seq: str, title: str) -> str:
     """메모리에 청구번호가 없으면 사건명 앞 40자, 20자로 일련번호를 확인한다."""
-    if seq in _BILL:
-        return _BILL[seq]
+    bill = _BILL.get(seq)
+    if bill:
+        return bill
     t = " ".join((title or "").split())
     if not t:
         return _read_bill(seq)

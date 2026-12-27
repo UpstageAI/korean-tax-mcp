@@ -1,5 +1,6 @@
 """불복서의 문서번호·접수처·조문을 저장한 원문 조각과 대조한다."""
 import json
+from contextlib import ExitStack
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -85,6 +86,17 @@ def test_verify_department_serial_padding(monkeypatch, cited, listed, detail, ex
     ("인정이자", "이자를", "확인"),
     ("이자", "인정이자를", "확인"),
     ("거주기간", "거주 기간을", "확인"),
+    ("원천징수", "원천 징수", "확인"),
+    ("소득금액변동통지", "소득 금액 변동", "확인"),
+    ("국외전출세", "국외 전출", "확인"),
+    ("증여세", "증여 재산 평가", "확인"),
+    ("법인세", "법인 소득", "확인"),
+    ("상속세 및 증여세", "상속 재산 평가", "확인"),
+    ("부동산임대업 소득", "임대소득 총수입", "확인"),
+    ("법인세", "법인 설립", "주제 다름 의심 — 본문 대조 필요"),
+    ("법인세", "법인 세무", "주제 다름 의심 — 본문 대조 필요"),
+    ("원천징수", "원천 요건 징수", "주제 다름 의심 — 본문 대조 필요"),
+    ("원천징수", "원천, 징수", "주제 다름 의심 — 본문 대조 필요"),
     ("소득금액변동통지", "소득 처분 계산", "주제 다름 의심 — 본문 대조 필요"),
     ("종합부동산세부과처분취소", "부동산 양도 계산", "주제 다름 의심 — 본문 대조 필요"),
     ("재산세", "재산 요건 판단", "주제 다름 의심 — 본문 대조 필요"),
@@ -148,6 +160,24 @@ def test_tribunal_forgets_case_number_on_change(drf, tmp_path, monkeypatch, chan
     with lawsource.use(**{change: replacement}):
         assert tribunal.detail(row["id"])["문서번호"] == ""
     assert cached.read_text(encoding="utf-8") == "조심 2020서5678"
+
+
+def test_tribunal_discards_number_if_source_changes_during_cache_check(tmp_path, monkeypatch):
+    monkeypatch.setattr(ntis, "CACHE", tmp_path)
+    seq = "234"
+    bill = "조심 2023서1234"
+    cache_path = tribunal._bill_cache_path
+    with ExitStack() as source_scope:
+        source_scope.enter_context(lawsource.use(source=lawsource.RecordedSource()))
+
+        def restore_default_then_check(seq):
+            source_scope.close()
+            return cache_path(seq)
+
+        monkeypatch.setattr(tribunal, "_bill_cache_path", restore_default_then_check)
+        tribunal._remember_bill(seq, bill)
+    assert seq not in tribunal._BILL
+    assert not (tmp_path / "tribunal-bill" / seq).exists()
 
 
 @pytest.mark.parametrize(("text", "as_of", "article"), [
@@ -310,6 +340,10 @@ def test_foreign_amendment_includes_each_amended_article(recorded_law, number, b
     ("제3조(조세특례제한법 등의 개정) 제3조 중 “소득”을 “수입”으로 한다.", True),
     ("제3조(대통령령 등의 개정) 제3조 중 “소득”을 “수입”으로 한다.", False),
     ("③ 「법인세법」 제3조 중 “소득”을 “수입”으로 한다.", False),
+    ("③ 「법인세법」 일부를 다음과 같이 개정한다.", False),
+    ("③ 「법인세법」 제3조의2제1항을 다음과 같이 한다.", False),
+    ("③ 「법인세법」 제3조제1항 중 “소득”을 삭제한다.", False),
+    ("③ 「법인세법」 제3조에 제2항을 다음과 같이 신설한다.", False),
     ("③ 「조세특례제한법」에 따른다.", True),
     ("③ 이전 규정에 따른다.", True),
 ])
@@ -326,6 +360,134 @@ def test_foreign_amendment_after_inserted_article(recorded_law, following, inclu
     result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
     expected = [*amendment, following] if included else amendment
     assert result["부칙 적용례"]["전문"].splitlines() == expected
+
+
+@pytest.mark.parametrize("boundary", [
+    "③ 「법인세법」 제3조 및 제5조 중 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조제1항·제2항 중 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조제1항 및 제2항 중 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조부터 제5조까지 중 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조의 제목 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조의 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조에서 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조의2에서 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조를 제4조로 한다.",
+    "③ 「법인세법」 제3조제2항 및 제3항을 각각 제3항 및 제4항으로 하고",
+    "③ 「법인세법」 제3조(제목)제1항 중 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조제1항 각 호 외의 부분 및 같은 항 제1호 중 “가”를 “나”로 한다.",
+    "「법인세법」 제3조에서 “가”를 “나”로 한다.",
+    "③ 「법인세법」 제3조의 제목",
+    "③ 「법인세법」 제3조 및 제5조 중 “가”를 각각 “나”로 한다.",
+    "③ 「법인세법」 제3조제1항제2호를 삭제한다.",
+    "③ 「법인세법」 제3조의2를 다음과 같이 신설한다.",
+    "③ 「법인세법」 제3조 중 “대상”을 각각 “계산 대상”으로",
+    '③ 「법인세법」 제3조 중 "가"를 "나"로',
+    "③ 「법인세법」 제3조의2를 제4조의2로",
+    "③ 「법인세법」 제3조의 제목 “과세 대상”",
+    "③ 「법인세법」 제3조 및 제5조를 다음과 같이 한다.",
+    "③ 「법인세법」 제3조의 제목을 “특별 규정”으로 한다.",
+    "③ 「법인세법」 제3조 중 “가”를 “나”로 한다",
+    "③ 「법인세법」 제3조에서 “가”를 각각 “나”로 하고",
+    "③ 「법인세법」 제3조에서 “제5조에 따른 자”를 “거주자”로 하며,",
+])
+def test_inserted_article_stops_before_other_law(recorded_law, boundary):
+    amendment = [
+        "② 조세특례제한법 일부를 다음과 같이 개정한다.",
+        "제136조를 다음과 같이 신설한다.",
+        "제136조(특례) ① 특례를 적용한다.",
+        "② 적용 기간은 다음과 같다.",
+    ]
+    resumed = "⑤ 「조세특례제한법」 제9조 및 제10조 중 “소득”을 “수입”으로 한다."
+    lines = recorded_law["281905"]["부칙"]["부칙단위"][0]["부칙내용"][0]
+    lines[1:] = ["제2조(다른 법률의 개정) ① 생략", *amendment, boundary,
+                 "④ 제6조를 삭제한다.", resumed]
+    result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
+    assert result["부칙 적용례"]["전문"].splitlines() == [*amendment, resumed]
+
+
+@pytest.mark.parametrize("reference", [
+    "② 「소득세법」에 따른 소득은 제외한다.",
+    "② 「법인세법」 제3조에 따라 계산한다.",
+    "② 「법인세법」 제3조에 따른 금액을 다음과 같이 한다.",
+    "② 「조세특례제한법」에 따른 소득은 제외한다.",
+    "② 「소득세법」에 따른다.",
+    "② 「소득세법」 제3조의2 제1항 제2호에 따른 소득은 제외한다.",
+    "② 「법인세법」 제3조를 준용한다.",
+    "② 「법인세법」 제3조제1항을 적용한다.",
+    "② 「법인세법」 제3조제1항을 적용하지 아니한다.",
+    "② 「법인세법」 제3조에 규정된 금액을 공제한다.",
+    "② 「법인세법」 제3조에서 정하는 금액을 공제한다.",
+    "② 「법인세법」 제3조에 해당하는 경우는 제외한다.",
+    "② 「소득세법」 제3조 중 소득은 제외한다.",
+    "② 「소득세법」 제3조 및 제5조에 따른 소득은 제외한다.",
+    "② 「소득세법」 제3조 또는 제5조에 따른 소득은 제외한다.",
+    "② 「소득세법」 제3조·제5조에 따른 소득은 제외한다.",
+    "② 「소득세법」 제3조 단서에 따라 계산한다.",
+    "② 「소득세법」 제3조에서 규정한 바에 따른다.",
+    "② 「소득세법」 제3조를 적용받는 자는 제외한다.",
+    "② 「소득세법」 제3조에도 불구하고 특례를 적용한다.",
+    "② 「소득세법」 제3조 및 제5조를 준용한다.",
+    "② 「소득세법」 제3조 또는 제5조를 적용하지 아니한다.",
+    "② 「소득세법」 제3조제1항 중 “가”는 제외한다.",
+    "② 「소득세법」 제3조의 제목에 쓰인 용어를 사용한다.",
+    "② 「소득세법」 제3조 단서에 따른 금액을 기준으로 한다.",
+    "② 「소득세법」 제3조를 적용받는 자는 거주자로 한다.",
+    "③ 「법인세법」 제3조에 따라 “가”를 “나”로 보아 제3조를 적용한다.",
+    "③ 「법인세법」 제3조제1항에 따른 “가”를 “나”로 본다.",
+    "③ 「소득세법」 제3조에 따른 “거주자”를 “납세의무자”로 보아 적용한다.",
+    "③ 「법인세법」 제3조제1항에 따라 “가”를 삭제한다.",
+    "③ 「법인세법」 제3조제1항 중 “가”를 “나”로 하는 경우에는 제5조를 적용한다.",
+    "③ 「법인세법」 제3조제1항 중 “가”를 “나”로 한다는 취지의 조문은 제외한다.",
+    "② 「법인세법」 제3조 및 제5조에 따라 “가”를 각각 “나”로 한다.",
+    "② 「법인세법」 제3조제1항 및 같은 조 제2항에 따라 “가”를 삭제한다.",
+    "② 「법인세법」에 따라 “가”를 삭제한다.",
+    "② 「법인세법」 제3조 중 “가”를 “나”로 보아 과세 대상으로 한다.",
+    "② 「법인세법」 제3조의 제목 “가”를 “나”로 한다는 취지를 따른다.",
+])
+def test_inserted_article_keeps_reference_and_next_paragraph(recorded_law, reference):
+    amendment = [
+        "② 조세특례제한법 일부를 다음과 같이 개정한다.",
+        "제136조를 다음과 같이 신설한다.",
+        "제136조(특례) ① 특례를 적용한다.",
+        reference,
+        "③ 적용 기간은 다음과 같다.",
+    ]
+    lines = recorded_law["281905"]["부칙"]["부칙단위"][0]["부칙내용"][0]
+    lines[1:] = ["제2조(다른 법률의 개정) ① 생략", *amendment,
+                 "④ 「법인세법」 제3조 중 “소득”을 “수입”으로 한다."]
+    result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
+    assert result["부칙 적용례"]["전문"].splitlines() == amendment
+
+
+@pytest.mark.parametrize("reference", [
+    "「소득세법」 제3조에 따른 소득은 제외한다.",
+    "「소득세법」 제3조 및 제5조에 따른 소득은 제외한다.",
+])
+def test_inserted_article_keeps_heading_with_first_reference(recorded_law, reference):
+    amendment = [
+        "② 조세특례제한법 일부를 다음과 같이 개정한다.",
+        "제136조를 다음과 같이 신설한다.",
+        f"제136조(특례) ① {reference}",
+        "② 적용 기간은 다음과 같다.",
+    ]
+    lines = recorded_law["281905"]["부칙"]["부칙단위"][0]["부칙내용"][0]
+    lines[1:] = [*amendment, "③ 「법인세법」 제5조를 삭제한다."]
+    result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
+    assert result["부칙 적용례"]["전문"].splitlines() == amendment
+
+
+@pytest.mark.parametrize(("continuation", "keep"), [
+    ("“가”를 “나”로 한다.", False),
+    ("“가”를 “나”로 본다.", True),
+    ("② “가”를 “나”로 한다.", True),
+])
+def test_inserted_article_with_wrapped_replacement(recorded_law, continuation, keep):
+    article = ["② 조세특례제한법 일부를 다음과 같이 개정한다.", "제136조(특례) ① 특례를 적용한다."]
+    following = ["③ 「법인세법」 제3조 중", continuation, "④ 적용 기간은 다음과 같다."]
+    lines = recorded_law["281905"]["부칙"]["부칙단위"][0]["부칙내용"][0]
+    lines[1:] = [*article, *following]
+    result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
+    assert result["부칙 적용례"]["전문"].splitlines() == (article + following if keep else article)
 
 
 @pytest.mark.parametrize(("name", "number", "paragraph", "jo"), [

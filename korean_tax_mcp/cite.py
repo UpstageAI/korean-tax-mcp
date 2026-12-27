@@ -70,17 +70,34 @@ _COMMON = set(ntis.STOP) | set(
 )
 _CASE_TERMS = re.compile(r"(?:처분|취소|부과|청구|사건|판결|결정|세법|관한)+")
 _TOPIC_ARTICLE = re.compile(r"제\d+조(?:의\d+)?")
+_TAX_BASE_NAMES = {"증여재산": "증여세", "상속재산": "상속세", "법인소득": "법인세"}
 
 
 def _topic_words(text):
-    articles = set(_TOPIC_ARTICLE.findall(text))
-    words = set(casebook._words(re.sub(r"[^가-힣]+", " ", _TOPIC_ARTICLE.sub(" ", text)))) - _COMMON
-    if re.search(r"(?<![가-힣])거주[ \t]+기간", text):
-        words.add("거주기간")
+    words = set(_TOPIC_ARTICLE.findall(text))
+    for phrase in re.split(r"[^가-힣 \t]+", _TOPIC_ARTICLE.sub("|", text)):
+        previous = ""
+        for token in phrase.split():
+            stems = casebook._words(token)
+            word = stems[0] if stems else ""
+            if (not word or word in _COMMON or _CASE_TERMS.fullmatch(word)
+                    or word.endswith(("한다", "하다", "하였다", "된다", "하는", "되는"))):
+                previous = ""
+                continue
+            words.add(word)
+            if previous:
+                words.add(f"{previous} {word}")
+            previous = word if word == token else ""
+
+    for term in tuple(words):
+        compact = term.replace(" ", "")
+        if compact in _TAX_BASE_NAMES:
+            words.add(_TAX_BASE_NAMES[compact])
+        if len(compact) >= 5 and compact.endswith("업소득"):
+            words.add(compact.removesuffix("업소득") + "소득")
     if "인정이자" in words:
         words.add("이자")
-    return articles | {w for w in words if not _CASE_TERMS.fullmatch(w)
-                       and not w.endswith(("한다", "하다", "하였다", "된다", "하는", "되는"))}
+    return words
 
 
 def _doc_contexts(text, spans):
@@ -103,17 +120,17 @@ def _doc_contexts(text, spans):
     return contexts
 
 
-def _compound_terms(words):
-    # '부동산'만으로는 종합부동산세와 부동산 양도를 구별할 수 없다.
-    return [w for w in words if w.isalpha() and len(w) >= 3 and w != "부동산"]
+def _contains_topic_word(words, candidates):
+    # 인접한 두 낱말은 통째로 원래 낱말에 들어가야 한다('법인 세무'와 '법인세' 구별).
+    parts = [w.replace(" ", "") for w in candidates if len(w) >= 3 and w != "부동산"]
+    return any(part in word for word in words if word.isalpha() for part in parts)
 
 
 def _topic_mismatch(hit, contexts):
-    topic = _topic_words(f"{hit.get('제목') or ''} {hit.get('요지') or ''}")
-    terms = _compound_terms(topic)
+    topic = _topic_words(hit.get("제목") or "") | _topic_words(hit.get("요지") or "")
     return bool(topic) and any(
         words and words.isdisjoint(topic)
-        and not any(w in t or t in w for w in _compound_terms(words) for t in terms)
+        and not _contains_topic_word(topic, words) and not _contains_topic_word(words, topic)
         for words in contexts
     )
 
