@@ -7,14 +7,14 @@ from korean_tax_mcp import law, server
 
 
 @pytest.fixture
-def drf_articles(monkeypatch):
+def drf_articles(drf, monkeypatch):
     source = Path(__file__).parent / "fixtures" / "local_tax_art7_law_articles.json"
     local = json.loads(source.read_text(encoding="utf-8"))
     national = "① 사업자에 대한 부가가치세의 과세기간은 다음 각 호와 같다."
     old = {"법령일련번호": "1", "시행일자": "20251001", "법령명한글": "지방세법"}
     new = {"법령일련번호": "2", "시행일자": "20260101", "법령명한글": "지방세법"}
     vat = {"법령일련번호": "3", "시행일자": "20260101", "법령명한글": "부가가치세법"}
-    monkeypatch.setattr(law, "_versions", lambda name: [old, new] if name == "지방세법" else [vat])
+    drf.history(lambda name: [old, new] if name == "지방세법" else [vat])
     monkeypatch.setattr(law, "toc", lambda *args: {})
     monkeypatch.setattr(law, "links", lambda *args: {})
 
@@ -86,7 +86,7 @@ def test_vat_art5_paragraph_text_unchanged(drf_articles):
 
 
 @pytest.fixture
-def drf_addenda(drf_articles, monkeypatch):
+def drf_addenda(drf, drf_articles, monkeypatch):
     from urllib.parse import parse_qs
 
     fixtures = Path(__file__).parent / "fixtures"
@@ -97,7 +97,7 @@ def drf_addenda(drf_articles, monkeypatch):
         editions[row["법령일련번호"]] = row, saved["부칙"]
 
     fetch_article = law._jo
-    monkeypatch.setattr(law, "_versions", lambda _: [row for row, _ in editions.values()])
+    drf.history(lambda _: [row for row, _ in editions.values()])
     monkeypatch.setattr(law, "_jo", lambda mst, ef, jo: fetch_article(
         "2" if ef == "20260101" else "1", "20260101" if ef == "20260101" else "20251001", jo
     ))
@@ -113,7 +113,7 @@ def drf_addenda(drf_articles, monkeypatch):
         return {"법령": {"부칙": addenda}}
 
     law._eflaw.clear()
-    monkeypatch.setattr(law, "_get", fetch)
+    drf.fallback = fetch
     yield editions, calls
     law._eflaw.clear()
 
@@ -135,13 +135,13 @@ def test_local_article_returns_general_addenda_without_article_mention(drf_adden
     assert calls == [row["법령일련번호"]]
 
 
-def test_local_article_preserves_body_when_addenda_unavailable(drf_addenda, monkeypatch):
+def test_local_article_preserves_body_when_addenda_unavailable(drf, drf_addenda, monkeypatch):
     from urllib.error import URLError
 
     def unavailable(*args):
         raise URLError("offline")
 
-    monkeypatch.setattr(law, "_get", unavailable)
+    drf.fallback = unavailable
     args = ("지방세법", "제7조", "20260101")
     baseline = server.law_article(*args)
     result = server.law_article(*args, with_addenda=True)
@@ -215,10 +215,10 @@ def isolated_addenda_cache():
 
 
 @pytest.fixture
-def vat_revision(drf_articles, monkeypatch, isolated_addenda_cache):
+def vat_revision(drf, law_today, drf_articles, monkeypatch, isolated_addenda_cache):
     # 모의 개정. 같은 날 공포된 두 개정과 가지조문을 구분하는지 확인한다.
     row = {**law._versions("부가가치세법")[0], "공포일자": "20251201", "공포번호": "42"}
-    monkeypatch.setattr(law, "_versions", lambda name: [row] if name == "부가가치세법" else [])
+    drf.history(lambda name: [row] if name == "부가가치세법" else [])
     lines = ["부칙 <제42호>", "제1조(적용례) 제5조의 개정규정을 적용한다.",
              "제2조(적용례) 제5조의2의 개정규정을 적용한다."]
     unit = {"부칙공포일자": "20251201", "부칙공포번호": "00042", "부칙내용": lines}
@@ -233,7 +233,7 @@ def vat_revision(drf_articles, monkeypatch, isolated_addenda_cache):
 
     monkeypatch.setattr(law, "_eflaw", fetch)
     # 단독 조회는 오늘 시행본에서 공포일에 해당하는 부칙들을 찾는다.
-    monkeypatch.setattr(law, "today", lambda: "20260102")
+    law_today("20260102")
     return document, lines, calls
 
 
@@ -288,8 +288,8 @@ def test_vat_unverified_addenda_preserves_body_and_gives_followup(vat_revision, 
     assert attached["원문 위치"].endswith("lsiSeq=3")
 
 
-def test_admin_rule_uses_its_own_dated_addenda(drf_articles, monkeypatch):
-    monkeypatch.setattr(law, "_versions", lambda name: [])
+def test_admin_rule_uses_its_own_dated_addenda(drf, drf_articles, monkeypatch):
+    drf.history(lambda name: [])
     monkeypatch.setattr(server.admrul, "article", lambda name, article, as_of: {
         "법령": name, "조": article, "기준일": as_of, "본문": "제5조(내용)",
         "적용 시행일": "20260101", "부칙": "이 고시는 발령한 날부터 시행한다.",
@@ -302,19 +302,19 @@ def test_admin_rule_uses_its_own_dated_addenda(drf_articles, monkeypatch):
     assert "부칙" in attached["대체 조회"]
 
 
-def test_local_article_agrees_with_separate_promulgation_lookup(drf_addenda, monkeypatch, isolated_addenda_cache):
-    monkeypatch.setattr(law, "today", lambda: "20260101")
+def test_local_article_agrees_with_separate_promulgation_lookup(law_today, drf_addenda, monkeypatch, isolated_addenda_cache):
+    law_today("20260101")
     args = ("지방세법", "제7조")
     attached = server.law_article(*args, "20260101", with_addenda=True)["부칙 적용례"]
     separate = server.article_addenda(*args, promulgated=attached["개정 식별 정보"]["공포일"])
     assert attached["전문"].splitlines() == separate["부칙"][0]["전문"]
 
 
-def test_decree_delegation_uses_requested_tier(vat_revision, monkeypatch):
+def test_decree_delegation_uses_requested_tier(drf, vat_revision, monkeypatch):
     document, lines, _ = vat_revision
     name = "부가가치세법 시행령"
     row = {**law._versions("부가가치세법")[0], "법령명한글": name}
-    monkeypatch.setattr(law, "_versions", lambda law_name: [row] if law_name == name else [])
+    drf.history(lambda law_name: [row] if law_name == name else [])
     monkeypatch.setattr(law, "_three_tier", lambda base: [])
     document["기본정보"] = {"법령명_한글": name}
     result = server.law_article(name, "제5조", "20260101", with_delegation=True, with_addenda=True)

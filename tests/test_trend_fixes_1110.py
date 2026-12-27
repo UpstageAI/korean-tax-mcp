@@ -90,7 +90,7 @@ def test_tribunal_parse_search_and_detail():
     assert "제13조 제2항" in d["요지"] and d["본문"].startswith("1. 처분개요") and d["주문"].startswith("서울특별시 강남구청장")
 
 
-def test_search_tax_rulings_appends_tribunal_for_local_tax(monkeypatch):
+def test_search_tax_rulings_appends_tribunal_for_local_tax(drf, monkeypatch):
     """지방세 질의면 한 번의 호출로 조세심판원 결정례까지 — 사용자가 두 번 찾게 하지 않는다."""
     from korean_tax_mcp import server, ntis, law
     monkeypatch.setattr(ntis, "search", lambda *a, **k: [{"구분": "심사청구", "문서번호": "심사감심2000-0029", "제목": "등록세 중과", "요지": "", "세목": "기타", "일자": "2000.02.22.", "id": "x", "링크": ""}])
@@ -98,7 +98,7 @@ def test_search_tax_rulings_appends_tribunal_for_local_tax(monkeypatch):
     def fake_get(path, query):
         calls.append((path, query))
         return TT["검색"] if path == "lawSearch.do" else TT["상세"]
-    monkeypatch.setattr(law, "_get", fake_get)
+    drf.fallback = fake_get
     r = server.search_tax_rulings("대도시 법인 설립 5년 이내 부동산 취득 취득세 중과")
     assert r["결과"][0]["문서번호"] == "심사감심2000-0029"                       # 기존 결과 그대로
     assert [x["문서번호"] for x in r["조세심판원 결정례"]][:2] == ["조심 2024지0101", "조심 2025지2527"]

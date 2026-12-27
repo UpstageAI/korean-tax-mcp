@@ -58,9 +58,9 @@ def _fake_get(path, query):
 
 
 @pytest.fixture
-def drf(monkeypatch):
+def drf(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
-    monkeypatch.setattr(law, "_get", _fake_get)
+    recorded_drf.fallback = _fake_get
     monkeypatch.setattr(law, "toc", lambda *a, **k: {"개요": "", "이 조가 속한 곳": "", "같은 곳 조문": ""})
     monkeypatch.setattr(law, "links", lambda *a, **k: {"상위": [], "하위": []})
 

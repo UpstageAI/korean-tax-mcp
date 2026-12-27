@@ -28,14 +28,14 @@ def _drf(path, query):
 
 
 @pytest.fixture
-def drf(monkeypatch):
+def drf(recorded_drf, monkeypatch):
     monkeypatch.setenv("LAW_OC", "test")
     for name in ("_versions", "_three_tier", "_raw_units", "_full_units", "_phrase_defs", "_en_versions"):
         f = getattr(law, name)
         (f.clear if hasattr(f, "clear") else f.cache_clear)()
     law._FIND_CACHE.clear()
     law.clear_caches()
-    monkeypatch.setattr(law, "_get", _drf)
+    recorded_drf.fallback = _drf
     monkeypatch.setattr(law, "toc", lambda *a, **k: {})
     monkeypatch.setattr(law, "links", lambda *a, **k: {"상위": [], "하위": []})
     yield

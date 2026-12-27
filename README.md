@@ -324,6 +324,7 @@ flowchart LR
 | `KOREAN_TAX_MCP_WORK_DIR` (선택) | `build_tax_memo`가 Word 파일을 저장하는 폴더(기본 `~/korean-tax-mcp`, `output_dir`은 이 폴더 안에서만) |
 | `KOREAN_TAX_MCP_HTTP_TOKEN`·`KOREAN_TAX_MCP_HTTP_HOSTS` (HTTP 모드) | 내 PC 밖 주소로 열 때 필수 — 접속 토큰과 허용 호스트 목록. 브라우저 접속을 허용하려면 `KOREAN_TAX_MCP_HTTP_ORIGINS` |
 | `KOREAN_TAX_MCP_CACHE_TTL` (선택) | 법령·국세청 캐시 수명(초, 기본 86400). 옛 이름 `KTM_CACHE_TTL`만 두면 법령 캐시에만 적용 |
+| `KOREAN_TAX_MCP_TODAY` (선택) | 기준일을 생략한 조회가 쓰는 '오늘'을 고정(`YYYYMMDD` 또는 `YYYY-MM-DD`, 비워 두면 한국 표준시 오늘). 같은 기준일로 결과를 재현·대조할 때 |
 | `KOREAN_TAX_MCP_TOOL_GROUPS`·`KOREAN_TAX_MCP_TOOL_PROFILE` (선택) | 처음 표시할 도구 목록. 실행 인자 `--tool-profile`, 묶음 이름, 프로필 순으로 적용 |
 
 옛 이름(`KTM_…`, `KTCM_TOOL_GROUPS`, `KTCM_TOOL_PROFILE`)도 1.x 동안 계속 받습니다. 두 이름을 함께 설정하면 새 이름을 씁니다.

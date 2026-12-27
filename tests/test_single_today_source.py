@@ -24,7 +24,7 @@ def _clock_calls(path):
     time.strftime·time.asctime, fromtimestamp(time.time()), getattr(date, 'today')까지."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     allowed = set()
-    if path == PKG / "law.py":
+    if path in (PKG / "law.py", PKG / "lawsource.py"):
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef) and node.name in ("today", "today_date"):
                 allowed |= {id(n) for n in ast.walk(node)}
@@ -77,17 +77,17 @@ def test_the_scanner_catches_the_shapes(tmp_path, monkeypatch):
     assert _clock_calls(p) == []
 
 
-def test_today_date_is_korean_date(monkeypatch):
-    monkeypatch.setattr(law, "today", lambda: "20270101")
+def test_today_date_is_korean_date(law_today, monkeypatch):
+    law_today("20270101")
     assert law.today_date() == date(2027, 1, 1)
-    monkeypatch.undo()
+    law_today(None)
     assert law.today_date() == datetime.now(timezone(timedelta(hours=9))).date()
 
 
-def test_callers_follow_korean_date(monkeypatch):
+def test_callers_follow_korean_date(law_today, monkeypatch):
     from korean_tax_mcp import correction_claim as cc, ntis
     from korean_tax_mcp.residency import judgment
-    monkeypatch.setattr(law, "today", lambda: "20270101")       # 서버는 아직 2026.12.31.이어도 한국은 2027.1.1.
+    law_today("20270101")       # 서버는 아직 2026.12.31.이어도 한국은 2027.1.1.
     assert judgment._today() == date(2027, 1, 1)
     r = cc.assess("종합소득세", date(2021, 12, 31), "기한 내", "과다 신고", increased_assessment=False, additional_holidays=[])
     assert r["기준일"] == "2027-01-01" and r["기한 경과"] is True          # 5년 말일 2026.12.31. — 한국 날짜 2027.1.1.이면 지남

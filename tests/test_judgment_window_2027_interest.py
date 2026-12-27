@@ -31,10 +31,11 @@ def test_2027_payments_give_the_same_judgment_as_2026(history, day, who):
 def test_unreviewed_year_and_new_amendment_stay_blocked(history):
     assert "2028-01-01" in ask("2028-01-01")["error"]
     history["법인세법"].append({"시행일자": "20270301", "공포일자": "20270210", "공포번호": "29999"})
+    law.clear_caches()
     assert "error" in ask("2027-03-01")
 
 
-def test_failed_history_lookup_is_not_an_answer(history, monkeypatch):
+def test_failed_history_lookup_is_not_an_answer(drf, history, monkeypatch):
     def fail(name): raise RuntimeError("조회 실패")
-    monkeypatch.setattr(law, "_versions", fail)
+    drf.history(fail)
     assert "error" in ask("2027-01-01") and "error" not in ask("2026-12-31")

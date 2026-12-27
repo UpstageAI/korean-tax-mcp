@@ -70,12 +70,12 @@ def test_sec_07_transport_error_masks_key(monkeypatch):
     assert error.value.__suppress_context__
 
 
-def test_sec_09_tribunal_query(monkeypatch):
+def test_sec_09_tribunal_query(drf, monkeypatch):
     from urllib.parse import parse_qs
     from korean_tax_mcp import law, tribunal
 
     queries = []
-    monkeypatch.setattr(law, "_get", lambda _, query: queries.append(parse_qs(query)) or {})
+    drf.fallback = lambda _, query: queries.append(parse_qs(query)) or {}
     with pytest.raises(ValueError):
         tribunal.detail("not-a-number")
     assert not queries

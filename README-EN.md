@@ -327,6 +327,7 @@ Bundled tables return the statute version and the date they were checked. Re-che
 | `KOREAN_TAX_MCP_WORK_DIR` (optional) | folder where `build_tax_memo` saves Word files (default `~/korean-tax-mcp`; `output_dir` must stay inside it) |
 | `KOREAN_TAX_MCP_HTTP_TOKEN`, `KOREAN_TAX_MCP_HTTP_HOSTS` (HTTP mode) | required when listening on an address other than this machine — access token and allowed hosts; `KOREAN_TAX_MCP_HTTP_ORIGINS` to allow browser origins |
 | `KOREAN_TAX_MCP_CACHE_TTL` (optional) | statute and NTS cache lifetime in seconds (default 86400). The legacy `KTM_CACHE_TTL` alone applies only to statutes |
+| `KOREAN_TAX_MCP_TODAY` (optional) | fixes the 'today' used when `as_of` is omitted (`YYYYMMDD` or `YYYY-MM-DD`; blank means today in Korea), to reproduce and compare results for the same date |
 | `KOREAN_TAX_MCP_TOOL_GROUPS`, `KOREAN_TAX_MCP_TOOL_PROFILE` (optional) | tools shown at startup. Precedence is `--tool-profile`, then groups, then profile |
 
 Legacy names (`KTM_…`, `KTCM_TOOL_GROUPS`, and `KTCM_TOOL_PROFILE`) remain supported throughout 1.x. The new name takes precedence when both are set.

@@ -75,35 +75,19 @@ def fixture_units():
 
 def install_offline_fixture():
     from unittest.mock import patch
-    from urllib.parse import parse_qs
+    from drf_fake import FakeDrf
+    from korean_tax_mcp import law, lawsource, net, server
 
-    from korean_tax_mcp import law, net, server
-
-    versions = {}
-    units_by_mst = {}
+    drf = FakeDrf()
     for mst, (key, units) in enumerate(fixture_units().items(), 1):
-        name, date = key.split("|")
-        versions[name] = {"법령명한글": name, "법령일련번호": str(mst), "시행일자": date}
-        units_by_mst[str(mst)] = units
-    versions[UNAVAILABLE] = {**versions[SMALL], "법령명한글": UNAVAILABLE, "법령일련번호": "99"}
-    units_by_mst["99"] = units_by_mst[versions[SMALL]["법령일련번호"]]
-
-    def fake_get(path, query):
-        params = {key: values[0] for key, values in parse_qs(query).items()}
-        if path == "lawSearch.do" and params["target"] == "eflaw":
-            row = versions.get(params["query"])
-            return {"LawSearch": {"law": [row] if row else []}}
-        if path == "lawService.do" and params["target"] == "eflaw":
-            mst = params["MST"]
-            units = units_by_mst[mst]
-            if "JO" in params:
-                units = [unit for unit in units if unit.get("조문여부") == "조문"
-                         and params["JO"] == law.jo6(law._jo_str(
-                             unit["조문번호"], unit.get("조문가지번호") or "00"))]
-            elif mst == "99":
-                raise net.Unreachable("법제처", "refused", 1)
-            return {"법령": {"조문": {"조문단위": units}}}
-        raise AssertionError(f"Unexpected fixture request: {path}")
+        name, day = key.split("|")
+        drf.edition(name, mst, day)
+        drf.document(mst, units)
+        if name == SMALL:
+            drf.edition(UNAVAILABLE, "99", day)
+            drf.document("99", units)
+            key = drf.key("lawService.do", f"target=eflaw&MST=99&efYd={day}")
+            drf.responses[key] = net.Unreachable("법제처", "refused", 1)
 
     def no_network(*args, **kwargs):
         raise AssertionError("Live network disabled for contract capture")
@@ -111,8 +95,7 @@ def install_offline_fixture():
     # Only in the capture subprocess. Keep the actual law cache, parsing and TOC paths.
     patch("socket.socket.connect", no_network).start()
     patch("socket.socket.connect_ex", no_network).start()
-    patch.object(law, "_get", fake_get).start()
-    patch.object(law, "today", lambda: "20201231").start()
+    lawsource.install(source=drf, clock=lawsource.FixedClock("20201231"))
     patch.object(law, "links", lambda *args: {"상위": [], "하위": []}).start()
     patch.object(server.admrul, "article", lambda *args, **kwargs: {"error": "시험 자료 없음"}).start()
     return server

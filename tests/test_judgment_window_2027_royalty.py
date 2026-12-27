@@ -38,10 +38,10 @@ ROWS = {
 
 
 @pytest.fixture
-def history(monkeypatch):
+def history(drf, law_today, monkeypatch):
     rows = {name: [dict(row) for row in editions] for name, editions in ROWS.items()}
-    monkeypatch.setattr(law, "_versions", lambda name: rows.get(name, []))
-    monkeypatch.setattr(law, "today", lambda: "20280105")
+    drf.history(lambda name: rows.get(name, []))
+    law_today("20280105")
     return rows
 
 
@@ -57,14 +57,14 @@ def test_every_law_in_scope_has_rows():
     assert set(ROWS) == set(royalty_withholding.LAWS)
 
 
-def test_range_end_and_new_year_day(history, monkeypatch):
+def test_range_end_and_new_year_day(drf, history, monkeypatch):
     first = ask("2027-01-01")
     assert "error" not in first and first["연혁 재확인"]["확인 끝일"] == "2027-01-01"
     reviewed = {(x["법령"], x["시행일"]): x["공포번호"] for x in first["연혁 재확인"]["반영한 개정"]}
     assert reviewed[("법인세법", "2027-01-01")] == "17652, 22148" and reviewed[("관세법 시행령", "2026-12-15")] == "36941"
     assert reviewed[("국세기본법", "2027-01-01")] == "22143" and len(reviewed) == 12
     assert any("연혁 재확인 대상이 아님" in x for x in first["한계"])
-    monkeypatch.setattr(law, "_versions", lambda name: pytest.fail("범위 안에서는 연혁을 조회하지 않는다"))
+    drf.history(lambda name: pytest.fail("범위 안에서는 연혁을 조회하지 않는다"))
     last = ask("2026-12-31")
     assert "error" not in last and "연혁 재확인" not in last and last["한계"] == royalty_withholding.LIMITS
 
@@ -94,22 +94,25 @@ def test_unreviewed_effective_dates_block(history):
     assert set(result) == {"error"} and "확인되지 않았습니다" in result["error"]
 
 
-def test_future_new_amendment_and_lookup_failure_block(history, monkeypatch):
-    monkeypatch.setattr(law, "today", lambda: "20261224")
+def test_future_new_amendment_and_lookup_failure_block(drf, law_today, history, monkeypatch):
+    law_today("20261224")
     ahead = ask("2027-01-01")["연혁 재확인"]
     assert ahead["앞날 기준일"].startswith("2026-12-24 현재 공포된 개정 기준") and ahead["확인한 날"] == "2026-12-24"
     assert "확인되지 않았습니다" in ask("2028-01-01")["error"]
-    monkeypatch.setattr(law, "today", lambda: "20270102")
+    law_today("20270102")
     assert "앞날 기준일" not in ask("2027-01-01")["연혁 재확인"]
-    monkeypatch.setattr(law, "today", lambda: "20261224")   # 아래 막힘은 앞날 기준일에서도 같다
+    law_today("20261224")   # 아래 막힘은 앞날 기준일에서도 같다
     history["법인세법 시행령"] += _rows([("20270101", "20261231", "37100")])
     assert "확인되지 않았습니다" in ask("2027-01-01")["error"]
     history["법인세법 시행령"].pop()
+    law.clear_caches()   # 연혁은 캐시에 남으므로 표를 바꾼 뒤 비운다
+    assert "error" not in ask("2027-01-01")   # 37100행을 빼면 다시 통과한다
     history["관세법"][1]["공포일자"] = "20261223"        # 같은 공포번호라도 공포일이 다르면 다른 개정
+    law.clear_caches()
     assert "확인되지 않았습니다" in ask("2027-01-01")["error"]
 
     def broken(name):
         raise OSError("연혁 조회 실패")
 
-    monkeypatch.setattr(law, "_versions", broken)
+    drf.history(broken)
     assert "확인되지 않았습니다" in ask("2027-01-01")["error"]

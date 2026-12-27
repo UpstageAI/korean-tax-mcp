@@ -144,7 +144,7 @@ def test_2024_62_and_63_guidance_accepts_decree_and_as_of(monkeypatch):
         assert "기준일 안내" in result
 
 
-def test_rulings_shorten_query_and_fall_back_to_drf(monkeypatch):
+def test_rulings_shorten_query_and_fall_back_to_drf(recorded_drf, monkeypatch):
     query = "관할 세무서장이 체납자의 재산을 압류하는 경우 참가압류의 효력"
     assert "참가압류" in ntis._keywords(query, 4)
     attempted = []
@@ -163,7 +163,7 @@ def test_rulings_shorten_query_and_fall_back_to_drf(monkeypatch):
             return {"PrecSearch": {"prec": {"판례일련번호": "1", "사건명": "참가압류"}}}
         return {"ExpcSearch": {"expc": {"법령해석례일련번호": "2", "안건명": "참가압류"}}}
 
-    monkeypatch.setattr(law, "_get", drf)
+    recorded_drf.fallback = drf
     result = ntis.search(query, n=1)
     assert len(attempted) > 1
     assert {row["id"] for row in result} == {"prec:1", "expc:2"}
@@ -189,7 +189,7 @@ def test_tribunal_pages_and_exact_number(monkeypatch, tmp_path):
     assert tribunal._number_for("2", "") == "조심 2024지1234"
 
 
-def test_2025_41_integer_calendar_and_same_effective_date(monkeypatch):
+def test_2025_41_integer_calendar_and_same_effective_date(recorded_drf, monkeypatch):
     assert law.as_of_or_today(20250426) == DAY
     response = asyncio.run(server.mcp.call_tool("law_article", {
         "law_name": "국세기본법", "article": "제81조의13", "as_of": 20250230,
@@ -198,7 +198,7 @@ def test_2025_41_integer_calendar_and_same_effective_date(monkeypatch):
     for invalid in (20250230, "2025-04", "202504", "날짜", "2025.04-26"):
         with pytest.raises(ValueError, match="유효한 날짜"):
             law.as_of_or_today(invalid)
-    monkeypatch.setattr(law, "_versions", lambda name: [
+    recorded_drf.history(lambda name: [
         {"시행일자": "20250401", "공포일자": "20250302", "법령일련번호": "99"},
         {"시행일자": "20250401", "공포일자": "20250303", "법령일련번호": "9"},
         {"시행일자": "20250401", "공포일자": "20250303", "법령일련번호": "10"},
