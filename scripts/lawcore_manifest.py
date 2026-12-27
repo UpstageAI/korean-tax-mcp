@@ -31,6 +31,9 @@ def main():
     path = args.core / "MANIFEST.json"
     if args.write:
         path.write_text(json.dumps(actual, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        print(f"새 판은 tests/fixtures/lawcore_editions.json에 판 번호와 MANIFEST.json SHA-256을 "
+              f"한 줄 추가하세요: {actual['CORE_VERSION']} → {digest}")
     else:
         expected = json.loads(path.read_text(encoding="utf-8"))
         if actual != expected:
