@@ -17,6 +17,7 @@ build_tax_memo(payment_review=...)가 부른다. 판정은 새로 하지 않는�
 """
 import re
 
+from .errors import input_error
 from . import seeding, sponsorship
 
 GRADES = ("높음", "중간", "낮음")
@@ -232,7 +233,7 @@ def two_versions(payment_date, rows, payer_vat_exempt_business=None, head=None):
     if "error" in r:
         return r
     if "행" not in r:
-        return {"error": "payment_review에는 payment_date와 rows가 필요함", "rows 키": sponsorship.ROW_KEYS}
+        return {**input_error("payment_review에는 payment_date와 rows가 필요함"), "rows 키": sponsorship.ROW_KEYS}
     import datetime
     rate = sponsorship.business_rate(datetime.date.fromisoformat(r["지급일"]))
     head = dict(head or {})
@@ -557,15 +558,15 @@ def build(structure, payment_review, audience="", output_dir=".", filename=None,
     structure = M._as_structure(structure)          # 객체가 아니면 ValueError — 서버가 오류 응답으로 바꾼다
     if isinstance(payment_review, str):
         try: payment_review = json.loads(payment_review)
-        except json.JSONDecodeError as e: return {"error": f"payment_review는 JSON 객체(또는 그 문자열)여야 함: {e}"}
+        except json.JSONDecodeError as e: return input_error(f"payment_review는 JSON 객체(또는 그 문자열)여야 함: {e}")
     if not isinstance(payment_review, dict):
-        return {"error": "payment_review는 객체여야 함 — {payment_date, rows, payer_vat_exempt_business?}"}
+        return input_error("payment_review는 객체여야 함 — {payment_date, rows, payer_vat_exempt_business?}")
     unknown = [k for k in payment_review if k not in REVIEW_KEYS]
     if unknown:
-        return {"error": f"payment_review 알 수 없는 키: {unknown} — {list(REVIEW_KEYS)}"}
+        return input_error(f"payment_review 알 수 없는 키: {unknown} — {list(REVIEW_KEYS)}")
     audience = audience or "both"
     if audience not in AUDIENCES:
-        return {"error": f"audience는 {' | '.join(AUDIENCES)}"}
+        return input_error(f"audience는 {' | '.join(AUDIENCES)}")
     s, _ = M.normalize(structure, "ko")
     errors = [f"head.{k}가 필요함" for k in ("prepared_by", "date", "re", "scope") if not s["head"][k]]
     warnings = []

@@ -45,7 +45,7 @@ def _index(folder):
         d = json.loads(idx_f.read_text())
         if d.get("sig") == sig: return d["pages"]
     try:
-        from pypdf import PdfReader
+        from pypdf import PdfReader  # type: ignore[import-not-found]  # PDF 읽기는 선택 설치 기능이다.
     except ImportError:
         raise RuntimeError("PDF 읽기 패키지가 없습니다 — uvx --with pypdf korean-tax-mcp 로 실행하거나 pip install pypdf")
     pages = []

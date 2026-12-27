@@ -25,6 +25,7 @@
 """
 import datetime
 
+from .errors import failure, input_error, out_of_scope
 from . import other_income, royalty_withholding, seeding, verified_window
 from .rows import row as _j, won as _won
 
@@ -349,48 +350,48 @@ def guide(payment_date=None, rows=None, payer_vat_exempt_business=None):
     if not payment_date and not rows:
         return overview()
     if not payment_date:
-        return {"error": "payment_date(지급일 YYYY-MM-DD)가 필요함"}
+        return input_error("payment_date(지급일 YYYY-MM-DD)가 필요함")
     try:
         d = datetime.date.fromisoformat(str(payment_date))
     except ValueError:
-        return {"error": f"payment_date는 YYYY-MM-DD 형식이어야 함: {payment_date}"}
+        return input_error(f"payment_date는 YYYY-MM-DD 형식이어야 함: {payment_date}")
     if d < DATE_MIN:
-        return {"error": f"payment_date {d} — 2025.12.31. 이전 지급분은 원문을 대조하지 않아 답하지 않습니다(지원 범위는 {DATE_MIN.isoformat()}부터). law_article(as_of=지급일)로 확인"}
+        return out_of_scope(f"payment_date {d} — 2025.12.31. 이전 지급분은 원문을 대조하지 않아 답하지 않습니다(지원 범위는 {DATE_MIN.isoformat()}부터). law_article(as_of=지급일)로 확인")
     if not isinstance(rows, list) or not rows:
-        return {"error": "rows(지급 행 목록)가 필요함", "rows 키": ROW_KEYS}
+        return {**input_error("rows(지급 행 목록)가 필요함"), "rows 키": ROW_KEYS}
     if len(rows) > MAX_ROWS:
-        return {"error": f"rows는 한 번에 {MAX_ROWS}행까지"}
+        return input_error(f"rows는 한 번에 {MAX_ROWS}행까지")
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
-        return {"error": f"payment_date {d} — {blocked}"}
+        return failure(f"payment_date {d} — {blocked.message}", blocked.kind)
 
     out_rows, questions, counts = [], {}, {"판정함": 0, "확인 필요": 0, "판정하지 않음": 0}
     for n, row in enumerate(rows, 1):
         if not isinstance(row, dict):
-            return {"error": f"rows[{n}]는 객체여야 함", "rows 키": ROW_KEYS}
+            return {**input_error(f"rows[{n}]는 객체여야 함"), "rows 키": ROW_KEYS}
         unknown = [k for k in row if k not in ROW_KEYS]
         if unknown:
-            return {"error": f"rows[{n}] 알 수 없는 키: {unknown}", "rows 키": ROW_KEYS}
+            return {**input_error(f"rows[{n}] 알 수 없는 키: {unknown}"), "rows 키": ROW_KEYS}
         who, form = row.get("받는_사람"), row.get("형태") or "현금"
         if who not in RECIPIENTS:
-            return {"error": f"rows[{n}] 받는_사람은 {' | '.join(RECIPIENTS)}"}
+            return input_error(f"rows[{n}] 받는_사람은 {' | '.join(RECIPIENTS)}")
         if form not in FORMS:
-            return {"error": f"rows[{n}] 형태는 {' | '.join(FORMS)}"}
+            return input_error(f"rows[{n}] 형태는 {' | '.join(FORMS)}")
         for k in _BOOL_KEYS:
             if row.get(k) is not None and not isinstance(row[k], bool):
-                return {"error": f"rows[{n}] {k}는 true | false(모르면 생략)"}
+                return input_error(f"rows[{n}] {k}는 true | false(모르면 생략)")
         if row.get("용역_제공_장소") not in (None,) + PLACES:
-            return {"error": f"rows[{n}] 용역_제공_장소는 {' | '.join(PLACES)}"}
+            return input_error(f"rows[{n}] 용역_제공_장소는 {' | '.join(PLACES)}")
         amount = row.get("금액")
         if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount < 0):
-            return {"error": f"rows[{n}] 금액은 0 이상의 수(원)"}
+            return input_error(f"rows[{n}] 금액은 0 이상의 수(원)")
         usd = row.get("미화_금액")
         if row.get("견본품") is not None and form != "제품":
-            return {"error": f"rows[{n}] 견본품은 형태가 제품인 행에만 넣습니다"}
+            return input_error(f"rows[{n}] 견본품은 형태가 제품인 행에만 넣습니다")
         if usd is not None and (isinstance(usd, bool) or not isinstance(usd, (int, float)) or usd < 0 or who not in ("해외개인", "해외법인")):
-            return {"error": f"rows[{n}] 미화_금액은 해외 행의 0 이상의 수(미국 달러)"}
+            return input_error(f"rows[{n}] 미화_금액은 해외 행의 0 이상의 수(미국 달러)")
         if who == "국내면세사업자" and row.get("계속_반복") is not None:
-            return {"error": f"rows[{n}] 국내면세사업자는 사업자라 계속_반복을 받지 않습니다 — 사업자등록이 없으면 '국내개인'으로 넣으세요"}
+            return input_error(f"rows[{n}] 국내면세사업자는 사업자라 계속_반복을 받지 않습니다 — 사업자등록이 없으면 '국내개인'으로 넣으세요")
         label = str(row.get("이름") or f"{n}행")
         sub = None
         overseas = who in ("해외개인", "해외법인")

@@ -4,8 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from ..errors import err as _err, exception_error
 from .. import (
-    _mask_oc,
     cfc_requirements as _cfc_req,
     corporate_residence as _corp_res,
     domestic_source_income as _dsi,
@@ -23,7 +23,6 @@ from .. import (
     substance_attribution as _substance,
     treaty_benefit as _treaty_benefit,
 )
-from ..errors import err as _err
 from ..server_runtime import LANG, bilingual
 
 
@@ -52,7 +51,7 @@ def tax_treaty(
         if hang: r["요청 항"] = hang
         return r
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return exception_error(e, "입력")
     except Exception as e: return _err(e)
 
 
@@ -70,7 +69,7 @@ def treaty_withholding_rates(
     사용료는 어느 세율이 적용되는지·국내원천인지·신청 절차를 royalty_withholding_guide로, 이자는 interest_withholding_guide로 이어서 확인.
     읽기 전용. 국세법령정보시스템 공개 조회(키 불필요), 같은 요청은 1일 캐시.
     """
-    try: return ntis.withholding_rates(country, _INCOME_EN.get(income, income))
+    try: return ntis.withholding_rates(country, _INCOME_EN.get(income, income) if income is not None else None)
     except Exception as e: return _err(e)
 
 

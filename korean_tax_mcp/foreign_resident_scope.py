@@ -12,6 +12,7 @@
 import math
 from datetime import date, timedelta
 
+from .errors import input_error, out_of_scope
 from .exit_tax_requirements import _years_end
 from .periods import iso_date_prefix as _d
 from .periods import add_years, residence_days_in_ten_years
@@ -73,7 +74,7 @@ def guide(tax_year=None, foreigner=None, resident=None, residence_periods=None, 
     try:
         year = int(tax_year)
         if not YEAR_MIN <= year <= YEAR_MAX:
-            raise ValueError(f"tax_year는 {YEAR_MIN}~{YEAR_MAX}")
+            return out_of_scope("입력 확인 필요", 문제=[f"tax_year는 {YEAR_MIN}~{YEAR_MAX}"])
         end = date(year, 12, 31)
         if departure_date:
             dep = _d(departure_date, "departure_date")
@@ -84,7 +85,7 @@ def guide(tax_year=None, foreigner=None, resident=None, residence_periods=None, 
             raise ValueError("residence_years_in_10은 0~10")
         win, rows_p, dayset = residence_days_in_ten_years(end, residence_periods) if residence_periods else (add_years(end, -10), None, None)
     except (TypeError, ValueError) as e:
-        return {"error": "입력 확인 필요", "문제": [str(e)]}
+        return input_error("입력 확인 필요", 문제=[str(e)])
 
     J, check = [], []
     J.append(_j("외국인", "확인 필요" if foreigner is None else "해당" if foreigner else "해당 없음",

@@ -23,6 +23,7 @@
 
 from datetime import date, datetime
 
+from .errors import failure, input_error, out_of_scope
 from . import law, verified_window
 from .periods import dotted_date as _d
 
@@ -328,29 +329,29 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
     f = dict(facts or {})
     unknown = sorted(set(f) - set(FACT_KEYS))
     if unknown:
-        return {"error": f"알 수 없는 facts 키: {unknown} — 가능: {sorted(FACT_KEYS)}"}
+        return input_error(f"알 수 없는 facts 키: {unknown} — 가능: {sorted(FACT_KEYS)}")
     if income_type and income_type not in TYPES:
-        return {"error": f"income_type은 {list(TYPES)} 중 하나"}
+        return input_error(f"income_type은 {list(TYPES)} 중 하나")
     if f.get("premium_type") and f["premium_type"] not in ("일시납·일반", "월적립식", "종신형 연금"):
-        return {"error": "premium_type은 '일시납·일반'·'월적립식'·'종신형 연금' 중 하나"}
+        return input_error("premium_type은 '일시납·일반'·'월적립식'·'종신형 연금' 중 하나")
     if payment_date is None and year is None:
         if income_type or f:
-            return {"error": "payment_date(YYYY-MM-DD) 또는 year(2016~)를 주어야 판정"}
+            return input_error("payment_date(YYYY-MM-DD) 또는 year(2016~)를 주어야 판정")
         return _overview()
     basis_note = None
     if payment_date is not None:
         try:
             d = _d(payment_date)
         except Exception:
-            return {"error": "payment_date는 YYYY-MM-DD"}
+            return input_error("payment_date는 YYYY-MM-DD")
         if year is not None and int(year) != d.year:
-            return {"error": "year와 payment_date의 연도가 다름"}
+            return input_error("year와 payment_date의 연도가 다름")
     else:
         try:
             y = int(year)
             d = date(y, 12, 31)
         except Exception:
-            return {"error": "year는 2016 이후의 정수"}
+            return input_error("year는 2016 이후의 정수")
         basis_note = f"지급일을 주지 않아 {y}.12.31.로 봄 — 원천징수세율은 지급일 기준이고 {y}년 중 바뀐 것이 있으면 지급일로 다시 볼 것" + (
             "(2025.2.28. 저축성보험 유사 계약 제외)" if y == 2025 else "")
         today = datetime.strptime(law.today(), "%Y%m%d").date()
@@ -362,12 +363,12 @@ def guide(payment_date=None, year=None, income_type=None, facts=None):
         try:
             _d(f["contract_date"])
         except Exception:
-            return {"error": "contract_date는 YYYY-MM-DD"}
+            return input_error("contract_date는 YYYY-MM-DD")
     if d < DATE_MIN:
-        return {"error": "지급일·귀속연도는 2016-01-01부터"}
+        return out_of_scope("지급일·귀속연도는 2016-01-01부터")
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
-        return {"error": f"지급일·귀속연도 {d} — {blocked}"}
+        return failure(f"지급일·귀속연도 {d} — {blocked.message}", blocked.kind)
 
     out = {"기준일": d.isoformat(), "귀속연도": d.year}
     if basis_note:

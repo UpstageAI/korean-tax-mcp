@@ -5,6 +5,7 @@
 import json
 import os
 
+from .errors import input_error
 from . import oecd_tpg as _tpg
 
 _PATH = os.path.join(os.path.dirname(__file__), "data", "tp_report.json")
@@ -39,7 +40,7 @@ def outline(section="", keyword=""):
         s = ar(s)
         items = [x for x in items if ar(x["번호"]) == s or ar(x["번호"]).startswith(s + "-")]
         if not items:
-            return {"error": f"section={section!r} — 'Ⅰ'·'Ⅱ'·'Ⅲ' 또는 'Ⅱ-7'(숫자 '2-7'도 됨)"}
+            return input_error(f"section={section!r} — 'Ⅰ'·'Ⅱ'·'Ⅲ' 또는 'Ⅱ-7'(숫자 '2-7'도 됨)")
     k = "".join(str(keyword or "").split())
     if k:
         items = [x for x in items if k in "".join((x["제목"] + x["작성방법"] + " ".join(x["준비할 사실·자료"])).split())]
@@ -114,14 +115,14 @@ def far(parties=None, risks=None, facts=None, tested_party=""):
                 "보고서 항목": "개별기업보고서 Ⅱ-7(비교가능성 및 기능 분석)",
                 "비교대상 선정": _comparability(), "계산 다음 단계": [dict(x) for x in _COMPARABLE_CALC]}
     if not isinstance(parties, dict) or len(parties) < 2:
-        return {"error": "parties — 거래 당사자 둘 이상 {이름: {기능: [..], 자산: [..], 고유무형자산: bool}}"}
+        return input_error("parties — 거래 당사자 둘 이상 {이름: {기능: [..], 자산: [..], 고유무형자산: bool}}")
     names = list(parties)
     facts = facts or {}
     allowed = ("internal_comparable", "tested_resells_to_third_parties", "tested_processing_or_manufacturing", "tested_bears_inventory",
                "intermediate_goods_or_services", "asset_intensive", "both_unique_intangibles")
     bad = [k for k in facts if k not in allowed]
     if bad:
-        return {"error": f"facts의 키 {bad} — 허용 키: {list(allowed)}"}
+        return input_error(f"facts의 키 {bad} — 허용 키: {list(allowed)}")
     문제 = []
     for i, r in enumerate(risks or []):
         for key in ("계약상", "손익귀속"):
@@ -135,7 +136,7 @@ def far(parties=None, risks=None, facts=None, tested_party=""):
     if tested_party and tested_party not in names:
         문제.append(f"tested_party={tested_party!r} — parties의 이름({names}) 중 하나")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return input_error("입력 확인 필요", 문제=문제)
 
     alloc = [_risk_allocation(r, names) for r in (risks or [])]
     table = {}
@@ -248,9 +249,9 @@ def cases(issue="", outcome=""):
     k = "".join(str(issue or "").split())
     picked = {n: v for n, v in allc.items() if not k or k in "".join(n.split()) or "".join(n.split()) in k or k in "".join(v["설명"].split())}
     if not picked:
-        return {"error": f"issue={issue!r} — 쟁점: {list(allc)}"}
+        return input_error(f"issue={issue!r} — 쟁점: {list(allc)}")
     if outcome and outcome not in _OUTCOMES:
-        return {"error": "outcome — '납세자 승'·'과세관청 승'·'일부'·'해석'"}
+        return input_error("outcome — '납세자 승'·'과세관청 승'·'일부'·'해석'")
     out = {}
     for n, v in picked.items():
         rows = [_with_links(c) for c in v["사례"] if not outcome or c["결과"] == outcome]

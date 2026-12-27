@@ -32,6 +32,7 @@
 """
 import datetime
 
+from .errors import ErrorKind, failure
 from . import verified_window
 from .rows import row as _j
 
@@ -645,6 +646,7 @@ def _overview():
 def guide(supply_date=None, category=None, facts=None, waive_exemption=None):
     if supply_date is None and category is None:
         return _overview()
+    error_kind: ErrorKind = "입력"
     문제 = []
     if category is not None and category not in CATEGORIES:
         문제.append(f"category — {' | '.join(CATEGORIES)}")
@@ -653,13 +655,15 @@ def guide(supply_date=None, category=None, facts=None, waive_exemption=None):
         문제.append("supply_date(공급일 YYYY-MM-DD)가 필요 — 공급일의 시행본으로 판정")
     rechecked = None
     if d and d < DATE_MIN:
+        error_kind = "범위 밖"
         문제.append("supply_date — 2016-01-01부터(그 전은 시행본을 대조하지 않음)")
     elif d:
         # 유형을 주지 않았거나 국민주택 공급이면 조세특례제한법까지 본다
         laws = LAWS if category in CATEGORIES and category != "국민주택 공급" else LAWS_HOUSING
         rechecked, blocked = verified_window.beyond(laws, CHECKED, DATE_MAX, d, SCOPE)
         if blocked:
-            문제.append(f"supply_date {d} — {blocked}")
+            error_kind = blocked.kind
+            문제.append(f"supply_date {d} — {blocked.message}")
     if facts is not None and not isinstance(facts, dict):
         문제.append("facts — {키: 값} 객체")
     if isinstance(facts, dict) and facts.get("filed_or_assessed_on") is not None and not _iso(facts.get("filed_or_assessed_on")):
@@ -667,7 +671,7 @@ def guide(supply_date=None, category=None, facts=None, waive_exemption=None):
     if isinstance(facts, dict) and facts.get("contract_date") is not None and not _iso(facts.get("contract_date")):
         문제.append("facts.contract_date — YYYY-MM-DD(용역 계약을 체결하거나 마지막으로 수정·변경·갱신한 날). 2016.7.1. 전후로 상호면세 요건·열거 업종이 갈려 틀린 값을 무시하지 않음")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제, "입력 안내": {"category": list(CATEGORIES)}}
+        return {**failure("입력 확인 필요", error_kind), "문제": 문제, "입력 안내": {"category": list(CATEGORIES)}}
     f = facts or {}
     if category is None:
         return _after_2026({"공급일": d.isoformat(), "안내": "category를 주면 판정합니다.", "면세 유형": list(EXEMPT), "영세율 유형": list(ZERO), "facts 키": FACTS,

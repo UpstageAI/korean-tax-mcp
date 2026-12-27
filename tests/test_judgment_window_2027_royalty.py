@@ -91,7 +91,7 @@ def test_unreviewed_effective_dates_block(history):
     for day in ("2027-09-08", "2027-09-09", "2027-12-31"):
         assert "연혁 재확인" in ask(day)
     result = ask("2028-01-01")
-    assert set(result) == {"error"} and "확인되지 않았습니다" in result["error"]
+    assert set(result) == {"error", "오류 종류"} and result["오류 종류"] == "범위 밖" and "확인되지 않았습니다" in result["error"]
 
 
 def test_future_new_amendment_and_lookup_failure_block(drf, law_today, history):

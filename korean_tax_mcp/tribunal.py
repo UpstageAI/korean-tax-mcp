@@ -10,6 +10,7 @@ import tempfile
 import time
 import urllib.parse
 
+from .errors import ClassifiedValueError
 from . import law, lawsource, ntis
 
 _LAW_LINK = "https://www.law.go.kr/LSW/specialDeccInfoP.do?spDeccSeq={seq}"
@@ -210,7 +211,7 @@ def detail(id: str) -> dict:
     if id.startswith("tt:"):
         seq = id[3:]
     if not re.fullmatch(r"[0-9]{1,12}", seq):
-        raise ValueError("재결례 ID는 1~12자리 숫자여야 합니다")
+        raise ClassifiedValueError("재결례 ID는 1~12자리 숫자여야 합니다", "입력")
     d = law._get("lawService.do", urllib.parse.urlencode({"target": "ttSpecialDecc", "ID": seq}))
     out = parse_detail(d)
     if not out["문서번호"]:

@@ -19,6 +19,7 @@
 
 import datetime as _dt
 
+from .errors import ErrorKind, failure
 from . import verified_window
 from .periods import iso_date_or_problem as _date
 
@@ -242,15 +243,18 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
         return {"퇴직일별 변화": [" ".join(x.split()) for x in sec.split("\n  · ")],
                 "입력": "retirement_date(2016-01-01~2026-12-31, 그 뒤는 연혁 재확인이 될 때)를 주면 그 퇴직일의 요건과 사실관계 판정",
                 "사유 구분": list(EVENTS), "중간정산 사유": list(INTERIM), "과세이연": list(DEFERRAL), "확인 시행본": VERIFIED}
+    error_kind: ErrorKind = "입력"
     문제 = []
     t = _date(retirement_date, "retirement_date", 문제)
     rechecked = None
     if t and t < DATE_MIN:
+        error_kind = "범위 밖"
         문제.append("retirement_date — 2016-01-01 이후 퇴직분만")
     elif t:
         rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, t, SCOPE)
         if blocked:
-            문제.append(f"retirement_date {t} — {blocked}")
+            error_kind = blocked.kind
+            문제.append(f"retirement_date {t} — {blocked.message}")
     s = _date(service_start_date, "service_start_date", 문제)
     pd_ = _date(paid_date, "paid_date", 문제)
     dd = _date(pension_deposit_date, "pension_deposit_date", 문제)
@@ -273,7 +277,7 @@ def guide(retirement_date=None, executive=None, event=None, benefit_paid=None, i
     if pd_ and dd and dd < pd_:
         문제.append("pension_deposit_date가 paid_date보다 앞섬")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return failure("입력 확인 필요", error_kind, 문제=문제)
 
     ev = event or "퇴직"
     out = {"퇴직일": t.isoformat(), "사유": ev, "요건": _rules(t, bool(executive))}

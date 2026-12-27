@@ -2,18 +2,97 @@
 
 import contextvars
 import json
+import sys
 from typing import Annotated, Literal
 
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
+from .errors import ERROR_KINDS, exception_error, localize_error_kind, strict_error_kinds
 from . import __version__, _mask_oc, i18n, ntis
 from .lawcore.calls import CallBudgetExceeded
 from .security import HTTP_MODE
 from .tool_catalog import CatalogServer
 
 
-mcp = CatalogServer(
+# 모르는 인자는 무시하지 않고 오류로 돌려준다. 기준일을 date로 넣으면 그동안 조용히 오늘 시행본이 나왔다(2026-11-08).
+_ARG_HINT = {"date": "as_of", "기준일": "as_of", "base_date": "as_of", "effective_date": "as_of", "law": "law_name",
+             "법령": "law_name", "법령명": "law_name", "조문": "article", "query": "keyword"}
+
+
+def _similar_args(unknown, allowed):
+    """오타·줄임으로 보이는 인자에 비슷한 이름을 붙인다 — 'X → Y' (별칭표 _ARG_HINT에 있는 것은 뺀다)."""
+    import difflib
+    out = []
+    for k in unknown:
+        if _ARG_HINT.get(k) in allowed:
+            continue
+        # 유사도 0.8(계산 MCP와 같음 — 0.6은 amount → months처럼 뜻이 다른 이름을 권함)
+        hits = difflib.get_close_matches(k, sorted(allowed), n=3, cutoff=0.8)
+        # 앞부분이 같은 이름은 넣은 이름으로 시작하는 쪽만, 그런 이름이 둘 이상일 때만(같은 계열 목록).
+        # 반대 방향(year_end → year, tax_rate → tax)이나 하나뿐인 것은 뜻이 다른 칸을 권하게 되어 뺀다
+        fam = [a for a in sorted(allowed) if a not in hits and len(k) >= 4 and a.startswith(k)]
+        if len(fam) >= 2:
+            hits += fam[:3 - len(hits)]
+        if hits:
+            out.append(f"{k} → {' | '.join(hits)}")
+    return out
+
+
+def _check_error_kind(name, values, lang):
+    # SDK가 돌려주는 두 표현의 최상위 오류만 검사한다. 부분 결과 안의 보조 오류는 제외한다.
+    key = "error_kind" if lang == "en" else "오류 종류"
+    for value in values:
+        if isinstance(value, dict) and "error" in value:
+            kind = value.get(key)
+            if not isinstance(kind, str) or kind not in ERROR_KINDS:
+                message = f"{name} 도구 오류에 올바른 {key} 칸이 필요합니다"
+                if strict_error_kinds():
+                    raise AssertionError(message)
+                print(message, file=sys.stderr)
+                return
+
+
+class TaxServer(CatalogServer):
+    async def call_tool(self, name, arguments, context=None):
+        tool = self._tool_manager.get_tool(name)
+        if tool is not None and isinstance(arguments, dict):
+            allowed = set((tool.parameters or {}).get("properties", {}))
+            unknown = [k for k in arguments if k not in allowed]
+            if unknown:
+                from mcp.server.mcpserver.exceptions import ToolError
+                tips = [f"{k} → {_ARG_HINT[k]}" for k in unknown if _ARG_HINT.get(k) in allowed]
+                near = _similar_args(unknown, allowed)
+                raise ToolError(f"{name}: 모르는 인자 {', '.join(unknown)} — 계산하지 않음."
+                                + (f" 이 이름을 쓰세요: {'; '.join(tips)}." if tips else "")
+                                + (f" 비슷한 인자: {'; '.join(near)}." if near else "")
+                                + f" 쓸 수 있는 인자: {', '.join(sorted(allowed))}"
+                                + (" (기준일은 as_of, YYYYMMDD)" if "as_of" in allowed else ""))
+        is_http = HTTP_MODE.get() or (context is not None and context.request_context.request is not None)
+        transport = HTTP_MODE.set(is_http)
+        try:
+            result = await super().call_tool(name, arguments, context)
+            if isinstance(result, CallToolResult) and not result.is_error:
+                values = [result.structured_content]
+                for block in result.content:
+                    if isinstance(block, TextContent) and block.text.startswith(("{", "[")):
+                        try:
+                            value = json.loads(block.text)
+                        except ValueError:
+                            continue  # 일반 텍스트에는 SDK가 붙인 JSON 서식이 없다.
+                        values.append(value)
+                        if block.text.startswith(("{\n", "[\n")):
+                            block.text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                _check_error_kind(name, values, (arguments or {}).get("lang"))
+            return result
+        except Exception as e:
+            from mcp.server.mcpserver.exceptions import ToolError
+            raise ToolError(_mask_oc(str(e))) from None
+        finally:
+            HTTP_MODE.reset(transport)
+
+
+mcp = TaxServer(
     "korean-tax-mcp", title="Korea Tax Law (한국 세법 근거)", version=__version__,
     description="Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, "
                 "point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing.",
@@ -37,66 +116,7 @@ mcp = CatalogServer(
                  "article numbers and URLs. Quote the Korean original beside any passage you rely on. Use only the source and the facts supplied. "
                  "For machine translations, originals of translated fields are in *_ko. Full source texts retain their original language.")
 
-# 모르는 인자는 무시하지 않고 오류로 돌려준다. 기준일을 date로 넣으면 그동안 조용히 오늘 시행본이 나왔다(2026-11-08).
-_ARG_HINT = {"date": "as_of", "기준일": "as_of", "base_date": "as_of", "effective_date": "as_of", "law": "law_name",
-             "법령": "law_name", "법령명": "law_name", "조문": "article", "query": "keyword"}
-_call_tool_orig = mcp.call_tool
-
-
-def _similar_args(unknown, allowed):
-    """오타·줄임으로 보이는 인자에 비슷한 이름을 붙인다 — 'X → Y' (별칭표 _ARG_HINT에 있는 것은 뺀다)."""
-    import difflib
-    out = []
-    for k in unknown:
-        if _ARG_HINT.get(k) in allowed:
-            continue
-        # 유사도 0.8(계산 MCP와 같음 — 0.6은 amount → months처럼 뜻이 다른 이름을 권함)
-        hits = difflib.get_close_matches(k, sorted(allowed), n=3, cutoff=0.8)
-        # 앞부분이 같은 이름은 넣은 이름으로 시작하는 쪽만, 그런 이름이 둘 이상일 때만(같은 계열 목록).
-        # 반대 방향(year_end → year, tax_rate → tax)이나 하나뿐인 것은 뜻이 다른 칸을 권하게 되어 뺀다
-        fam = [a for a in sorted(allowed) if a not in hits and len(k) >= 4 and a.startswith(k)]
-        if len(fam) >= 2:
-            hits += fam[:3 - len(hits)]
-        if hits:
-            out.append(f"{k} → {' | '.join(hits)}")
-    return out
-
-
-async def _call_tool_strict(name, arguments, context=None):
-    tool = mcp._tool_manager.get_tool(name)
-    if tool is not None and isinstance(arguments, dict):
-        allowed = set((tool.parameters or {}).get("properties", {}))
-        unknown = [k for k in arguments if k not in allowed]
-        if unknown:
-            from mcp.server.mcpserver.exceptions import ToolError
-            tips = [f"{k} → {_ARG_HINT[k]}" for k in unknown if _ARG_HINT.get(k) in allowed]
-            near = _similar_args(unknown, allowed)
-            raise ToolError(f"{name}: 모르는 인자 {', '.join(unknown)} — 계산하지 않음."
-                            + (f" 이 이름을 쓰세요: {'; '.join(tips)}." if tips else "")
-                            + (f" 비슷한 인자: {'; '.join(near)}." if near else "")
-                            + f" 쓸 수 있는 인자: {', '.join(sorted(allowed))}"
-                            + (" (기준일은 as_of, YYYYMMDD)" if "as_of" in allowed else ""))
-    is_http = HTTP_MODE.get() or (context is not None and context.request_context.request is not None)
-    transport = HTTP_MODE.set(is_http)
-    try:
-        result = await _call_tool_orig(name, arguments, context)
-        if isinstance(result, CallToolResult) and not result.is_error:
-            for block in result.content:
-                if isinstance(block, TextContent) and block.text.startswith(("{\n", "[\n")):
-                    try:
-                        value = json.loads(block.text)
-                    except ValueError:
-                        continue  # 일반 텍스트에는 SDK가 붙인 JSON 서식이 없다.
-                    block.text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-        return result
-    except Exception as e:
-        from mcp.server.mcpserver.exceptions import ToolError
-        raise ToolError(_mask_oc(str(e))) from None
-    finally:
-        HTTP_MODE.reset(transport)
-
-
-mcp.call_tool = _call_tool_strict
+_call_tool_strict = mcp.call_tool
 
 TAXES = tuple(ntis.TAX_CODES)
 RO = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
@@ -142,11 +162,11 @@ def bilingual(fn):
         try:
             r = fn(*a, **k)
         except CallBudgetExceeded as error:
-            r = {"error": str(error)}
+            r = exception_error(error)
         finally:
             LANG.reset(tok)
         if fn.__name__ == "judge_options" and k.get("mode") == "evidence":
-            return r  # 조문 인용을 번역하거나 바꾸지 않는다.
+            return localize_error_kind(r, lang)  # 조문 인용을 번역하거나 바꾸지 않는다.
         r = _memo_next(fn.__name__, r, lang)
         return i18n.english(r) if lang == "en" else r
     wrapper.__signature__ = sig.replace(parameters=params)

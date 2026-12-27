@@ -4,8 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from ..errors import err as _err, exception_error, input_error, localize_error_kind
 from .. import _mask_oc, localdocs, ntis, tax_memo as _tax_memo
-from ..errors import err as _err
 from ..server_runtime import bilingual
 
 
@@ -23,7 +23,7 @@ def tax_memo_guide(
     반환: {lang, guide(규칙 글), stages(쟁점 순서), priorities, schema, example_note, example(지어낸 사례로 모양만 보이는 구조 — 내용을 가져다 쓰지 않는다. 그대로 넣으면 경고 0건), optional_blocks(선택 블록의 쓰임과 모양), checks(점검 규칙 목록), next}. 읽기 전용, 외부 호출 없음.
     """
     try: return _tax_memo.guide(lang)
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return localize_error_kind(input_error(_mask_oc(str(e))), lang)
 
 
 def build_tax_memo(
@@ -49,8 +49,13 @@ def build_tax_memo(
     payment_review를 주면 협찬비 지급 검토를 세무사용(행별 판정·근거 조문·금액·드러날 가능성 등급·질문 전부)과 대표용 한 장(결론·할 일·질문 — 조문 번호 없이)으로 만든다. 판정은 서버가 sponsorship_payment_guide를 다시 돌려 채우고 두 벌을 대조한다(반환 paths·대조). 등급은 세액 크기가 아니라 제출 자료끼리 맞춰 보면 드러날 가능성이다.
     이 도구만 파일을 쓴다(지정한 폴더에 .docx 하나, 같은 이름이면 덮어씀). 외부 호출 없음. 엑셀 계산 근거는 직접 짜고 저장한 뒤 korean-tax-calc-mcp의 verify_workbook으로 금액 칸을 대조한다(법정서식 엑셀이 필요하면 export_workbook) — 결과는 workings_check에 적으면 '작성 방법' 문단에 한 줄로 찍힌다.
     """
-    try: return _tax_memo.build(structure, output_dir, filename, lang, check_only, target_pages, english, audience, payment_review)
-    except (ValueError, OSError) as e: return {"error": _mask_oc(str(e))}
+    try:
+        result = _tax_memo.build(structure, output_dir, filename, lang, check_only, target_pages, english, audience, payment_review)
+    except ValueError as e:
+        result = input_error(_mask_oc(str(e)))
+    except OSError as e:
+        result = exception_error(e)
+    return localize_error_kind(result, lang)
 
 
 @bilingual
@@ -78,7 +83,7 @@ def search_local_documents(
     반환: {결과: [{파일, 쪽, 점수, 발췌}], 색인}. 읽기 전용, 외부 호출 없음. 첫 호출 때 색인(파일이 크면 수십 초).
     """
     try: return localdocs.search(query, k)
-    except Exception as e: return {"error": _mask_oc(str(e))}
+    except Exception as e: return exception_error(e)
 
 
 @bilingual

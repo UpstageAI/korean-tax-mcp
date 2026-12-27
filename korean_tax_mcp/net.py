@@ -217,7 +217,7 @@ def _http_slot():
 
 # ── 연결 실패 잠시 기억 — (사이트, 실패 종류)별 ──
 _lock = threading.Lock()
-_down = {}   # (site, kind) → until
+_down: dict[tuple[str, str], float] = {}   # (site, kind) → until
 _HARD = ("refused", "dns", "network")   # 연결 단계에서 바로 거절 — 기억하는 동안 시도 없이 실패
 _SOFT = ("reset", "timeout")                     # 재시도를 다 써도 끊김 — 기억하는 동안 한 번만 시도
 

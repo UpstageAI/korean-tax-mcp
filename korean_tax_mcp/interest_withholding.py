@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+from .errors import failure, input_error, out_of_scope
 from . import royalty_withholding as R
 from . import verified_window
 from .periods import add_years
@@ -397,38 +398,38 @@ def _guide(payment_date, recipient_country, recipient_type, payment_kind, payer_
     if payment_date is None:
         return _overview()
     if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
-        return {"error": f"fiscal_start_month={fiscal_start_month!r} — 1~12(지급자 사업연도가 시작하는 달)"}
+        return input_error(f"fiscal_start_month={fiscal_start_month!r} — 1~12(지급자 사업연도가 시작하는 달)")
     try:
         d = R._date(payment_date)
     except (ValueError, TypeError):
-        return {"error": "payment_date는 YYYY-MM-DD"}
+        return input_error("payment_date는 YYYY-MM-DD")
     if d < DATE_MIN:
-        return {"error": "payment_date는 2016-01-01부터"}
+        return out_of_scope("payment_date는 2016-01-01부터")
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
-        return {"error": f"payment_date {d} — {blocked}"}
+        return failure(f"payment_date {d} — {blocked.message}", blocked.kind)
     if recipient_type not in _TYPE:
-        return {"error": "recipient_type은 법인 | 개인"}
+        return input_error("recipient_type은 법인 | 개인")
     ind = _TYPE[recipient_type] == "개인"
     kind = None
     if payment_kind is not None:
         kind = _KIND_EN.get(str(payment_kind).strip().lower(), payment_kind)
         if kind not in KINDS:
-            return {"error": f"payment_kind 값은 {' | '.join(KINDS)}"}
+            return input_error(f"payment_kind 값은 {' | '.join(KINDS)}")
     payer = None
     if payer_type is not None:
         payer = _PAYER_EN.get(str(payer_type).strip().lower(), payer_type)
         if payer not in PAYERS:
-            return {"error": f"payer_type 값은 {' | '.join(PAYERS)}"}
+            return input_error(f"payer_type 값은 {' | '.join(PAYERS)}")
     if net_of_tax not in _NET:
-        return {"error": "net_of_tax는 없음 | 법인세 | 법인세+지방소득세"}
+        return input_error("net_of_tax는 없음 | 법인세 | 법인세+지방소득세")
     net = _NET[net_of_tax]
     app_d = None
     if application_date:
         try:
             app_d = R._date(application_date)
         except (ValueError, TypeError):
-            return {"error": "application_date는 YYYY-MM-DD"}
+            return input_error("application_date는 YYYY-MM-DD")
 
     A = _arts(d, ind)
     PR = R._proc(d, ind)

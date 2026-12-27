@@ -123,7 +123,8 @@ def test_wrong_edition_cannot_supply_a_quote(archives):
     documents[old] = documents[new]
     result = server.law_article("지방세법", "제7조", "20251231")
     assert result["확인 범위"] == "시행본 목록 (조문 미확인)"
-    assert "시행본 정보" in result["error"]
+    assert result["error"] == "조문 미확인 — 응답의 시행본 정보가 조회한 시행본과 다름"
+    assert result["오류 종류"] == "조회 실패"
     assert result["본문"] == "조문 없음 — 조번호 확인"
     citation = server.verify_citations("지방세법 제7조", as_of="20251231")["조문"][0]
     assert citation["결과"] == "법령명 미확인"
@@ -146,5 +147,7 @@ def test_error_response_cannot_certify_attached_text(drf, archives):
     drf.article_response = lambda *args: {"error": "응답 오류", **fetch(*args)}
     result = server.law_article("지방세법", "제7조", "20251231")
     assert result["error"] == "조문 미확인 — 법제처 조문 조회 오류"
+    assert result["적용 시행일"] == archives[0][0]["시행일자"]
+    assert result["오류 종류"] == "조회 실패"
     assert result["확인 범위"] == "시행본 목록 (조문 미확인)"
     assert result["본문"] == "조문 없음 — 조번호 확인"

@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 
+from .errors import input_error
 from . import reading
 
 Unit = tuple[str, str, str, str]          # (조, 항, 호, 원문) — law._full_units 형식
@@ -430,7 +431,7 @@ def compare(statement: str, units: list[Unit]) -> dict:
     - 판정 '판단 필요'면 '다음 단계' 안내 추가.
     """
     if not units:
-        return {"error": "조문 단위가 없음"}
+        return input_error("조문 단위가 없음")
     units_orig = list(units)
     units = expand_paren_units(units_orig)          # 먼저 확장 → virt_map은 결과로 재구성
     sents = _sentences(statement)
@@ -451,7 +452,8 @@ def compare(statement: str, units: list[Unit]) -> dict:
         return math.log(n_orig / df_orig[g]) + 1.0 if g in df_orig else math.log(n_orig) + 2.0
 
     def overlap(sent: str, i: int) -> float:
-        topic = (_TOPIC.match(sent).group(1) if _TOPIC.match(sent) else "")
+        match = _TOPIC.match(sent)
+        topic = match.group(1) if match else ""
         topic_g = set(_grams(topic))
         gs = _grams(sent)
         w = {g: (2.0 if g in topic_g else 1.0) for g in set(gs)}           # 주제부(…은/는) 2배 — 같은 '때' 구절보다 누구 얘기인지가 먼저
@@ -565,7 +567,7 @@ def _option_check(statement: str, candidates: list[tuple[str, list[Unit]]]) -> d
     """문장 하나에서 진술 전체의 일치 또는 한 구절의 명시적 모순을 확인한다."""
     target = _statement_key(statement)
     grams = set(_grams(statement))
-    confirmed = {}
+    confirmed: dict[str, dict[str, str]] = {}
     best_overlap, best_quote = 0.0, None
     for article, units in candidates:
         for i, unit in enumerate(units):
@@ -632,7 +634,7 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]],
            "주의": "..."}
     """
     if not statements:
-        return {"error": "보기가 비어 있음"}
+        return input_error("보기가 비어 있음")
 
     jo_candidates: list[tuple[str, list[Unit]]] = []
     for jo_key, units in article_units.items():
@@ -641,11 +643,11 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]],
     check_options = check_options or bool(selected_answer)
     if not jo_candidates:
         if not check_options:
-            return {"error": "조 단위가 비어 있음"}
-        results = [{"id": stmt["id"], "원문 판정": _option_check(stmt["text"], [])} for stmt in statements]
-        out = {"error": "조 단위가 비어 있음", "보기별": results}
+            return input_error("조 단위가 비어 있음")
+        empty_results = [{"id": stmt["id"], "원문 판정": _option_check(stmt["text"], [])} for stmt in statements]
+        out = input_error("조 단위가 비어 있음", 보기별=empty_results)
         if selected_answer:
-            out["최종 답 검증"] = _check_answer(results, selected_answer, answer_target)
+            out["최종 답 검증"] = _check_answer(empty_results, selected_answer, answer_target)
         return out
 
     results: list[dict] = []
@@ -694,7 +696,7 @@ def judge(statements: list[dict], article_units: dict[str, list[Unit]],
             res["원문 판정"] = _option_check(stmt["text"], jo_candidates)
         results.append(res)
 
-    summary = {"모순": [], "구절 다름": [], "차이 없음": [], "판단 필요": []}
+    summary: dict[str, list[str]] = {"모순": [], "구절 다름": [], "차이 없음": [], "판단 필요": []}
     other_law: list[str] = []
     for res in results:
         summary[res["판정"]].append(res["id"])

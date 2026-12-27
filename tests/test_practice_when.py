@@ -152,7 +152,7 @@ def test_explicit_kind_and_legacy_arguments(archive):
 )
 def test_date_conflict_before_lookup(archive, tool, key):
     error = call(tool, law_name="예시소득세법", article="제10조", when={"date": "20240229"}, **{key: "20240228"})
-    assert set(error) == {"error"}
+    assert set(error) == {"error", "오류 종류"} and error["오류 종류"] == "입력"
     assert key in error["error"] and "어느 날짜" in error["error"] and not archive.calls
 
 
@@ -351,7 +351,7 @@ def test_administrative_rule_returns_only_matching_later_provision(archive):
 def test_event_tax_needs_month_and_day_before_lookup(archive, tax):
     for tool in ("law_article", "article_addenda"):
         out = call(tool, law_name="예시소득세법", article="제10조", when={"date": "2025", "tax": tax})
-        assert set(out) == {"error"}
+        assert set(out) == {"error", "오류 종류"} and out["오류 종류"] == "입력"
         assert "월·일" in out["error"] and "20250630" in out["error"]
     assert not archive.calls
 

@@ -23,7 +23,7 @@ def test_memo_rejects_absolute_path_outside_workspace(tmp_path, monkeypatch, cle
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     outside = tmp_path / "outside"
     result = server.build_tax_memo(server.tax_memo_guide()["example"], str(outside))
-    assert result == {"error": "허용 작업 폴더 밖의 경로에는 저장할 수 없습니다."}
+    assert result == {"error": "허용 작업 폴더 밖의 경로에는 저장할 수 없습니다.", "오류 종류": "입력"}
     assert not outside.exists()
 
 

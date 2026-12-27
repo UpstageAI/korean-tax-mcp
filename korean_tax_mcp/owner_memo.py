@@ -6,6 +6,7 @@ plain의 금액·비율이 그 항목의 원문에 있는 값인지 대조한다
 """
 import re
 
+from .errors import input_error
 from . import memo_docx
 from . import payment_memo as P
 from . import tax_memo as M
@@ -191,11 +192,11 @@ def sections(o, level=0):
 
 def build(structure, output_dir=".", filename=None, lang="", check_only=False, target_pages=0, audience="both"):
     if audience not in P.AUDIENCES:
-        return {"error": f"audience는 {' | '.join(P.AUDIENCES)}"}
+        return input_error(f"audience는 {' | '.join(P.AUDIENCES)}")
     structure = M._as_structure(structure)
     lang, s, errors, warnings = M.check(structure, lang, target_pages)
     if lang != "ko":
-        return {"error": "대표용(audience)은 국문 메모만 만듭니다 — audience 없이 부르면 영문 메모를 지금처럼 만듭니다 / owner version is Korean only; call without audience for an English memo"}
+        return input_error("대표용(audience)은 국문 메모만 만듭니다 — audience 없이 부르면 영문 메모를 지금처럼 만듭니다 / owner version is Korean only; call without audience for an English memo")
     out = {"path": "", "ok": False, "lang": lang, "errors": list(errors), "warnings": list(warnings)}
     if s.get("length"): out["length"] = s["length"]
     if not errors and audience != "adviser":

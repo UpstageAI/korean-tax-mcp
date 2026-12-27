@@ -5,6 +5,7 @@
 import re
 import urllib.parse
 
+from .errors import input_error, out_of_scope
 from . import law
 from .lawcore.addenda import later_edition_provisions, selected_provisions
 
@@ -243,7 +244,7 @@ def article(name, article_no, as_of=None, *, selected=None, as_of_version=None):
                 "본문": f"{as_of} 당시 시행본 없음 — 법제처에 등록된 가장 이른 판의 시행일은 {next_ef}",
                 "링크": f"https://www.law.go.kr/행정규칙/{urllib.parse.quote(name)}",
                 "주의": "행정규칙 연혁은 법제처에 등록된 판만 조회",
-                "error": f"{as_of} 당시 시행본 없음 — 가장 이른 판 시행일 {next_ef}",
+                **out_of_scope(f"{as_of} 당시 시행본 없음 — 가장 이른 판 시행일 {next_ef}"),
             }
         if info is None:
             info = search(name)                      # 정확한 이름이 아니면 현행본 검색으로(비슷한 이름) — 연혁은 적용 못 함
@@ -261,7 +262,7 @@ def article(name, article_no, as_of=None, *, selected=None, as_of_version=None):
             "본문": "행정규칙 없음 — 이름 확인",
             "링크": f"https://www.law.go.kr/행정규칙/{urllib.parse.quote(name)}",
             "주의": "행정규칙은 현행본만 조회(연혁·as_of 미지원) — 개정 잦음",
-            "error": "행정규칙 없음 — 이름 확인",
+            **input_error("행정규칙 없음 — 이름 확인"),
         }
     seq = info["행정규칙일련번호"]
     svc = law._get("lawService.do", f"target=admrul&ID={seq}")

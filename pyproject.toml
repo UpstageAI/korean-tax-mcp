@@ -32,3 +32,6 @@ packages = ["korean_tax_mcp"]
 
 [tool.hatch.build.targets.sdist]
 exclude = ["eval", "bench", "/docs/demo.gif", "/changelog.d"]
+
+[tool.mypy]
+files = ["korean_tax_mcp"]

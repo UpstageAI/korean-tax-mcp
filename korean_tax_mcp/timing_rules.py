@@ -2,6 +2,8 @@
 import json
 import os
 
+from .errors import input_error, out_of_scope
+
 _DATA_PATH = os.path.join(os.path.dirname(__file__), "data", "timing_rules.json")
 with open(_DATA_PATH, encoding="utf-8") as _f:
     _DATA = json.load(_f)
@@ -88,7 +90,7 @@ def lookup(tax=None, kind=None, keyword="", as_of=""):
     confirmed = _DATA["확인 시행본"]
     as_of = "".join(ch for ch in (as_of or "") if ch.isdigit())
     if as_of and len(as_of) != 8:
-        return {"error": "as_of는 YYYYMMDD"}
+        return input_error("as_of는 YYYYMMDD")
 
     if tax:
         tax = tax.strip()
@@ -98,7 +100,7 @@ def lookup(tax=None, kind=None, keyword="", as_of=""):
         elif tax in ("양도", "상증", "국기", "종부"):
             pool = [r for r in rules if r["세목"] == "공통" and tax in (r.get("관련 세목") or [])]
         else:
-            return {"error": "지원 세목: " + "·".join(_SUPPORTED)}
+            return out_of_scope("지원 세목: " + "·".join(_SUPPORTED))
         result = {"규칙": _filter(pool, kind, keyword), "확인 시행본": confirmed, "세목": tax, "주의": _WARNING}
         if tax in _NO_OWN and result["규칙"]:
             result["안내"] = (f"이 표에 '{tax}' 세목 고유 규칙 없음 — 공통(납세의무 성립·확정, 기산일) 규칙만. "

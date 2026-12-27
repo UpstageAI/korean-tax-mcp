@@ -6,6 +6,7 @@
 """
 from datetime import date
 
+from .errors import input_error, out_of_scope
 from .rows import row as _j, won as _won
 
 DATE_MIN, DATE_MAX = date(2024, 5, 17), date(2026, 12, 31)
@@ -58,13 +59,13 @@ def guide(acquisition_date=None, acquisition_price=None, no_prior_home=None, pai
     try:
         d = acquisition_date if isinstance(acquisition_date, date) else date.fromisoformat(str(acquisition_date))
     except ValueError:
-        return {"error": "acquisition_date는 YYYY-MM-DD"}
+        return input_error("acquisition_date는 YYYY-MM-DD")
     if not DATE_MIN <= d <= DATE_MAX:
-        return {"error": f"acquisition_date는 {DATE_MIN.isoformat()}~{DATE_MAX.isoformat()}(대조한 시행본 범위)"}
+        return out_of_scope(f"acquisition_date는 {DATE_MIN.isoformat()}~{DATE_MAX.isoformat()}(대조한 시행본 범위)")
     if acquisition_price is not None and acquisition_price <= 0:
-        return {"error": "acquisition_price는 0보다 큰 금액(원)"}
+        return input_error("acquisition_price는 0보다 큰 금액(원)")
     if computed_tax is not None and computed_tax < 0:
-        return {"error": "computed_tax는 0 이상(원) — 제11조제1항제8호 세율로 산출한 취득세액"}
+        return input_error("computed_tax는 0 이상(원) — 제11조제1항제8호 세율로 산출한 취득세액")
 
     J, check, fail = [], [], []
     b1 = f"{A}제1항"

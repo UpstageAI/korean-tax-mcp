@@ -29,6 +29,7 @@ Claude 작성(2026-11-14).
 """
 import datetime
 
+from .errors import failure, input_error, out_of_scope
 from . import verified_window
 from .rows import won as _won
 
@@ -155,9 +156,9 @@ def _date(s, name):
     try:
         d = datetime.date.fromisoformat(str(s))
     except ValueError:
-        return None, {"error": f"{name}는 YYYY-MM-DD 형식이어야 함: {s}"}
+        return None, input_error(f"{name}는 YYYY-MM-DD 형식이어야 함: {s}")
     if d < DATE_MIN:
-        return None, {"error": f"{name} {d} — 지원 범위는 2016-01-01부터"}
+        return None, out_of_scope(f"{name} {d} — 지원 범위는 2016-01-01부터")
     return d, None
 
 
@@ -497,32 +498,32 @@ def guide(date=None, income_item=None, amount=None, facts=None):
     if not date and not income_item:
         return overview()
     if not income_item:
-        return {"error": "income_item이 필요함", "income_item 값": list(ITEMS)}
+        return {**input_error("income_item이 필요함"), "income_item 값": list(ITEMS)}
     item = ALIASES.get(str(income_item).strip(), str(income_item).strip())
     if item not in ITEMS:
-        return {"error": f"income_item '{income_item}'을 알 수 없음", "income_item 값": list(ITEMS), "별칭": ALIASES}
+        return {**input_error(f"income_item '{income_item}'을 알 수 없음"), "income_item 값": list(ITEMS), "별칭": ALIASES}
     if not date:
-        return {"error": "date(지급일·수입시기 YYYY-MM-DD)가 필요함 — 서화·골동품은 양도일"}
+        return input_error("date(지급일·수입시기 YYYY-MM-DD)가 필요함 — 서화·골동품은 양도일")
     d, err = _date(date, "date")
     if err:
         return err
     if d >= D_CRYPTO:
         # 가상자산소득 과세가 시작되는 시행본의 규칙(250만원 공제·분리과세·원천징수)은 이 도구에 없다 — 연혁이 그대로여도 답하지 않는다
-        return {"error": f"date {d} — 가상자산소득 과세가 시작되는 {D_CRYPTO.isoformat()} 이후 시행본은 원문과 대조하지 않아 적용 규칙이 확인되지 않았습니다. law_article(as_of)로 확인"}
+        return out_of_scope(f"date {d} — 가상자산소득 과세가 시작되는 {D_CRYPTO.isoformat()} 이후 시행본은 원문과 대조하지 않아 적용 규칙이 확인되지 않았습니다. law_article(as_of)로 확인")
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
-        return {"error": f"date {d} — {blocked}"}
+        return failure(f"date {d} — {blocked.message}", blocked.kind)
     if amount is not None:
         try:
             amount = float(amount)
         except (TypeError, ValueError):
-            return {"error": f"amount는 숫자(원)여야 함: {amount}"}
+            return input_error(f"amount는 숫자(원)여야 함: {amount}")
         if amount < 0:
-            return {"error": "amount는 0 이상"}
+            return input_error("amount는 0 이상")
     f = dict(facts or {})
     unknown = [k for k in f if k not in FACTS]
     if unknown:
-        return {"error": f"알 수 없는 facts 키: {unknown}", "facts 키": FACTS}
+        return {**input_error(f"알 수 없는 facts 키: {unknown}"), "facts 키": FACTS}
 
     h = ITEMS[item][0]
     판정 = _scope(item, d, f)

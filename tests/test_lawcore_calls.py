@@ -226,6 +226,8 @@ def test_tool_reports_blocked_lookup(name, args, settings, monkeypatch, tmp_path
         message = str(result["부분 결과"])
     else:
         message = result["error"]
+        assert result["오류 종류"] == "조회 상한"
+        assert result["오류 안내"] == "다시 시도해도 같음, 승인된 상한을 올려야 함"
     assert "조회 상한 도달" in message and "상한 1회, 사용 1회" in message
     assert "승인된 상한" in message
     assert "없음" not in message and "확인" not in message

@@ -32,6 +32,7 @@ from __future__ import annotations
 import datetime as _dt
 import re
 
+from .errors import failure, input_error, out_of_scope
 from . import verified_window
 
 DATE_MIN, DATE_MAX = _dt.date(2016, 1, 1), _dt.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
@@ -601,49 +602,49 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
     if payment_date is None:
         return _overview()
     if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
-        return {"error": f"fiscal_start_month={fiscal_start_month!r} — 1~12(지급자 사업연도가 시작하는 달)"}
+        return input_error(f"fiscal_start_month={fiscal_start_month!r} — 1~12(지급자 사업연도가 시작하는 달)")
     try:
         d = _date(payment_date)
     except (ValueError, TypeError):
-        return {"error": "payment_date는 YYYY-MM-DD"}
+        return input_error("payment_date는 YYYY-MM-DD")
     if d < DATE_MIN:
-        return {"error": "payment_date는 2016-01-01부터"}
+        return out_of_scope("payment_date는 2016-01-01부터")
     svc_d = None
     if services_provided_on not in (None, ""):
         try:
             svc_d = _date(services_provided_on)
         except (ValueError, TypeError):
-            return {"error": "services_provided_on은 YYYY-MM-DD"}
+            return input_error("services_provided_on은 YYYY-MM-DD")
     rechecked, blocked = verified_window.beyond(LAWS, CHECKED, DATE_MAX, d, SCOPE)
     if blocked:
-        return {"error": f"payment_date {d} — {blocked}"}
+        return failure(f"payment_date {d} — {blocked.message}", blocked.kind)
     if recipient_type not in _TYPE:
-        return {"error": "recipient_type은 법인 | 개인"}
+        return input_error("recipient_type은 법인 | 개인")
     ind = _TYPE[recipient_type] == "개인"
     if isinstance(licensed, str): licensed = [licensed]
     kinds = []
     for v in licensed or []:
         k = _KIND_EN.get(str(v).strip().lower(), v)
         if k not in KINDS:
-            return {"error": f"licensed 값은 {' | '.join(KINDS)}"}
+            return input_error(f"licensed 값은 {' | '.join(KINDS)}")
         if k not in kinds: kinds.append(k)
     if net_of_tax not in _NET:
-        return {"error": "net_of_tax는 없음 | 법인세 | 법인세+지방소득세"}
+        return input_error("net_of_tax는 없음 | 법인세 | 법인세+지방소득세")
     net = _NET[net_of_tax]
     alloc = None
     if allocation:
         try:
             alloc = {_KIND_EN.get(str(k).strip().lower(), k): float(v) for k, v in dict(allocation).items()}
         except (TypeError, ValueError):
-            return {"error": "allocation은 {대상: 비율} 형식(예: {'특허': 0.7, '용역': 0.3})"}
+            return input_error("allocation은 {대상: 비율} 형식(예: {'특허': 0.7, '용역': 0.3})")
         if any(k not in kinds for k in alloc) or any(v < 0 for v in alloc.values()):
-            return {"error": "allocation의 대상은 licensed에 넣은 값이어야 하고 비율은 0 이상"}
+            return input_error("allocation의 대상은 licensed에 넣은 값이어야 하고 비율은 0 이상")
     app_d = None
     if application_date:
         try: app_d = _date(application_date)
-        except (ValueError, TypeError): return {"error": "application_date는 YYYY-MM-DD"}
+        except (ValueError, TypeError): return input_error("application_date는 YYYY-MM-DD")
     if amount_krw is not None and amount_krw < 0:
-        return {"error": "amount_krw는 0 이상"}
+        return input_error("amount_krw는 0 이상")
     if application_before_payment is None and app_d is not None:
         application_before_payment = app_d <= d
 

@@ -93,7 +93,7 @@ def test_treaty_service_income_accrual_basis():
         assert row["판정"] == "해당 없음" and r["결론"].startswith("비과세·면제 신청 절차의 대상 소득이 아님") and addenda in row["근거"]
         row, r = _service("2026-01-01", rec, "2026-01-01")
         assert row["판정"] == "충족"
-    assert T.guide("2026-03-01", "외국법인", "비과세·면제", "인적용역", accrual_date="2026/01/01") == {"error": "accrual_date는 YYYY-MM-DD"}
+    assert T.guide("2026-03-01", "외국법인", "비과세·면제", "인적용역", accrual_date="2026/01/01") == {"error": "accrual_date는 YYYY-MM-DD", "오류 종류": "입력"}
     # 다른 소득은 발생일과 관계없음
     r = T.guide("2026-03-01", "외국법인", "비과세·면제", "이자", accrual_date="2025-01-01")
     assert [x for x in r["판정"] if x["항목"] == "신청 절차 대상 소득"][0]["판정"] == "충족"

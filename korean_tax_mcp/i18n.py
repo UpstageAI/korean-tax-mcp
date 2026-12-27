@@ -33,7 +33,7 @@ KEYS = {
     "회신일": "reply_date", "쟁점": "issue", "답변요지": "answer", "체결국": "treaty_countries",
     "법령명": "law", "제한세율": "withholding_caps", "이름": "name", "시행일": "effective", "공포일": "promulgated", "제개정": "amendment_type",
     "상태": "status", "이 조 변경": "article_change", "연혁": "history", "내용": "content", "세법": "tax_law", "소득": "income", "세율": "rates", "세율(%)": "rate_pct", "근거": "basis",
-    "요건·기타": "conditions", "지분요건(%)": "ownership_pct", "기타(%)": "other_pct", "개정 문서 언급": "amending_documents", "검색어": "query", "후보수": "candidates", "id": "id", "error": "error", "번역": "translation", "판단 안내": "host_ai_instructions", "후보": "candidates", "사실관계": "facts", "우리 논리": "our_view",
+    "요건·기타": "conditions", "지분요건(%)": "ownership_pct", "기타(%)": "other_pct", "개정 문서 언급": "amending_documents", "검색어": "query", "후보수": "candidates", "id": "id", "error": "error", "오류 종류": "error_kind", "오류 안내": "error_hint", "번역": "translation", "판단 안내": "host_ai_instructions", "후보": "candidates", "사실관계": "facts", "우리 논리": "our_view",
     "갈린 지점": "deciding_points", "이긴 쪽이 입증한 것": "what_winners_proved", "진 쪽에 부족했던 것": "what_losers_lacked", "안내": "guidance", "부분 결과": "partial_result", "연결 안내": "connection_note", "발췌 위치": "excerpts_at",
     "조세심판원 결정례": "tax_tribunal_decisions", "지방세 안내": "local_tax_note", "전체건수": "total_count",
     "참조결정": "referenced_decisions", "관련법령": "related_statutes", "주문": "holding", "지방세": "local_tax",
@@ -405,6 +405,8 @@ def localize(obj, keep=0, parent=None):
                 out[name] = localize(v, sub, k)
         return out
     if isinstance(obj, list): return [localize(v, keep, parent) for v in obj]
+    if parent == "오류 종류":
+        return obj
     if parent == "기준일 구분" and not keep:
         return {"기본": "default", "절차": "procedure"}.get(obj, obj)
     if isinstance(obj, str): return obj if keep >= 99 else _val(obj)   # 99: 되돌려 넣는 형식 — 아래 모든 층의 키·값 그대로

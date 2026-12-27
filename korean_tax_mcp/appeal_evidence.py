@@ -300,7 +300,7 @@ def _issue_evidence(item: AppealIssue, tax_system, local_tax_item, local_tax_sco
     tax, reason, conflicts = _resolve_tax(item, issue, tax_system, local_tax_item, local_tax_scope, disposition)
     topic = _matched_topic(tax, issue) if tax else None
     facts = []
-    result = {"쟁점": name, "사실 기준일": day}
+    result: dict = {"쟁점": name, "사실 기준일": day}
     if topic:
         result["맞춘 표 세목"] = topic["세목"]
         result["맞춘 표 쟁점"] = topic["표 쟁점"]

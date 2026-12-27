@@ -8,6 +8,7 @@
 """
 from datetime import date
 
+from .errors import input_error, out_of_scope
 from .rows import percent as _pct, row as _j
 
 YEAR_MIN, YEAR_MAX = 2016, 2027
@@ -96,18 +97,18 @@ def guide(year=None, filing_date=None, burden_ratio=None, related_party=None, ow
         year = int(year)
         filed = _d(filing_date)
     except (TypeError, ValueError):
-        return {"error": "year는 2016~2027 정수, filing_date는 YYYY-MM-DD"}
+        return input_error("year는 2016~2027 정수, filing_date는 YYYY-MM-DD")
     if not YEAR_MIN <= year <= YEAR_MAX:
-        return {"error": "year는 2016~2027"}
+        return out_of_scope("year는 2016~2027")
     if listed_industry is not None and listed_industry not in INDUSTRIES + ("해당 없음",):
-        return {"error": f"listed_industry는 {' | '.join(INDUSTRIES)} | 해당 없음"}
+        return input_error(f"listed_industry는 {' | '.join(INDUSTRIES)} | 해당 없음")
     for k, v in (("burden_ratio", burden_ratio), ("ownership_with_related_ratio", ownership_with_related_ratio), ("holding_income_ratio", holding_income_ratio),
                  ("listed_industry_share", listed_industry_share), ("listed_industry_related_share", listed_industry_related_share),
                  ("same_country_unrelated_sales_share", same_country_unrelated_sales_share)):
         if v is not None and not 0 <= v <= 1:
-            return {"error": f"{k}는 0~1 비율"}
+            return input_error(f"{k}는 0~1 비율")
     if not 1 <= int(months) <= 12:
-        return {"error": "months는 1~12"}
+        return input_error("months는 1~12")
     old = year <= 2020
     J, check, args = [], [], {"year": year}
     if filing_date:

@@ -167,7 +167,7 @@ def _notice_tribunal(
         missing.append("이의신청 결정 통지 수령일" if after_objection else "고지 통지 수령일 또는 통지가 없으면 처분을 안 날")
     if special_case:
         missing.append("송달·기한 연장 등 특례에 적용되는 조문과 기산 사실")
-    if missing:
+    if missing or start is None:
         return {**result, "상태": "판단 불가", "필요 사실": missing}
 
     edition = _edition(start)
@@ -189,7 +189,7 @@ def _notice_tribunal(
     last = _last_day(start, 90, holidays)
     if last is None:
         return {**result, "법령 시행본": edition.isoformat(), "상태": "판단 불가", "필요 사실": [_UNKNOWN_YEAR]}
-    route = {
+    route: dict = {
         "경로": "심판청구", "기산사실일": start.isoformat(), "기한 일수": 90, "근거": grounds,
         "마지막 날": last.isoformat() if calendar_checked else None,
         # 공휴일을 더하면 마지막 날은 늦어지기만 하므로, 예상 마지막 날까지는 확인 전에도 기한 안이다.
@@ -306,6 +306,7 @@ def _local_objection(
         needed.append("제90조 예외를 반영한 세목 구분과 해당 지방자치단체의 정식 명칭은 무엇인가요? 구는 상위 시 명칭도 알려 주세요.")
         result["접수처 구분 기준"] = rules["접수처 구분 기준"]
 
+    last = None
     if received is None or received > today:
         needed.append("기준일 이전 또는 당일에 처분 통지를 받은 날은 언제인가요? 통지가 없었다면 처분을 안 날을 알려 주세요.")
     else:
@@ -319,7 +320,7 @@ def _local_objection(
             needed.append(_EXTRA_HOLIDAY_PROMPT)
         else:
             result["마지막 날"] = last.isoformat()
-    result["상태"] = "추가 사실 필요" if needed else "기한 지남" if today > last else "기한 내"
+    result["상태"] = "추가 사실 필요" if needed or last is None else "기한 지남" if today > last else "기한 내"
     return result
 
 
@@ -342,7 +343,7 @@ def _appeal_path(
     tribunal_verified = _extended(TRIBUNAL_VERIFIED_THROUGH, rechecked)
     current_verified = _extended(CURRENT_LAW_VERIFIED_THROUGH, rechecked)
     routes: list[dict] = []
-    result = {"기준일": as_of, "법령 시행본": LAW_DATE.isoformat(), "경로": routes}
+    result: dict = {"기준일": as_of, "법령 시행본": LAW_DATE.isoformat(), "경로": routes}
 
     def undetermined(*facts: str) -> dict:
         return {**result, "상태": "판단 불가", "필요 사실": list(facts)}
@@ -460,7 +461,7 @@ def _appeal_path(
         # 공휴일을 더하면 마지막 날은 늦어지기만 하므로, 그 확인만 남았고 예상 마지막 날 전이면 기한 안이다.
         only_calendar = needs_calendar and len(requires) == 1
         status = blocked or (
-            "기한 내" if only_calendar and today <= last else
+            "기한 내" if only_calendar and last is not None and today <= last else
             "판단 불가" if not last or requires else "기한 지남" if today > last else "기한 내"
         )
         routes.append({
@@ -471,7 +472,7 @@ def _appeal_path(
         })
         if historical and start and not blocked:
             routes[-1]["기한 일수"] = days
-        if needs_calendar:
+        if needs_calendar and last is not None:
             routes[-1]["변동 공휴일 확인 전 예상 마지막 날"] = last.isoformat()
 
     choice = "동일 처분에 대해 심사청구와 심판청구 중 하나를 선택합니다."
@@ -522,7 +523,7 @@ def _appeal_path(
     missing = [] if start else ["이의신청 결정 통지 수령일" if after_objection else "처분 통지 수령일 또는 처분이 있음을 안 날"]
     if not after_objection:
         exception = "국세청장이 조사·결정·처리했거나 했어야 하는 처분인지"
-        objection_basis = ("55③", "66⑥", "61①")
+        objection_basis: tuple[str, ...] = ("55③", "66⑥", "61①")
         step = f"이의신청 결정 통지 후 90일 이내에 후속 불복을 제기할 수 있습니다. {choice}"
         if not historical:
             objection_basis += ("55③ 제외", "66①")

@@ -11058,9 +11058,9 @@
   "sha256": {
     "initialize": "92337fff30f1c99f208435158409100106afcea5e02e09bee81250e035dfe743",
     "tools_list": "a1fde7d21726310a3f217227be6cb2327490d3cf72978620071b1e43216ce5c4",
-    "wire": "963f27938b823dc4b43075850d2d162cc1213b835c094100920393c24ed7e6b2",
+    "wire": "9a4a1445023fdae5a7ebbb1afc6def5fd6a51f5edc8a22e6044d1ea74ebba6b0",
     "evaluator_tools": "b9a47aeb6418c987431f3c47f754b85eb3a1577fb8dee2dccf38fb990f49799d",
-    "direct": "2fb997dde291da871aeb24c24ec2d4ab587dc5525863ebd66e7dab42e08fb6fa",
+    "direct": "995b0e8fd276d419e1c48e41ee872d403def575e1663057f0c2f2fa277282b23",
     "outlines": "104e18fe6d07212a057e64f0cdcb1038e14a23c5f4a311147bd1cb6f384c7aa4"
   },
   "cases": {
@@ -11332,9 +11332,9 @@
         "article": "제34조",
         "as_of": "2020"
       },
-      "wire_sha256": "21bd78bf009c83eb52d5cac3317b00c47d90041ace7c676d60ec1cd52a4a4f08",
-      "cold_sha256": "2d17dc54629bb5af64d4953fc10aecee006dc3a49cc3ec9ab68185e244e577c1",
-      "warm_sha256": "2d17dc54629bb5af64d4953fc10aecee006dc3a49cc3ec9ab68185e244e577c1"
+      "wire_sha256": "bd4485efb294719de40f3f411ae72c828932e60a6cd0e2436c72ad3fbb401355",
+      "cold_sha256": "30408e53cbf58d217a2b6be6fdfaf474581df30640d768cef4bf7fd1655b2c44",
+      "warm_sha256": "30408e53cbf58d217a2b6be6fdfaf474581df30640d768cef4bf7fd1655b2c44"
     },
     "invalid-article": {
       "arguments": {
@@ -11342,9 +11342,9 @@
         "article": "조문 번호 없음",
         "as_of": "20201231"
       },
-      "wire_sha256": "846478beac3ba18f9728f46dec338b7aca0a24e6ebe9414ecf86d420b637b2a1",
-      "cold_sha256": "f0afbce7549325a23316e4a363074e8f8472bafd7287728fb7d982da497d2971",
-      "warm_sha256": "f0afbce7549325a23316e4a363074e8f8472bafd7287728fb7d982da497d2971"
+      "wire_sha256": "6199a5afd10aeecb6cfe5f1b81fe95c37b56191233901fe68614084b5bac3f0c",
+      "cold_sha256": "39fd5b344712688f8defc502d5ad2f6c73acf20876306b8ccc6bae34f0b6dd64",
+      "warm_sha256": "39fd5b344712688f8defc502d5ad2f6c73acf20876306b8ccc6bae34f0b6dd64"
     },
     "no-version": {
       "arguments": {
@@ -11352,9 +11352,9 @@
         "article": "제34조",
         "as_of": "20191231"
       },
-      "wire_sha256": "bbd687e32e71275c749a1a504d8d480e6a8cbc915625bd23d4d1b14d6a0ade6f",
-      "cold_sha256": "f0386a7a9a30c50063a55fc6a13f03d7f3a8fcf99a73e5e28ac1e004cb3f3f71",
-      "warm_sha256": "f0386a7a9a30c50063a55fc6a13f03d7f3a8fcf99a73e5e28ac1e004cb3f3f71"
+      "wire_sha256": "38058a583122eeb972eabd5370ab052f63f2fc2f4806dd9661672ea86a71b179",
+      "cold_sha256": "12129ab5eb8707e17fa08d16590898fcfa9e0b113b5fe03954e063159b54d1f0",
+      "warm_sha256": "12129ab5eb8707e17fa08d16590898fcfa9e0b113b5fe03954e063159b54d1f0"
     },
     "toc-unreachable": {
       "arguments": {

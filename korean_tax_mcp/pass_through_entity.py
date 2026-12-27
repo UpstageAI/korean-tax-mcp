@@ -9,6 +9,7 @@
 """
 import datetime as _dt
 
+from .errors import input_error, out_of_scope
 from .rows import row as _j
 
 START = _dt.date(2023, 1, 1)     # 부칙 제19191호 제1조·제5조 — 시행 이후 적용 신청을 하거나 과세표준을 신고하는 분부터
@@ -51,13 +52,13 @@ def guide(date=None, investor=None, entity_form=None, established_abroad=None, i
     try:
         d = _date(date)
     except ValueError:
-        return {"error": "date는 YYYY-MM-DD"}
+        return input_error("date는 YYYY-MM-DD")
     if d > DATE_MAX:
-        return {"error": f"date는 {DATE_MAX.isoformat()}까지"}
+        return out_of_scope(f"date는 {DATE_MAX.isoformat()}까지")
     if investor is not None and investor not in INVESTORS:
-        return {"error": f"investor는 {' | '.join(INVESTORS)}"}
+        return input_error(f"investor는 {' | '.join(INVESTORS)}")
     if entity_form is not None and entity_form not in FORMS + ("해당 없음",):
-        return {"error": f"entity_form은 {' | '.join(FORMS + ('해당 없음',))}"}
+        return input_error(f"entity_form은 {' | '.join(FORMS + ('해당 없음',))}")
 
     if d < START:
         return {"기준일": d.isoformat(), "적용 기준": APPLICATION,

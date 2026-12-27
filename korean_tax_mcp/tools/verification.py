@@ -4,8 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from ..errors import err as _err, input_error
 from .. import _mask_oc, cite, law, option_check
-from ..errors import err as _err
 from ..option_check import OptionReference
 from ..server_runtime import LAW, bilingual
 
@@ -27,9 +27,9 @@ def verify_citations(
     '확인'은 존재만 뜻함 — 내용 일치는 get_tax_ruling·law_article 본문으로 확인. 읽기 전용. 조문 확인은 LAW_OC 필요.
     """
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return input_error(_mask_oc(str(e)))
     try: procedure_day = law.as_of_or_today(procedure_as_of) if procedure_as_of else ""
-    except ValueError as e: return {"error": _mask_oc(str(e)).replace("as_of", "procedure_as_of", 1)}
+    except ValueError as e: return input_error(_mask_oc(str(e)).replace("as_of", "procedure_as_of", 1))
     try:
         r = cite.verify(text[:20000], ef, procedure_day)
         if len(text) > 20000:

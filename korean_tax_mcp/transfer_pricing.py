@@ -4,6 +4,7 @@
 import json
 import os
 
+from .errors import input_error
 from . import oecd_tpg as _tpg
 from . import related_share as _rel
 from .tp_report import _COMPARABLE_CALC
@@ -53,10 +54,10 @@ def selection_criteria(transaction="재화", comparable=None):
     cmp_ = dict(comparable or {})
     bad = [k for k in cmp_ if k not in _CMP_KEYS]
     if bad:
-        return {"error": f"comparable의 키 {bad} — 허용 키: {list(_CMP_KEYS)}"}
+        return input_error(f"comparable의 키 {bad} — 허용 키: {list(_CMP_KEYS)}")
     role = cmp_.get("role") or _DEFAULT_ROLE.get(transaction)
     if role is not None and role not in ROLES:
-        return {"error": f"comparable.role={role!r} — 허용값: {list(ROLES)}"}
+        return input_error(f"comparable.role={role!r} — 허용값: {list(ROLES)}")
     c = json.loads(json.dumps(_DATA["비교대상 선정 기준"], ensure_ascii=False))
     dep, tot = _rel.DATA["의존 신호"], _rel.DATA["합산 기준"]
     for row in c["kr_comparable_profile_compare"]:
@@ -112,13 +113,13 @@ _NEXT = {
 
 def guide(transaction, foreign_related=True, exception=None, facts=None, as_of="", comparable=None):
     if transaction not in TRANSACTIONS:
-        return {"error": f"transaction={transaction!r} — 허용값: {list(TRANSACTIONS)}"}
+        return input_error(f"transaction={transaction!r} — 허용값: {list(TRANSACTIONS)}")
     if exception is not None and exception not in EXCEPTIONS:
-        return {"error": f"exception={exception!r} — 허용값: {list(EXCEPTIONS)} 또는 생략"}
+        return input_error(f"exception={exception!r} — 허용값: {list(EXCEPTIONS)} 또는 생략")
     facts = facts or {}
     bad = [k for k in facts if k not in _FACT_KEYS]
     if bad:
-        return {"error": f"facts의 키 {bad} — 허용 키: {list(_FACT_KEYS)}(값은 true/false)"}
+        return input_error(f"facts의 키 {bad} — 허용 키: {list(_FACT_KEYS)}(값은 true/false)")
     rule = _DATA["적용 규정"]
     out = {"거래 유형": transaction, "확인 시행본": _DATA["확인 시행본"]}
     if not foreign_related:

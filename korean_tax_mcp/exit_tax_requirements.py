@@ -9,6 +9,7 @@
 import calendar
 from datetime import date, timedelta
 
+from .errors import input_error, out_of_scope
 from .periods import add_years, residence_days_in_ten_years
 from .periods import iso_date_prefix as _d
 from .periods import last_day_after_months as _months_after
@@ -86,7 +87,7 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
     try:
         d = _d(departure_date, "departure_date")
         if d > LAST:
-            raise ValueError("departure_date는 2027-12-31까지 — 2027.1.1. 시행본까지만 대조")
+            return out_of_scope("입력 확인 필요", 문제=["departure_date는 2027-12-31까지 — 2027.1.1. 시행본까지만 대조"])
         if residence_years_in_10 is not None and not 0 <= float(residence_years_in_10) <= 10:
             raise ValueError("residence_years_in_10은 0~10")
         win, rows_p, dayset = residence_days_in_ten_years(d, residence_periods) if residence_periods else (add_years(d, -10), None, None)
@@ -95,7 +96,7 @@ def guide(departure_date=None, residence_periods=None, residence_years_in_10=Non
         if work_days_in_korea is not None and (int(work_days_in_korea) < 0 or (total is not None and int(work_days_in_korea) > total)):
             raise ValueError(f"work_days_in_korea({work_days_in_korea})는 0 이상, 주소·거소 합계 일수({total}) 이하 — 창 안에서 국내 근로를 제공한 기간의 날수")
     except ValueError as e:
-        return {"error": "입력 확인 필요", "문제": [str(e)]}
+        return input_error("입력 확인 필요", 문제=[str(e)])
 
     J, check, args = [], [], {"departure_date": d.isoformat()}
     if d < START:

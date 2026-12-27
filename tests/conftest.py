@@ -65,13 +65,18 @@ def _tp_review_facts_in_tmp(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _strict_error_kinds(monkeypatch):
+    monkeypatch.setenv("KOREAN_TAX_MCP_STRICT_ERROR_KIND", "1")
+
+
+@pytest.fixture(autouse=True)
 def _no_edition_recheck(request, monkeypatch):
     """확인 기준일 뒤 연혁 재확인은 법제처를 부른다. 그 시험만 켜고 나머지는 끈다."""
     if request.node.path.name.startswith(("test_verified_window", "test_judgment_window_2027", "test_lawcore_calls")):
         return
     from korean_tax_mcp import verified_window
 
-    monkeypatch.setattr(verified_window, "recheck", lambda *a, **k: None)
+    monkeypatch.setattr(verified_window, "recheck_history", lambda *a, **k: "조회 실패")
 
 
 class NetworkClock:

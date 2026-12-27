@@ -11,6 +11,7 @@ import contextvars
 import json
 import os
 
+from ..errors import exception_kind, failure, input_error
 from .. import _mask_oc, ntis as _ntis, related_share as _rel, solar
 from ..settings import get_setting
 from .candidates import (
@@ -328,7 +329,7 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
         candidates = [from_profile(c) for c in candidates]
     err = _validate(tested, candidates, rules)
     if err:
-        return {"error": err}
+        return input_error(err)
     R = {**DEFAULT_RULES, **(rules or {})}
     role = tested.get("role")
     idx = _case_index()
@@ -413,12 +414,14 @@ def review(tested, candidates, judgments=None, rules=None, decisions=None, facts
                         break
                     except Exception as e:
                         for c in part:
-                            failed[(c["name"], group)] = f"{type(e).__name__}: {_mask_oc(str(e))[:120]}"
+                            failed[(c["name"], group)] = (f"{type(e).__name__}: {_mask_oc(str(e))[:120]}", exception_kind(e))
         if store is not None and stored_new:
             _facts_save(store)
-        failed = {n: msg for (n, _g), msg in failed.items()}
+        failures_by_name = {n: info for (n, _g), info in failed.items()}
+        failed = {name: message for name, (message, _) in failures_by_name.items()}
         if failed and len(failed) == len(todo):
-            return {"error": f"Solar 판정 실패(후보 {len(failed)}개 모두): {next(iter(failed.values()))} — Solar 설정을 빼면 사용자 AI가 판정하는 방식(host_ai)으로 돌아감"}
+            message, kind = next(iter(failures_by_name.values()))
+            return failure(f"Solar 판정 실패(후보 {len(failed)}개 모두): {message} — Solar 설정을 빼면 사용자 AI가 판정하는 방식(host_ai)으로 돌아감", kind)
         who = solar.where()
     else:
         judged, who = {}, "없음(숫자만)"

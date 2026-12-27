@@ -14,6 +14,8 @@
 import re
 from datetime import date, timedelta
 
+from .errors import input_error, out_of_scope
+
 YEAR_MIN, YEAR_MAX = 2016, 2026
 AMEND_2027 = ("2027.1.1. 이후 개시하는 과세연도에 발생한 연구·인력개발비부터 기업유형별 공제율에 발생 지역별 비율(지방우대권역 1권역 100%, 2권역 110%, 3권역 130%, 4권역 150%)을 곱하고"
               "(신성장·원천기술과 국가전략기술은 그 뒤에 수입금액 대비 추가 비율을 더함) "
@@ -111,12 +113,15 @@ def _cost_rule(year, cost, sme, fy=None):
 
 
 def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=None, grant_funded=None, activities=None, fiscal_start_month=None):
+    make_error = input_error
     문제 = []
     if year is None:
         return {"연도별 변화": __doc__.split("연도별로 달라진 것:")[1].strip().split("\n"), "입력": "year(2016~2026)를 주면 그 과세연도 요건과 사실관계 판정",
                 "직원 구분": list(ROLES), "위탁 기관 구분": list(ORGS), "비용 구분": list(COSTS), "확인 시행본": "2016~2025 각 연말과 2026.11.12. 시행본",
                 "2027.1.1. 시행 개정": AMEND_2027}
     if not isinstance(year, int) or isinstance(year, bool) or not YEAR_MIN <= year <= YEAR_MAX:
+        if type(year) is int:
+            make_error = out_of_scope
         문제.append(f"year={year!r} — {YEAR_MIN}~{YEAR_MAX} 과세연도" + (f". {AMEND_2027}" if isinstance(year, int) and not isinstance(year, bool) and year > YEAR_MAX else ""))
     for i, s in enumerate(staff or []):
         if not isinstance(s, dict) or s.get("role") not in ROLES:
@@ -128,11 +133,11 @@ def guide(year=None, lab=None, sme=True, staff=None, costs=None, outsourced_to=N
         if not isinstance(o, dict) or o.get("org") not in ORGS:
             문제.append(f"outsourced_to[{i}].org — {' | '.join(ORGS)}")
     if 문제:
-        return {"error": "입력 확인 필요", "문제": 문제}
+        return make_error("입력 확인 필요", 문제=문제)
     if fiscal_start_month is not None and (not isinstance(fiscal_start_month, int) or isinstance(fiscal_start_month, bool) or not 1 <= fiscal_start_month <= 12):
-        return {"error": "입력 확인 필요", "문제": [f"fiscal_start_month={fiscal_start_month!r} — 1~12(사업연도가 시작하는 달)"]}
+        return input_error("입력 확인 필요", 문제=[f"fiscal_start_month={fiscal_start_month!r} — 1~12(사업연도가 시작하는 달)"])
     if fiscal_start_month not in (None, 1) and year == YEAR_MIN:
-        return {"error": "입력 확인 필요", "문제": [f"year={year}, fiscal_start_month={fiscal_start_month} — 사업연도가 {year - 1}년에 개시함. {year - 1}년 시행본과 부칙은 대조하지 않음({YEAR_MIN}~{YEAR_MAX} 과세연도만)"]}
+        return out_of_scope("입력 확인 필요", 문제=[f"year={year}, fiscal_start_month={fiscal_start_month} — 사업연도가 {year - 1}년에 개시함. {year - 1}년 시행본과 부칙은 대조하지 않음({YEAR_MIN}~{YEAR_MAX} 과세연도만)"])
     fy = _fy(year, fiscal_start_month)
     yo = fy[0].year      # 시행령의 일반적 적용례('법률 시행 이후 개시하는 과세연도분부터')는 사업연도 시작일로 나눔
     acts, act_basis = excluded_activities(yo if yo < 2024 else year)

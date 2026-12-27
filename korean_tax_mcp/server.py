@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from .errors import err as _err, failure, input_error, lookup_error
 from . import (
     _mask_oc,
     admrul,
@@ -29,7 +30,7 @@ from . import (
     timeline,
     timing_rules as _timing_rules_data,
 )
-from .errors import err as _err
+from ._law_host import law_result, law_value_error, tier_error_kind
 from .option_check import OptionReference as OptionReference, _split_options as _split_options
 from .server_runtime import (
     ART,
@@ -120,7 +121,7 @@ def law_article(
         try:
             decision = practice_law.resolve_when(when, as_of=as_of, event_date=event_date)
         except ValueError as e:
-            return {"error": _mask_oc(str(e))}
+            return input_error(_mask_oc(str(e)))
         as_of = event_date = decision["기준일"]
     with net.budget(LAW_ARTICLE_BUDGET), _show_formula_sources():
         result = _law_article(law_name, article, as_of, with_delegation, with_rules, keyword, paragraph,
@@ -179,7 +180,8 @@ def _attach_related(out, fetched, partial):
     """받은 목차·연결·기본통칙과 조회 실패를 원문 결과에 붙인다."""
     for key, (result, error) in fetched.items():
         if error is not None:
-            out[key] = _err(error) if key in ("기본통칙", "집행기준") else {"error": _mask_oc(str(error))}
+            message = _err(error)["error"] if key in ("기본통칙", "집행기준") else _mask_oc(str(error))
+            out[key] = {"error": message}
             if isinstance(error, net.CallBudgetExceeded):
                 partial.append(f"{key} ({error})")
             elif isinstance(error, net.INTERRUPTED):
@@ -189,6 +191,11 @@ def _attach_related(out, fetched, partial):
         elif key == "집행기준" and "항목" in result:
             out[key] = {**result, "항목": [{"항목": item["항목"], "쪽": item["쪽"]} for item in result["항목"]]}
         elif key != "연결":
+            if isinstance(result, dict) and "오류 종류" in result:
+                # 보조 조회의 실패는 전체 도구의 오류가 아니다.
+                result = result.copy()
+                result.pop("오류 종류")
+                result.pop("오류 안내", None)
             out[key] = result
     con, link_error = fetched["연결"]
     if link_error is None:
@@ -213,10 +220,10 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             if not str(as_of or "").strip():
                 as_of = event
         except ValueError as e:
-            return {"error": _mask_oc(str(e))}
+            return input_error(_mask_oc(str(e)))
     given = bool(str(as_of or "").strip())   # 기준일을 받았는지 — 없으면 오늘 기준이라는 안내를 붙인다
     try: ef = law.as_of_or_today(as_of)
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return input_error(_mask_oc(str(e)))
     partial = []   # 시간 예산·연결 문제로 못 받은 항목
     try:
         ap = law.appendix(law_name, article, ef, keyword)     # '별표 1' — 시행본에 딸린 별표 원문
@@ -227,7 +234,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                     "확인 상태": "미지원", "안내": "별표에는 조문별 부칙을 연결하지 않습니다.",
                     "대체 조회": "국가법령정보센터에서 해당 시행본의 부칙을 보거나 article_addenda에 법령명과 공포일(promulgated)을 입력하세요.",
                 }
-            return ap
+            return law_result(ap, "입력")
         norm, hang = law.normalize_article(article)
         if practice:
             group = practice_law.edition_group(law_name, ef)
@@ -237,14 +244,14 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         elif with_addenda:
             edition = law.version_row(law_name, ef)
         if LANG.get() == "en" and not with_delegation:   # 영어: 공식 영문 번역본 + 한국어 원문 시행본
-            out = law.article_en(law_name, norm)
+            out = law_result(law.article_en(law_name, norm), "조회 실패")
             ko = law.article(law_name, norm, ef, **({"edition": edition} if edition is not None else {}))
             out = _with_korean_original(out, ko)
         elif with_delegation:
             tiers = law.tiers(law_name, norm, ef, notes=partial, **({"edition": edition} if edition is not None else {}))
             out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일") for t in tiers]}
             if tiers and all(t.get("error") for t in tiers):
-                error = {"error": tiers[0]["error"]}
+                error = failure(tiers[0]["error"], tier_error_kind(tiers[0], partial))
                 if any(key in tier for tier in tiers for key in _READING_EVIDENCE_KEYS):
                     error.update(out)
                 return error
@@ -253,6 +260,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                 law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
                 annotate=reading.attach_reading_notes, edition=edition
             )
+            out = law_result(out, "조회 실패" if "적용 시행일" in out else "입력")
             if not out.get("error") and out.get("원문 위치"):
                 out["링크"] = out["원문 위치"]
             out["본문"] = _truncate_text(_formula_body(out))
@@ -265,9 +273,9 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             t = law.ho_text(out.get("본문", ""), hang, ho)
             if t: out["요청 호"] = t
     except ValueError as e:
-        return {"error": _mask_oc(str(e))}
+        return law_value_error(e)
     except law.NoKey as e:
-        return {"error": _mask_oc(str(e))}
+        return lookup_error(_mask_oc(str(e)))
     except Exception as e:
         return _err(e)
     # 법령 조회가 "찾지 못했거나 … 시행본이 없음"이면 행정규칙(고시·훈령) 폴백
@@ -461,7 +469,7 @@ def research_issue(
                     for ru in lr["규칙"]
                 ]
         return r
-    except ValueError as e: return {"error": _mask_oc(str(e))}
+    except ValueError as e: return law_value_error(e)
     except Exception as e: return _err(e)
 
 
