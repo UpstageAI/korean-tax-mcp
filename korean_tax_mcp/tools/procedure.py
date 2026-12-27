@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .. import (
+    appeal_evidence,
     correction_claim as _correction_claim,
     i18n,
     tax_appeal,
@@ -32,6 +33,7 @@ def tax_appeal_path(
     local_jurisdiction: Annotated[str | None, Field(description="제90조상 접수 권한을 가진 지자체의 정식 명칭. 시·군은 성남시 또는 경기도 성남시처럼 입력하고, 구는 서울특별시 강남구처럼 상위 시를 포함. 고지서 발급 기관과 구별")] = None,
     local_tax_scope: Annotated[tax_appeal.LocalTaxScope | None, Field(description="제90조 예외를 반영한 세목 구분. 모르면 생략")] = None,
     local_tax_item: Annotated[str | None, Field(description="고지서에 적힌 지방세 세목. 예: 취득세")] = None,
+    issues: Annotated[list[appeal_evidence.AppealIssue] | None, Field(description="쟁점 이름(issue)을 입력하세요. 세목(tax)과 사실 기준일(fact_date, YYYY-MM-DD)은 선택입니다. 세목은 쟁점 이름에도 적을 수 있습니다. 법인세는 사업연도 종료일, 취득세는 취득일, 양도세는 양도일입니다.")] = None,
 ) -> dict:
     """Guide national tax appeals and local tax objections, including filing authorities and deadlines.
 
@@ -46,8 +48,10 @@ def tax_appeal_path(
     오늘보다 뒤의 기준일은 오늘 공포된 개정까지만 반영하고 '연혁 재확인'에 '앞날 기준일'을 적습니다.
     새 시행본이 있거나 조회하지 못하면 시행본과 부칙을 다시 확인하라고 안내합니다.
     확인 범위 밖의 시행본·부칙이나 휴일 자료가 없는 연도는 추가 확인이 필요합니다.
-    반환: {기준일, 법령 시행본, 경로: [{경로, 상태, 근거, 기산사실일?, 마지막 날?, 다음 단계?, 필요 사실?}], 기간 계산 근거, 기간 계산 안내, 받은 날 안내?, 접수처 안내?, 그 밖의 경로?, 제출 특례?, 행정소송 안내?, 우편 제출?, 확인 기준일?, 연혁 재확인?, 다시 조회?, 제출 특례 안내?}(국세).
-    지방세 이의신청은 {기준일, 법령 시행본, 경로(이의신청), 상태, 접수처, 마지막 날, 기산사실일, 기한 일수, 기한 근거, 접수처 근거, 부칙 근거, 필요 사실, 기간 계산 안내, 다른 경로, 다른 경로 안내, 확인 기준일}.
+    issues를 넣으면 세목과 쟁점이 모두 맞을 때 표의 세목·쟁점, 다툴 사실, 조문이 명시한 서류와 실무 예시를 안내합니다.
+    표를 고를 수 없으면 사유와 다음 조문 조회를 안내합니다. 원문 대조는 사실 기준일이 수록한 시행본의 대조 기간 안에 있는지 표시합니다. 부칙 적용례·경과조치는 article_addenda로 별도 확인하세요.
+    반환: {기준일, 법령 시행본, 경로: [{경로, 상태, 근거, 기산사실일?, 마지막 날?, 다음 단계?, 필요 사실?}], 기간 계산 근거, 기간 계산 안내, 받은 날 안내?, 접수처 안내?, 그 밖의 경로?, 제출 특례?, 행정소송 안내?, 우편 제출?, 확인 기준일?, 연혁 재확인?, 다시 조회?, 제출 특례 안내?, 쟁점별 증빙 목록?}(국세).
+    지방세 이의신청은 {기준일, 법령 시행본, 경로(이의신청), 상태, 접수처, 마지막 날, 기산사실일, 기한 일수, 기한 근거, 접수처 근거, 부칙 근거, 필요 사실, 기간 계산 안내, 다른 경로, 다른 경로 안내, 확인 기준일, 쟁점별 증빙 목록?}.
     """
     try:
         day = date.fromisoformat(as_of)
@@ -76,6 +80,11 @@ def tax_appeal_path(
         )
     if rechecked and _verified_window.used(result):
         result["연혁 재확인"] = rechecked
+    if issues is not None:
+        result["쟁점별 증빙 목록"] = appeal_evidence.evidence_by_issue(
+            issues, tax_system=tax_system, local_tax_item=local_tax_item,
+            local_tax_scope=local_tax_scope, disposition=disposition,
+        )
     return result
 
 
