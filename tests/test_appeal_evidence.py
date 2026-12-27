@@ -461,3 +461,61 @@ def test_direct_use_period_question_starts_at_the_recorded_acquisition_date():
     assert period["사실"].startswith(start)
     excerpt = period["근거 조문"][0]["원문 발췌"]
     assert f"가. {start} 2년 이상" in excerpt and f"나. {start} 2년 이상" in excerpt
+
+
+@pytest.mark.parametrize("args,tax,issue,expected", [
+    (BASE, None, "법인세법 가지급금 인정이자", "법인세"),
+    (BASE, None, "「법인세법」 제52조 인정이자", "법인세"),
+    (BASE, None, "인정이자 「법인세법」 제52조", "법인세"),
+    (BASE, None, "양도소득세법상 1세대 1주택 장기보유특별공제", "양도소득세"),
+    (BASE, None, "「소득세법」 제95조 1세대 1주택 거주기간", "양도소득세"),
+    (BASE, None, "소득세법상 양도소득세 1주택 장특공제", "양도소득세"),
+    (BASE, "소득세법", "양도세 1주택 장특공제", "양도소득세"),
+    (BASE, "소득세법", "1세대 1주택 장기보유 특별공제", "양도소득세"),
+    (BASE, "소득세법", "1세대 1주택 거주기간 「소득세법」 제95조", "양도소득세"),
+    (ACQUISITION, None, "지방세법상 대도시 중과 제외 업종", "취득세"),
+    (BASE, None, "서면법규법인세과-123 양도소득세 1주택 장특공제", "양도소득세"),
+    (BASE, None, "법규법인세과 2020-123 양도소득세 1주택 장특공제", "양도소득세"),
+    (BASE, None, "법인세법상 인정이자 서면법규소득세과-2020-123", "법인세"),
+    (BASE, None, "법인세 가지급금 법규소득세과 2020-123", "법인세"),
+    (BASE, None, "소득세법 시행령 가지급금 인정이자 법인세", "법인세"),
+])
+def test_issue_law_and_tax_identify_the_same_checklist(args, tax, issue, expected):
+    item, = call(args, issues=[{"issue": issue, "tax": tax}])[OUTPUT]
+    assert item["맞춘 표 세목"] == expected and item["다툴 사실"]
+    assert item["쟁점"] == issue
+
+
+@pytest.mark.parametrize("tax,issue,reason", [
+    ("소득세법", "종합소득세 필요경비", "표에 없음"),
+    (None, "소득세법 종합소득 필요경비", "표에 없음"),
+    ("상속세및증여세법", "상속세 신고", "표에 없음"),
+    (None, "상속세및증여세법 증여세 신고", "표에 없음"),
+    (None, "「상속세 및 증여세법」 상속재산 평가", "표에 없음"),
+    ("상속세 및 증여세법", "증여재산 평가", "표에 없음"),
+    (None, "소득세법 제95조의2 1세대 1주택 거주기간", "세목 불명"),
+    (None, "서면법규법인세과-123 인정이자", "세목 불명"),
+    (None, "법규법인세과 2020-123 인정이자", "세목 불명"),
+    (None, "법인세법 부가가치세 가지급금 인정이자", "세목 불일치"),
+    ("부가가치세", "「법인세법」 제52조 가지급금 인정이자", "세목 불일치"),
+    (None, "법인세법 소득세법 가지급금 인정이자", "세목 불일치"),
+    (None, "소득세법상 법인세 가지급금 인정이자", "세목 불일치"),
+    ("소득세법", "양도소득세 및 종합소득세 1주택 장특공제", "세목 불일치"),
+    (None, "상속세및증여세법 상속세 및 증여세", "세목 불일치"),
+    (None, "지방세법 법인세 인정이자", "세목 불일치"),
+])
+def test_law_scope_and_document_numbers_do_not_supply_a_wrong_checklist(tax, issue, reason):
+    day = "2025-06-20"
+    item, = call(BASE, issues=[{"issue": issue, "tax": tax, "fact_date": day}])[OUTPUT]
+    assert_no_checklist(item, reason, issue, day)
+
+
+@pytest.mark.parametrize("lang,field,notes,scope", [
+    ("ko", OUTPUT, "안내", "비과세 판정 사례"),
+    ("en", "evidence_by_issue", "guidance", "one-home-per-household exemption"),
+])
+def test_transfer_rulings_identify_the_exemption_before_the_summaries(lang, field, notes, scope):
+    item, = call(TRANSFER, lang=lang, issues=[{"issue": "양도세 1주택 장특공제"}])[field]
+    guidance, first, second, *_ = item[notes]
+    assert scope in guidance
+    assert "부동산거래관리과-0631" in first and "재산세과-646" in second

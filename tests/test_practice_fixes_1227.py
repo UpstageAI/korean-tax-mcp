@@ -389,6 +389,9 @@ def test_foreign_amendment_after_inserted_article(recorded_law, following, inclu
     "③ 「법인세법」 제3조 중 “가”를 “나”로 한다",
     "③ 「법인세법」 제3조에서 “가”를 각각 “나”로 하고",
     "③ 「법인세법」 제3조에서 “제5조에 따른 자”를 “거주자”로 하며,",
+    "③ 「법인세법」 제3조제1항 중 “가”를 “나”로 하되, 제2항은 그러하지 아니하다.",
+    "③ 「법인세법」 제3조제1항 중 가를 나로 하되, 제2항은 그러하지 아니하다.",
+    "③ 「법인세법」 제3조를 제4조로 하되, 제2항은 그대로 둔다.",
 ])
 def test_inserted_article_stops_before_other_law(recorded_law, boundary):
     amendment = [
@@ -443,6 +446,15 @@ def test_inserted_article_stops_before_other_law(recorded_law, boundary):
     "② 「법인세법」에 따라 “가”를 삭제한다.",
     "② 「법인세법」 제3조 중 “가”를 “나”로 보아 과세 대상으로 한다.",
     "② 「법인세법」 제3조의 제목 “가”를 “나”로 한다는 취지를 따른다.",
+    '② 「소득세법」 제3조에 의하여 "가"를 "나"로 한다.',
+    "② 「소득세법」 제3조에 의한 “가”를 “나”로 한다.",
+    "② 「소득세법」 제3조에 근거하여 “가”를 “나”로 한다.",
+    "② 「소득세법」 제3조를 적용할 때 “가”를 “나”로 한다.",
+    "② 「소득세법」 제3조제1항을 적용할 때 “가”를 “나”로 한다.",
+    "② 「소득세법」 제3조에 적용할 때 “가”를 “나”로 한다.",
+    "② 「소득세법」 제3조의 규정에 따른 “가”를 “나”로 한다.",
+    "② 「소득세법」에 의하여 “가”를 “나”로 한다.",
+    "② 「소득세법」 제3조를 제4조로 본다.",
 ])
 def test_inserted_article_keeps_reference_and_next_paragraph(recorded_law, reference):
     amendment = [
@@ -484,6 +496,23 @@ def test_inserted_article_keeps_heading_with_first_reference(recorded_law, refer
 def test_inserted_article_with_wrapped_replacement(recorded_law, continuation, keep):
     article = ["② 조세특례제한법 일부를 다음과 같이 개정한다.", "제136조(특례) ① 특례를 적용한다."]
     following = ["③ 「법인세법」 제3조 중", continuation, "④ 적용 기간은 다음과 같다."]
+    lines = recorded_law["281905"]["부칙"]["부칙단위"][0]["부칙내용"][0]
+    lines[1:] = [*article, *following]
+    result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)
+    assert result["부칙 적용례"]["전문"].splitlines() == (article + following if keep else article)
+
+
+@pytest.mark.parametrize("continuation,keep", [
+    (["다음 각 호 외의 부분을 다음과 같이 한다."], False),
+    (["", "  ", "다음 각 호 외의 부분을 다음과 같이 한다."], False),
+    (["", "“가”를 “나”로 하되, 제2항은 그러하지 아니하다."], False),
+    (["", "“가”를 “나”로 본다."], True),
+    (["", "④ 다음 각 호 외의 부분을 다음과 같이 한다."], True),
+    (["다음 각 호 외의 부분을 다음과 같이 한다는 뜻이다."], True),
+])
+def test_wrapped_change_reads_only_the_next_nonempty_line(recorded_law, continuation, keep):
+    article = ["② 조세특례제한법 일부를 다음과 같이 개정한다.", "제136조(특례) ① 특례를 적용한다."]
+    following = ["③ 「법인세법」 제3조제1항 중", *continuation, "⑤ 적용 기간은 다음과 같다."]
     lines = recorded_law["281905"]["부칙"]["부칙단위"][0]["부칙내용"][0]
     lines[1:] = [*article, *following]
     result = server.law_article("조세특례제한법", "제136조", "20260331", with_addenda=True)

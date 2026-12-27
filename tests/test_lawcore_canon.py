@@ -26,7 +26,11 @@ def core_directory():
 
 
 def test_manifest_covers_every_file():
-    core = core_directory()
+    """목록 밖 숨김 파일도 검사한다. Finder가 만든 .DS_Store도 사본에서 제거해야 한다."""
+    check_manifest(core_directory())
+
+
+def check_manifest(core):
     manifest = core / "MANIFEST.json"
     expected = json.loads(manifest.read_text(encoding="utf-8"))
     actual = {}
@@ -58,6 +62,15 @@ def test_imports_stay_inside_the_copy_or_standard_library():
                 assert module.split(".")[0] in sys.stdlib_module_names, (path, module)
 
 
+def test_manifest_rejects_finder_metadata_in_copy(tmp_path):
+    import pytest
+
+    core = shutil.copytree(core_directory(), tmp_path / "portable", ignore=shutil.ignore_patterns("__pycache__"))
+    (core / ".DS_Store").touch()
+    with pytest.raises(AssertionError):
+        check_manifest(core)
+
+
 def run_copy(tmp_path, case):
     shutil.copytree(core_directory(), tmp_path / "portable", ignore=shutil.ignore_patterns("__pycache__"))
     subprocess.run([sys.executable, "-I", "-S", "-B", str(Path(__file__).resolve()), case, str(tmp_path)],
@@ -76,9 +89,37 @@ def test_configured_runtime_in_copy(tmp_path):
     run_copy(tmp_path, "runtime")
 
 
+def test_mask_contract_in_copy(tmp_path):
+    run_copy(tmp_path, "mask")
+
+
+def check_mask():
+    from portable import runtime, source
+
+    def mask(text, *, literal=True):
+        return "가린 오류" if literal else text.replace("original", "masked")
+
+    runtime.configure(runtime.Runtime(mask=mask))
+    assert runtime.is_configured() and not runtime.active.profile.default_laws
+    from portable import find
+    assert find.find_article("사건", as_of="invalid") == {"error": "가린 오류"}
+    remote = source.DrfSource(oc="", base="https://example.invalid", mask=mask,
+                              request=lambda *a, **kw: b'{"value":"original"}')
+    assert remote.get("lookup", "") == {"value": "masked"}
+
+
 def check_lookup():
     import portable
+    from portable import runtime
+    assert not runtime.is_configured()
     from portable import edition, find, source
+    assert not runtime.is_configured() and edition._versions.cache_info().maxsize == 0
+    try:
+        runtime.configure(runtime.Runtime())
+    except RuntimeError:
+        assert not runtime.is_configured()
+    else:
+        raise AssertionError("엔진을 불러온 뒤에는 런타임을 등록할 수 없습니다")
 
     core = Path(portable.__file__).parent
     manifest = json.loads((core / "MANIFEST.json").read_text(encoding="utf-8"))
@@ -150,6 +191,7 @@ def check_runtime():
     runtime.configure(runtime.Runtime(open_request=open_request, start_job=start_job,
                                       ttl_cache=lru_cache, profile=profile))
     from portable import addenda, edition, find, links
+    assert runtime.is_configured()
 
     assert find._DEFAULT_LAWS is profile.default_laws
     assert find._FIND_CONCEPTS is profile.concepts
@@ -174,4 +216,4 @@ def check_runtime():
 if __name__ == "__main__":
     # -I -S로 작업 트리, PYTHONPATH, 설치된 패키지가 모두 없는 프로세스에서 실행한다.
     sys.path.insert(0, sys.argv[2])
-    {"lookup": check_lookup, "clocks": check_clocks, "runtime": check_runtime}[sys.argv[1]]()
+    {"lookup": check_lookup, "clocks": check_clocks, "runtime": check_runtime, "mask": check_mask}[sys.argv[1]]()

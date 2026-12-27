@@ -61,11 +61,16 @@ _PROVISION_PART = (rf"(?:{_PROVISION_NUMBER}|[가-힣]목|별표\s*\d+|부칙"
                    r"|각\s*호\s*외의\s*부분|본문|단서|전단|후단|제목)")
 _CITED_PROVISIONS = (rf"\s*(?:(?:{_PROVISION_PART}|같은\s*[법조항호목]|\([^()]+\)"
                      r"|부터|까지|및|또는|[·ㆍ,와과의])\s*)*")
-_CITED_BASIS = re.compile(rf"{_CITED_PROVISIONS}에\s*따(?:라|른)")
+_CITED_BASIS = re.compile(
+    rf"{_CITED_PROVISIONS}(?:에\s*(?:따(?:라|른)|의(?:하여|한)|근거하여)"
+    r"|(?:에|[을를])\s*적용할\s*때|의\s*규정에\s*따(?:라|른))"
+)
 _WRAPPED_CHANGE = re.compile(rf"{_CITED_PROVISIONS}중")
+_CHANGE_VERB = r"(?:한다|하고|하며|하되)(?=[\s.,]|$)"
+_WRAPPED_PART = re.compile(rf"다음\s*각\s*호\s*외의\s*부분을\s*다음과\s*같이\s*{_CHANGE_VERB}")
 _PROVISION_CHANGE = re.compile(
     rf"\s*(?:{_PROVISION_PART}\s*)*"
-    r"(?:중\s+.+?[을를]\s*(?:.+?로\s*(?:한다|하고|하며)|삭제한다)"
+    rf"(?:중\s+.+?[을를]\s*(?:.+?로\s*{_CHANGE_VERB}|삭제한다)"
     r"|[을를]\s*(?:다음과\s*같이\s*(?:한다|개정|신설)|삭제한다)"
     rf"|에\s*{_PROVISION_NUMBER}[을를]\s*(?:다음과\s*같이\s*)?신설한다)"
 )
@@ -79,13 +84,13 @@ _AMENDMENT_END = re.compile(
     rf"|{_PROVISION_PART}(?:까지)?\s*[을를]\s*(?:각각\s*)?"
     rf"(?:다음과\s*같이|(?:{_PROVISION_PART}[^.]*?|{_QUOTED_WORDS}|[^\s.]+)(?:으)?로)"
     rf'|중\s+(?!{_REPLACEMENT_PHRASE})(?:{_QUOTED_WORDS}|[^.“”"]+?)\s*[을를]\s*[^.]+?로)'
-    r"\s*(?:한다|하고|하며)\s*[.,]?$"
+    r"\s*(?:(?:한다|하고|하며)\s*[.,]?$|하되(?=[\s.,]|$))"
 )
 _WORD_REPLACEMENT = re.compile(
-    rf"{_REPLACEMENT_PHRASE}(?:$|\s*(?:한다|하고|하며)(?=[\s.,]|$))"
+    rf"{_REPLACEMENT_PHRASE}(?:$|\s*{_CHANGE_VERB})"
 )
 _PROVISION_MOVE_OR_TITLE = re.compile(
-    rf"{_PROVISION_NUMBER}\s*[을를]\s*{_PROVISION_NUMBER}\s*(?:으)?로(?=[\s.,]|$)"
+    rf"{_PROVISION_NUMBER}\s*[을를]\s*{_PROVISION_NUMBER}\s*(?:으)?로\s*(?:$|[.,]|{_CHANGE_VERB})"
     rf'|제\s*\d+\s*조(?:의\s*\d+)?의\s*제목\s*(?!{_REPLACEMENT_PHRASE})(?=[“"]|$)'
 )
 _OMITTED_ARTICLES = re.compile(r"제\d+조(?:의\d+)?\s*(?:부터\s*제\d+조(?:의\d+)?까지\s*)?생략")
@@ -95,12 +100,16 @@ def _addenda_text(unit):
     return "\n".join(_texts({"부칙내용": unit.get("부칙내용")}))
 
 
-def _amends_cited_law(body, next_line):
+def _amends_cited_law(body, lines, index):
     # 인용한 조항에 따른다는 문장은 뒤에 삭제·교체 표현이 있어도 신설 조문의 본문이다.
     if _CITED_BASIS.match(body):
         return False
     if _WRAPPED_CHANGE.fullmatch(body):
-        return bool(_WORD_REPLACEMENT.match(next_line.strip()))
+        for following in range(index + 1, len(lines)):
+            continuation = lines[following].strip()
+            if continuation:
+                return bool(_WORD_REPLACEMENT.match(continuation) or _WRAPPED_PART.match(continuation))
+        return False
     return any(marker.search(body) for marker in (_AMENDMENT_END, _WORD_REPLACEMENT, _PROVISION_MOVE_OR_TITLE))
 
 
@@ -135,8 +144,7 @@ def _foreign_amendment_excerpt(text, name):
             same_law = _name_key(quoted[1]) == _name_key(name)
             if article_paragraphs and not same_law:
                 starts_target = False
-                next_line = lines[index + 1] if index + 1 < len(lines) else ""
-                amends = _amends_cited_law(clause[quoted.end():], next_line)
+                amends = _amends_cited_law(clause[quoted.end():], lines, index)
             elif item:
                 amends = amends or _PROVISION_CHANGE.match(clause, quoted.end())
                 if article_paragraphs or amends:

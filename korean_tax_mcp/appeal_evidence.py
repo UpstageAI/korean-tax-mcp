@@ -142,47 +142,86 @@ _TAX_PATTERN = re.compile("|".join(
 # 자유 입력에서 인용을 걷어낸다. '대도시 중과'의 '과'는 부서명이 아니다.
 _LAW_SUFFIX = r"법(?:률)?(?:\s*시행(?:령|규칙))?"
 _REFERENCE = re.compile(
-    rf"(?:「[^「」\n]*{_LAW_SUFFIX}\s*」"
-    rf"|(?<![가-힣])(?:상속세\s*및\s*증여세|[가-힣]+){_LAW_SUFFIX}"
-    r"|(?<![가-힣])[가-힣]+과\s*-\s*\d+"
+    rf"(?:(?P<law>「[^「」\n]*{_LAW_SUFFIX}\s*」"
+    rf"|(?<![가-힣])(?:상속세\s*및\s*증여세|[가-힣]+){_LAW_SUFFIX})"
+    r"|(?<![가-힣])[가-힣]+과(?:\s+\d{4})?(?:\s*-\s*\d+)+"
     r"|(?<![가-힣])[가-힣]+세(?:제|정책|관리|담당|조사|징수)?[과국청사])"
     r"(?:에서|에게|으로|상의|[상에의은는이가을를과와도])?(?![가-힣])"
-    r"(?:\s*제\d+조(?:의\d+)?(?:제\d+[항호])*)?"
+    r"(?P<article>\s*제\d+조(?:의\d+)?(?:제\d+[항호])*)?"
 )
+_LAW_SUBTAXES = {
+    "소득세": {"양도소득세": ("양도소득", "장기보유특별공제", "장특공제"), "종합소득세": ("종합소득",)},
+    "상속증여세": {"상속세": ("상속",), "증여세": ("증여",)},
+}
 
 
 def _tax_text(value):
     return re.sub(r"[\s_-]+", " ", (value or "").casefold()).strip()
 
 
-def _explicit_tax(value):
+def _tax_label(value):
     label = _tax_text(value)
     if label.startswith("「") and label.endswith("」"):
         label = label[1:-1].strip()
-    if label.endswith(("법", "법률", "시행령", "시행규칙")):
-        label = re.sub(_LAW_SUFFIX + "$", "", label).strip()
-        if re.fullmatch(r"상속세\s*및\s*증여세", label):
-            label = "상속증여세"
-    return _TAX_ALIASES.get(label)
+    label, is_law = re.subn(_LAW_SUFFIX + "$", "", label)
+    label = label.strip()
+    if is_law and re.fullmatch(r"상속세\s*및\s*증여세", label):
+        label = "상속증여세"
+    return _TAX_ALIASES.get(label), bool(is_law)
 
 
-def _resolve_tax(issue_tax, issue, tax_system, local_tax_item, local_tax_scope, disposition):
+def _issue_laws(text):
+    """쟁점에 적은 법과 뒤에 덧붙인 근거 조문을 구분한다."""
+    laws, citations = set(), set()
+    start = len(text) - len(text.lstrip())
+    for match in _REFERENCE.finditer(text):
+        title = match["law"]
+        if not title:
+            continue
+        label, _ = _tax_label(title)
+        if label is None:
+            continue
+        title = title.strip("「」 ")
+        article = (match["article"] or "").strip()
+        if title == "소득세법" and re.fullmatch(r"제95조(?:제\d+[항호])*", article):
+            label = "양도소득세"
+        if (article and match.start() != start) or title.endswith(("시행령", "시행규칙")):
+            citations.add(label)
+        else:
+            laws.add(label)
+    return laws, citations
+
+
+def _resolve_tax(item, issue, tax_system, local_tax_item, local_tax_scope, disposition):
     names = set()
+    laws, citations = _issue_laws(item.issue)
     systems = {tax_system}
     if local_tax_item or local_tax_scope:
         systems.add("지방세")
     unknown_label = False
     texts = [issue, _REFERENCE.sub(" ", disposition or "")]
-    for value in (local_tax_item, issue_tax):
+    for value in (local_tax_item, item.tax):
         if value:
-            label = _explicit_tax(value)
+            label, is_law = _tax_label(value)
             if label is not None:
-                names.add(label)
+                (laws if is_law else names).add(label)
                 continue
             unknown_label = True
             texts.append(_REFERENCE.sub(" ", value))
     for text in texts:
         names.update(_TAX_ALIASES[m.group()] for m in _TAX_PATTERN.finditer(_tax_text(text)))
+
+    if not laws and not names:
+        laws = citations
+    names.update(laws)
+    for family in laws.intersection(_LAW_SUBTAXES):
+        subtypes = _LAW_SUBTAXES[family]
+        if not names.difference({family, tax_system}):
+            names.update(citations.intersection(subtypes))
+            phrase = _normalized(issue)
+            names.update(tax for tax, terms in subtypes.items() if any(term in phrase for term in terms))
+        if names.intersection(subtypes):
+            names.discard(family)
 
     systems.update(names.intersection(_TAX_NAMES))
     names.difference_update(_TAX_NAMES)
@@ -190,7 +229,7 @@ def _resolve_tax(issue_tax, issue, tax_system, local_tax_item, local_tax_scope, 
         # 실제 세목이 있으면 그 이름을, 세목 없이 국세·지방세만 충돌하면 그 구분을 보여 준다.
         conflicts = names | {system for system in systems if names.isdisjoint(_TAX_NAMES[system])}
         return None, "세목 불일치", sorted(conflicts)
-    if unknown_label or not names:
+    if unknown_label or not names or names.intersection(laws, _LAW_SUBTAXES):
         return None, "세목 불명", []
     return names.pop(), None, []
 
@@ -242,7 +281,7 @@ def _unmatched_guidance(reason, conflicts, tax, issue):
 def _issue_evidence(item: AppealIssue, tax_system, local_tax_item, local_tax_scope, disposition):
     name, day = item.issue, item.fact_date
     issue = _REFERENCE.sub(" ", name)
-    tax, reason, conflicts = _resolve_tax(item.tax, issue, tax_system, local_tax_item, local_tax_scope, disposition)
+    tax, reason, conflicts = _resolve_tax(item, issue, tax_system, local_tax_item, local_tax_scope, disposition)
     topic = _matched_topic(tax, issue) if tax else None
     facts = []
     result = {"쟁점": name, "사실 기준일": day}
