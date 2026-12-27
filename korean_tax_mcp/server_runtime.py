@@ -63,9 +63,6 @@ async def _call_tool_strict(name, arguments, context=None):
         allowed = set((tool.parameters or {}).get("properties", {}))
         unknown = [k for k in arguments if k not in allowed]
         if unknown:
-            # issues를 생략한 기존 불복 호출은 인자 오류의 추천·목록까지 같은 문자열을 돌려준다.
-            if name == "tax_appeal_path" and "issues" not in arguments:
-                allowed.discard("issues")
             from mcp.server.mcpserver.exceptions import ToolError
             tips = [f"{k} → {_ARG_HINT[k]}" for k in unknown if _ARG_HINT.get(k) in allowed]
             near = _similar_args(unknown, allowed)

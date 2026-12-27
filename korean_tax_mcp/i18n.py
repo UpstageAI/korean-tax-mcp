@@ -5,6 +5,8 @@ Solar 설정(UPSTAGE_API_KEY 또는 온프렘)이 있을 때만 Solar 기계 번
 """
 import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
 KEYS = {
     # tax_audit_procedure_check
@@ -161,6 +163,7 @@ KEYS = {
     "외국법인 기준": "foreign_corporation_test", "요구 판정": "required_verdict", "요청 법령": "requested_statute", "용역 PE": "service_pe", "우편 제출": "postal_filing",
     "우회·다단계 거래(제3항)": "indirect_multistep_para3", "우회거래 추정(제4항)": "indirect_presumption_para4", "원문 대조": "source_comparison",
     "쟁점별 증빙 목록": "evidence_by_issue", "사실 기준일": "fact_date", "다툴 사실": "disputed_facts",
+    "맞춘 표 세목": "matched_tax", "맞춘 표 쟁점": "matched_topic", "미일치 사유": "unmatched_reason", "부칙 확인 호출": "addenda_calls",
     "증빙": "supporting_documents", "근거 조문": "supporting_articles", "다음 호출": "next_call",
     "원문 대조 기준일": "source_comparison_date", "원문 발췌": "source_excerpt", "원문 위치": "source_location", "원문 위치(미열람)": "source_location_unread",
     "원문 판정": "source_verdict", "원본전체건수": "original_total_count", "원천징수 시점": "withholding_timing", "원천징수세액(소득세)": "withholding_income_tax",
@@ -342,6 +345,36 @@ def _key(k):
     return k
 
 
+@lru_cache(maxsize=1)
+def _appeal_texts_en():
+    table = Path(__file__).with_name("data") / "appeal_evidence_en.json"
+    return json.loads(table.read_text(encoding="utf-8"))
+
+
+_APPEAL_KEYS = {"사실": "fact", "종류": "document", "구분": "category", "조문": "article", "사유": "reason"}
+
+
+def _appeal_english(obj):
+    """증빙 칸 안의 문구만 번역한다. 사용자 입력·후속 호출 인자·조문 원문은 인용 그대로 둔다."""
+    if isinstance(obj, dict):
+        return {
+            _APPEAL_KEYS.get(k, _key(k)): v if k in ("쟁점", "원문 발췌", "인자") else _appeal_english(v)
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_appeal_english(v) for v in obj]
+    if isinstance(obj, str):
+        if obj.startswith("충돌한 세목: "):
+            from .appeal_evidence import TAX_NAMES_EN
+            names = obj.removeprefix("충돌한 세목: ").split(", ")
+            return "Conflicting taxes: " + ", ".join(TAX_NAMES_EN[name] for name in names)
+        if obj.startswith("시행본 미확인 — 대조 범위 밖"):
+            return re.sub(r"시행본 미확인 — 대조 범위 밖\(시행일 ([\d-]+), 조회 기준일 ([\d-]+)\)",
+                          r"Edition unverified — outside the recorded range (effective \1, checked through \2)", obj)
+        return _appeal_texts_en().get(obj, obj)
+    return obj
+
+
 def localize(obj, keep=0, parent=None):
     if isinstance(obj, dict):
         out = {}
@@ -349,7 +382,9 @@ def localize(obj, keep=0, parent=None):
             name = k if keep else _key(k)
             dk = isinstance(v, dict) and not keep   # 데이터 키 표는 값이 사전일 때만
             sub = keep if keep >= 99 else max(keep - 1, DATA_KEYED.get(k, 0) if dk else 0, DATA_KEYED_UNDER.get((parent, k), 0) if dk else 0)
-            if not keep and k in DATA_MAPS and isinstance(v, dict):
+            if not keep and k == "쟁점별 증빙 목록":
+                out[name] = _appeal_english(v)
+            elif not keep and k in DATA_MAPS and isinstance(v, dict):
                 a, b = DATA_MAPS[k]
                 out[name] = [{a: localize(x), b: localize(y)} for x, y in v.items()]
             else:
@@ -394,6 +429,7 @@ def translate_short(items, fields=("title", "summary", "issue", "answer", "rule"
     def walk(o):
         if isinstance(o, dict):
             for k, v in o.items():
+                if k == "evidence_by_issue": continue  # 이미 번역한 증빙 칸의 입력 쟁점과 원문은 보존
                 if k in fields and isinstance(v, str) and re.search(r"[가-힣]", v) and len(v) <= 600: slots.append((o, k))
                 else: walk(v)
         elif isinstance(o, list):
