@@ -119,6 +119,14 @@ def submit(ex, fn, *a, **k):
     return ex.submit(contextvars.copy_context().run, fn, *a, **k)
 
 
+def wait_for_response(future):
+    """다른 작업이 받고 있는 응답을 현재 작업의 남은 시간까지만 기다린다."""
+    done, _ = wait((future,), timeout=remaining())
+    if not done:
+        raise _over()
+    return future.result()
+
+
 def ttl_cache(maxsize, ttl):
     """TTL·크기 제한이 있는 메모리 캐시. 동시 조회는 같은 키의 응답을 공유한다."""
     def decorator(func):
@@ -141,10 +149,7 @@ def ttl_cache(maxsize, ttl):
                 else:
                     owner = False
             if not owner:
-                done, _ = wait((future,), timeout=remaining())
-                if not done:
-                    raise _over()
-                return future.result()
+                return wait_for_response(future)
             try:
                 result = func(*args, **kwargs)
             except BaseException as error:
@@ -172,6 +177,30 @@ def ttl_cache(maxsize, ttl):
         return wrapper
 
     return decorator
+
+
+def start_timed_job(seconds, job):
+    """전송과 결과 대기에 같은 마감을 적용해 다른 조회에 남겨 둔 시간을 지킨다."""
+    def run():
+        if expired():
+            raise _over()
+        return job()
+
+    executor = ThreadPoolExecutor(1)
+    try:
+        with budget(seconds):
+            deadline_context = contextvars.copy_context()
+            future = submit(executor, run)
+    finally:
+        executor.shutdown(wait=False)
+
+    def result():
+        try:
+            return deadline_context.run(wait_for_response, future), None
+        except Exception as error:
+            return None, error
+
+    return result
 
 
 def batch(fn, items):

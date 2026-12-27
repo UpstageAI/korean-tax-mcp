@@ -1,0 +1,413 @@
+"""한 호출에서 받은 전문·제명 검색 결과를 실제 단건·별도 검색과 대조한다."""
+from urllib.parse import parse_qs
+
+import pytest
+
+from drf_fake import article_unit, fixture
+from korean_tax_mcp.lawcore import edition, law_article, memo, source, text
+
+DAY = "20250101"
+MST = "267821"
+PATH = "lawService.do"
+
+
+def test_full_document_matches_recorded_single_article_readers():
+    # 같은 판의 전문과 각 JO에서 독립적으로 발췌한 장·절, 조, 첫 항·호, 삭제 조문.
+    responses = fixture("decree_article_readings.json")
+    name = "소득세법 시행령"
+    row = {"법령명한글": name, "시행일자": DAY, "법령일련번호": MST, "법령ID": "003956"}
+    articles = ["제8조의2", "제9조", "제17조의2"]
+
+    def fetch(path, query):
+        if path == "lawSearch.do":
+            return {"LawSearch": {"law": row}}
+        return responses[parse_qs(query).get("JO", ["full"])[0]]
+
+    with source.use(source=source.RecordedSource(handler=fetch)):
+        direct = [text.article(name, article, DAY) for article in articles]
+    recorded = source.RecordedSource(handler=fetch)
+    with source.use(source=recorded), memo.request_scope():
+        text._eflaw(MST, DAY)
+        assert [text.article(name, article, DAY) for article in articles] == direct
+        for article in articles:
+            jo = edition.jo6(article)
+            inferred = text._article_for_reading(MST, DAY, jo)["법령"]
+            single = responses[jo]["법령"]
+            assert inferred["법령키"] == single["법령키"]
+            assert inferred["조문"] == single["조문"]
+            assert inferred["기본정보"] == {k: v for k, v in single["기본정보"].items() if k != "별표편집여부"}
+            assert list(law_article.texts(inferred)) == list(law_article.texts(single))
+            inferred["조문"].clear()
+        assert [q for path, q in recorded.calls if path == PATH] == [f"target=eflaw&MST={MST}&efYd={DAY}"]
+        # 기본정보 전체를 읽는 호출자는 JO에서만 오는 칸까지 원래대로 받는다.
+        assert text._jo(MST, DAY, "000802") == responses["000802"]
+
+
+@pytest.mark.parametrize("mst,day,jo", [(MST, "20250102", "000802"), ("267822", DAY, "000802"),
+                                        (MST, DAY, "000800"), (MST, DAY, "001705")])
+def test_unconfirmed_edition_or_branch_uses_direct_request(mst, day, jo):
+    full = fixture("decree_article_readings.json")["full"]
+    direct = {"법령": {"기본정보": {}}}
+    reader = source.RecordedSource(handler=lambda path, q: direct if "&JO=" in q else full)
+    with source.use(source=reader), memo.request_scope():
+        text._eflaw(MST, DAY)
+        assert text._article_for_reading(mst, day, jo) == direct
+        assert reader.calls[-1] == (PATH, f"target=eflaw&MST={mst}&efYd={day}&JO={jo}")
+
+
+PARENT = "예시법"
+CHILD = "예시법 시행령"
+
+
+def search_source(*, issue=""):
+    # 제명이 더 긴 관련법과 옛 띄어쓰기도 검색 순위에 포함된다.
+    direct = [{"법령명한글": name, "id": str(i), "법령일련번호": str(i), "시행일자": DAY, "법령ID": "1"}
+              for i, name in enumerate([CHILD + " 임시조치령", *([CHILD] * 99), "예시법시행령"], 1)]
+    other = {"법령명한글": PARENT, "법령일련번호": "200", "시행일자": DAY}
+    parent = [{**row, "id": str(i)} for i, row in enumerate([other, *direct], 1)]
+    if issue == "first_page":
+        parent[1]["공포번호"] = "9"
+    if issue == "duplicate":
+        parent[-1]["법령일련번호"] = parent[-2]["법령일련번호"]
+
+    def fetch(path, query):
+        q = parse_qs(query)
+        page = int(q["page"][0])
+        name = q.get("query", [""])[0]
+        rows = parent if name == PARENT else direct
+        total = len(rows)
+        part = rows[(page - 1) * 100:page * 100]
+        if issue == "short_parent" and name == PARENT and page == 2:
+            part = part[:-1]
+        if issue == "over_cap" and name == PARENT:
+            total = 2001
+        if issue == "child_count" and name == CHILD:
+            total += 1
+        return {"LawSearch": {"키워드": name, "section": "lawNm", "page": str(page),
+                              "totalCnt": str(total), "law": part}}
+
+    return source.RecordedSource(handler=fetch)
+
+
+@pytest.mark.parametrize("by_identity", [False, True])
+@pytest.mark.parametrize("issue", ["", "short_parent", "over_cap", "first_page", "duplicate"])
+def test_subordinate_rows_match_independent_search(by_identity, issue):
+    with source.use(source=search_source(issue=issue)):
+        direct = edition.versions(CHILD, by_identity=by_identity)
+    reader = search_source(issue=issue)
+    with source.use(source=reader), memo.request_scope():
+        edition.versions(PARENT)
+        assert edition.versions(CHILD, by_identity=by_identity) == direct
+        child_pages = [q["page"][0] for _, query in reader.calls
+                       if (q := parse_qs(query))["query"] == [CHILD]]
+        assert child_pages == (["1", "2"] if issue else ["1"])
+
+
+@pytest.mark.parametrize("parent_finished", [False, True])
+def test_parallel_search_uses_parent_pages_finished_at_dispatch(parent_finished):
+    reader = search_source()
+    with source.use(source=reader), memo.request_scope():
+        if parent_finished:
+            edition.versions(PARENT)
+        with edition.concurrent_version_searches(PARENT):
+            edition.versions(PARENT)
+            with edition.concurrent_version_searches(CHILD):
+                edition.versions(CHILD)
+        child_pages = [q["page"][0] for _, query in reader.calls
+                       if (q := parse_qs(query))["query"] == [CHILD]]
+        assert child_pages == (["1"] if parent_finished else ["1", "2"])
+
+
+def test_child_count_mismatch_keeps_complete_search_error():
+    with source.use(source=search_source(issue="child_count")), memo.request_scope():
+        edition.versions(PARENT)
+        with pytest.raises(ValueError, match="페이지가 완전하지"):
+            edition.versions(CHILD, by_identity=True)
+
+
+@pytest.mark.parametrize("size", [2, 12, 13])
+@pytest.mark.parametrize("links_fail", [False, True])
+def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links_fail, size):
+    from korean_tax_mcp import server
+
+    recorded = fixture("decree_article_readings.json")
+    drf.statute("소득세법", "제12조", "제12조(비과세)", effective=DAY)
+    drf.edition("소득세법 시행령", MST, DAY)
+    drf.delegations["1"] = [
+        {"조번호": "0012", "시행령조문": {"조번호": "0008", "조가지번호": "02"}},
+        {"조번호": "0012", "시행령조문": {"조번호": "0009"}},
+    ]
+    full = recorded["full"]["법령"]
+    extra = []
+    for num in range(30, 30 + size - 2):
+        label = f"제{num}조"
+        extra.append(label)
+        unit = article_unit(label, label + "(범위)")
+        full["조문"]["조문단위"].append(unit)
+        recorded[f"{num:04d}00"] = {"법령": {"조문": {"조문단위": unit}}}
+        drf.delegations["1"].append({"조번호": "0012", "시행령조문": {"조번호": f"{num:04d}"}})
+    drf.delegations["1"] += drf.delegations["1"][:1]
+    drf.documents[MST] = OSError("연결 조회 실패") if links_fail else full
+    drf.article_response = lambda mst, ef, jo: (recorded[jo] if mst == MST else {"법령": drf.documents[mst]})
+
+    with memo.request_scope():
+        result = server.law_article("소득세법", "제12조", as_of=DAY, with_delegation=True)
+    assert [row["조"] for row in result["위임체계"]] == ["제12조", "제8조의2", "제9조", *extra]
+    assert all(row["본문"].startswith(row["조"]) for row in result["위임체계"])
+    requests = [parse_qs(q) for path, q in drf.calls if path == PATH and parse_qs(q).get("MST") == [MST]]
+    if size >= 13 and links_fail:
+        # 실패는 메모에 남기지 않는다. 본문 폴백 뒤 선택 항목인 연결은 독립적으로 재시도한다.
+        assert sum("JO" not in q for q in requests) == 2
+    else:
+        assert sum("JO" not in q for q in requests) == 1
+    if links_fail:
+        assert result["연결"]["error"] == "연결 조회 실패"
+    else:
+        assert "하위" in result["연결"]
+    if size < 13 or links_fail:
+        assert {q["JO"][0] for q in requests if "JO" in q} == {"000802", "000900", *(edition.jo6(n) for n in extra)}
+    else:
+        # 8조의2는 같은 번호의 장·절 머리가 있어 JO를 확인하고, 나머지는 전문만 쓴다.
+        assert [q["JO"][0] for q in requests if "JO" in q] == ["000802"]
+        assert all("JO" not in q for q in requests if q.get("JO") != ["000802"])
+
+
+@pytest.mark.parametrize("size", [12, 13])
+def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, size):
+    from threading import Event
+    from korean_tax_mcp import net
+    from korean_tax_mcp.lawcore import links
+
+    drf.statute(PARENT, "제1조", "제1조(범위)", effective=DAY)
+    drf.delegations["1"] = [
+        {"조번호": "0001", "시행령조문": {"조번호": f"{n:04d}"}, "시행규칙조문": {"조번호": f"{n:04d}"}}
+        for n in range(1, size + 1)
+    ]
+    ready = {"2": Event(), "3": Event()}
+    for mst, name, day in (("2", CHILD, DAY), ("3", PARENT + " 시행규칙", "20241201")):
+        drf.edition(name, mst, day)
+        units = [article_unit(f"제{n}조", f"제{n}조({name})") for n in range(1, size + 1)]
+        drf.document(mst, units, 법령키=mst, 기본정보={"시행일자": day, "법령명_한글": name})
+
+    def full(mst, day):
+        ready[mst].set()
+        assert ready["3" if mst == "2" else "2"].wait(2)
+        return drf.documents[mst]
+
+    drf.full_response = full
+    with memo.request_scope(), net.budget(45):
+        rows = links.tiers(PARENT, "제1조", DAY)
+    for mst, name, day in (("2", CHILD, DAY), ("3", PARENT + " 시행규칙", "20241201")):
+        assert [r["본문"] for r in rows if r["법령"] == name] == [f"제{n}조({name})" for n in range(1, size + 1)]
+        queries = [q for _, q in drf.calls if f"MST={mst}&" in q]
+        assert all(f"efYd={day}" in q for q in queries)
+        assert sum("JO=" not in q for q in queries) == int(size >= 13)
+        assert sum("JO=" in q for q in queries) == (size if size < 13 else 0)
+
+
+@pytest.mark.parametrize("failure", ["상한", "시간 초과", "비성공", "짧은 예산", "조문 누락"])
+def test_planned_document_falls_back_with_budget_for_the_rows(drf, monkeypatch, failure):
+    from threading import Event
+
+    from korean_tax_mcp import net
+    from korean_tax_mcp.lawcore import calls, links
+
+    size = 13
+    drf.statute(PARENT, "제1조", "제1조(범위)", effective=DAY)
+    drf.edition(CHILD, "2", DAY)
+    units = [article_unit(f"제{n}조", f"제{n}조(대상)") for n in range(1, size + 1)]
+    drf.document("2", units[:-1], 법령키="2", 기본정보={"시행일자": DAY})
+    drf.delegations["1"] = [{"조번호": "0001", "시행령조문": {"조번호": f"{n:04d}"}} for n in range(1, size + 1)]
+    # 같은 조가 여러 행에 있어도 한 번만 센다.
+    drf.delegations["1"] += drf.delegations["1"][:1]
+    started, fallback = Event(), Event()
+
+    def full(mst, day):
+        started.set()
+        if failure == "상한":
+            raise calls.CallBudgetExceeded(1, 1)
+        if failure == "시간 초과":
+            assert fallback.wait(4), "전문 전송이 끝나지 않아도 JO를 시작해야 한다"
+        if failure == "비성공":
+            return {**drf.documents[mst], "error": "실패"}
+        return drf.documents[mst]
+
+    def single(mst, day, jo):
+        if mst == "1":
+            if failure != "짧은 예산":
+                assert started.wait(2)
+            return {"법령": drf.documents[mst]}
+        fallback.set()
+        return {"법령": {"조문": {"조문단위": units[int(jo[:4]) - 1]}}}
+
+    if failure == "시간 초과":
+        monkeypatch.setattr(links, "_DOCUMENT_SECONDS", 1.1)
+    drf.full_response, drf.article_response = full, single
+    with memo.request_scope(), net.budget(2 if failure == "짧은 예산" else 45):
+        result = links.tiers(PARENT, "제1조", DAY)
+    assert started.is_set() == (failure != "짧은 예산")
+    assert [r["본문"] for r in result] == ["제1조(범위)", *(u["조문내용"] for u in units)]
+    requests = [q for _, q in drf.calls if "MST=2&" in q]
+    assert sum("&JO=" not in q for q in requests) == int(failure != "짧은 예산")
+    assert sum("&JO=" in q for q in requests) == (1 if failure == "조문 누락" else size)
+
+
+@pytest.mark.parametrize("case", fixture("statute_article_readings.json"), ids=lambda case: case["mst"] + "-" + case["day"])
+def test_other_recorded_editions_match_jo_and_metadata_readers(case):
+    from korean_tax_mcp import practice_law
+
+    full, single = case["full"], case["single"]
+    info = full["법령"]["기본정보"]
+    mst, day, jo = case["mst"], case["day"], case["jo"]
+    name = info["법령명_한글"]
+    label = f"제{int(jo[:4])}조"
+    row = {"법령명한글": name, "시행일자": day, "법령일련번호": mst}
+
+    def fetch(path, query):
+        if path == "lawSearch.do":
+            return {"LawSearch": {"law": [row]}}
+        return single if "JO=" in query else full
+
+    with source.use(source=source.RecordedSource(handler=fetch)):
+        direct = text.article(name, label, day)
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader), memo.request_scope():
+        text._eflaw(mst, day)
+        inferred = text._article_for_reading(mst, day, jo)["법령"]
+        assert inferred["조문"] == single["법령"]["조문"]
+        assert "별표편집여부" not in inferred["기본정보"]
+        assert text.article(name, label, day) == direct
+        assert not any("JO=" in query for _, query in reader.calls)
+        assert practice_law.edition_metadata(row, label)["별표편집여부"] == single["법령"]["기본정보"]["별표편집여부"]
+        assert reader.calls[-1] == (PATH, f"target=eflaw&MST={mst}&efYd={day}&JO={jo}")
+
+
+@pytest.mark.parametrize("heading_in_full", [True, False])
+def test_history_uses_jo_when_only_one_source_contains_heading(heading_in_full):
+    from korean_tax_mcp.lawcore import addenda
+
+    # 한쪽에만 머리가 있는 쌍은 녹화에 없어 같은 번호의 절 머리를 합성한다.
+    body = {"조문번호": "3", "조문가지번호": "02", "조문여부": "조문", "조문내용": "제3조의2 삭제"}
+    heading = {**body, "조문내용": "제1절 범위", "조문여부": "전문"}
+    rows = [{"법령명한글": PARENT, "시행일자": day, "법령일련번호": str(i)}
+            for i, day in enumerate(("20240101", DAY), 1)]
+
+    def fetch(path, query):
+        if path == "lawSearch.do":
+            return {"LawSearch": {"law": rows}}
+        q = parse_qs(query)
+        include = heading_in_full if "JO" not in q else q["MST"] == ["1"]
+        return {"법령": {"법령키": "123", "기본정보": {"시행일자": q["efYd"][0]},
+                       "조문": {"조문단위": [heading, body] if include else body}}}
+
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader, clock=source.FixedClock(DAY)), memo.request_scope():
+        for row in rows:
+            text._eflaw(row["법령일련번호"], row["시행일자"])
+        history = addenda.history(PARENT, "제3조의2")
+        assert [r["이 조 변경"] for r in history["연혁"]] == ["기준", "바뀜"]
+        assert sorted(q for _, q in reader.calls if "JO=" in q) == sorted(
+            f"target=eflaw&MST={r['법령일련번호']}&efYd={r['시행일자']}&JO=000302" for r in rows)
+
+
+
+def test_recorded_search_pages_keep_every_child_in_order():
+    import hashlib
+    import json
+    from urllib.parse import quote
+
+    def search_row(fields, rank):
+        name, mst, day = fields
+        return {"법령명한글": name, "법령일련번호": mst, "시행일자": day, "id": str(rank)}
+
+    for parent, data in fixture("subordinate_search_order.json").items():
+        parent_rows = [search_row((data["titles"][title], mst, day), i)
+                       for i, (title, mst, day) in enumerate(data["parent"], 1)]
+
+        def fetch(path, query):
+            q = parse_qs(query)
+            name, page = q["query"][0], int(q["page"][0])
+            if name == parent:
+                rows, total = parent_rows[(page - 1) * 100:page * 100], len(parent_rows)
+            else:
+                assert page == 1, "검증한 상위 검색이 있으면 하위 뒷쪽을 전송할 필요가 없다"
+                child = data["children"][name]
+                rows = [search_row(r, i) for i, r in enumerate(child["first"], 1)]
+                total = child["total"]
+            return {"LawSearch": {"section": "lawNm", "키워드": name, "page": str(page),
+                                  "totalCnt": str(total), "law": rows}}
+
+        with source.use(source=source.RecordedSource(handler=fetch)), memo.request_scope():
+            edition.versions(parent)
+            for name, child in data["children"].items():
+                pages = list(edition._version_pages("query=" + quote(name), require_complete=True, law=name))
+                assert [r["id"] for page in pages for r in page] == [str(i + 1) for i in range(child["total"])]
+                digests = []
+                for page in pages:
+                    identity = [[r["법령명한글"], r["법령일련번호"], r["시행일자"]] for r in page]
+                    encoded = json.dumps(identity, ensure_ascii=False, separators=(",", ":")).encode()
+                    digests.append(hashlib.sha256(encoded).hexdigest())
+                assert digests == child["pages"]  # 별도 검색의 각 쪽에서 독립적으로 계산한 순서
+
+
+def test_tiers_fetches_child_tail_while_parent_page_is_blocked():
+    from threading import Event
+    from korean_tax_mcp.lawcore import links
+
+    child_tail, parent_timed_out = Event(), Event()
+    base = search_source()
+
+    def fetch(path, query):
+        if path != "lawSearch.do":
+            return {}
+        q = parse_qs(query)
+        if q["query"] == [PARENT] and q["page"] == ["2"]:
+            if not child_tail.wait(2):
+                parent_timed_out.set()
+        if q["query"] == [CHILD] and q["page"] == ["2"]:
+            child_tail.set()
+        return base.get(path, query)
+
+    with source.use(source=source.RecordedSource(handler=fetch)), memo.request_scope():
+        links.tiers(PARENT, "제1조", DAY)
+        assert child_tail.is_set()
+        assert not parent_timed_out.is_set()
+
+
+@pytest.mark.parametrize("seconds", [1.5, 45])
+def test_slow_optional_document_preserves_delegation_rows(drf, seconds):
+    from threading import Event
+    from korean_tax_mcp import law, net, server
+
+    for name, mst in ((PARENT, "1"), (CHILD, "2")):
+        drf.statute(name, "제1조", "제1조(범위)", mst=mst, effective=DAY)
+    drf.article("2", "제2조", "제2조(대상)")
+    drf.delegations["1"] = [
+        {"조번호": "0001", "시행령조문": {"조번호": num}} for num in ("0001", "0002")
+    ]
+    expected = server.law_article(PARENT, "제1조", as_of=DAY, with_delegation=True)["위임체계"]
+    law.clear_caches()
+    articles_done = Event()
+    direct = set()
+
+    def single(mst, day, jo):
+        if mst == "2":
+            direct.add(jo)
+            if direct == {"000100", "000200"}:
+                articles_done.set()
+        return {"법령": {"조문": {"조문단위": [drf.articles[mst, f"제{int(jo[:4])}조"]]}}}
+
+    def full(mst, day):
+        if mst == "2":
+            if seconds < net.TIMEOUT:
+                assert articles_done.is_set()
+            assert articles_done.wait(2)
+            raise net.BudgetExceeded(seconds)
+        return drf.documents[mst]
+
+    drf.article_response, drf.full_response = single, full
+    with net.budget(seconds), memo.request_scope():
+        result = server.law_article(PARENT, "제1조", as_of=DAY, with_delegation=True)
+    assert result["위임체계"] == expected
+    assert "시간 예산" in result["연결"]["error"]
+    assert "연결" in result["부분 결과"]

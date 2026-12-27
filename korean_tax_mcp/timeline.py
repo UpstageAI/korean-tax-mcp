@@ -9,6 +9,7 @@ AI에 맡기면 자주 틀리는 시점 판단을 코드로 고정한다.
 import re
 
 from . import _mask_oc, law, net, ntis
+from .lawcore.edition import concurrent_version_searches
 
 
 EVENTS = {   # 세목별 기준일 — 납세의무 성립·적용 법령을 가르는 날
@@ -134,8 +135,8 @@ def research(law_name, article, period, tax=None, n=8, event=None, registered=No
         "집행기준": lambda: ntis.exec_standards(law_name, article),
         "해석·판례": lambda: ntis.search(law_name.split()[0], ("해석", "판례"), tax, "최신", n, "", "", article, law_name),
     }
-
-    results = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
+    with concurrent_version_searches(law_name):
+        results = dict(zip(jobs, net.batch(lambda job: job(), jobs.values())))
 
     def dated_articles(dates):
         return net.batch(lambda d: law.article(law_name, article, d), dates)
