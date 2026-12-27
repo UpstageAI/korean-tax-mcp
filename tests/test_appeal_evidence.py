@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from korean_tax_mcp import appeal_evidence, i18n
+from korean_tax_mcp import appeal_evidence, cite, i18n
 from korean_tax_mcp.server import mcp
 
 
@@ -18,6 +18,7 @@ ACQUISITION = {**BASE, "received_on": "2026-10-15", "tax_system": "지방세",
                "local_jurisdiction": "서울특별시", "local_tax_item": "취득세"}
 TRANSFER = {**BASE, "received_on": "2026-12-01"}
 OUTPUT = "쟁점별 증빙 목록"
+CITATIONS = json.loads((Path(__file__).parent / "fixtures" / "practice_1227_citations.json").read_text(encoding="utf-8"))
 
 
 def call(args, **options):
@@ -53,14 +54,23 @@ def test_corporate_assessment_separates_offset_interest_and_special_lending():
 
 
 def test_local_objection_distinguishes_industry_area_and_period():
-    industry, area, period = facts_for(ACQUISITION, "취득세 대도시 중과 제외 업종 직접 사용", "2024-11-15")
+    industry, area, period, registration = facts_for(ACQUISITION, "취득세 대도시 중과 제외 업종 직접 사용", "2024-11-15")
     assert industry["근거 조문"][1]["조문"] == "지방세법 시행령 제26조제1항제12호"
     assert "소프트웨어사업" in industry["근거 조문"][1]["원문 발췌"]
+    assert documents(industry)["「소프트웨어 진흥법」 제2조제3호의 소프트웨어사업에 해당함을 보이는 자료"] == "실무 예시"
     assert "그 해당 부분" in area["근거 조문"][0]["원문 발췌"]
     assert documents(area)["직접 사용·임대 구역을 표시한 층별 도면과 임대차계약서"] == "실무 예시"
     assert "부동산 취득일부터" in period["사실"] and "겸용" in period["사실"]
     assert "부동산 취득일부터 2년 이상" in period["근거 조문"][0]["원문 발췌"]
-    assert all(s["원문 대조"] == "함" for f in (industry, area, period) for s in f["근거 조문"])
+    assert documents(registration)["법인 등기사항증명서(설립일·본점 이전 기재)"] == "실무 예시"
+    assert all(s["원문 대조"] == "함" for f in (industry, area, period, registration) for s in f["근거 조문"])
+
+
+@pytest.mark.parametrize("filename", ["appeal_evidence.json", "appeal_evidence_en.json"])
+def test_evidence_table_omits_unsupported_software_certificate(filename):
+    table = (Path(appeal_evidence.__file__).with_name("data") / filename).read_text(encoding="utf-8")
+    assert "신고 확인서" not in table
+    assert "certificate confirming that the software business operator filed a report" not in table
 
 
 def test_transfer_review_distinguishes_actual_and_registered_residence():
@@ -70,9 +80,36 @@ def test_transfer_review_distinguishes_actual_and_registered_residence():
     assert residence["근거 조문"][0]["조문"] == "소득세법 시행령 제159조의4"
     assert "거주기간이 2년 이상" in residence["근거 조문"][0]["원문 발췌"]
     assert set(documents(residence).values()) == {"실무 예시"}
+    assert "다투는 기간 그 주택에 다른 세입자의 주민등록 전입·확정일자 내역과 공과금 납부자" in documents(residence)
+    assert all("카드" not in doc and "학교" not in doc for doc in documents(residence))
     assert "제154조제1항" in registration["사실"]
     assert documents(registration) == {"주민등록표 등본": "실무 예시"}
     assert "주민등록표 등본" in registration["근거 조문"][0]["원문 발췌"]
+
+
+@pytest.mark.parametrize("lang,field,notes,gist,disposition,exemption", [
+    ("ko", OUTPUT, "안내", "다른 세입자가 주민등록 전입·확정일자 부여받은 것으로 확인되며 공과금 역시 주민등록 전입내역과 같이 세입자들이 납부하였음",
+     "처분청은 청구인이 해당 주택에 2년 이상 실제 거주하지 않았다고 보아 장기보유특별공제를 적용하지 않았습니다", "1세대 1주택 비과세"),
+    ("en", "evidence_by_issue", "guidance", "paid the utility bills",
+     "tax authority denied the long-term holding deduction", "one-home-per-household exemption"),
+])
+def test_residence_guidance_distinguishes_decision_and_reply_dates(lang, field, notes, gist, disposition, exemption):
+    item, = call(TRANSFER, lang=lang, issues=[{"issue": "양도세 1주택 장특공제"}])[field]
+    decision, = [note for note in item[notes] if "조심 2022서2027" in note]
+    assert gist in decision and not re.search(cite._CITED_DATE, decision)
+    assert disposition in decision
+    reply, = [note for note in item[notes] if "서면4팀-797(2005. 5. 21.)" in note]
+    assert "재산세과-646" in reply and exemption in reply
+
+
+def test_residence_guidance_quotes_archived_decision_and_cited_reply():
+    item, = call(TRANSFER, issues=[{"issue": "양도세 1주택 장특공제"}])[OUTPUT]
+    decision = CITATIONS["거주기간 심판례"]
+    reply = next(r for r in CITATIONS["질의회신"] if r["문서번호"] == "재산세과-646")
+    for number, source in (("조심 2022서2027", decision["요지"]), ("서면4팀-797", reply["인용 본문"])):
+        note, = [line for line in item["안내"] if number in line]
+        quote, = re.findall("“([^”]+)”", note)
+        assert quote in source
 
 
 @pytest.mark.parametrize("args", [CORPORATE, ACQUISITION])
@@ -206,8 +243,7 @@ def test_matched_topic_and_addenda_for_each_distinct_article(args, name, day, ta
     (TRANSFER, "양도소득세 1세대 1주택 장특공제", ["부동산거래관리과-0631", "재산세과-646"]),
 ])
 def test_guidance_quotes_recorded_rulings(args, issue, numbers):
-    fixture = Path(__file__).parent / "fixtures" / "practice_1227_citations.json"
-    summaries = {r["문서번호"]: r["요지"] for r in json.loads(fixture.read_text(encoding="utf-8"))["질의회신"]}
+    summaries = {r["문서번호"]: r["요지"] for r in CITATIONS["질의회신"]}
     item, = call(args, issues=[{"issue": issue}])[OUTPUT]
     for number in numbers:
         assert any(number in note and summaries[number] in note for note in item["안내"])
@@ -235,7 +271,16 @@ def test_english_checklists_translate_labels_values_and_guidance(args, issue, da
         assert "법인세과-476" in notes and "daily balances" in notes and "entire business year" in notes
     if args == TRANSFER:
         assert "부동산거래관리과-0631" in notes and "재산세과-646" in notes and "actual residence" in notes
-    assert not re.search("[가-힣]", re.sub("법인세과-476|부동산거래관리과-0631|재산세과-646", "", notes))
+        examples = item["disputed_facts"][1]["supporting_documents"]
+        assert any("other tenants" in d["document"].lower() and "who paid the utility bills" in d["document"] for d in examples)
+        assert all("no such entries" not in d["document"] for d in examples)
+        assert not re.search(r"card|school", str(examples), re.I)
+    if args == ACQUISITION:
+        industry, *_, registration = item["disputed_facts"]
+        assert any("software business under Article 2, subparagraph 3 of the Software Promotion Act" in d["document"]
+                   for d in industry["supporting_documents"])
+        assert "head office" in registration["fact"] and "corporate registration" in registration["supporting_documents"][0]["document"]
+    assert not re.search("[가-힣]", re.sub("법인세과-476|부동산거래관리과-0631|재산세과-646|서면4팀-797|조심 2022서2027", "", notes))
     categories = set()
     for fact in item["disputed_facts"]:
         assert not re.search("[가-힣]", fact["fact"])

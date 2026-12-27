@@ -176,6 +176,13 @@ def test_recorded_appeals(statutes, monkeypatch):
     assert "항고소송" in judgment["ntstDcmGistCntn"] and "2002두1878" in a1["받은 날 안내"]
     assert "국세기본법 제55조제1항" in a1["받은 날 안내"]
     assert a2["쟁점별 증빙 목록"][0]["맞춘 표 쟁점"] == "취득세 대도시 중과 제외 업종 직접 사용"
+    acquisition, = a2["쟁점별 증빙 목록"]
+    assert acquisition["쟁점"] == "대도시 법인 중과"
+    registration, = [fact for fact in acquisition["다툴 사실"] if "본점·주사무소" in fact["사실"]]
+    article, = registration["근거 조문"]
+    assert article["조문"] == "지방세법 제13조제2항제1호" and article["원문 대조"] == "함"
+    statute = next(s for s in ARTICLES if s["법령"] == "지방세법" and s["조"] == "제13조" and s["판"] == "257489")
+    assert article["원문 발췌"] == next(line for line in statute["본문"].splitlines() if line.startswith("1. "))
     decision, review = a2["다른 경로"][1]["근거 조문"]
     body = next(s["본문"] for s in ARTICLES if s["법령"] == "지방세기본법")
     assert decision["원문 발췌"] in body and "신청을 받은 날부터 90일" in decision["원문 발췌"]
