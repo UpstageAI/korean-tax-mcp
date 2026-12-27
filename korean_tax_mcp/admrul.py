@@ -6,6 +6,7 @@ import re
 import urllib.parse
 
 from . import law
+from .lawcore.addenda import later_edition_provisions, selected_provisions
 
 _HEAD_RE = re.compile(r"제\d+(?:-\d+)?조(?:의\d+)?(?=\()")
 _ROW_RE = re.compile(r"^(?:제\s*)?(\d+)(?:-(\d+))?(?:조)?(?:의(\d+))?$")
@@ -159,8 +160,12 @@ def versions(name):
         if not seq or seq in seen:
             continue
         seen.add(seq)
-        out.append({k: r.get(k) for k in ("행정규칙일련번호", "행정규칙명", "행정규칙종류", "시행일자", "발령일자", "발령번호",
-                                           "소관부처명", "현행연혁구분")})
+        row = {k: r.get(k) for k in ("행정규칙일련번호", "행정규칙명", "행정규칙종류", "시행일자", "발령일자", "발령번호",
+                                           "소관부처명", "현행연혁구분")}
+        for key in ("제개정구분", "제개정구분명"):
+            if r.get(key):
+                row[key] = r[key]
+        out.append(row)
     out.sort(key=lambda r: (r.get("시행일자") or "", r.get("발령일자") or ""))
     return out
 
@@ -180,7 +185,49 @@ def version_as_of(name, as_of):
     return cur, (later[0].get("시행일자") if later else None), len(vs)
 
 
-def article(name, article_no, as_of=None):
+def _edition_agrees(row, basics):
+    return all(str(row[key]) == str(basics[key])
+               for key in ("행정규칙명", "행정규칙일련번호", "발령일자", "발령번호", "시행일자")
+               if row.get(key) and basics.get(key))
+
+
+_ISSUE_FIELDS = ("발령일자", "발령번호", "행정규칙일련번호")
+
+
+def _edition_document(row):
+    seq = row["행정규칙일련번호"]
+    doc = law._get("lawService.do", f"target=admrul&ID={seq}").get("AdmRulService", {})
+    if not _edition_agrees(row, doc.get("행정규칙기본정보") or {}):
+        raise ValueError("행정규칙 부칙의 발령본을 확인할 수 없습니다.")
+    return doc
+
+
+def _provision_units(row):
+    units = _edition_document(row).get("부칙") or {}
+    dates = law._list(units.get("부칙공포일자"))
+    texts = law._list(units.get("부칙내용"))
+    numbers = law._list(units.get("부칙공포번호"))
+    if len(dates) != len(texts) or (numbers and len(numbers) != len(dates)):
+        raise ValueError("행정규칙 부칙의 날짜·번호와 본문을 대조할 수 없습니다.")
+    for index, (day, body) in enumerate(zip(dates, texts)):
+        body = body if isinstance(body, str) else ""
+        number = numbers[index] if numbers else None
+        if not number:
+            head = re.match(r"^\s*부\s*칙\s*<\s*제\s*([0-9]+(?:-[0-9]+)*)\s*호", body)
+            number = head[1] if head else None
+        yield day, number, body
+
+
+def selected_addenda(name, article, row):
+    return selected_provisions(name, article, row, _provision_units, _ISSUE_FIELDS)
+
+
+def later_provisions(name, article, row, *, history=None):
+    return later_edition_provisions(name, article, row, versions(name) if history is None else history, _provision_units,
+                                   _ISSUE_FIELDS, include_heading=False)
+
+
+def article(name, article_no, as_of=None, *, selected=None, as_of_version=None):
     """행정규칙 조문을 조회.
 
     search → lawService(target=admrul, ID=일련번호) → split_articles → 해당 조.
@@ -189,7 +236,7 @@ def article(name, article_no, as_of=None):
     next_ef = None
     if as_of:
         as_of = law.as_of_or_today(as_of)
-        info, next_ef, n_versions = version_as_of(name, as_of)
+        info, next_ef, n_versions = as_of_version if as_of_version is not None else version_as_of(name, as_of)
         if info is None and n_versions:
             return {
                 "법령": name, "구분": "행정규칙(고시)", "조": normalize(article_no), "적용 시행일": "", "발령일": "", "소관": "",
@@ -219,6 +266,9 @@ def article(name, article_no, as_of=None):
     seq = info["행정규칙일련번호"]
     svc = law._get("lawService.do", f"target=admrul&ID={seq}")
     basics = svc.get("AdmRulService", {}).get("행정규칙기본정보", {})
+    if selected is not None and as_of and _edition_agrees(info, basics):
+        selected.update(info)
+        selected.update({key: value for key, value in basics.items() if value})
     content = svc.get("AdmRulService", {}).get("조문내용", "")
     norm = normalize(article_no)
     arts = dict(articles_of(content))
@@ -247,6 +297,8 @@ def article(name, article_no, as_of=None):
         "현행 여부": "현행" if next_ef is None else f"연혁(다음 판 시행일 {next_ef})",
         "본문": body,
         "부칙": addenda_text(svc.get("AdmRulService", {})),
-        "링크": f"https://www.law.go.kr/행정규칙/{urllib.parse.quote(info['행정규칙명'])}",
+        "링크": (f"https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq={seq}"
+               if str(seq).isdigit() and _edition_agrees(info, basics)
+               else f"https://www.law.go.kr/행정규칙/{urllib.parse.quote(info['행정규칙명'])}"),
         "주의": "행정규칙 — as_of 기준일에 시행 중이던 판(법제처 등록 연혁). 시행일 전후 거래는 부칙의 적용례·경과조치 확인",
     }

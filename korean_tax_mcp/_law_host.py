@@ -11,6 +11,10 @@ from .lawcore import source
 from .lawcore.runtime import NoKey, Profile, Runtime, configure
 from .settings import get_setting
 
+YEAR_ONLY_NOTES = {
+    "부가가치세": "1기(1.1~6.30)는 date에 6월 30일 또는 사건일을 넣으세요. 간이과세자의 과세기간은 1년입니다.",
+}
+
 _DEFAULT_LAWS = (
     "국세기본법", "국세징수법", "소득세법", "법인세법", "부가가치세법",
     "상속세 및 증여세법", "조세특례제한법", "국제조세조정에 관한 법률",
@@ -88,6 +92,13 @@ _runtime = Runtime(
     mask=_mask_oc,
     profile=Profile(
         default_laws=_DEFAULT_LAWS,
+        date_rules={
+            "양도소득세": ("사건일", "양도일"), "증여세": ("사건일", "증여일"),
+            "상속세": ("사건일", "상속개시일"), "취득세": ("사건일", "취득일"),
+            "원천징수": ("사건일", "지급일"), "소득세": ("과세기간 종료일", "과세기간 종료일"),
+            "법인세": ("과세기간 종료일", "사업연도 종료일"),
+            "부가가치세": ("과세기간 종료일", "과세기간 종료일"),
+        },
         extra_laws=_FIND_EXTRA_LAWS,
         concepts=_FIND_CONCEPTS,
         application_pattern=r"(?:세법을\s*적용한다|실질\s*내용에\s*따라\s*적용한다|부터\s*적용한다|종전의\s*규정에\s*따른다)",

@@ -56,6 +56,7 @@ class Profile:
     find_key_hint: str = "법제처 조회 인증 정보를 확인하세요."
     law_name_hint: str = "법령 정식 명칭을 확인하세요."
     english_key_error: str = "No official English translation found. Check access to English laws."
+    date_rules: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
