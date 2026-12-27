@@ -1,0 +1,308 @@
+[
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=1&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "87b2addcf1492b1dadd7b7532b3a1647438d0ff4a3417b918e1fabafb98f67a0"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=1&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99",
+    "body": "",
+    "responses": [
+      "78917ee85d7e438720a0ad8794436f7dfba7c5a12a76f850643cbd29e1986884"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=1&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EB%A0%B9",
+    "body": "",
+    "responses": [
+      "d750aa72dfaa5eb8df0a25855ae11df7f8ed34fab1e979503e21c5cd7a9f1bd1"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=2&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "dcf631f6ff392165d05c19b04beba07a037879bb9e5d47387e29b336aecfc8d5"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=2&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99",
+    "body": "",
+    "responses": [
+      "895a30956b3f67b545adf5071f3a1c251f827b8f3e742cdda920001547a15b2d"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=2&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EB%A0%B9",
+    "body": "",
+    "responses": [
+      "6678aa8ac13763d0b8bf1611e75bb814f86e6994c06b7e524e49cb9eb89afd0d"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=3&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "2fe2c312802a3b08bf197eb5fa2676fd9e191caad527cea5a7aebe5a00ad67cf"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=3&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EB%A0%B9",
+    "body": "",
+    "responses": [
+      "cda8191f7003e9b8f42cc0fc2c8230c19943f44f1ba2dbe26e69de855750cbb6"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=4&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "488aaa0bfab24567960ef978f198cfa91b5888a050739cc6a1704eddaf177850"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=5&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "786a16910dd9bded3c66630b0c1c784f5c0d676a2c01049703f1888eeb625f45"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=6&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "cbc3bf4ef9e889320f9ed3896baab176f44d961630058d7e1e243371ec030501"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=7&nw=1,2,3&query=%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95",
+    "body": "",
+    "responses": [
+      "e0f06ec100d93155b95a317ab08767249b310e6b600b8eb6dd5a7129f8a555c1"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=257985&efYd=20240101&JO=005200",
+    "body": "",
+    "responses": [
+      "27de9e6d9e1788962e60c8b8e32d2d00f147f59fb4206f3188f2c448df9339cf"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266373&efYd=20241112&JO=008800",
+    "body": "",
+    "responses": [
+      "1cb81f4b4c2276d032c7b019b4a6edad87dd6cff3ea400e8d8e0b0525cce140e"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266373&efYd=20241112&JO=008900",
+    "body": "",
+    "responses": [
+      "d027fee8df0d523e616b43b4fe7bdb55da9d8dde5ebbdb8e754da988a2dee740"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266373&efYd=20241112&JO=009000",
+    "body": "",
+    "responses": [
+      "eccf01132b501a8ac88b0155e5b4e8af097a9dd56fe7a3cfbb0a3f40ec05602a"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266387&efYd=20241111&JO=004203",
+    "body": "",
+    "responses": [
+      "9dc2ff7bf65b55493d79281e5f8cb905a8984183b51847cda2c52999317ad7aa"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266387&efYd=20241111&JO=004204",
+    "body": "",
+    "responses": [
+      "f9b8c9b2408665fcc6caaaf779ec5a20cfbc25fa2f7fae9709f9c2182baa24aa"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266387&efYd=20241111&JO=004205",
+    "body": "",
+    "responses": [
+      "215f1106243241ffc58b50a6afd0cfe015d234b50eec6fa61b76222712f8564f"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266387&efYd=20241111&JO=004206",
+    "body": "",
+    "responses": [
+      "480c5e1487fe633b5fcd7b5d6124bf9862350d8bf74eb07c12563bc4e12f9876"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266387&efYd=20241111&JO=004300",
+    "body": "",
+    "responses": [
+      "051a9781d9184d77a2ddf90f78beb1226dc076645ec3aa0e5000d29815ebee9e"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=266387&efYd=20241111&JO=004400",
+    "body": "",
+    "responses": [
+      "4e812fe5d4de9b33672490d939615a9865c04c6ab9b83aef80ab69a9c0008268"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=276111&efYd=20260102&JO=005200",
+    "body": "",
+    "responses": [
+      "6fce8ecaec087c9a5961266e1ed28958b125093cf629b1095f71f4c9b8e2cf78"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=280349&efYd=20260701&JO=005200",
+    "body": "",
+    "responses": [
+      "1f40d2b8ac2428f3233af4b604ec4d5624f641c9d606c3812c01c32c7848bab0"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=thdCmp&MST=280349&knd=2",
+    "body": "",
+    "responses": [
+      "886b87b7c9447a733b59f960676975b951ea855659bbf1a8d8a7703cd5b208c4"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASEISA001MR01&paramData=%7B%22collection%22%3A+%22question%2Cprecedent%22%2C+%22exclVcbCtl%22%3A+%5B%5D%2C+%22icldVcbCtl%22%3A+%5B%5D%2C+%22mainIdCtl%22%3A+%5B%5D%2C+%22ntstTlawClCdList%22%3A+%5B%22303%22%5D%2C+%22rltnStttCtl%22%3A+%5B%22100000000000001563_0052005%22%5D%2C+%22schVcb%22%3A+%22%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%22%2C+%22searchType%22%3A+%22%22%2C+%22sortField%22%3A+%22DATE%2FDESC%22%2C+%22startCount%22%3A+1%2C+%22useSynonymYn%22%3A+%22Y%22%2C+%22viewCount%22%3A+%222%22%7D",
+    "responses": [
+      "453ed889f070807127ef8bc9283ec3a2b3356bffe297498e9f2e5a931418a790"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTD001MR02&paramData=%7B%22ntstBscId%22%3A+%22100000000000001563%22%2C+%22rgtYr%22%3A+%222024%22%7D",
+    "responses": [
+      "de14008f508f1f7cee7c1fcf193c55c3d47a3dcd1be0e7331b4d3d832dec4d3c"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTD001MR03&paramData=%7B%22ntstBscId%22%3A+%22100000000000001563%22%7D",
+    "responses": [
+      "b7a31bc2685f931a4ba30f70e07e02b195694808f35a3d836de78097836a99d9"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTE001MR01&paramData=%7B%7D",
+    "responses": [
+      "b88203bc9d460dcda96abb8fbf7f95770f8e88b82f98393dbbdbacf44d8c8bdd"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTE001MR02&paramData=%7B%22ntstBscId%22%3A+%22100000000000001563%22%2C+%22rgtYr%22%3A+%222026%22%7D",
+    "responses": [
+      "4f7de089253c75e4213437b5075f52cd2e0f3433aa08310b1e3c11f1f9cb64b8"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTE001MR02&paramData=%7B%22ntstBscId%22%3A+%22100000000000001563%22%2C+%22rgtYr%22%3A+%222027%22%7D",
+    "responses": [
+      "d59a2e89d2553ca3b1e0e3fcd182eafa70719e449fa65ac56923e7cbfd796e48"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTZ001MR01&paramData=%7B%22ntstSysClCd%22%3A+%2201%22%7D",
+    "responses": [
+      "c0bdff3ebd9caa8198e6d2fb8dbe53210f895097607bf7a54960ca1733986e2e"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTZ001MR01&paramData=%7B%22ntstSysClCd%22%3A+%2202%22%7D",
+    "responses": [
+      "5625a8f9dab05e99729d5a24cb08411d29841b49191ca79ba357479d28e8737c"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTZ001MR01&paramData=%7B%22ntstSysClCd%22%3A+%2203%22%7D",
+    "responses": [
+      "dd03499298453ab0e7ac3d26d889a5af494b7c21f6d665475dfc105afa6c5175"
+    ]
+  }
+]

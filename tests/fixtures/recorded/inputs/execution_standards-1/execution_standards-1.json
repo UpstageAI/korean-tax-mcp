@@ -1,0 +1,29 @@
+[
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTE001MR01&paramData=%7B%7D",
+    "responses": [
+      "827057911fbafb3857e94b6089f35a28389b0058f323eb0b31bab92bcce6cf3b"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTE001MR02&paramData=%7B%22ntstBscId%22%3A+%22100000000000001563%22%2C+%22rgtYr%22%3A+%222026%22%7D",
+    "responses": [
+      "b5178b9065a0a789dc9891b413a5fda6283c250bf8df19ff5c8219eaceb9726f"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTE001MR02&paramData=%7B%22ntstBscId%22%3A+%22100000000000001563%22%2C+%22rgtYr%22%3A+%222027%22%7D",
+    "responses": [
+      "1e5986cb3d2e20e45fbe348df168a08c259dd266ea5ab44b0fda917517c24b8e"
+    ]
+  }
+]

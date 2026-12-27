@@ -1,0 +1,74 @@
+[
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=1&nw=1,2,3&query=%EA%B5%AD%EC%84%B8%EC%A7%95%EC%88%98%EB%B2%95",
+    "body": "",
+    "responses": [
+      "87d122a0a6055ffd08d47b561df146e9db79e60bb8bf311510bb5ffa3af69708"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=1&nw=1,2,3&query=%EA%B5%AD%EC%84%B8%EC%A7%95%EC%88%98%EB%B2%95%20%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99",
+    "body": "",
+    "responses": [
+      "ca27f14c1cdaf15c48635a0371976ffa52710bff171412814e1db7d52244007b"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=1&nw=1,2,3&query=%EA%B5%AD%EC%84%B8%EC%A7%95%EC%88%98%EB%B2%95%20%EC%8B%9C%ED%96%89%EB%A0%B9",
+    "body": "",
+    "responses": [
+      "8f5e269cd2ce1da1a24b9a8c41ef353b5d628fd733dd8387e2c7fd229ae484bb"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=2&nw=1,2,3&query=%EA%B5%AD%EC%84%B8%EC%A7%95%EC%88%98%EB%B2%95",
+    "body": "",
+    "responses": [
+      "387d5a08a537408244cb1bd1e9f565f6003dbe408e6fbf5e9fede486c16d5498"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=eflaw&display=100&page=3&nw=1,2,3&query=%EA%B5%AD%EC%84%B8%EC%A7%95%EC%88%98%EB%B2%95",
+    "body": "",
+    "responses": [
+      "534da231df4ef760f40a207c210849e1c2956b9ed4f17cd2c18ebbb6bd7ab0a8"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=261241&efYd=20250101",
+    "body": "",
+    "responses": [
+      "3b3b44bc8e2bd183e61c2b28d48192e1b5dbf51894f3822876c95d2ab2369c14"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=263153&efYd=20240717",
+    "body": "",
+    "responses": [
+      "0ddf12ad658a753befbe125a59cd73b6c58492192d042d2318450b0086137212"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=267583&efYd=20250101",
+    "body": "",
+    "responses": [
+      "1d3532d9eb40aeb548237507a86161a09baac20b2fb8128ce0e7c8a65645871b"
+    ]
+  }
+]

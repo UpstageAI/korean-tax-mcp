@@ -31,6 +31,19 @@ KOREAN_TAX_MCP_BLOCK_NET=1 python -m pytest -q tests   # same suite with the net
 
 Run the full suite locally before opening a pull request.
 
+### 녹화 출력 대조와 갱신
+
+`python -m pytest -q tests/test_confirmed_network_samples.py`는 녹화 당시 날짜와 빈 캐시에서 도구 출력을 바이트로 대조합니다. 입력 이름은 `tests/fixtures/recorded/inputs/`에서 찾을 수 있습니다. 예를 들어 다음 명령으로 변경 내용을 먼저 확인하고, 의도한 변경일 때만 두 번째 명령을 실행합니다.
+
+```bash
+python -m scripts.replay_recorded_samples law_article-1 --diff
+python -m scripts.replay_recorded_samples law_article-1 --update-output
+```
+
+두 명령 모두 오프라인으로 실행합니다. 갱신은 선택한 입력의 `output.json`만 교체합니다. 녹화에 없는 요청이 생기면 갱신을 중단합니다. 사용하지 않은 응답 수는 입력별 시험 로그에서 확인할 수 있습니다.
+
+원본을 가져올 때는 `python -m scripts.pack_recorded_samples pack <recorded_inputs> <새 폴더>`를 실행합니다. 모든 파일을 복원해 원본과 바이트가 일치하는지 확인한 뒤에만 새 폴더를 만듭니다. 압축 묶음을 다시 펼칠 때는 같은 명령에서 `pack`을 `unpack`으로 바꾸고 압축 묶음을 첫 번째 경로로 지정합니다.
+
 법제처·국세청 실조회가 필요한 작업 스크립트는 사람의 승인을 받은 뒤 두 변수를 설정하고 시작합니다.
 
 ```bash

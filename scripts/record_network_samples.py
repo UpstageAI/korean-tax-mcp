@@ -110,6 +110,12 @@ def select_samples(only=None, per_tool=None):
             for i, args in enumerate(cases[:per_tool], 1)]
 
 
+def has_legacy_recording(fixtures):
+    """예전 일괄 녹화는 입력별 요청 목록을 recorded 바로 아래에 둔다."""
+    folder = fixtures / "recorded"
+    return folder.exists() and (not (folder / "inputs").is_dir() or any(folder.glob("*-*.json")))
+
+
 async def run_sample(sample, tape, workspace):
     from korean_tax_mcp import law, net, ntis, tribunal
     from korean_tax_mcp.server import mcp
@@ -208,7 +214,7 @@ async def estimate(fixtures, workspace, selected):
 
     measured_inputs = confirmed_counts(fixtures, select_samples())
     confirmed = {s.label: measured_inputs[s.label] for s in selected if s.label in measured_inputs}
-    legacy = (fixtures / "recorded").exists()
+    legacy = has_legacy_recording(fixtures)
     if legacy and not (fixtures / OUTPUT).is_file():
         raise SampleError("기존 일괄 녹화의 최종 출력이 없습니다.")
     fake = estimate_response() if len(confirmed) < len(selected) else None
@@ -253,7 +259,7 @@ async def replay_all(fixtures, workspace, samples, *, publish=False):
 
     output = fixtures / OUTPUT
     legacy = fixtures / "recorded"
-    if legacy.exists():
+    if has_legacy_recording(fixtures):
         rows = json.loads(output.read_bytes())
         if len(rows) != len(samples):
             raise SampleError("기존 녹화의 입력 수가 다릅니다.")
@@ -389,7 +395,7 @@ async def record(fixtures, workspace, selected):
     total = Counter()
     with recording_lock(fixtures / INPUTS):
         clear_staging(fixtures, samples)
-        if (fixtures / "recorded").exists():
+        if has_legacy_recording(fixtures):
             if not (fixtures / OUTPUT).is_file():
                 raise SampleError("기존 일괄 녹화의 최종 출력이 없습니다.")
             print(f"기존 일괄 녹화: 확정 {len(selected)}개, 남은 0개", flush=True)
@@ -442,6 +448,15 @@ def block_connections(event, args):
         raise RuntimeError("오프라인 표본 실행에서는 연결할 수 없습니다.")
 
 
+def sample_environment(workspace):
+    return dict(KOREAN_TAX_MCP_TODAY=DAY, KOREAN_TAX_MCP_DOCS="",
+                KOREAN_TAX_MCP_CACHE=str(workspace), KOREAN_TAX_MCP_SOLAR_KEY="",
+                UPSTAGE_API_KEY="", KOREAN_TAX_MCP_SOLAR_BASE_URL="",
+                KOREAN_TAX_MCP_CACHE_TTL="86400", KOREAN_TAX_MCP_RESP_MAX_CHARS="20000",
+                KOREAN_TAX_MCP_LAW_ARTICLE_BUDGET="45", KOREAN_TAX_MCP_TOOL_PROFILE="default",
+                KOREAN_TAX_MCP_TOOL_GROUPS="")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
@@ -464,12 +479,7 @@ def main():
     sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
     with TemporaryDirectory() as work:
         workspace = Path(work)
-        os.environ.update(KOREAN_TAX_MCP_TODAY=DAY, KOREAN_TAX_MCP_DOCS="",
-                          KOREAN_TAX_MCP_CACHE=str(workspace), KOREAN_TAX_MCP_SOLAR_KEY="",
-                          UPSTAGE_API_KEY="", KOREAN_TAX_MCP_SOLAR_BASE_URL="",
-                          KOREAN_TAX_MCP_CACHE_TTL="86400", KOREAN_TAX_MCP_RESP_MAX_CHARS="20000",
-                          KOREAN_TAX_MCP_LAW_ARTICLE_BUDGET="45", KOREAN_TAX_MCP_TOOL_PROFILE="default",
-                          KOREAN_TAX_MCP_TOOL_GROUPS="")
+        os.environ.update(sample_environment(workspace))
         from korean_tax_mcp.lawcore.calls import CallBudgetExceeded
         from scripts.network_sample_tape import SampleError
 

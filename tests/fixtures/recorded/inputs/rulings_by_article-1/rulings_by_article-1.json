@@ -1,0 +1,38 @@
+[
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASEISA001MR01&paramData=%7B%22collection%22%3A+%22question%2Cprecedent%22%2C+%22exclVcbCtl%22%3A+%5B%5D%2C+%22icldVcbCtl%22%3A+%5B%5D%2C+%22mainIdCtl%22%3A+%5B%5D%2C+%22ntstTlawClCdList%22%3A+%5B%5D%2C+%22rltnStttCtl%22%3A+%5B%22100000000000001563_0052005%22%5D%2C+%22schVcb%22%3A+%22%EB%B2%95%EC%9D%B8%EC%84%B8%EB%B2%95%22%2C+%22searchType%22%3A+%22%22%2C+%22sortField%22%3A+%22SCORE%2FDESC%22%2C+%22startCount%22%3A+1%2C+%22useSynonymYn%22%3A+%22Y%22%2C+%22viewCount%22%3A+%222%22%7D",
+    "responses": [
+      "df35ce30fd4756922a20e1b95ade321491954dc1396f0d8103b066737fa26243"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTZ001MR01&paramData=%7B%22ntstSysClCd%22%3A+%2201%22%7D",
+    "responses": [
+      "c0bdff3ebd9caa8198e6d2fb8dbe53210f895097607bf7a54960ca1733986e2e"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTZ001MR01&paramData=%7B%22ntstSysClCd%22%3A+%2202%22%7D",
+    "responses": [
+      "5625a8f9dab05e99729d5a24cb08411d29841b49191ca79ba357479d28e8737c"
+    ]
+  },
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASISTZ001MR01&paramData=%7B%22ntstSysClCd%22%3A+%2203%22%7D",
+    "responses": [
+      "dd03499298453ab0e7ac3d26d889a5af494b7c21f6d665475dfc105afa6c5175"
+    ]
+  }
+]

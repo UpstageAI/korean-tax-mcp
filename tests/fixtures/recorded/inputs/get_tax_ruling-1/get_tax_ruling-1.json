@@ -1,0 +1,11 @@
+[
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASIQTB002PR01&paramData=%7B%22dcmDVO%22%3A+%7B%22ntstDcmId%22%3A+%22010000000000141191%22%7D%7D",
+    "responses": [
+      "8c495c6d2c946a7a517b0d9db8dd40043fdf0c7e3c46cb0cee371270c4375957"
+    ]
+  }
+]

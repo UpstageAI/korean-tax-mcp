@@ -1,0 +1,11 @@
+[
+  {
+    "site": "law",
+    "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawSearch.do?type=JSON&target=ttSpecialDecc&display=10&page=1&query=2023%EC%84%9C9158",
+    "body": "",
+    "responses": [
+      "84861113d0fc30157536728fd98cbb08227a1483fdb9dfb08cd059181d6c40e2"
+    ]
+  }
+]
