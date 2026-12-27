@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .. import _mask_oc, casebook, law, localtax, net, ntis, outcome, solar, tribunal
 from ..errors import err as _err
+from ..law_text import _kw_split
 from ..server_runtime import ART, Kind, LAW, TAXES, Tax, bilingual
 
 
@@ -113,6 +114,16 @@ def search_rulings_by_issue(
         return _err(e)
 
 
+def _tribunal_keywords(query):
+    words = [w for w in _kw_split(query) if len(w) >= 2 and not w[0].isdigit()
+             and w not in ntis.STOP and w not in ("이내", "직접", "하는", "대해")]
+    # 세목·과세 쟁점과 긴 복합명사를 우선하되, 검색어의 순서는 유지한다.
+    ranked = sorted(words, key=lambda w: (w.endswith("세") or w in ("중과", "감면", "비과세", "제외", "업종"),
+                                          len(w)), reverse=True)
+    keep = ranked[:max(2, min(4, len(words) - 1))]
+    return [w for w in words if w in keep]
+
+
 @bilingual
 def search_tribunal_decisions(
     query: Annotated[str, Field(description="쟁점 키워드 또는 사건번호. 예: '대도시 법인 설립 5년 이내 부동산 취득 취득세 중과', '등록세 중과', '2023서9158'·'조심2023서9158'(사건번호면 번호로 찾음)")],
@@ -128,9 +139,25 @@ def search_tribunal_decisions(
         return {"error": "sort: 최신 | 정확도"}
     try:
         t = tribunal.search(query, n, sort=sort, local_only=local_only)
+        note = "재결례는 결정 당시 법 기준 — 적용 연도 조문과 대조. 본문은 get_tribunal_decision(id)"
+        if not t["결과"] and not tribunal.case_number(query) and not t.get("부분 결과"):
+            words = _tribunal_keywords(query)
+            short = " ".join(words)
+            if len(words) >= 2 and short != " ".join(query.split()):
+                note += f". 핵심어로 다시 찾음: '{short}'"
+                try:
+                    t = tribunal.search(short, n, sort=sort, local_only=local_only)
+                except (law.NoKey, *net.REQUEST_ERRORS) as exc:
+                    note += f" (재조회 실패: {_mask_oc(str(exc))})"
+            if not t["결과"]:
+                suggestion = " ".join(words[:2] if len(words) > 2 else words[:1])
+                if suggestion and suggestion != query.strip():
+                    note += f". 핵심어로 줄여 다시 찾기: '{suggestion}'"
+                else:
+                    note += ". 세목이나 쟁점을 나타내는 다른 낱말로 다시 찾으세요."
         return {**t,
                 "출처": "법제처 특별행정심판재결례(ttSpecialDecc) — 재결청 조세심판원",
-                "주의": "재결례는 결정 당시 법 기준 — 적용 연도 조문과 대조. 본문은 get_tribunal_decision(id)"}
+                "주의": note}
     except Exception as e:
         return _err(e)
 
