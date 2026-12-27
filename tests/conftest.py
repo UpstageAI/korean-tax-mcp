@@ -15,18 +15,28 @@ from threading import Lock
 import pytest
 
 from korean_tax_mcp.settings import SETTINGS, get_setting
+from scripts.record_network_samples import has_legacy_recording
 
 
 # 입력별 확정분(recorded_inputs)만 있으면 이어받는 중이다. 최종 출력부터 전체 재생을 수집한다.
 # 이전 일괄 형식(recorded)은 한쪽만 남은 경우에도 수집해 손상을 알린다.
 _fixtures = Path(__file__).parent / "fixtures"
-if not any((_fixtures / name).exists() for name in ("recorded", "recorded_outputs.json")):
+if not has_legacy_recording(_fixtures) and not (_fixtures / "recorded_outputs.json").exists():
     collect_ignore = ["test_recorded_network_tools.py"]
 
     def pytest_pycollect_makeitem(collector, name, obj):
         # 파일을 직접 지정하면 pytest가 collect_ignore를 거치지 않는다.
         if collector.path.name in collect_ignore:
             return []
+
+
+def pytest_terminal_summary(terminalreporter):
+    logs = sorted(value for report in terminalreporter.stats.get("passed", [])
+                  for key, value in report.user_properties if key == "recorded_replay")
+    if logs:
+        terminalreporter.write_sep("-", "확정 입력별 미사용 응답")
+        for line in logs:
+            terminalreporter.write_line(line)
 
 
 @pytest.fixture

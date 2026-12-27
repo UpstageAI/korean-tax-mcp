@@ -1,0 +1,11 @@
+[
+  {
+    "site": "nts",
+    "method": "POST",
+    "url": "https://taxlaw.nts.go.kr/action.do",
+    "body": "actionId=ASEISA001MR01&paramData=%7B%22collection%22%3A+%22question%2Cprecedent%22%2C+%22exclVcbCtl%22%3A+%5B%5D%2C+%22icldVcbCtl%22%3A+%5B%5D%2C+%22mainIdCtl%22%3A+%5B%5D%2C+%22ntstTlawClCdList%22%3A+%5B%22303%22%5D%2C+%22rltnStttCtl%22%3A+%5B%5D%2C+%22schVcb%22%3A+%22%EA%B0%80%EC%A7%80%EA%B8%89%EA%B8%88+%EC%9D%B8%EC%A0%95%EC%9D%B4%EC%9E%90%22%2C+%22searchType%22%3A+%22%22%2C+%22sortField%22%3A+%22SCORE%2FDESC%22%2C+%22startCount%22%3A+1%2C+%22useSynonymYn%22%3A+%22Y%22%2C+%22viewCount%22%3A+%226%22%7D",
+    "responses": [
+      "1077d91590284c10afcc4e844c45a95f84c32d6ded23dd716c7e2db2c1a64c67"
+    ]
+  }
+]

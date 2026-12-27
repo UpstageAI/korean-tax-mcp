@@ -92,11 +92,13 @@ def request_key(req, site):
 
 
 class SampleTape:
-    def __init__(self, mode, directory, label, transport):
+    def __init__(self, mode, directory, label, transport, *, read_response=None, allow_unused=False):
         self.mode = mode
         self.directory = Path(directory)
         self.manifest = self.directory / f"{label}.json"
         self.transport = transport
+        self.read_response = read_response
+        self.allow_unused = allow_unused
         self.counts = Counter()
         self.entries = defaultdict(deque)
         self.failure = None
@@ -127,11 +129,14 @@ class SampleTape:
                 if self.mode == "estimate":
                     self.counts[site] += 1
                 if self.mode == "replay":
+                    if self.allow_unused and not self.entries[key]:
+                        raise SampleError(f"{self.manifest.stem}: 녹화에 없는 요청")
                     digest = self.entries[key].popleft()
             if self.mode == "replay":
                 if not re.fullmatch("[0-9a-f]{64}", digest):
                     raise ValueError("응답 파일 이름 오류")
-                data = (self.directory / f"{digest}.bin").read_bytes()
+                data = (self.read_response(digest) if self.read_response is not None
+                        else (self.directory / f"{digest}.bin").read_bytes())
                 if hashlib.sha256(data).hexdigest() != digest:
                     raise ValueError("응답 바이트 불일치")
                 return data
@@ -161,14 +166,14 @@ class SampleTape:
             # 도구가 오류를 출력 안에 담더라도 실패 원인을 입력 경계까지 전달한다.
             with self.lock:
                 if self.failure is None:
-                    self.failure = (error if isinstance(error, InputFailure) else
+                    self.failure = (error if isinstance(error, SampleError) else
                                     SampleError(f"{self.manifest.stem}: 녹화와 다른 요청·응답 또는 저장 실패"))
             raise self.failure from None
 
     def finish(self):
         if self.failure:
             raise self.failure
-        if self.mode == "replay" and any(self.entries.values()):
+        if self.mode == "replay" and not self.allow_unused and any(self.entries.values()):
             raise SampleError(f"{self.manifest.stem}: 사용하지 않은 응답이 있습니다.")
         if self.mode == "record":
             rows = [dict(site=site, method=method, url=url, body=body, responses=list(responses))

@@ -380,7 +380,10 @@ def test_active_writer_and_changed_input_use_no_requests(tmp_path, http, catalog
     assert http.sent == []
 
 
-@pytest.mark.parametrize("state,collect", [("empty", False), ("partial", False), ("final", True), ("legacy", True)])
+@pytest.mark.parametrize("state,collect", [
+    ("empty", False), ("partial", False), ("final", True), ("legacy", True),
+    ("packed", False), ("packed_with_final", True),
+])
 def test_replay_collection(tmp_path, state, collect):
     # 실제 conftest의 일반 수집과 파일 직접 지정 경로를 임시 fixture 트리에서 검사한다.
     project = tmp_path / "tests"
@@ -396,6 +399,10 @@ def test_replay_collection(tmp_path, state, collect):
         (fixtures / "recorded").mkdir()
     elif state == "final":
         (fixtures / recorder.OUTPUT).touch()
+    elif state.startswith("packed"):
+        (fixtures / "recorded" / "inputs").mkdir(parents=True)
+        if state == "packed_with_final":
+            (fixtures / recorder.OUTPUT).touch()
     target = project / module if state == "empty" else project
     result = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", str(target)],
                             cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(recorder.ROOT)},
