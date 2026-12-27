@@ -8,3 +8,6 @@ release.sh
 
 .pytest-*
 *.log
+/tests/fixtures/recorded_inputs/.writer.lock
+/tests/fixtures/.record-network-*/
+*.progress.jsonl

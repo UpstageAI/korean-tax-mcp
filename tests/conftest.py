@@ -17,7 +17,8 @@ import pytest
 from korean_tax_mcp.settings import SETTINGS, get_setting
 
 
-# 한쪽만 생긴 불완전한 녹화도 수집하여 오류로 알린다.
+# 입력별 확정분(recorded_inputs)만 있으면 이어받는 중이다. 최종 출력부터 전체 재생을 수집한다.
+# 이전 일괄 형식(recorded)은 한쪽만 남은 경우에도 수집해 손상을 알린다.
 _fixtures = Path(__file__).parent / "fixtures"
 if not any((_fixtures / name).exists() for name in ("recorded", "recorded_outputs.json")):
     collect_ignore = ["test_recorded_network_tools.py"]
