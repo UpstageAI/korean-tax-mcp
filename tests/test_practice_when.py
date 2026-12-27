@@ -586,9 +586,10 @@ def test_unreadable_peer_is_identified_and_does_not_hide_verified_peers(archive)
 
 
 def test_legacy_call_still_uses_previous_edition_order_and_fields(archive):
+    """기존 호출도 3판에서는 when과 같은 본문·링크를 받는다."""
     name = simultaneous_statutes(archive, ("20241220", "20241220"), ("99", "103"))
     out = call("law_article", law_name=name, article="제3조", as_of="20250101")
-    assert "900의 본문" in out["본문"] and out["링크"].endswith("lsiSeq=900")
+    assert "100의 본문" in out["본문"] and out["링크"].endswith("lsiSeq=100")
     legacy = call("article_addenda", law_name=name, article="제3조", event_date="20250101")
     assert not ({"찾아본 범위", "같은 시행일 판"} & (out.keys() | legacy.keys()))
 
