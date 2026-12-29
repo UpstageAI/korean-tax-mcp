@@ -2,11 +2,12 @@
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .. import acquisition_surcharge as _acq_surcharge, local_tax_relief as _local_relief
+from .. import i18n, local_business_tax as _business
 from .. import majority_shareholder as _majority
-from ..server_runtime import LANG, bilingual
+from ..server_runtime import LANG, LangT, _memo_next, bilingual
 
 
 @bilingual
@@ -96,3 +97,64 @@ def majority_shareholder_acquisition_guide(
     if LANG.get() == "en" and "판정 근거(행위시점)" in result:
         result["acquisition_basis_at_event"] = result.pop("판정 근거(행위시점)")
     return result
+
+
+class BusinessSite(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    name: Annotated[str, Field(min_length=1, description="사업장 이름")]
+    employees: Annotated[float | None, Field(ge=0, description="사업장의 종업원 수")] = None
+    floor_area: Annotated[float | None, Field(ge=0, description="사업장의 연면적(㎡)")] = None
+
+
+def local_business_tax_guide(
+    kind: Annotated[_business.Kind, Field(description="확인할 주민세 유형 또는 법인지방소득세 안분")],
+    base_date: Annotated[str | None, Field(description="사업소분 기준일 YYYY-MM-DD. 생략하면 올해 7월 1일")] = None,
+    pay_month: Annotated[str | None, Field(description="종업원분 급여 지급 달 YYYY-MM")] = None,
+    fiscal_start: Annotated[str | None, Field(description="법인지방소득세 사업연도 개시일 YYYY-MM-DD")] = None,
+    owner: Annotated[_business.Owner | None, Field(description="사업소를 둔 사업주가 개인인지 법인인지")] = None,
+    has_business_place: Annotated[bool | None, Field(description="해당 지방자치단체에 인적·물적 설비를 갖추고 계속 사업하거나 사무를 보는 장소를 두었는지")] = None,
+    employee_types: Annotated[list[_business.EmployeeType] | None, Field(description="확인할 종사자·급여 유형. 비과세 급여는 소득세법 제12조제3호 해당분")] = None,
+    sme: Annotated[bool | None, Field(description="중소기업기본법 제2조 요건을 별도로 확인한 결과")] = None,
+    employees: Annotated[int | None, Field(ge=0, description="해당 월 사업소의 월 통상인원")] = None,
+    prior_avg_employees: Annotated[float | None, Field(ge=0, allow_inf_nan=False, description="해당 판 제84조의5에 따른 직전 평균 종업원 수")] = None,
+    avg_monthly_payroll: Annotated[int | None, Field(ge=0, description="영 제85조의2에 따라 산정한 해당 사업소의 급여총액 월평균(원)")] = None,
+    sites: Annotated[list[BusinessSite] | None, Field(description="본점·사업장별 이름, 종업원 수, 연면적(㎡). 모르는 수치는 생략")] = None,
+    pay_date: Annotated[str | None, Field(description="지급 달 도중 개정이 있으면 실제 급여 지급일 YYYY-MM-DD")] = None,
+    suspended_year: Annotated[bool | None, Field(description="해당 과세기준일에 1년 이상 계속 휴업 중인지(구 제74조제5호는 7월 1일 현재)")] = None,
+    individual_scale_met: Annotated[bool | None, Field(description="개인 사업주의 당시 시행령상 규모 요건을 확인한 결과")] = None,
+    registered_owner: Annotated[bool | None, Field(description="2019년 전 재산분 과세대장에 등재된 사업주인지")] = None,
+    pays_wages: Annotated[bool | None, Field(description="사업주가 해당 사업소 종업원에게 급여를 지급했는지")] = None,
+    hired_more: Annotated[bool | None, Field(description="해당 사업소에서 종업원을 추가로 고용했는지")] = None,
+    sites_confirmed: Annotated[bool | None, Field(description="내국법인의 본점·주사무소와 관할별 안분 대상 사업장을 영 제88조에 따라 별도로 확인한 결과")] = None,
+    special_start_month: Annotated[str | None, Field(description="제84조의5제2항 각 호의 요건을 확인한 특례 시작 달 YYYY-MM")] = None,
+    *, lang: LangT = "ko",
+) -> dict:
+    """Check business and employee resident tax requirements and corporate local income tax allocation against dated statutory excerpts.
+
+    언제: 주민세 사업소분의 사업주, 종업원분의 급여 범위·면세점·중소기업 고용지원, 내국법인의 사업장별 안분 신고 요건을 확인할 때.
+    입력: kind와 유형에 맞는 base_date, pay_month, fiscal_start. 확인한 사실만 입력한다.
+    반환: {기준일, 요건별 판정, '판정 근거(행위시점)', 계산 MCP 입력, 채울 인자, 계산 다음 단계?, 주의·한계}.
+    2016~2027년 보관 원문에서 행위시점 시행본과 발췌를 제시한다. 2021년 전에는 구 균등분·재산분의 대응 조문을 안내한다.
+    """
+    result = _business.guide(kind, base_date=base_date, pay_month=pay_month, fiscal_start=fiscal_start, owner=owner,
+                             has_business_place=has_business_place, employee_types=employee_types, sme=sme,
+                             employees=employees, prior_avg_employees=prior_avg_employees, avg_monthly_payroll=avg_monthly_payroll,
+                             sites=[s.model_dump(exclude_none=True) for s in sites] if sites is not None else None,
+                             pay_date=pay_date, suspended_year=suspended_year, individual_scale_met=individual_scale_met,
+                             registered_owner=registered_owner, pays_wages=pays_wages, hired_more=hired_more,
+                             sites_confirmed=sites_confirmed, special_start_month=special_start_month)
+    result = _memo_next("local_business_tax_guide", result, lang)
+    if lang != "en":
+        return result
+    if "error" in result:
+        return i18n.english(result, translate=False)
+    result["local_tax_basis_at_event"] = result.pop("판정 근거(행위시점)")
+    en = i18n.english(result, translate=False)
+    # 계산 enum과 사업장 이름은 영어 결과에서도 그대로 다시 입력할 수 있어야 한다.
+    en["calculation_inputs"] = result["계산 MCP 입력"]
+    if "next_calculation" in en:
+        en["next_calculation"]["arguments"] = result["계산 MCP 입력"]
+    for row, original in zip(en["requirement_findings"], result["요건별 판정"]):
+        row["verdict"] = {"충족": "met", "미충족": "not met", "확인 필요": "needs confirmation"}[original["판정"]]
+    return en

@@ -10614,6 +10614,364 @@
         }
       },
       {
+        "name": "local_business_tax_guide",
+        "description": "Check business and employee resident tax requirements and corporate local income tax allocation against dated statutory excerpts.\n\n언제: 주민세 사업소분의 사업주, 종업원분의 급여 범위·면세점·중소기업 고용지원, 내국법인의 사업장별 안분 신고 요건을 확인할 때.\n입력: kind와 유형에 맞는 base_date, pay_month, fiscal_start. 확인한 사실만 입력한다.\n반환: {기준일, 요건별 판정, '판정 근거(행위시점)', 계산 MCP 입력, 채울 인자, 계산 다음 단계?, 주의·한계}.\n2016~2027년 보관 원문에서 행위시점 시행본과 발췌를 제시한다. 2021년 전에는 구 균등분·재산분의 대응 조문을 안내한다.",
+        "inputSchema": {
+          "properties": {
+            "kind": {
+              "description": "확인할 주민세 유형 또는 법인지방소득세 안분",
+              "enum": [
+                "사업소분",
+                "종업원분",
+                "법인지방소득세 안분"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "base_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "사업소분 기준일 YYYY-MM-DD. 생략하면 올해 7월 1일",
+              "title": "Base Date"
+            },
+            "pay_month": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "종업원분 급여 지급 달 YYYY-MM",
+              "title": "Pay Month"
+            },
+            "fiscal_start": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "법인지방소득세 사업연도 개시일 YYYY-MM-DD",
+              "title": "Fiscal Start"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "개인",
+                    "법인"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "사업소를 둔 사업주가 개인인지 법인인지",
+              "title": "Owner"
+            },
+            "has_business_place": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "해당 지방자치단체에 인적·물적 설비를 갖추고 계속 사업하거나 사무를 보는 장소를 두었는지",
+              "title": "Has Business Place"
+            },
+            "employee_types": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "임원",
+                      "일용",
+                      "국내 고용계약 종사자",
+                      "국외근무자",
+                      "비과세 급여",
+                      "근로소득 급여",
+                      "제외 항목 없는 근로소득 급여",
+                      "육아휴직 급여",
+                      "출산전후휴가 급여",
+                      "대체인력 급여",
+                      "근속수당"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "확인할 종사자·급여 유형. 비과세 급여는 소득세법 제12조제3호 해당분",
+              "title": "Employee Types"
+            },
+            "sme": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "중소기업기본법 제2조 요건을 별도로 확인한 결과",
+              "title": "Sme"
+            },
+            "employees": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "해당 월 사업소의 월 통상인원",
+              "title": "Employees"
+            },
+            "prior_avg_employees": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "해당 판 제84조의5에 따른 직전 평균 종업원 수",
+              "title": "Prior Avg Employees"
+            },
+            "avg_monthly_payroll": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "영 제85조의2에 따라 산정한 해당 사업소의 급여총액 월평균(원)",
+              "title": "Avg Monthly Payroll"
+            },
+            "sites": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/BusinessSite"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "본점·사업장별 이름, 종업원 수, 연면적(㎡). 모르는 수치는 생략",
+              "title": "Sites"
+            },
+            "pay_date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "지급 달 도중 개정이 있으면 실제 급여 지급일 YYYY-MM-DD",
+              "title": "Pay Date"
+            },
+            "suspended_year": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "해당 과세기준일에 1년 이상 계속 휴업 중인지(구 제74조제5호는 7월 1일 현재)",
+              "title": "Suspended Year"
+            },
+            "individual_scale_met": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "개인 사업주의 당시 시행령상 규모 요건을 확인한 결과",
+              "title": "Individual Scale Met"
+            },
+            "registered_owner": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "2019년 전 재산분 과세대장에 등재된 사업주인지",
+              "title": "Registered Owner"
+            },
+            "pays_wages": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "사업주가 해당 사업소 종업원에게 급여를 지급했는지",
+              "title": "Pays Wages"
+            },
+            "hired_more": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "해당 사업소에서 종업원을 추가로 고용했는지",
+              "title": "Hired More"
+            },
+            "sites_confirmed": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "내국법인의 본점·주사무소와 관할별 안분 대상 사업장을 영 제88조에 따라 별도로 확인한 결과",
+              "title": "Sites Confirmed"
+            },
+            "special_start_month": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "제84조의5제2항 각 호의 요건을 확인한 특례 시작 달 YYYY-MM",
+              "title": "Special Start Month"
+            },
+            "lang": {
+              "default": "ko",
+              "description": "Output language. English labels and official texts where available.",
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object",
+          "$defs": {
+            "BusinessSite": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "사업장 이름",
+                  "minLength": 1,
+                  "title": "Name",
+                  "type": "string"
+                },
+                "employees": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "사업장의 종업원 수",
+                  "title": "Employees"
+                },
+                "floor_area": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "사업장의 연면적(㎡)",
+                  "title": "Floor Area"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "title": "BusinessSite",
+              "type": "object"
+            }
+          },
+          "title": "local_business_tax_guideArguments"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
         "name": "majority_shareholder_acquisition_guide",
         "description": "Check the acquisition-date requirements for a majority shareholder's deemed acquisition under the Local Tax Act.\n\n언제: 주식·지분 취득으로 과점주주가 되거나 지분이 늘어난 때의 요건, 설립 시 제외 및 계산에 필요한 사실을 확인할 때.\n입력: acquired_on(취득일)과 확인한 사실. 비율은 0~1, 모르는 사실은 생략한다.\n반환: {기준일, 요건별 판정, '판정 근거(행위시점)', 계산 MCP 입력, 채울 인자, 계산 다음 단계?, 주의·한계}.\n취득일 당시 조문 위치·발췌와 적용 시행본 또는 대조 범위를 제시한다. 감면·중과와 금액은 별도로 확인한다.",
         "inputSchema": {
@@ -11269,7 +11627,7 @@
   ],
   "sha256": {
     "initialize": "92337fff30f1c99f208435158409100106afcea5e02e09bee81250e035dfe743",
-    "tools_list": "ff5dfcb2f41d9e7abaff185043fb65acd2bec59d2ea911f01bdd5b6043b05cb5",
+    "tools_list": "9ac71777b6eb0be733038a2f1318351d8c3a841cac47eb861876ce240af9711c",
     "wire": "9a4a1445023fdae5a7ebbb1afc6def5fd6a51f5edc8a22e6044d1ea74ebba6b0",
     "evaluator_tools": "ae1d1b8a613bd45186d678d3245711483d0023ab358b20f27a8734aa9f3369e9",
     "direct": "995b0e8fd276d419e1c48e41ee872d403def575e1663057f0c2f2fa277282b23",
