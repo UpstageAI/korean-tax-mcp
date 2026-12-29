@@ -34,6 +34,7 @@ def body_changes(bodies):
 
 
 def _changes_from_keys(keys):
+    """body_comparison_key로 만든 비교 키만 받는다(날 본문을 넘기면 공백·테두리 차이를 다시 바뀜으로 셈)."""
     previous = None
     for key in keys:
         if key is None:

@@ -2,7 +2,7 @@
   "CORE_VERSION": "10",
   "files": {
     "__init__.py": "8294e3e24459b1bdca617fc74cd16c2ff751064f1ff3ae83a1503f01990b6877",
-    "addenda.py": "58b5baa32f31fdf49e35f3317c80940a304fe2e3d76bbdf5d62f2fa103c3966d",
+    "addenda.py": "c42288d60986dd642fa4f4db84f1d6fade2fbb89160a580925ba5316a360fd53",
     "calls.py": "fa1af3ad7a0f5c96e3119f4e05715b3431b1c96d0282487f2bce7a3861d37ef4",
     "edition.py": "1f6c9bd3c18c21573721122f38b13ee3a10ad66915d7d0a098f155296a878624",
     "find.py": "44a78db5d2e89e215ff4f5c27b1807783dd45fb8812efe28c52d0c31a8d5656f",
