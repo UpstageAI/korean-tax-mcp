@@ -63,7 +63,7 @@ LABELS = {
 }
 
 NEXT_TOOLS = {
-    "정상원가분담": ("transfer_pricing_guide",),
+    "정상원가분담": ("transfer_pricing_guide", "tp_adjustment_followup_guide"),
     "제3자 개입 거래": ("transfer_pricing_guide", "tp_comparability_review"),
     "상계거래": ("royalty_withholding_guide", "interest_withholding_guide", "tp_adjustment_followup_guide"),
 }
@@ -184,7 +184,13 @@ def guide(kind, base_date, *, lang="ko", **facts):
         if value is None:
             missing.append(key)
         verdict = None if transition or source["적용 시행본"] is None else value
-        rows.append({**source, "근거": article + location, "원문 발췌": quotes, "요건": LABELS[key][int(english)],
+        # LABELS는 공개 입력 설명에도 쓰인다. 머리말은 응답의 요건 이름에만 붙인다.
+        label = LABELS[key][int(english)]
+        if key in ("shares_determined", "shares_fixed_by_agreement"):
+            label = ("Share adjustment prerequisite — " if english else "지분 조정 전제 — ") + label
+        elif key == "expected_benefit_measure":
+            label = ("Contribution adjustment condition — " if english else "분담액 조정 요건 — ") + label
+        rows.append({**source, "근거": article + location, "원문 발췌": quotes, "요건": label,
                      "인자": key, "판정": states[verdict]})
 
     applicable = {row["인자"] for row in rows}

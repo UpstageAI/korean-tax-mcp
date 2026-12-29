@@ -184,8 +184,15 @@ def guide(start_date, *, basis=None, counterparty=None, exclusion=None, related_
     elif map_notice_date is not None and map_start_date is None:
         del values["map_notice_date"]
         limits.append("상호합의 결과 통보일(map_notice_date)만 입력해 계산 인자에서 뺐다. 개시일(map_start_date)을 확인한 뒤 두 날짜를 함께 입력한다.")
+    elif (new_law and not exclusion and map_start_date is not None
+          and not start_date <= map_start_date <= (map_notice_date or "2027-12-31")):
+        values["map_start_date"] = values["map_notice_date"] = None
+        limits.append("상호합의 날짜를 계산 인자에서 뺐다. 개시일(map_start_date)은 기준일 당일 또는 그 이후이고 "
+                      "결과 통보일(map_notice_date)보다 늦지 않아야 한다. 결과 통보일을 생략하면 계산 도구가 "
+                      "받는 개시일은 2027-12-31까지다. 날짜를 확인한 뒤 다시 입력한다.")
     elif map_start_date is not None and map_notice_date is None:
-        limits.append("상호합의 개시일만 있으면 결과 통보일(map_notice_date)을 받은 뒤 계산한다.")
+        limits.append("임시유보 처분 통지서를 받은 날부터 90일 안에 상호합의절차가 개시된 경우에는 "
+                      "결과를 통보받은 날(map_notice_date)을 확인한 뒤 계산한다.")
     if values["exclusion"] != "부과제척기간 4개월 내 만료":
         del values["assessment_period_end"]
     if not values["exclusion"] or basis == "신고" or values["exclusion"] == "신고 때 바로 처분 선택":
