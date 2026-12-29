@@ -248,7 +248,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             ko = law.article(law_name, norm, ef, **({"edition": edition} if edition is not None else {}))
             out = _with_korean_original(out, ko)
         elif with_delegation:
-            tiers = law.tiers(law_name, norm, ef, notes=partial, **({"edition": edition} if edition is not None else {}))
+            tiers = law.tiers(law_name, norm, ef, notes=partial, edition=edition,
+                              with_primary_document=with_addenda and edition is not None)
             out = {"위임체계": [_reading_body(t, "단계", "법령", "조", "적용 시행일") for t in tiers]}
             if tiers and all(t.get("error") for t in tiers):
                 error = failure(tiers[0]["error"], tier_error_kind(tiers[0], partial))

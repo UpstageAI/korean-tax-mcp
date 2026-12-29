@@ -614,3 +614,81 @@ def test_slow_optional_document_preserves_delegation_rows(drf, budget_clock, sec
     assert result["위임체계"] == expected
     assert "시간 예산" in result["연결"]["error"]
     assert "연결" in result["부분 결과"]
+
+
+@pytest.mark.parametrize("event", ["20241231", "20250112", "20250201"])
+@pytest.mark.parametrize("bodies", [
+    list("abcdefghijklmnopqrstuvwx"),               # 양쪽 세 변경이 가까운 판에 있다.
+    list("aaaabbbbccccdddddeeeeeef"),               # 변경이 드물어 비교 범위를 넓힌다.
+    [None, ""] * 9 + ["앞", None, None, None, "뒤", None],  # 빈 본문과 읽지 못한 판을 구분한다.
+])
+def test_event_changes_match_full_history(drf, event, bodies):
+    from korean_tax_mcp.lawcore import addenda
+
+    editions = []
+    for index, body in enumerate(bodies, 1):
+        day = f"202501{index:02}"
+        # 늦게 시행된 두 판은 사건 전 공포다. 첫 세 변경 밖에서도 판별해야 한다.
+        published = "20241201" if index in (21, 23) else day
+        editions.append({"법령일련번호": str(index), "시행일자": day, "공포일자": published})
+
+    def single(mst, day, jo):
+        body = bodies[int(mst) - 1]
+        if body is None:
+            raise KeyError("조문을 읽을 수 없음")
+        return {"법령": {"조문내용": body}}
+
+    def reported(changes):
+        return ([v for v in changes if v["시행일자"] <= event][-3:],
+                [v for v in changes if v["시행일자"] > event][:3],
+                [v for v in changes if v["공포일자"] <= event < v["시행일자"]])
+
+    drf.article_response = single
+    expected = [v for v, state in zip(editions, addenda.body_changes(bodies)) if state == "바뀜"]
+    assert reported(addenda._event_changes(editions, "000100", event)) == reported(expected)
+    if event == "20250112" and len(set(bodies)) == len(bodies):
+        assert len(drf.calls) < len(editions)
+
+
+@pytest.mark.parametrize("metadata", [{"시행일자": DAY}, {"시행일자": "20240101"}, "잘못된 기본정보"])
+def test_primary_uses_matching_document_for_body_and_addenda(drf, metadata):
+    from korean_tax_mcp import server
+
+    name, label = PARENT, "제1조"
+    drf.statute(name, label, label + "(직접 조회)", effective=DAY)
+    unit = article_unit(label, label + "(직접 조회)")
+    heading = {**unit, "조문여부": "전문", "조문내용": "제1장 총칙"}
+    drf.document("1", [heading, unit], 법령키="1", 기본정보=metadata)
+    drf.article_response = lambda mst, day, jo: {"법령": {"조문": {"조문단위": unit}}}
+    with memo.request_scope():
+        result = server.law_article(name, label, as_of=DAY, with_addenda=True, with_delegation=True)
+    assert result["위임체계"][0]["본문"] == unit["조문내용"]
+    direct = [query for path, query in drf.calls if path == PATH and "&JO=" in query]
+    assert bool(direct) == (metadata != {"시행일자": DAY})
+
+
+def test_primary_document_timeout_reuses_received_response(budget_clock, monkeypatch):
+    from korean_tax_mcp import net
+    from korean_tax_mcp.lawcore import links
+
+    name, label = "소득세법 시행령", "제8조의2"
+    row = {"법령명한글": name, "법령일련번호": MST, "시행일자": DAY}
+    responses = fixture("decree_article_readings.json")
+    def fetch(path, query):
+        if path == "lawSearch.do":
+            return {"LawSearch": {"law": row}}
+        return responses[parse_qs(query).get("JO", ["full"])[0]]
+
+    with source.use(source=source.RecordedSource(handler=fetch)):
+        expected = text.article(name, label, DAY, edition=row)
+    assert expected["확인 범위"] == f"{label} 본문"
+
+    def timed_out(mst, day):
+        raise TimeoutError("전문 대기 시간 초과")
+
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader), memo.request_scope(), net.budget(45):
+        text._eflaw(MST, DAY)  # 같은 호출의 다른 작업에서 이미 전문을 받았다.
+        monkeypatch.setattr(links, "_eflaw", timed_out)
+        assert links._primary_from_document(name, label, DAY, row) == expected
+    assert [query for path, query in reader.calls if path == PATH] == [f"target=eflaw&MST={MST}&efYd={DAY}"]

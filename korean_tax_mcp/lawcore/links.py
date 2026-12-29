@@ -181,7 +181,22 @@ def _tier_document(name, as_of):
     return row, doc
 
 
-def tiers(law, article_no, as_of="", notes=None, *, edition=None):
+def _primary_from_document(law, norm, as_of, edition):
+    remaining = runtime.remaining()
+    if remaining is None or remaining < _DOCUMENT_SECONDS + 2.4:
+        return article(law, norm, as_of, edition=edition)
+    # 부칙과 목차에도 쓸 전문을 위임표와 함께 받는다. 단건을 시작할 예산은 따로 남긴다.
+    receive = runtime.start_timed_job(_DOCUMENT_SECONDS, partial(
+        _eflaw, edition["법령일련번호"], edition["시행일자"]))
+    document, error = receive()
+    if error is None and valid_document(document):
+        # 입력 조 본문을 만드는 article은 편·장·절 머리를 제외한다.
+        fetch = partial(_article_for_reading, document=document, primary_edition=edition)
+        return article(law, norm, as_of, edition=edition, fetch_article=fetch)
+    return article(law, norm, as_of, edition=edition, fetch_article=None)
+
+
+def tiers(law, article_no, as_of="", notes=None, *, edition=None, with_primary_document=False):
     """법령 조문 → [상위·해당·하위 단계] 원문(기준일 시행본). 법률·시행령·시행규칙 모두 지원.
     notes(list)를 주면 연결 실패·시간 예산 초과로 못 받은 부분을 거기 적고 받은 단계만으로 계속한다
     (못 받은 단계는 {"단계","법령","조","error"}). 주지 않으면 전과 같이 예외를 올린다."""
@@ -200,7 +215,10 @@ def tiers(law, article_no, as_of="", notes=None, *, edition=None):
         # 입력 조는 위임표에 행이 없어도 필요하다. 연혁과 공식표를 읽는 동안 본문을 시작한다.
         primary = None
         if notes is not None:
-            primary = runtime.start_job(partial(article, law, norm, as_of, edition=edition))
+            if with_primary_document and edition is not None:
+                primary = runtime.start_job(partial(_primary_from_document, law, norm, as_of, edition))
+            else:
+                primary = runtime.start_job(partial(article, law, norm, as_of, edition=edition))
         for name in names:
             runtime.start_job(partial(versions, name))
         try:

@@ -186,9 +186,9 @@ class _NameBoundary:
 _STOP_BATCH = 2
 
 
-def _batch_size(left, stoppable):
+def _batch_size(left, stoppable, *, peer_searches=0):
     """남은 쪽을 기존(동시 칸 수 묶음)과 같은 묶음 수 안에서 앞 묶음을 작게 나눈다."""
-    width = max(1, runtime.max_concurrent)
+    width = max(1, runtime.max_concurrent - peer_searches)
     if not stoppable:
         return min(left, width)
     rounds = -(-left // width)
@@ -230,7 +230,12 @@ def _version_pages(lookup, *, require_complete, law=""):
         if boundary is not None and boundary.passed():
             return
         stoppable = boundary is not None and boundary.target is not None
-        pages = range(page + 1, page + 1 + _batch_size(last_page - page, stoppable))
+        # 3단 조회에서는 시행령·시행규칙 검색도 각각 전송 칸을 쓴다.
+        # 법률의 다음 묶음이 두 검색의 첫 쪽까지 밀어내지 않도록 칸을 남긴다.
+        family = _parallel_parent.get()
+        peers = 2 if stoppable and family is not None and family[1] == law else 0
+        size = _batch_size(last_page - page, stoppable, peer_searches=peers)
+        pages = range(page + 1, page + 1 + size)
         for page, (data, error) in zip(pages, runtime.batch(fetch, pages)):
             if error:
                 raise error
