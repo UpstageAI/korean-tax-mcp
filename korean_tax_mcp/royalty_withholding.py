@@ -23,7 +23,7 @@
   · 한미 조세조약 제1조·제2조·제3조·제6조·제14조·제17조(국·영문).
   · 대법원 2025. 9. 18. 선고 2021두59908 전원합의체 판결(전문), 대법원 2025. 12. 11. 선고 2022두30744, 대법원 2026. 4. 9. 선고 2022두66002,
     조심 2025서4209·2025중2984·2025중1741·2026서0105·2025중4279·2026중1015(본문), 국이22601-403·국이22630-170·국업46017-54·국제세원관리담당관실-85(문서 전체).
-지급일로 나눈 것은 _arts·_claim·_proc와 아래 상수. 서식·기본통칙·고시·법인세법 제98조의5는 현행본만 대조해 2025년 이전 지급분에는 '기준일 주의'로 알린다.
+지급일로 나눈 것은 _arts·_claim·_proc와 royalty_rules의 적용표. 서식·기본통칙·고시·법인세법 제98조의5는 현행본만 대조해 2025년 이전 지급분에는 '기준일 주의'로 알린다.
 국제조세조정에 관한 법률 제28조(조약상 소득구분 우선)는 2018.12.31. 삭제되어 인용하지 않는다.
 확신도: 확인함 = 원문을 읽고 확인 / 유추 = 확인한 원문에서 추론(직접 판시·회신은 못 찾음) / 근거 없음 = 찾아본 곳과 날짜를 적고 닫음(서면질의 대상) / 미확인 = 원문을 찾아보지 못함.
 """
@@ -33,46 +33,51 @@ import datetime as _dt
 import re
 
 from .errors import failure, input_error, out_of_scope
-from . import verified_window
+from . import royalty_rules as rules, verified_window
+from .effective_dates import row_on
 
-DATE_MIN, DATE_MAX = _dt.date(2016, 1, 1), _dt.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
+DATE_MIN, DATE_MAX = rules.FIRST_PAYMENT, _dt.date(2026, 12, 31)   # DATE_MAX 뒤는 연혁 재확인이 될 때만 답한다(늘리지 않는다)
 # 2026-12-24 법제처 시행본 대조 — 2027.1.1. 시행본에서 이 도구가 쓰는 조문은 국세기본법 제47조의5제1항제2호·제3호(기간 계산 문언)만 바뀜.
 # 법인세법 제93조·제98조제1항제6호·제98조의4·제98조의6·제98조의7, 소득세법 제119조·제156조·제156조의6·제156조의8, 두 시행령, 지방세법 제103조의52 등,
 # 국제조세조정에 관한 법률 제7조·제13조·제16조, 부가가치세법 제52조·제53조, 관세법 제30조·시행령 제19조는 그대로(대조 기록은 verified_window.REVIEWED).
 LAWS = ("법인세법", "법인세법 시행령", "소득세법", "소득세법 시행령", "국세기본법", "국세기본법 시행령", "지방세법", "지방세기본법",
         "국제조세조정에 관한 법률", "국제조세조정에 관한 법률 시행령", "부가가치세법", "관세법", "관세법 시행령")
 CHECKED, SCOPE = _dt.date(2026, 11, 14), "사용료"
-# 국세기본법 제47조의5제1항제2호 개정(법률 제22143호 부칙 제5조제1항): 2027.1.1. 이후 법정납부기한이 도래하는 분부터.
-# 원천징수세액의 법정납부기한은 지급일 다음 달 10일이므로 2026.12.1. 이후 지급분이 해당한다(반기별 납부 승인자는 반기 마지막 달의 다음 달 10일).
-PENALTY_PERIOD_FROM = _dt.date(2026, 12, 1)
-CLAIM_LATE_CAUSE_FROM = _dt.date(2020, 1, 1)    # 경정청구 단서(후발적 사유 3개월): 법률 제16833호 부칙 제10조·제16834호 부칙 제12조 — 2020.1.1. 이후 지급분부터
-ITEM_C_FROM = _dt.date(2020, 1, 1)        # 제93조제8호 다목: 2020.1.1. 이후 지급하는 소득분부터
-FILING_DUTY_FROM = _dt.date(2026, 1, 1)   # 제98조의6제4항: 2026.1.1. 이후 제한세율 적용을 신청하는 경우부터
-SERVICE_3PCT_FROM = _dt.date(2017, 1, 1)  # 국외 제공 인적용역 3%: 법률 제14386호(2016.12.20.), 부칙 제11조 — 시행 전 국외 제공분은 종전 규정
-HO_RENUMBER_FROM = _dt.date(2019, 1, 1)   # 제98조제1항 사용료 제3호 → 제6호, 인적용역 제2호 → 제4호: 법률 제16008호(2018.12.24.) — 세율은 같음
-CLAIM_11TH_FROM = _dt.date(2018, 12, 1)    # 경정청구 기산일 '다음 달 11일': 법률 제19930호 부칙 제7조·제19933호 부칙 제9조 — 2024.1.1. 당시 '개정규정에 따른 기간'이 끝나지 않은 2018.12. 이후 원천징수분(2018.12.분: 2019.1.11.~2024.1.10.)
+# 이자 원천징수·조약 혜택 안내가 함께 쓰는 경계일.
+HO_RENUMBER_FROM = rules.WITHHOLDING_ITEMS[1].start
+FILING_DUTY_FROM = rules.FILING_DUTY[1].start
+RATE_SPECIAL_FROM = rules.LOCAL_RATE_SPECIAL[1].start
+PROOF_DOC_FROM = rules.PROOF_DOCUMENTS[1].start
+ICTCA_NEW_FROM = rules.TRANSFER_PRICING_REFORM[1].start
+CLAIM_11TH_FROM = rules.CLAIM_START[1].start
+CLAIM_LATE_CAUSE_FROM = rules.CLAIM_LATE_CAUSE[1].start
+EXEMPT_APP_SERVICE_FROM = rules.SERVICE_EXEMPT_APPLICATION[1].start
+
+
 def substance_article(d):
-    """국제거래의 실질과세 — 2021.1.1. 전부개정(법률 제17651호) 전에는 제2조의2."""
-    return "국제조세조정에 관한 법률 제3조" if d >= _dt.date(2021, 1, 1) else "구 국제조세조정에 관한 법률 제2조의2(2021.1.1.부터 제3조)"
+    return row_on(d, rules.SUBSTANCE_ARTICLE).value
 
 
-RATE_SPECIAL_FROM = _dt.date(2021, 1, 1)  # 법인세법 제98조의7·소득세법 제156조의8 신설(법률 제17652호·제17757호) — 그 전은 국제조세조정에 관한 법률 제29조
-PROOF_DOC_FROM = _dt.date(2023, 1, 1)     # '실질귀속자임을 증명하는 서류': 법률 제19193호 부칙 제14조 — 2023.1.1. 이후 신청분부터
-CLAIM_11TH_TEXT_FROM = _dt.date(2024, 1, 1)
-EXEMPT_APP_SERVICE_FROM = _dt.date(2026, 1, 1)  # 제98조의4제1항에 인적용역소득 포함: 법률 제20613호 부칙 제10조 — 시행 전 발생분은 종전
-PS_RATE_FROM = _dt.date(2017, 1, 1)        # 지급명세서 미제출 가산세 2%(1%) → 1%(0.5%): 제출기한이 2018.1.1. 이후 도래하는 분부터(법률 제14386호 부칙 제1조 단서·제6조, 제14389호 부칙 제1조 단서·제7조) — 2017년 지급분의 기한이 2018.2.28.
-PS_ART_FROM = _dt.date(2018, 1, 1)         # 법인세법 제76조제7항 → 제75조의7(2019.1.1. 신설, 법률 제16008호): 2018년 지급분의 제출기한(2019.2.28.)부터
-PS_ART_ITA_FROM = _dt.date(2019, 1, 1)     # 소득세법 제81조제1항 → 제81조의11(2020.1.1. 신설, 법률 제16834호): 2019년 지급분의 제출기한(2020.2.29.)부터
-CAP50_FROM = _dt.date(2020, 1, 1)          # 국세기본법 제47조의5제1항 50% 한도·납부고지 뒤 기간분: 2020.1.1. 이후 납세의무 성립분(법률 제16841호 부칙 제21조)
-PENALTY_NAME_FROM = _dt.date(2021, 1, 1)   # 조 제목 '원천징수납부 등 불성실가산세' → '원천징수 등 납부지연가산세'(2021.1.1. 시행본부터 — 제목을 바꾼 개정 법률 번호는 미확인. 법률 제17758호 부칙 제24조제7항은 '납부고지' 용어만 고침)
-LOCAL_PENALTY_FROM = _dt.date(2017, 3, 28)  # 지방세기본법 제53조의5 → 제56조(법률 제14474호 전부개정, 지방세법 제103조의29제4항·제103조의13제3항의 인용 조문)
-CUSTOMS_P6_FROM = _dt.date(2021, 1, 1)     # 관세법 시행령 제19조제6항 '수입물품과 관련된 권리사용료만큼 가산'(대통령령 제31088호, 2020.10.7., 부칙 제1조)
-ICTCA_NEW_FROM = _dt.date(2021, 1, 1)      # 국제조세조정에 관한 법률 전부개정(법률 제17651호) — 2021.1.1. 이후 개시하는 과세연도분부터(부칙 제2조)
-ITS_EXEMPT_FROM = _dt.date(2023, 1, 1)     # 국제거래명세서 금액 면제(5억·1억·1억): 2023.1.1. 이후 개시하는 과세연도(법률 제19191호 부칙 제2조, 대통령령 제33272호 부칙 제2조)
-INTANGIBLE_METHOD_FROM = _dt.date(2019, 2, 12)  # 무형자산 거래에 우선 적용할 정상가격 산출방법: 구 시행령 제6조의3제4항 신설(대통령령 제29525호) → 2021년부터 제13조제3항
-PENALTY_RATES = ("1일 1만분의 3(2019.2.11.까지의 기간) → 1일 10만분의 25(2019.2.12.~2022.2.14.) → 1일 10만분의 22(2022.2.15. 이후), 기간별로 나눠 적용"
-                 "(국세기본법 시행령 제27조의4 — 2019.1.1.·2019.2.12.·2022.2.15.·2026.7.1. 시행본, 부칙 <제29534호> 제9조·<제32424호> 제6조). "
-                 "2026.7.1. 시행본은 제2항에 납부고지 뒤 기간분 월 1만분의 67(국세기본법 제47조의5제1항제3호)을 신설(2026.2.27. 개정)")
+def _penalty_rates():
+    """경과일별 이자율을 모든 지급일에 같은 순서로 안내한다."""
+    def dotted(day):
+        return f"{day.year}.{day.month}.{day.day}."
+
+    periods = []
+    for row in rules.PENALTY_DAILY_INTEREST:
+        if row.end is None:
+            span = f"{dotted(row.start)} 이후"
+        else:
+            last = dotted(row.end - _dt.timedelta(days=1))
+            span = f"{last}까지의 기간" if not periods else f"{dotted(row.start)}~{last}"
+        periods.append(f"{row.value}({span})")
+    return (" → ".join(periods) + ", 기간별로 나눠 적용"
+            "(국세기본법 시행령 제27조의4 — 2019.1.1.·2019.2.12.·2022.2.15.·2026.7.1. 시행본, 부칙 <제29534호> 제9조·<제32424호> 제6조). "
+            "2026.7.1. 시행본은 제2항에 납부고지 뒤 기간분 월 1만분의 67(국세기본법 제47조의5제1항제3호)을 신설(2026.2.27. 개정)")
+
+
+PENALTY_RATES = _penalty_rates()
+
 
 OK, INFER, UNKNOWN, NOBASIS = "확인함", "유추", "미확인", "근거 없음"
 NEED = "확인 필요"
@@ -98,8 +103,6 @@ VERIFIED = ("법인세법 제93조·제98조·제98조의4·제98조의6·제98�
 US = {
     "원천 조항": "제6조(3)", "원천 기준": "사용지",
     "원천 문언": "제14조(사용료) (4)항에 규정된 재산…의 사용 또는 사용할 권리에 대하여 동 조항에 규정된 사용료는 어느 체약국내의 동 재산의 사용 또는 사용할 권리에 대하여 지급되는 경우에만 동 체약국 내에 원천을 둔 소득으로 취급된다.",
-    "일반": (15.0, "제14조(1)", "특허·노하우·상표 등 제14조(2)에 해당하지 않는 사용료 — 총액의 15퍼센트"),
-    "저작권": (10.0, "제14조(2)", "저작권 또는 문학·연극·음악·예술작품의 생산·재생산권, 라디오·텔레비전 방송용 필름·테이프를 포함한 영화필름 사용료 — 총액의 10퍼센트"),
     "고정사업장": "제14조(3)", "정의": "제14조(4)", "특수관계": "제14조(5)", "혜택 배제": "제17조", "대상조세": "제1조", "용역 원천": "제6조(6)",
 }
 
@@ -202,13 +205,13 @@ LIMITS = [
 
 def _arts(d, ind):
     """지급일·수취인 구분 → 인용할 조문 번호(연말 시행본 대조)."""
-    old = d < HO_RENUMBER_FROM
+    royalty_item, service_item, item_note = row_on(d, rules.WITHHOLDING_ITEMS).value
     L, wh, src = ("소득세법", "제156조", "제119조") if ind else ("법인세법", "제98조", "제93조")
     proc = f"{L} {'제156조의6' if ind else '제98조의6'}"
     new_art = "소득세법 제156조의8" if ind else "법인세법 제98조의7"
     A = {"개인": ind, "법": L, "세목": "소득세" if ind else "법인세", "세율 키": "소득세율(%)" if ind else "법인세율(%)",
          "원천 조": f"{L} {src}제{'10' if ind else '8'}호", "용역 조": f"{L} {src}제6호", "징수 조": f"{L} {wh}제1항",
-         "세율 호": f"{L} {wh}제1항제{'3' if old else '6'}호", "용역 호": f"{L} {wh}제1항제{'2' if old else '4'}호",
+         "세율 호": f"{L} {wh}제1항{royalty_item}", "용역 호": f"{L} {wh}제1항{service_item}", "호 설명": item_note,
          "절차 조": proc, "절차 영": "소득세법 시행령 제207조의8" if ind else "법인세법 시행령 제138조의7",
          "서식": "소득세법 시행규칙 별지 제29호의12서식" if ind else "법인세법 시행규칙 별지 제72호의2서식",
          "지방세": "지방세법 제103조의18제1항" if ind else "지방세법 제103조의52제1항", "지방세목": "개인지방소득세" if ind else "법인지방소득세",
@@ -221,7 +224,7 @@ def _arts(d, ind):
          "부칙 11일": "법률 제19933호 부칙 제9조" if ind else "법률 제19930호 부칙 제7조",
          "부칙 제출": "부칙 <제21221호, 2025.12.23.> 제10조" if ind else "부칙 <제21217호, 2025.12.23.> 제13조",
          "호 개정": "법률 제16104호, 2018.12.31." if ind else "법률 제16008호, 2018.12.24."}
-    if d >= RATE_SPECIAL_FROM:
+    if row_on(d, rules.LOCAL_RATE_SPECIAL).value:
         A["특례1"], A["특례2"], A["특례"] = f"{new_art}제1항제1호", f"{new_art}제1항제2호", f"{new_art}제1항"
     else:
         tail = f"(2020.12.31.까지 — 2021.1.1.부터 {new_art})"
@@ -232,56 +235,40 @@ def _arts(d, ind):
 
 def _proc(d, ind, fy0=None):
     """지급일 → 지급명세서 가산세·납부지연가산세·지방소득세 가산세·관세·이전가격 조문(2016~2025 각 연말 시행본과 부칙 대조)."""
-    y = d.year
-    P = {"명세서 율": (1, 0.5) if d >= PS_RATE_FROM else (2, 1)}
-    if d >= PS_ART_FROM:
-        P["명세서 법인"] = "법인세법 제75조의7제1항제1호가목" + ("(2019.1.1. 신설, 법률 제16008호 — 2019.1.1. 전에 개시한 사업연도에는 제76조제7항제1호, 율 같음)" if y == 2018 else "")
-    else:
-        P["명세서 법인"] = "법인세법 제76조제7항제1호(2018.12.31.까지 시행본)"
-    P["명세서 개인사업자"] = ("소득세법 제81조의11제1항제1호가목" + ("(2020.1.1. 신설, 법률 제16834호 — 부칙 제2조제1항이 '시행 이후 발생하는 소득분부터'라 2019년 발생 소득분은 제81조제1항제1호로 볼 여지, 율 같음)" if y == 2019 else "")
-                         if d >= PS_ART_ITA_FROM else "소득세법 제81조제1항제1호(2019.12.31.까지 시행본)")
-    P["명세서 율 근거"] = ("법률 제14386호 부칙 제1조 단서·제6조" if not ind else "법률 제14386호 부칙 제6조·제14389호 부칙 제7조") if y <= 2017 else ""
-    if y == 2016:
-        P["명세서 율 설명"] = " — 제출기한이 2017.12.31.까지 도래하는 분의 율(2018.1.1. 이후 기한이 도래하는 분부터 1%·0.5%)"
-    elif y == 2017:
-        P["명세서 율 설명"] = " — 제출기한이 2018.1.1. 이후 도래하는 분부터 적용(휴업·폐업으로 기한이 2017.12.31. 이전에 도래했으면 2%·1%)"
-    else:
-        P["명세서 율 설명"] = ""
-    P["가산세 이름"] = "원천징수 등 납부지연가산세" if d >= PENALTY_NAME_FROM else "원천징수납부 등 불성실가산세(2021.1.1.부터 조 제목은 원천징수 등 납부지연가산세)"
-    P["가산세 한도"] = ("두 금액 합계는 세액의 10% 한도이고, 납부고지 뒤 기간분까지 더한 전체는 50% 한도(2020.1.1. 이후 납세의무 성립분 — 법률 제16841호 부칙 제21조)" if d >= CAP50_FROM
-                    else "두 금액 합계는 세액의 10% 한도(2019.12.31.까지 납세의무 성립분 — 50% 한도와 납부고지 뒤 기간분은 2020.1.1. 이후 성립분부터, 법률 제16841호 부칙 제21조)")
-    P["지방 가산세"] = "지방세기본법 제56조" if d >= LOCAL_PENALTY_FROM else ("지방세기본법 제53조의5(2017.3.27.까지 — 2017.3.28.부터 제56조"
-                                                                             + (". 2017.3.1.~3.27. 지급분은 납부기한이 2017.4.10.이라 제56조로 볼 여지, 법률 제14474호 부칙 제9조 — 율·한도는 같음"
-                                                                                if d >= _dt.date(2017, 3, 1) else "")
-                                                                             + (". 반기별 납부가 이 원천징수세액에도 적용된다면(적용 여부는 해석례가 없어 '납부' 안내대로 미정) 2017.1.1.~3.27. 지급분의 납부기한이 2017.7.10.이 되어 제56조로 볼 여지(법률 제14474호 부칙 제9조, 율·한도 같음)"
-                                                                                if d >= _dt.date(2017, 1, 1) else "") + ")")
-    P["관세 제6항"] = ("권리사용료에 수입물품과 관련 없는 물품이나 국내 생산·그 밖의 사업 활동 대가가 섞여 있으면 수입물품과 관련된 권리사용료만큼만 가산(시행령 제19조제6항, 2021.1.1. 시행 — 대통령령 제31088호)"
-                    if d >= CUSTOMS_P6_FROM else
-                    "2020.12.31.까지 시행본의 시행령 제19조제6항은 '권리사용료의 산출에 필요한 세부사항은 관세청장이 정한다'였고, 수입물품과 관련 없는 대가가 섞이면 관련분만 가산한다는 문언은 2021.1.1. 시행(대통령령 제31088호)부터 — "
-                    "관세는 수입신고일 기준이라 그 날짜의 시행본으로 확인")
-    # 국제조세조정에 관한 법률 조문·국제거래명세서 면제는 '개시하는 과세연도' 기준 — fy0(지급일이 속한 사업연도 개시일)가 없으면 역년 전제로 지급일
+    rate = row_on(d, rules.STATEMENT_RATE).value
+    P = {
+        "명세서 율": (rate.missing, rate.late),
+        "명세서 율 설명": rate.note,
+        "명세서 율 근거": rate.individual_basis if ind else rate.corporate_basis,
+        "명세서 법인": row_on(d, rules.CORP_STATEMENT_ARTICLE).value,
+        "명세서 개인사업자": row_on(d, rules.PERSONAL_STATEMENT_ARTICLE).value,
+        "가산세 이름": row_on(d, rules.PENALTY_NAME).value,
+        "가산세 한도": row_on(d, rules.PENALTY_CAP).value,
+        "지방 가산세": row_on(d, rules.LOCAL_PENALTY).value,
+        "관세 제6항": row_on(d, rules.CUSTOMS_MIXED_ROYALTIES).value,
+    }
     st = fy0 or d
-    P["신법"] = st >= ICTCA_NEW_FROM
+    P["신법"] = row_on(st, rules.TRANSFER_PRICING_REFORM).value
+    intangible_method = row_on(d, rules.INTANGIBLE_METHOD).value
     if P["신법"]:
         P["이전가격 근거"] = "국제조세조정에 관한 법률 제7조·제13조·제16조, 시행령 제13조·제36조"
         P["처분 조"], P["과세조정 조"] = "제13조", "국제조세조정에 관한 법률 제7조"
     else:
         P["이전가격 근거"] = ("구 국제조세조정에 관한 법률 제4조·제9조·제11조(2020.12.31. 이전 개시 과세연도 — 2021.1.1. 이후 개시분부터 제7조·제13조·제16조, 법률 제17651호 부칙 제2조)"
-                          + (", 구 시행령 제6조의3제4항" if d >= INTANGIBLE_METHOD_FROM else ""))
+                          + (", 구 시행령 제6조의3제4항" if intangible_method else ""))
         P["처분 조"], P["과세조정 조"] = "구 제9조", "구 국제조세조정에 관한 법률 제4조"
-    P["무형자산 방법"] = ("무형자산은 비교가능 제3자 가격방법·이익분할방법을 우선 적용. " if d >= INTANGIBLE_METHOD_FROM
+    P["무형자산 방법"] = ("무형자산은 비교가능 제3자 가격방법·이익분할방법을 우선 적용. " if intangible_method
                       else "무형자산 거래에 우선 적용할 정상가격 산출방법을 정한 시행령 조항은 2019.2.12. 신설(대통령령 제29525호) — 그 전 시행본에는 없음. ")
-    if st >= ITS_EXEMPT_FROM:
-        P["명세서 면제"] = True
+    P["무형자산 면제 한도"] = row_on(st, rules.STATEMENT_EXEMPT_LIMIT).value
+    P["명세서 면제"] = P["무형자산 면제 한도"] is not None
+    if P["명세서 면제"]:
         P["국제거래명세서"] = ("국제거래명세서·요약손익계산서·정상가격 산출방법 신고서는 사업연도 종료월 말일부터 6개월 이내 제출 — 국제거래명세서 면제는 국외특수관계인과의 재화거래 합계 5억원 이하, 용역거래 1억원 이하, 무형자산거래 1억원 이하를 모두 충족할 때"
                            "(법 제16조제2항 단서·시행령 제36조 — 2023.1.1. 이후 개시하는 과세연도, 법률 제19191호 부칙 제2조·대통령령 제33272호 부칙 제2조"
-                           + ("; 2022년에 개시한 과세연도면 금액 면제 없음" if y == 2023 and fy0 is None else "") + ").")
+                           + ("; 2022년에 개시한 과세연도면 금액 면제 없음" if d.year == 2023 and fy0 is None else "") + ").")
     elif P["신법"]:
-        P["명세서 면제"] = False
         P["국제거래명세서"] = ("국제거래명세서·요약손익계산서·정상가격 산출방법 신고서는 사업연도 종료월 말일부터 6개월 이내 제출(법 제16조제2항). 2022.12.31. 이전에 개시한 과세연도는 국제거래명세서에 금액 면제 기준이 없음 — "
                            "시행령 제36조의 면제는 요약손익계산서·정상가격 산출방법 신고서만이었고, 국제거래명세서 면제(재화 5억원·용역 1억원·무형자산 1억원 이하)는 2023.1.1. 이후 개시하는 과세연도부터(법률 제19191호 부칙 제2조).")
     else:
-        P["명세서 면제"] = False
         P["국제거래명세서"] = ("국제거래명세서는 법인세 신고기한까지 제출(구 제11조제1항) — 2021.1.1. 당시 종전 제출기한이 지나지 않은 과세연도분은 사업연도 종료월 말일부터 6개월 이내(법률 제17651호 부칙 제5조제1항). "
                            "금액 면제 기준 없음(국제거래명세서 면제는 2023.1.1. 이후 개시하는 과세연도부터). "
                            "2019.12.31. 개정으로 붙은 단서 — 통합기업보고서·개별기업보고서 제출 대상자는 대통령령으로 정하는 방법에 따라 그 보고서 제출로 국제거래명세서 제출을 갈음할 수 있음(2020.6.9. 시행본 확인, 2019.1.1. 시행본에는 없음. 단서가 적용되기 시작한 과세연도는 미확인).")
@@ -290,15 +277,16 @@ def _proc(d, ind, fy0=None):
 
 def _claim(d, A):
     """경정청구(제한세율 미적용·오류) — 지급일별 항 번호·기간·사유. → (항, 기간, 사유, 근거)"""
-    para = "제5항" if d >= FILING_DUTY_FROM else "제4항"
-    if d >= CLAIM_11TH_FROM:
+    para = "제5항" if row_on(d, rules.FILING_DUTY).value else "제4항"
+    start = row_on(d, rules.CLAIM_START).value
+    if start != "말일":
         period = "세액이 원천징수된 날이 속하는 달의 다음 달 11일부터 5년 이내"
-        if d < CLAIM_11TH_TEXT_FROM:
+        if start == "11일(경과조치)":
             period += f"(2023.12.31.까지 시행본 문언은 '말일부터 5년' — {A['부칙 11일']}로 2024.1.1. 당시 개정규정에 따른 기간이 끝나지 않은 청구에도 '다음 달 11일부터'를 적용)"
     else:
         period = (f"세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내(2016.12.31.까지 시행본은 3년 — {A['부칙 5년']}로 2017.1.1. 당시 기간이 지나지 않은 청구에 5년 적용). "
                   "2018.11. 이전 원천징수분은 늦어도 2023.11.30.에 이 기간이 모두 끝남")
-    if d >= CLAIM_LATE_CAUSE_FROM:
+    if row_on(d, rules.CLAIM_LATE_CAUSE).value:
         cause = f"적용받은 제한세율에 오류가 있거나 제한세율을 적용받지 못한 경우(후발적 사유는 안 날부터 3개월 — 2020.1.1. 이후 지급분부터, {A['부칙 오류']})"
     else:
         cause = "제한세율을 적용받지 못한 경우(세율 오류 정정·후발적 사유 청구는 2020.1.1. 이후 지급분부터)"
@@ -359,30 +347,33 @@ def _local_covered(T):
     return T.get("지방세 포함")
 
 
-def _rates(cap, covered, A):
+def _rates(cap, covered, A, domestic):
     """제한세율(또는 국내 세율) → 본세율·지방소득세율·합계. 지방소득세 포함 조약은 국내 세율 20%에 지방소득세를 반영한 22%와 비교(법인세법 제98조의7·소득세법 제156조의8, 2020년까지 국제조세조정에 관한 법률 제29조)."""
     tk = A["세율 키"]
     if covered is None:
         return {"세율(%)": cap, "지방소득세율(%)": NEED, "합계(%)": NEED}
+    share = domestic.local_share
+    factor = 1 + share
     if covered:
-        tot = min(cap, 22.0)
-        return {tk: round(tot / 1.1, 4), "지방소득세율(%)": round(tot / 11, 4), "합계(%)": tot, "지방소득세": f"제한세율 안에 포함({A['특례2']})"}
-    main = min(cap, 20.0)
-    return {tk: main, "지방소득세율(%)": round(main * 0.1, 4), "합계(%)": round(main * 1.1, 4), "지방소득세": f"제한세율과 따로({A['특례1']}, {A['지방세']})"}
+        tot = min(cap, domestic.national_percent * factor)
+        local = round(tot / (factor / share), 4) if share else 0.0
+        return {tk: round(tot / factor, 4), "지방소득세율(%)": local, "합계(%)": tot, "지방소득세": f"제한세율 안에 포함({A['특례2']})"}
+    main = min(cap, domestic.national_percent)
+    return {tk: main, "지방소득세율(%)": round(main * share, 4), "합계(%)": round(main * factor, 4), "지방소득세": f"제한세율과 따로({A['특례1']}, {A['지방세']})"}
 
 
-def _cap(kind, T):
+def _cap(kind, T, day):
     """(세율 또는 None, 조항, 설명, 확신도). 한미는 확인값, 그 밖은 조약 자동 추출값."""
     if T.get("미국"):
-        if kind == "저작권":
-            r, a, d = US["저작권"]; return r, f"한미 조세조약 {a}", d, OK
         if kind == "소프트웨어":
             return None, "한미 조세조약 제14조(1) 또는 제14조(2)", ("소프트웨어 사용료가 제14조(2)(10%)인지 제14조(1)(15%)인지: 근거 없음 — 국세법령정보시스템 해석·판례 검색('소프트웨어 사용료 한미조세조약 제14조', 2026-11-15), 서면질의 필요. "
                                                               "국이22630-170(1989.3.30.)은 '과학 작품의 저작권'으로 보아 10%로 회신, 국업46017-54(2001.2.3.)는 '저작권 이용대가'나 '사용료소득'으로 과세되며 구분은 사실판단이라고 회신. "
                                                               "제14조(2) 문언(literary, dramatic, musical, or artistic work)에는 scientific이 없음 — 두 결과를 함께 제시"), NOBASIS
         if kind == "권리 양도":
             return None, "한미 조세조약 제14조(4)(b)·제14조(1)·(2)", "조건부 변동대가는 사용료 — 양도 대상 권리가 제14조(2) 대상(저작권 등)이면 10%, 그 밖이면 15%. 양도 대상 권리의 종류 확인", OK
-        r, a, d = US["일반"]; return r, f"한미 조세조약 {a}", d, OK
+        row = row_on(day, rules.US_COPYRIGHT if kind == "저작권" else rules.US_GENERAL)
+        rate, description = row.value
+        return rate, row.article, description, OK
     if T.get("상태") != "조회함":
         return None, "", "조약 제한세율을 조회하지 못함 — treaty_withholding_rates·tax_treaty로 확인", UNKNOWN
     vals = sorted({x.get("세율(%)") for x in T.get("세율") or [] if x.get("세율(%)") is not None})
@@ -408,8 +399,12 @@ def _component(kind, F, T, d, A):
     tk = A["세율 키"]
     zero = {tk: 0.0, "지방소득세율(%)": 0.0, "합계(%)": 0.0}
 
-    def domestic20(why):
-        return out(f"20% + 지방소득세 2% = 22% — {why}", "20%", **_rates(20.0, False, A))
+    domestic = row_on(d, rules.DOMESTIC_RATE).value
+
+    def domestic_result(why):
+        rates = _rates(domestic.national_percent, False, A, domestic)
+        main, local, total = rates[tk], rates["지방소득세율(%)"], rates["합계(%)"]
+        return out(f"{main:g}% + 지방소득세 {local:g}% = {total:g}% — {why}", f"{main:g}%", **rates)
 
     # ── Q1 소득 구분 ──
     if kind == "용역":
@@ -427,28 +422,29 @@ def _component(kind, F, T, d, A):
             if us:
                 path.append("한미 조세조약 제6조(6): 용역이 한국에서 수행되는 범위에 한해 한국 원천")
                 return out("0% — 국내원천소득 아님(국외 수행 용역)", "0%", **zero)
-            if ds < SERVICE_3PCT_FROM:
+            service_rate = row_on(ds, rules.SERVICE_RATE).value
+            if not service_rate:
                 path.append(("2016.12.31. 이전 제공(용역 제공일 " + ds.isoformat() + ")" if F.get("svc_date") else "2016.12.31. 이전 지급") + f" — 조약상 국내 발생 간주 소득을 국내원천에 넣는 괄호(제93조제6호)와 3% 세율(제98조제1항제2호 단서)은 2017.1.1. 시행이고 시행 전에 국외에서 제공한 용역은 종전 규정({A['부칙 3%']}). "
                             "2016.1.25. 시행본 제93조제6호는 '국내에서 … 인적용역을 제공함으로써 발생하는 소득'만 국내원천")
                 if not F.get("svc_date"):
                     premise.append("경과조치는 용역 제공일 기준(지급일이 아님) — services_provided_on을 주지 않아 지급일로 나눔. 2017년 이후에 지급해도 2016.12.31. 이전에 제공한 용역이면 종전 규정")
                 return out("0% — 국내원천소득 아님(2016.12.31. 이전 국외 제공 용역, 3% 규정 시행 전)", "0%", **zero)
-            path.append(f"국외 제공 인적용역이 조세조약에 따라 국내에서 발생하는 것으로 보는 소득이면 3%({A['용역 호']} 단서, 2017.1.1. 이후 제공분) — 조약 확인")
+            path.append(f"국외 제공 인적용역이 조세조약에 따라 국내에서 발생하는 것으로 보는 소득이면 {service_rate}%({A['용역 호']} 단서, 2017.1.1. 이후 제공분) — 조약 확인")
             if not F.get("svc_date"):
                 premise.append("2016.12.31. 이전에 제공한 용역의 대가이면 3% 규정 전이라 0%(법률 제14386호 부칙 제11조) — services_provided_on에 제공일을 주면 바로 판정")
-            elif d < SERVICE_3PCT_FROM:
+            elif not row_on(d, rules.SERVICE_RATE).value:
                 premise.append(f"선급(지급일 {d.isoformat()}, 제공일 {ds.isoformat()}) — 부칙 제11조는 2017.1.1. 전 국외 제공분만 종전 규정으로 정하고 시행 전에 지급한 2017년 제공분은 정하지 않음. "
                                "제공일로 보면 새 규정(조약 확인), 원천징수 시점(지급일)의 법령으로 보면 3% 규정 전이라 0% — 두 해석이 있어 확인 필요로 둠")
-            return out(f"{NEED} — 국내법상 국내원천이 아니나, 조약이 국내 발생으로 보면 3%. tax_treaty로 인적용역·기술용역 조항 확인", NEED,
-                       **{"가능한 결과": ["조약이 국내 발생으로 보지 않음: 0%", f"조약이 국내 발생으로 봄: 3%({A['용역 호']} 단서)"]})
+            return out(f"{NEED} — 국내법상 국내원천이 아니나, 조약이 국내 발생으로 보면 {service_rate}%. tax_treaty로 인적용역·기술용역 조항 확인", NEED,
+                       **{"가능한 결과": ["조약이 국내 발생으로 보지 않음: 0%", f"조약이 국내 발생으로 봄: {service_rate}%({A['용역 호']} 단서)"]})
         path.append(f"Q1 국내에서 수행한 순수 용역 → 국내원천 인적용역(법인세법 제93조제6호, 시행령 제132조제6항제4호), 국내법 20%({A['용역 호']})")
-        if d >= EXEMPT_APP_SERVICE_FROM:
+        if row_on(d, rules.SERVICE_EXEMPT_APPLICATION).value:
             premise.append("조약상 사업소득으로 보아 고정사업장이 없으면 면제될 여지 — 2026.1.1. 이후 발생한 인적용역소득은 비과세·면제신청서 대상(법인세법 제98조의4제1항, 법률 제20613호 부칙 제10조) "
                            "[면제 여부는 유추: 이 조합을 직접 판단한 회신은 못 찾음]")
         else:
             premise.append("조약상 사업소득으로 보아 고정사업장이 없으면 면제될 여지 [유추] — 2025.12.31. 이전 발생분은 법인세법 제98조의4제1항이 국내원천 인적용역소득을 비과세·면제신청 대상에서 제외"
                            "(2016.1.25.~2025.10.1. 시행본)해 신청서 절차가 없음. 2026.1.1. 이후 발생분부터 신청 대상(법률 제20613호 부칙 제10조)")
-        return domestic20("국내 수행 인적용역(조약 면제 여지는 유추)")
+        return domestic_result("국내 수행 인적용역(조약 면제 여지는 유추)")
 
     if kind == "권리 양도":
         cont = F["sale_contingent"]
@@ -474,7 +470,8 @@ def _component(kind, F, T, d, A):
 
     # ── Q2 국내원천 ──
     used = F["used_in_korea"]
-    basis_dom = (f"{A['원천 조']} 다목(2020.1.1. 이후 지급분)" if d >= ITEM_C_FROM else f"구 {A['원천 조']} 단서 후문(2019.12.31.까지 지급분)")
+    after_c = row_on(d, rules.SOURCE_ITEM_C).value
+    basis_dom = (f"{A['원천 조']} 다목(2020.1.1. 이후 지급분)" if after_c else f"구 {A['원천 조']} 단서 후문(2019.12.31.까지 지급분)")
     if used is None:
         path.append("Q2 권리·기술이 국내 제조·생산·판매에 사실상 사용되는지 모름")
         blocked.append("국내 사용 여부(used_in_korea)")
@@ -482,7 +479,7 @@ def _component(kind, F, T, d, A):
         src = "사용지" if us else T.get("원천 기준")
         if src == "사용지":
             path.append(f"Q2 전부 국외 사용 → 조약상 국내원천 아님({'한미 조세조약 제6조(3)' if us else T.get('원천 조항')}) — 국외 사용은 납세자가 입증(조심 2025중2984)")
-            if d >= ITEM_C_FROM:
+            if after_c:
                 premise.append("2020.1.1. 이후 지급분은 국내법 단서가 삭제되어 국외 사용분을 빼는 근거가 조약의 원천 조항뿐 [유추]")
             premise.append("국내 사용분이 조금이라도 있으면 그 부분은 국내원천 — 국내·국외 안분 기준은 근거 없음(판결·회신에서 찾지 못함, 2026-11-15)")
             return out("0% — 국내원천소득 아님(전부 국외 사용, 납세자 입증 전제)", "0%", **zero)
@@ -522,7 +519,7 @@ def _component(kind, F, T, d, A):
         path.append(f"Q4 '{T['국가']}'는 조세조약 체결국 목록에 없음 → 제한세율 없음")
         if blocked:
             return out(f"{NEED} — {', '.join(blocked)}", NEED, **{"막힌 사실": blocked, "가능한 결과": ["국내원천이면 20% + 지방 2%", "국내원천이 아니면 0%"]})
-        return domestic20(f"조세조약 없음(국내 세율, {A['세율 호']})")
+        return domestic_result(f"조세조약 없음(국내 세율, {A['세율 호']})")
     elif not treaty_ok:
         blocked.append("조약 제한세율 조회(treaty_withholding_rates·tax_treaty)")
     app, bo = F["application"], F["bo"]
@@ -530,8 +527,8 @@ def _component(kind, F, T, d, A):
         why = "제한세율 적용신청서를 지급 전에 받지 못함" if app is False else "실질귀속자를 확인하지 못함"
         path.append(f"Q4 {why} → 제한세율을 적용하지 않고 국내 세율로 원천징수({A['절차 조']}제3항)")
         cp, cperiod, _ = _claim(d, A)
-        path.append(f"사후에 서류를 갖추면 경정청구({A['절차 조']}{cp}{'' if d >= FILING_DUTY_FROM else ' — 2026.1.1.부터 제5항'}) — 기간: {cperiod}")
-        return domestic20(why)
+        path.append(f"사후에 서류를 갖추면 경정청구({A['절차 조']}{cp}{'' if row_on(d, rules.FILING_DUTY).value else ' — 2026.1.1.부터 제5항'}) — 기간: {cperiod}")
+        return domestic_result(why)
     if app is None: blocked.append("제한세율 적용신청서를 지급 전에 받았는지(application_before_payment)")
     if bo is None: blocked.append("수취인이 실질귀속자인지(beneficial_owner_confirmed)")
     if app and bo:
@@ -548,7 +545,7 @@ def _component(kind, F, T, d, A):
     # ── Q5 세율 ──
     cap, art, desc, conf = (None, "", "", UNKNOWN)
     if treaty_ok:
-        cap, art, desc, conf = _cap(kind, T)
+        cap, art, desc, conf = _cap(kind, T, d)
         path.append(f"Q5 {art}: {desc} [{conf}]")
     if F["related"]:
         premise.append("금액이 정상가격 범위 안일 것 — 초과분은 제한세율 상한 밖" + ("(한미 조세조약 제14조(5))" if us else "(조약의 특수관계 항)") + ", 국제조세조정에 관한 법률 제7조")
@@ -556,13 +553,13 @@ def _component(kind, F, T, d, A):
         premise.append("특수관계 지급이면 정상가격 초과분은 제한세율 밖(related_party 미입력)")
     if blocked:
         poss = []
-        if cap is not None: poss.append(f"요건 충족 시 {_fmt(cap)}%" + ("" if covered is None else f"(지방소득세 포함 합계 {_fmt(_rates(cap, covered, A)['합계(%)'])}%)"))
+        if cap is not None: poss.append(f"요건 충족 시 {_fmt(cap)}%" + ("" if covered is None else f"(지방소득세 포함 합계 {_fmt(_rates(cap, covered, A, domestic)['합계(%)'])}%)"))
         elif treaty_ok: poss.append("요건 충족 시 조약 제한세율(위 Q5)")
         poss += ["신청서 미수령·실질귀속자 미확인 시 20% + 지방 2%"] + (["전부 국외 사용 입증 시 0%(사용지 기준 조약)"] if us or T.get("원천 기준") == "사용지" else [])
         return out(f"{NEED} — {', '.join(blocked)}", NEED, **{"막힌 사실": blocked, "가능한 결과": poss})
     if cap is None:
         return out(f"{NEED} — {desc}", NEED, **({"가능한 결과": ["제14조(2) 적용: 10% + 지방 1% = 11%", "제14조(1) 적용: 15% + 지방 1.5% = 16.5%"]} if us else {}))
-    rt = _rates(cap, covered, A)
+    rt = _rates(cap, covered, A, domestic)
     if "합계(%)" in rt and rt["합계(%)"] != NEED:
         concl = (f"{_fmt(cap)}%(지방소득세 포함 상한) — {A['세목']} {_fmt(rt[tk])}% + 지방소득세 {_fmt(rt['지방소득세율(%)'])}%" if covered
                  else f"{_fmt(rt[tk])}% + 지방소득세 {_fmt(rt['지방소득세율(%)'])}% = {_fmt(rt['합계(%)'])}%")
@@ -662,9 +659,10 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
     PR = _proc(d, ind, fy0)
     tk = A["세율 키"]
     who = "비거주자(개인)" if ind else "외국법인"
-    year_note = d.year < 2026
+    year_note = row_on(d, rules.EDITION_WARNING).value
     royalty_kinds = [k for k in kinds if k not in ("용역",)]
-    after_c = d >= ITEM_C_FROM
+    after_c = row_on(d, rules.SOURCE_ITEM_C).value
+    service_rate = row_on(svc_d or d, rules.SERVICE_RATE).value
 
     # ── 1. 소득 구분 ──
     if not kinds:
@@ -760,22 +758,21 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
                         "법인세법 제93조제6호" + (", 한미 조세조약 제6조(6)" if us else ""), OK))
         elif services_performed_in_korea:
             J.append(_j("국내원천(용역)", "국내원천소득", "국내에서 수행한 용역 — 국내법상 20% 원천징수 대상. 조약상 사업소득으로 고정사업장이 없으면 면제될 여지는 유추. "
-                        + ("2026.1.1. 이후 발생한 인적용역소득은 비과세·면제신청서 대상(법인세법 제98조의4제1항, 법률 제20613호 부칙 제10조)" if d >= EXEMPT_APP_SERVICE_FROM
+                        + ("2026.1.1. 이후 발생한 인적용역소득은 비과세·면제신청서 대상(법인세법 제98조의4제1항, 법률 제20613호 부칙 제10조)" if row_on(d, rules.SERVICE_EXEMPT_APPLICATION).value
                            else "2025.12.31. 이전 발생분은 법인세법 제98조의4제1항이 인적용역소득을 비과세·면제신청 대상에서 제외(2026.1.1. 이후 발생분부터 대상 — 법률 제20613호 부칙 제10조)"),
                         f"{A['용역 조']}, {A['용역 호']}, 법인세법 제98조의4제1항" + (", 한미 조세조약 제6조(6)·제8조" if us else ""), INFER))
         else:
-            J.append(_j("국내원천(용역)", "국내원천소득 아님" if (us or (svc_d or d) < SERVICE_3PCT_FROM) else NEED,
-                        "국외에서 수행한 용역" + (" — 한미 조세조약 제6조(6)상 한국 원천 아님" if us else (f" — 국내법상 국내원천이 아니나 조세조약이 국내에서 발생하는 것으로 보면 3%({A['용역 호']} 단서, 2017.1.1. 이후 제공분). 조약 확인" if (svc_d or d) >= SERVICE_3PCT_FROM
+            J.append(_j("국내원천(용역)", "국내원천소득 아님" if (us or not service_rate) else NEED,
+                        "국외에서 수행한 용역" + (" — 한미 조세조약 제6조(6)상 한국 원천 아님" if us else (f" — 국내법상 국내원천이 아니나 조세조약이 국내에서 발생하는 것으로 보면 {service_rate}%({A['용역 호']} 단서, 2017.1.1. 이후 제공분). 조약 확인" if service_rate
                                                          else f" — 국내법상 국내원천 아님. 조약상 국내 발생 간주 소득을 국내원천에 넣고 3%로 원천징수하는 규정은 2017.1.1. 시행이라 이 {'제공일' if svc_d else '지급일'}에는 없음({A['부칙 3%']})")),
                         f"{A['용역 조']}, {A['용역 호']}" + (", 한미 조세조약 제6조(6)" if us else ""), OK))
 
     # ── 3. 국내 세율 ──
     grp = "제119조제1호·제2호·제10호 및 제12호" if ind else "제93조제1호·제2호·제8호 및 제10호"
-    ho_note = ("" if d >= HO_RENUMBER_FROM else
-               f" 2018.12.31.까지 시행본은 제3호({grp}의 소득: 100분의 20)이고 2019.1.1. 시행본부터 제6호({A['호 개정']}) — 세율은 같고 호 번호만 다름")
+    ho_note = A["호 설명"].format(group=grp, amendment=A["호 개정"])
     svc = ""
     if "용역" in kinds and not ind:
-        svc = (" / 국내원천 인적용역소득: 100분의 20" + ("(국외 제공 인적용역이 조약상 국내 발생으로 보는 소득이면 100분의 3 — 2017.1.1. 이후 제공분)" if (svc_d or d) >= SERVICE_3PCT_FROM
+        svc = (" / 국내원천 인적용역소득: 100분의 20" + (f"(국외 제공 인적용역이 조약상 국내 발생으로 보는 소득이면 100분의 {service_rate} — 2017.1.1. 이후 제공분)" if service_rate
                                                  else f"(국외 제공 인적용역 3% 규정은 2017.1.1. 시행 — 이 {'제공일' if svc_d else '지급일'}에는 없음)"))
     J.append(_j("국내 세율", "20%", "국내원천 사용료소득: 지급금액의 100분의 20" + svc + ". 국내사업장과 실질적으로 관련되지 않거나 귀속되지 않는 소득을 지급할 때 원천징수." + ho_note,
                 A["세율 호"] + (f"·{A['용역 호'].split('제1항')[1]}" if "용역" in kinds and not ind else ""), OK))
@@ -795,7 +792,7 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
                     "제17조: 특별조치로 실질적으로 적게 과세되고 자본의 25% 이상을 그 나라 개인 거주자가 아닌 자가 소유하는 법인은 제14조 혜택 배제. 미국의 거주자에는 미국법인 포함(제3조(1)(b)(i))" + look,
                     "한미 조세조약(1976.6.15. 서명, 1979.10.20. 발효) 제14조(1)~(5)·제17조·제3조", OK))
         if "소프트웨어" in kinds:
-            J.append(_j("조약 제한세율(소프트웨어)", NEED, _cap("소프트웨어", T)[2], "한미 조세조약 제14조(1)·(2), 국이22630-170(1989.3.30.), 국업46017-54(2001.2.3.)", NOBASIS))
+            J.append(_j("조약 제한세율(소프트웨어)", NEED, _cap("소프트웨어", T, d)[2], "한미 조세조약 제14조(1)·(2), 국이22630-170(1989.3.30.), 국업46017-54(2001.2.3.)", NOBASIS))
         check.append("미국 수취 법인이 한미 조세조약 제17조에 해당하는 특례 과세 법인인지, 국내 지점·고정사업장 유무")
     elif T.get("상태") == "조회함":
         rates = "; ".join(f"{x.get('세율(%)'):g}% {x.get('항', '')} — {x.get('근거', '')[:160]}" for x in T.get("세율") or []) or "세율을 추출하지 못함"
@@ -812,7 +809,7 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
     # ── 5. 지방소득세 ──
     lt_proc = ("납부·가산세는 지방세법 제103조의29제3항·제4항 준용(징수일이 속하는 달의 다음 달 10일까지 관할 지방자치단체에 납부 — 2016~2025 각 연말 시행본에서 같음). 제103조의29제1항은 내국법인 원천징수분 규정이라 외국법인 지급분의 근거가 아님"
                if not ind else "특별징수에 관한 사항은 거주자의 개인지방소득에 대한 특별징수 규정을 준용(지방세법 제103조의18제2항)")
-    lt_old = "" if d >= RATE_SPECIAL_FROM else " 2020.12.31.까지는 이 세율 특례가 국제조세조정에 관한 법률 제29조에 있었고 2021.1.1.부터 " + ("소득세법 제156조의8" if ind else "법인세법 제98조의7") + "로 옮겨짐(내용 같음)."
+    lt_old = "" if row_on(d, rules.LOCAL_RATE_SPECIAL).value else " 2020.12.31.까지는 이 세율 특례가 국제조세조정에 관한 법률 제29조에 있었고 2021.1.1.부터 " + ("소득세법 제156조의8" if ind else "법인세법 제98조의7") + "로 옮겨짐(내용 같음)."
     if covered is False:
         J.append(_j("지방소득세", f"제한세율과 따로 — 원천징수 {A['세목']}의 10%",
                     ("한미 조세조약 제1조(대상조세)의 한국 측 조세는 '소득세 및 법인세' — 지방소득세가 없음(제1조(3)은 무차별 목적으로만 지방정부 조세에 적용). " if us else f"{T['국가']} 조세조약 대상조세의 한국 측 조세에 지방소득세(주민세)가 없음(자동 추출: {T.get('지방세 근거')}). ")
@@ -829,7 +826,7 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
 
     # ── 6. 절차 ──
     P = A["절차 조"]
-    proof = d >= PROOF_DOC_FROM
+    proof = row_on(d, rules.PROOF_DOCUMENTS).value
     docs = ("제한세율 적용신청서와 실질귀속자임을 증명하는 서류(2023.1.1. 이후 신청분부터 — " + A["부칙 증명"] + ")" if proof
             else "제한세율 적용신청서(실질귀속자임을 증명하는 서류는 2023.1.1. 이후 신청분부터 — " + A["부칙 증명"] + ")")
     attach = ("비거주자용 신청서(소득세법 시행규칙 별지 제29호의12서식, 2026.5.22.)의 첨부서류란은 '국내원천소득의 실질귀속자임을 입증할 수 있는 해당 실질귀속자 거주지국의 권한 있는 당국이 발급하는 거주자증명서'" if ind else
@@ -855,18 +852,19 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
     else:
         J.append(_j("절차 — 제한세율 적용신청서", "제한세율 적용 불가 → 20%", f"신청서를 지급 전에 받지 못하면 제한세율을 적용하지 않고 {A['징수 조']} 각 호의 금액(사용료 20%)을 원천징수",
                     f"{P}제3항, {A['절차 영']}제1항", OK))
+    filing_duty = row_on(d, rules.FILING_DUTY).value
     cp, cperiod, ccause = _claim(d, A)
-    moved = "" if d >= FILING_DUTY_FROM else " 2026.1.1.부터 경정청구는 제5항(제4항은 신청서 세무서 제출의무)이라 지금 청구하면 제5항으로 적음."
+    moved = "" if filing_duty else " 2026.1.1.부터 경정청구는 제5항(제4항은 신청서 세무서 제출의무)이라 지금 청구하면 제5항으로 적음."
     J.append(_j("절차 — 경정청구", "5년 이내 가능" if (application_before_payment is False or beneficial_owner_confirmed is False) else "해당 시 5년 이내",
                 f"{ccause} 실질귀속자 또는 원천징수의무자가 원천징수의무자의 납세지 관할 세무서장에게 경정청구 — 기간: {cperiod}. 세무서장은 6개월 이내 경정 또는 통지. "
                 f"20%로 원천징수한 뒤 서류를 갖추면 차액(지방소득세분 포함) 환급 청구 가능. 근거 항은 이 지급일 시행본 기준 {cp}.{moved}"
-                + (" 2026년부터 제4항은 신청서 세무서 제출의무라 '제98조의6제4항 경정청구'로 쓰면 틀림" if d >= FILING_DUTY_FROM and not ind else ""),
-                f"{P}{cp}" + ("·제6항" if d >= FILING_DUTY_FROM else "(2025.12.31.까지 시행본)·현행 제5항·제6항") + f", {A['부칙 11일'] if d >= CLAIM_11TH_FROM else A['부칙 5년']}"
+                + (" 2026년부터 제4항은 신청서 세무서 제출의무라 '제98조의6제4항 경정청구'로 쓰면 틀림" if filing_duty and not ind else ""),
+                f"{P}{cp}" + ("·제6항" if filing_duty else "(2025.12.31.까지 시행본)·현행 제5항·제6항") + f", {A['부칙 11일'] if row_on(d, rules.CLAIM_START).value != '말일' else A['부칙 5년']}"
                 + ("" if ind else ", 지방세법 제103조의52제2항"), OK))
     duty_basis = f"{P}제4항(2025.12.23. 신설), {A['부칙 제출']}"
-    if d >= FILING_DUTY_FROM:
+    if filing_duty:
         deadline = f"{d.year + 1}년 2월 말일"
-        if app_d is not None and app_d < FILING_DUTY_FROM:
+        if app_d is not None and not row_on(app_d, rules.FILING_DUTY).value:
             J.append(_j("절차 — 신청서 세무서 제출", "의무 없음으로 읽힘", f"신청서를 {app_d.isoformat()}에 받음 — {P}제4항은 2026.1.1. 이후 제한세율 적용을 신청하는 경우부터 적용. 그 전에 받아 둔 신청서(3년 유효기간 중)에는 제출의무가 없다고 읽힘",
                         duty_basis, INFER))
         elif app_d is not None or application_before_payment:
@@ -925,16 +923,17 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
                 + ps_pen + " 제출기한 문언은 2016~2025 각 연말 시행본에서 같음(2021.1.1. 시행 개정은 상장 전 발행 주식 양도 괄호만 추가).",
                 A["지급명세서"] + ", " + (PR["명세서 법인"] if not ind else f"{PR['명세서 법인']} 또는 {PR['명세서 개인사업자']}")
                 + (f", {PR['명세서 율 근거']}" if PR["명세서 율 근거"] else ""), OK))
+    new_penalty_period = row_on(d, rules.PENALTY_PERIOD).value
     J.append(_j("절차 — 미이행 가산세", "미납·과소납부 세액의 3% + 일수분(합계 10% 한도)",
                 f"{PR['가산세 이름']}: 미납·과소납부 세액의 3% + (세액 × 경과일수 × 대통령령 이자율), {PR['가산세 한도']}. 3%와 10% 한도는 2016~2025 각 연말 시행본에서 같음. "
                 f"이자율: {PENALTY_RATES}. "
                 + ("법정납부기한이 2027.1.1. 이후 도래하는 분(매월 납부면 2026.12.1. 이후 지급분)부터 일수분 기간은 법정납부기한의 다음 날부터 납부고지일의 전날"
                    "(납부고지일 전에 납부했으면 그 납부일)까지 — 그 전에는 '납부고지일(그 전에 납부했으면 그 납부일)의 전날까지'였음. 납부고지 뒤 기간분도 지정납부기한이 2027.1.1. 이후 "
-                   "도래하면 '납부일까지' 경과한 개월 수(법률 제22143호 부칙 제5조). " if d >= PENALTY_PERIOD_FROM else "")
+                   "도래하면 '납부일까지' 경과한 개월 수(법률 제22143호 부칙 제5조). " if new_penalty_period else "")
                 + f"금액은 계산 MCP withholding_late_payment_penalty. 세무서장은 원천징수의무자에게서 그 세액과 가산세를 {A['세목']}로 징수. "
                 + (f"지방소득세는 {PR['지방 가산세']}(지방세법 제103조의29제4항). 정당한 사유로 가산세를 면제한 원심을 유지한 사례(대법원 2022두30744)가 있으나 사유 내용은 미확인" if not ind
                    else f"지방소득세는 {PR['지방 가산세']}"),
-                "국세기본법 제47조의5제1항(지급일 시행본)" + (", 법률 제22143호 부칙 제5조" if d >= PENALTY_PERIOD_FROM else "") + ", 국세기본법 시행령 제27조의4"
+                "국세기본법 제47조의5제1항(지급일 시행본)" + (", 법률 제22143호 부칙 제5조" if new_penalty_period else "") + ", 국세기본법 시행령 제27조의4"
                 + ("" if ind else ", 법인세법 제98조제4항") + ", " + PR["지방 가산세"].split("(")[0], OK))
 
     # ── 7. 세금부담 약정 ──
@@ -959,9 +958,10 @@ def guide(payment_date=None, recipient_country=None, recipient_type="법인", li
     # ── 8. 이전가격 ──
     tp_basis = ("한미 조세조약 제14조(5), " if us else "") + PR["이전가격 근거"]
     amt = ""
-    if amount_krw is not None and PR["명세서 면제"]:
-        amt = (f" 지급액 {amount_krw:,}원 — 무형자산거래 1억원 이하 기준은 {'충족(경계값 포함)' if amount_krw <= 100_000_000 else '초과 → 국제거래명세서 제출 대상'}"
-               + ("; 재화거래 5억원·용역거래 1억원 기준도 모두 충족해야 면제이고, 순액 약정으로 과세표준이 1억원을 넘거나 다른 사용료가 있으면 제출 대상. 금액 판정에 부가가치세·대납세액을 넣는지는 미확인" if amount_krw <= 100_000_000 else ""))
+    exempt_limit = PR["무형자산 면제 한도"]
+    if amount_krw is not None and exempt_limit is not None:
+        amt = (f" 지급액 {amount_krw:,}원 — 무형자산거래 1억원 이하 기준은 {'충족(경계값 포함)' if amount_krw <= exempt_limit else '초과 → 국제거래명세서 제출 대상'}"
+               + ("; 재화거래 5억원·용역거래 1억원 기준도 모두 충족해야 면제이고, 순액 약정으로 과세표준이 1억원을 넘거나 다른 사용료가 있으면 제출 대상. 금액 판정에 부가가치세·대납세액을 넣는지는 미확인" if amount_krw <= exempt_limit else ""))
     tp_text = ("거래가격이 정상가격보다 높으면 정상가격 기준으로 결정·경정(국외특수관계인 거래에는 법인세법 제52조 대신 국제조세조정에 관한 법률 적용). " + PR["무형자산 방법"]
                + f"익금산입액이 국외특수관계인에게서 반환된 것으로 확인되지 않으면 배당으로 처분하거나 출자로 조정({PR['처분 조']}) — " + "배당 처분분의 원천징수와 이미 낸 사용료 원천세의 정산을 사용료로 직접 다룬 회신은 근거 없음(국세법령정보시스템 검색, 2026-11-15, 서면질의 필요). "
                "이자 사례는 배당 처분 후 제한세율로 원천징수(국세46017-101, 2003.7.8.), 과소자본 배당간주는 배당소득세에서 이미 원천징수한 세액을 상계조정(국제세원관리담당관실-449, 2009.8.31.) — 요지. "
