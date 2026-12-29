@@ -76,6 +76,7 @@ CASES = {
     "related_party_interest_guide": ({"year": 2030}, "범위 밖"),
     "foreign_pass_through_entity_guide": ({"date": "?"}, "입력"),
     "acquisition_surcharge_guide": ({"acquisition_date": "?", "case": "다주택"}, "입력"),
+    "tp_adjustment_followup_guide": ({"start_date": "?"}, "입력"),
     "local_business_tax_guide": ({"kind": "종업원분", "pay_month": "?"}, "입력"),
     "majority_shareholder_acquisition_guide": ({"acquired_on": "?"}, "입력"),
     "local_tax_relief_guide": ({"acquisition_date": "?"}, "입력"),

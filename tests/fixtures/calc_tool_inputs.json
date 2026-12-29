@@ -4025,6 +4025,140 @@
     "equity"
    ]
   },
+  "tp_adjustment_followup": {
+   "properties": {
+    "adjustment": {
+     "type": "integer"
+    },
+    "assessment_period_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "basis": {
+     "type": "string",
+     "enum": [
+      "신고",
+      "결정·경정"
+     ]
+    },
+    "correlative_notice_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "counterparty": {
+     "type": "string",
+     "enum": [
+      "출자한 법인",
+      "주주",
+      "그 밖"
+     ]
+    },
+    "exclusion": {
+     "type": "string",
+     "enum": [
+      "",
+      "처분 요청서 제출",
+      "폐업",
+      "부과제척기간 4개월 내 만료",
+      "신고 때 바로 처분 선택"
+     ],
+     "default": ""
+    },
+    "fiscal_year_end": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "interest_rate": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "map_notice_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "map_start_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "return_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "returned": {
+     "type": "integer",
+     "default": 0
+    },
+    "start_date": {
+     "type": "string"
+    },
+    "transfer_notice_date": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "adjustment",
+    "basis",
+    "counterparty",
+    "start_date"
+   ]
+  },
   "tp_comparable_screen": {
    "properties": {
     "analysis_years": {

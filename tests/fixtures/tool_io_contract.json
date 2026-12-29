@@ -5371,6 +5371,154 @@
    "세목?"
   ]
  },
+ "tp_adjustment_followup_guide": {
+  "입력": {
+   "start_date": {
+    "꼴": "string",
+    "필수": true
+   },
+   "basis": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "신고",
+     "결정·경정"
+    ],
+    "기본값": null
+   },
+   "counterparty": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "출자한 법인",
+     "주주",
+     "그 밖"
+    ],
+    "기본값": null
+   },
+   "exclusion": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "",
+     "처분 요청서 제출",
+     "폐업",
+     "부과제척기간 4개월 내 만료",
+     "신고 때 바로 처분 선택"
+    ],
+    "기본값": null
+   },
+   "related_party_confirmed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "income_transferred": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "counterparty_relation": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "relation_confirmed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "returned_in_time": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "map_started": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "map_started_in_time": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "correlative_conditions_met": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "adjustment": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "returned": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_year_end": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "return_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "interest_rate": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "assessment_period_end": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "map_notice_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "map_start_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "transfer_notice_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "correlative_notice_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "요건별 판정",
+   "판정 근거(행위시점)",
+   "계산 MCP 입력",
+   "채울 인자",
+   "계산 다음 단계?",
+   "주의·한계",
+   "다음에 부를 도구"
+  ]
+ },
  "tp_comparability_review": {
   "입력": {
    "tested": {
