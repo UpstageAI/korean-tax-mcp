@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [English](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md)
 
-세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 73개 — 72개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
+세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 74개 — 73개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
 
 ![데모: 사실관계 입력 → 쟁점별 법리(특수관계인·사택 제공 예외·부당행위계산) → 유사 심판례 → 한글(HWPX) 검토서 초안](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -202,7 +202,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><b>도구 전체 (73개)</b></summary>
+<summary><b>도구 전체 (74개)</b></summary>
 
 | 묶음 | 도구 | 하는 일 |
 |---|---|---|
@@ -222,7 +222,7 @@ flowchart LR
 | | `casebook_search` | 2025 세법해석 사례집(96건) |
 | 그 해 기준 (2) | `research_issue` | 세목별 기준일의 조문·통칙·해석 묶음, 현행 대비 변경 — 조문 조회에 실패해도 사유와 나머지 근거를 돌려줌 |
 | | `timing_rules` | 시기 규칙표 — 납세의무 성립·손익 귀속·소득별 수입시기·부가 공급시기 |
-| 요건 안내·판정 (20) | `rnd_credit_requirements_guide` | 연구·인력개발비 세액공제 요건 안내 — 과세연도별 요건(전담부서등, 인건비 대상자, 주주인 임원 제외, 출연금 제외, 빼는 활동, 증거서류)과 직원·비용·위탁처별 판정(조특령 별표 6, 조특칙 제7조, 2016–2026) |
+| 요건 안내·판정 (21) | `rnd_credit_requirements_guide` | 연구·인력개발비 세액공제 요건 안내 — 과세연도별 요건(전담부서등, 인건비 대상자, 주주인 임원 제외, 출연금 제외, 빼는 활동, 증거서류)과 직원·비용·위탁처별 판정(조특령 별표 6, 조특칙 제7조, 2016–2026) |
 | | `employment_credit_requirements_guide` | 고용 세액공제 요건 안내 — 고용증대·통합고용의 과세연도별 요건(업종, 상시근로자·청년등 범위, 인원 계산, 사후관리, 창업감면과의 관계, 이월공제)과 직원별 판정(조특법 제29조의7·제29조의8, 조특령 제26조의7·제26조의8·제23조, 2018–2026) |
 | | `sme_tax_incentives_guide` | 중소기업 조세지원 안내 — 창업중소기업 세액감면·창업벤처·특별세액감면·결손금 소급공제의 적용 여부, 감면율, 근거 조문(창업일·지역·업종 기준) |
 | | `interest_income_guide` | 이자소득 요건 안내 — 지급일별 이자소득 범위, 비영업대금·대금업 구분, 저축성보험 비과세 요건, 분리과세·2천만원 기준, 원천징수세율(비실명 38→45%, 온라인투자연계 14% 2020년부터) (2016–2026) |
@@ -240,6 +240,7 @@ flowchart LR
 | | `tax_crime_guide` | 조세범 처벌법 요건 안내 — 행위일의 시행본으로 적용 조문, 구성요건, 법정형, 금액 기준(제3조제1항 단서, 특정범죄 가중처벌 제8조·제8조의2, 해외금융계좌 50억원), 고발·공소시효·양벌규정(2016.1.1. 이후 행위) |
 | | `tax_crime_procedure_guide` | 조세범칙조사 절차 안내 — 대상 선정(의무 기준), 조세범칙조사심의위원회, 조사, 통고처분·고발·무혐의의 결정 주체와 근거, 즉시 고발·불이행 고발, 통고 기한, 공소시효 중단·정지(2016.1.1. 이후, 날짜별 시행본) |
 | | `tax_audit_procedure_check` | 국세기본법 세무조사 절차 판정 — 중복조사, 사전통지, 연기신청, 조사기간·연장, 범위확대, 결과통지의 요건과 기준일 원문(사전통지는 2024.1.1., 나머지는 2026.7.1.부터 응답의 ‘확인 기준일’까지) |
+| | `majority_shareholder_acquisition_guide` | 과점주주 간주취득 요건 — 취득일의 조문과 설립 시 제외, 지분 취득 구분, 계산 MCP에 넘길 사실 |
 | | `acquisition_surcharge_guide` | 취득세 중과 판정 — 법인·다주택 주택(12%·8%), 조정대상지역 주택 무상취득, 대도시 법인, 과밀억제권역 본점·공장 신증설, 사치성재산과 동시 적용의 세율 식, 저가주택·일시적 2주택 예외와 추징(지방세법 제13조·제13조의2·제13조의3·제16조) |
 | | `local_tax_relief_guide` | 지방세 감면 판정 — 생애최초 주택 구입 취득세 감면의 요건·한도(200만원, 소형주택·인구감소지역 주택 300만원)·추징, 최소납부·추징·중복 특례 배제 공통 규칙(지방세특례제한법 제36조의3·제177조의2·제178조·제180조) |
 | 이전가격 (6) | `transfer_pricing_guide` | 정상가격 산출방법 안내 — 국외특수관계인 거래의 적용 규정(국조법·법인세법 제52조), 산출방법·선택 기준·거래 유형별 특칙, 비교대상 선정 기준(거래의 독립성·사분위 통칙, 특수관계 매출·매입 비중 신호(50% 사람 확인·상증법 참고선, 자동 제외 없음), 기준값의 성격·출처와 계산 MCP로 넘길 값) |

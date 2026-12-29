@@ -553,6 +553,7 @@ treaty_benefit_guide = _register(international.treaty_benefit_guide)
 global_minimum_tax_scope = _register(international.global_minimum_tax_scope)
 related_party_interest_guide = _register(international.related_party_interest_guide)
 foreign_pass_through_entity_guide = _register(international.foreign_pass_through_entity_guide)
+majority_shareholder_acquisition_guide = _register(local_tax.majority_shareholder_acquisition_guide)
 acquisition_surcharge_guide = _register(local_tax.acquisition_surcharge_guide)
 local_tax_relief_guide = _register(local_tax.local_tax_relief_guide)
 

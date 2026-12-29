@@ -2458,6 +2458,95 @@
    "다음에 부를 도구?"
   ]
  },
+ "majority_shareholder_acquisition_guide": {
+  "입력": {
+   "acquired_on": {
+    "꼴": "string",
+    "필수": true
+   },
+   "listed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "ratio_after": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "ratio_before_max": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prior_majority": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "related_parties": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "친족관계",
+     "경제적 연관관계",
+     "경영지배관계",
+     "경제적 연관관계(주주·유한책임사원인 임원·사용인)",
+     "경제적 연관관계(생계 관계만)"
+    ],
+    "기본값": null
+   },
+   "exercises_rights": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "at_incorporation": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "voting_excluded_shares": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "status_before": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "과점주주",
+     "그 밖의 주주·유한책임사원",
+     "주주·유한책임사원 아님"
+    ],
+    "기본값": null
+   },
+   "ratio_at_prior_entry": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "요건별 판정",
+   "판정 근거(행위시점)",
+   "계산 MCP 입력",
+   "채울 인자",
+   "계산 다음 단계?",
+   "주의·한계",
+   "다음에 부를 도구?"
+  ]
+ },
  "nominee_trust_guide": {
   "입력": {
    "trust_type": {
