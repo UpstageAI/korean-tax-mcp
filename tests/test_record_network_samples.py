@@ -409,3 +409,22 @@ def test_replay_collection(tmp_path, state, collect):
                             capture_output=True, text=True)
     assert result.returncode == (0 if collect else 5), result.stderr + result.stdout
     assert (module + "::test_recorded_network_tools" in result.stdout) == collect
+
+
+def test_sample_environment_drops_unlisted_server_settings(tmp_path):
+    from korean_tax_mcp.settings import SETTINGS
+
+    # 개발자 셸에 남은 서버 설정(정식·옛 이름)은 녹화·재생 프로세스에 넘기지 않는다.
+    kept = {"LAW_OC": "test", "LAWCORE_CALL_LOG": "calls.jsonl", "LAWCORE_CALL_BUDGET": "10", "PATH": "bin"}
+    environ = {name: "1" for canonical, setting in SETTINGS.items() for name in (canonical, *setting.aliases)}
+    environ.update(kept, KOREAN_TAX_MCP_STRICT_ERROR_KIND="1", KOREAN_TAX_MCP_UNKNOWN="x")
+    result = recorder.isolate_environment(tmp_path, environ, KOREAN_TAX_MCP_BLOCK_NET="1")
+    assert result is environ
+    assert environ == {**recorder.sample_environment(tmp_path), "KOREAN_TAX_MCP_BLOCK_NET": "1", **kept}
+
+
+def test_server_setting_prefixes_cover_every_setting_name():
+    from korean_tax_mcp.settings import SETTINGS
+
+    names = {name for canonical, setting in SETTINGS.items() for name in (canonical, *setting.aliases)}
+    assert all(name.startswith(recorder.SERVER_SETTING_PREFIXES) for name in names)

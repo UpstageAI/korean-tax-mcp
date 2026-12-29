@@ -40,7 +40,7 @@ python -m scripts.replay_recorded_samples law_article-1 --diff
 python -m scripts.replay_recorded_samples law_article-1 --update-output
 ```
 
-두 명령 모두 오프라인으로 실행합니다. 갱신은 선택한 입력의 `output.json`만 교체합니다. 녹화에 없는 요청이 생기면 갱신을 중단합니다. 사용하지 않은 응답 수는 입력별 시험 로그에서 확인할 수 있습니다.
+두 명령 모두 오프라인으로 실행합니다. 갱신은 선택한 입력의 `output.json`만 교체하며, 교체하기 전에 `--diff`와 같은 차이를 먼저 출력합니다. 녹화에 없는 요청이 생기거나, 녹화 출력에 없던 오류 칸(`error`, `오류 종류`, `error_kind`)이 재생 출력에 생기면 갱신을 중단합니다. 녹화·재생 프로세스에는 고정한 설정만 넘기고 셸에 있던 다른 `KOREAN_TAX_MCP_*` 설정은 지웁니다. 사용하지 않은 응답 수는 입력별 시험 로그에서 확인할 수 있습니다. 이 수가 `tests/test_confirmed_network_samples.py`의 기준값보다 2개 넘게 늘면 시험이 실패하므로, 승인을 받아 그 입력을 다시 녹화하고 기준값을 고칩니다.
 
 원본을 가져올 때는 `python -m scripts.pack_recorded_samples pack <recorded_inputs> <새 폴더>`를 실행합니다. 모든 파일을 복원해 원본과 바이트가 일치하는지 확인한 뒤에만 새 폴더를 만듭니다. 압축 묶음을 다시 펼칠 때는 같은 명령에서 `pack`을 `unpack`으로 바꾸고 압축 묶음을 첫 번째 경로로 지정합니다.
 

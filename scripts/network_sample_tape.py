@@ -20,6 +20,10 @@ class InputFailure(SampleError):
     """이 입력의 전송이 실패했거나 도구가 오류 결과를 반환했다."""
 
 
+# 도구 결과에서 오류를 알리는 칸 이름. 녹화 확인과 출력 갱신 확인이 같은 목록을 쓴다.
+ERROR_KEYS = ("error", "오류 종류", "error_kind")
+
+
 def check_result(label, result):
     """MCP 오류 표시와 구조화된 결과·텍스트 JSON의 최상위 오류 칸을 확인한다."""
     texts = [part["text"] for part in result.get("content", []) if part.get("type") == "text"]
@@ -32,7 +36,7 @@ def check_result(label, result):
     message = None
     for payload in payloads:
         if isinstance(payload, dict):
-            for key in ("error", "오류 종류", "error_kind"):
+            for key in ERROR_KEYS:
                 if key in payload:
                     detail = payload[key]
                     if isinstance(detail, dict):

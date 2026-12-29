@@ -1,6 +1,11 @@
-"""도구 호출의 경계, 동시 조회와 실패 뒤 재시도를 가짜 DRF로 확인한다."""
+"""도구 호출의 경계, 동시 조회와 실패 뒤 재시도를 가짜 DRF로 확인한다.
+
+시간 예산이 걸린 시험은 budget_clock(0초에서 멈춘 시계)을 쓴다. 남은 시간이 벽시계에 따라
+달라지지 않고, 순서는 Event로만 정한다.
+"""
 import asyncio
 import json
+import math
 from threading import Event
 
 import pytest
@@ -11,6 +16,8 @@ from korean_tax_mcp.lawcore import calls, edition, memo, runtime, source
 PATH = "lawService.do"
 FULL = "target=eflaw&MST=123&efYd=20260101"
 DOCUMENT = {"법령": {"조문": {"조문단위": [{"조문번호": "12", "조문내용": "제12조(범위)"}]}}}
+# 순서를 맞추는 Event 대기의 상한. 정상 경로에서는 바로 풀리고, 멈춘 경우에만 이 시간 뒤 실패한다.
+GUARD = 30
 
 
 def test_jobs_share_pending_response_and_receive_independent_json():
@@ -18,17 +25,17 @@ def test_jobs_share_pending_response_and_receive_independent_json():
 
     def fetch(path, query):
         started.set()
-        assert waiting.wait(5)
+        assert waiting.wait(GUARD)
         return DOCUMENT
 
     def wait(future):
         waiting.set()
-        return future.result(timeout=5)
+        return future.result(timeout=GUARD)
 
     drf = source.RecordedSource(handler=fetch)
     with source.use(source=drf), memo.request_scope(wait=wait), runtime.active.job_scope(1):
         first = runtime.active.start_job(lambda: edition.get(PATH, FULL))
-        assert started.wait(5)
+        assert started.wait(GUARD)
         (second, error), = runtime.active.batch(lambda q: edition.get(PATH, q), ["efYd=20260101&MST=123&target=eflaw"])
         assert error is None
         original = runtime.job_result(first)
@@ -114,19 +121,19 @@ def test_tool_calls_get_separate_memos_even_when_started_together(drf):
     assert drf.calls.count(detail) == len(responses) + 1
 
 
-def test_timed_out_waiter_leaves_owner_and_other_waiters_running():
+def test_timed_out_waiter_leaves_owner_and_other_waiters_running(budget_clock):
     started, release = Event(), Event()
 
     def fetch(path, query):
         started.set()
-        assert release.wait(5)
+        assert release.wait(GUARD)
         return DOCUMENT
 
     drf = source.RecordedSource(handler=fetch)
     with source.use(source=drf), memo.request_scope(wait=net.wait_for_response), runtime.active.job_scope(1):
         first = runtime.active.start_job(lambda: edition.get(PATH, FULL))
         try:
-            assert started.wait(5)
+            assert started.wait(GUARD)
             with net.budget(0), pytest.raises(net.BudgetExceeded):
                 edition.get(PATH, FULL)
         finally:
@@ -135,15 +142,21 @@ def test_timed_out_waiter_leaves_owner_and_other_waiters_running():
     assert drf.calls == [(PATH, FULL)]
 
 
-@pytest.mark.parametrize(("failure", "seconds", "retry"), [
+# 대기자가 재시도를 판정할 때 남은 시간(left). 규칙은 left가 없거나 소유자가 쓴 예산보다 클 때만 재시도다.
+# 같은 예산(3초)은 재시도하지 않고, 3초보다 조금이라도 크면 재시도한다.
+# 이전 시험은 실제 시작값 t에서 net.budget(3)을 열어 left = (t + 3) - t를 비교했다. BLOCK_NET 시험의 시계는
+# sleep 전까지 멈춰 있어 이 값이 부동소수 반올림으로 3보다 커지는 t(예: 1.028, 61.001)가 있었고,
+# 그때 '같은 예산' 경우가 재시도해 DID NOT RAISE로 가끔 실패했다. 지금은 0초에서 시작해 left가 정확하다.
+@pytest.mark.parametrize(("failure", "left", "retry"), [
     (net.BudgetExceeded(3), 30, True),
     (net.BudgetExceeded(3), None, True),
     (net.BudgetExceeded(3), 3, False),
+    (net.BudgetExceeded(3), math.nextafter(3, math.inf), True),
     (net.BudgetExceeded(3), 2, False),
     (calls.CallBudgetExceeded(3, 3), 30, False),
     (OSError("전송 실패"), 30, False),
-])
-def test_waiter_retries_only_with_a_larger_time_budget(failure, seconds, retry):
+], ids=["longer", "unbounded", "equal", "just-above", "shorter", "call-cap", "transport"])
+def test_waiter_retries_only_with_a_larger_time_budget(budget_clock, failure, left, retry):
     from contextlib import nullcontext
 
     started, waiting = Event(), Event()
@@ -151,7 +164,7 @@ def test_waiter_retries_only_with_a_larger_time_budget(failure, seconds, retry):
     def fetch(path, query):
         if not started.is_set():
             started.set()
-            assert waiting.wait(5)
+            assert waiting.wait(GUARD), "대기자가 소유자의 응답을 기다리기 전에 소유자가 끝나면 안 된다"
             raise failure
         return DOCUMENT
 
@@ -162,8 +175,10 @@ def test_waiter_retries_only_with_a_larger_time_budget(failure, seconds, retry):
     reader = source.RecordedSource(handler=fetch)
     with source.use(source=reader), memo.request_scope(wait=wait), runtime.active.job_scope(1):
         owner = runtime.active.start_job(lambda: edition.get(PATH, FULL))
-        assert started.wait(5)
-        with net.budget(seconds) if seconds is not None else nullcontext():
+        assert started.wait(GUARD)
+        with net.budget(left) if left is not None else nullcontext():
+            # 멈춘 시계라 판정 시점에도 남은 시간이 연 예산과 정확히 같다.
+            assert runtime.active.remaining() == left
             if retry:
                 assert edition.get(PATH, FULL) == DOCUMENT
             else:
@@ -175,7 +190,7 @@ def test_waiter_retries_only_with_a_larger_time_budget(failure, seconds, retry):
 
 
 @pytest.mark.parametrize("second_failure", [False, True])
-def test_waiters_share_one_retry_after_owner_budget_failure(second_failure):
+def test_waiters_share_one_retry_after_owner_budget_failure(budget_clock, second_failure):
     from threading import Lock
 
     failure, again = net.BudgetExceeded(3), net.BudgetExceeded(3)
@@ -184,10 +199,10 @@ def test_waiters_share_one_retry_after_owner_budget_failure(second_failure):
 
     def fetch(path, query):
         attempts.append(query)
-        assert release.wait(5)
+        assert release.wait(GUARD)
         if len(attempts) == 1:
             raise failure
-        assert rejoined.wait(5)  # 다른 대기자가 다시 받는 요청을 기다리는 중이다.
+        assert rejoined.wait(GUARD)  # 다른 대기자가 다시 받는 요청을 기다리는 중이다.
         if second_failure:
             raise again
         return DOCUMENT
@@ -252,7 +267,7 @@ def test_decoding_one_response_does_not_lock_unrelated_requests(monkeypatch):
 
     def slow_decode(snapshot):
         decoding.set()
-        assert release.wait(2)
+        assert release.wait(GUARD)
         return loads(snapshot)
 
     drf = source.RecordedSource(handler=lambda *_: DOCUMENT)
@@ -260,7 +275,7 @@ def test_decoding_one_response_does_not_lock_unrelated_requests(monkeypatch):
         edition.get(PATH, FULL)
         monkeypatch.setattr(memo.json, "loads", slow_decode)
         first = runtime.active.start_job(lambda: memo.received(drf, PATH, FULL))
-        assert decoding.wait(2)
+        assert decoding.wait(GUARD)
         try:
             assert edition.get(PATH, FULL + "&JO=001200") == DOCUMENT
         finally:

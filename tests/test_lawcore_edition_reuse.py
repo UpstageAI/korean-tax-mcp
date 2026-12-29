@@ -9,6 +9,9 @@ from korean_tax_mcp.lawcore import edition, law_article, memo, source, text
 DAY = "20250101"
 MST = "267821"
 PATH = "lawService.do"
+# 순서를 맞추는 Event 대기의 상한. 정상 경로에서는 바로 풀리고, 멈춘 경우에만 이 시간 뒤 실패한다.
+# 시간 예산이 걸린 시험은 budget_clock(0초에서 멈춘 시계)을 써서 남은 시간이 벽시계에 따라 달라지지 않게 한다.
+GUARD = 30
 
 
 def title_pages(pages, totals=None):
@@ -359,7 +362,7 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
 
 
 @pytest.mark.parametrize("size", [12, 13])
-def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, size):
+def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, budget_clock, size):
     from threading import Event
     from korean_tax_mcp import net
     from korean_tax_mcp.lawcore import links
@@ -377,7 +380,7 @@ def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, size):
 
     def full(mst, day):
         ready[mst].set()
-        assert ready["3" if mst == "2" else "2"].wait(2)
+        assert ready["3" if mst == "2" else "2"].wait(GUARD)
         return drf.documents[mst]
 
     drf.full_response = full
@@ -392,7 +395,8 @@ def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, size):
 
 
 @pytest.mark.parametrize("failure", ["상한", "시간 초과", "비성공", "짧은 예산", "조문 누락"])
-def test_planned_document_falls_back_with_budget_for_the_rows(drf, monkeypatch, failure):
+def test_planned_document_falls_back_with_budget_for_the_rows(drf, budget_clock, monkeypatch, failure):
+    from dataclasses import replace
     from threading import Event
 
     from korean_tax_mcp import net
@@ -413,7 +417,7 @@ def test_planned_document_falls_back_with_budget_for_the_rows(drf, monkeypatch, 
         if failure == "상한":
             raise calls.CallBudgetExceeded(1, 1)
         if failure == "시간 초과":
-            assert fallback.wait(4), "전문 전송이 끝나지 않아도 JO를 시작해야 한다"
+            assert fallback.wait(GUARD), "전문 전송이 끝나지 않아도 JO를 시작해야 한다"
         if failure == "비성공":
             return {**drf.documents[mst], "error": "실패"}
         return drf.documents[mst]
@@ -421,13 +425,26 @@ def test_planned_document_falls_back_with_budget_for_the_rows(drf, monkeypatch, 
     def single(mst, day, jo):
         if mst == "1":
             if failure != "짧은 예산":
-                assert started.wait(2)
+                assert started.wait(GUARD)
             return {"법령": drf.documents[mst]}
         fallback.set()
         return {"법령": {"조문": {"조문단위": units[int(jo[:4]) - 1]}}}
 
     if failure == "시간 초과":
-        monkeypatch.setattr(links, "_DOCUMENT_SECONDS", 1.1)
+        timed = links.runtime.start_timed_job
+
+        def expire_after_start(seconds, job):
+            receive = timed(seconds, job)
+
+            def expired():
+                # 실제로 기다리지 않고, 전문 전송이 시작된 뒤 전문 몫의 시간이 다 지난 상태에서 결과를 받는다.
+                assert started.wait(GUARD)
+                budget_clock.sleep(seconds)
+                return receive()
+
+            return expired
+
+        monkeypatch.setattr(links, "runtime", replace(links.runtime, start_timed_job=expire_after_start))
     drf.full_response, drf.article_response = full, single
     with memo.request_scope(), net.budget(2 if failure == "짧은 예산" else 45):
         result = links.tiers(PARENT, "제1조", DAY)
@@ -548,7 +565,7 @@ def test_tiers_fetches_child_tail_while_parent_page_is_blocked():
             return {}
         q = parse_qs(query)
         if q["query"] == [PARENT] and q["page"] == ["2"]:
-            if not child_tail.wait(2):
+            if not child_tail.wait(GUARD):
                 parent_timed_out.set()
         if q["query"] == [CHILD] and q["page"] == ["2"]:
             child_tail.set()
@@ -561,7 +578,7 @@ def test_tiers_fetches_child_tail_while_parent_page_is_blocked():
 
 
 @pytest.mark.parametrize("seconds", [1.5, 45])
-def test_slow_optional_document_preserves_delegation_rows(drf, seconds):
+def test_slow_optional_document_preserves_delegation_rows(drf, budget_clock, seconds):
     from threading import Event
     from korean_tax_mcp import law, net, server
 
@@ -587,7 +604,7 @@ def test_slow_optional_document_preserves_delegation_rows(drf, seconds):
         if mst == "2":
             if seconds < net.TIMEOUT:
                 assert articles_done.is_set()
-            assert articles_done.wait(2)
+            assert articles_done.wait(GUARD)
             raise net.BudgetExceeded(seconds)
         return drf.documents[mst]
 
