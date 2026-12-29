@@ -305,18 +305,25 @@
    "crosswalk": "제8조"
   }
  ],
- "offshore_case_guide": {
-  "year": 2025,
-  "actor": "개인",
-  "status": "거주자·내국법인",
-  "holdings": [
-   "해외금융계좌"
-  ],
-  "unreported": [
-   "해외금융계좌"
-  ],
-  "unreported_account_amount": 2000000000
- },
+ "offshore_case_guide": [
+  {
+   "year": 2025,
+   "actor": "개인",
+   "status": "거주자·내국법인",
+   "holdings": [
+    "해외금융계좌"
+   ],
+   "unreported": [
+    "해외금융계좌"
+   ],
+   "unreported_account_amount": 2000000000
+  },
+  {
+   "year": 2016,
+   "actor": "개인",
+   "accrued_on": "2015-12-31"
+  }
+ ],
  "one_house_exemption_guide": {
   "transfer_date": "2021-06-01",
   "existing_tenant_lease_end": "2021-12-31"

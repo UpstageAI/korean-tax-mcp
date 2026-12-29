@@ -5,11 +5,8 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from .tax_crime import edition_on
-
 FIELD = "판정 근거(행위시점)"
 NUMBER_NOTE = "적용 시행본은 보관 원문이 기준 날짜를 덮을 때 표시한다. 비어 있으면 발췌한 판은 대조 범위에서 확인한다. 기존 제척기간·가산세 안내의 조문 번호는 현행 기준이다."
-DEFINITION_LIMIT = "국제거래의 정의는 2019-01-01 이후 국제조세조정에 관한 법률 제2조 원문을 보관하지 않아 그날의 문언을 확인할 수 없다."
 INTERNATIONAL = ("거래 당사자 어느 한쪽 또는 양쪽이 비거주자·외국법인(그 국내사업장 제외)인지와 "
                  "자산의 매매·임대차, 용역 제공, 금전 대출·차용 등 거래 내용을 확인")
 FOREIGN_ASSETS = "거래 당사자 양쪽이 거주자(내국법인과 외국법인의 국내사업장 포함)인 국외 자산 매매·임대차 또는 국외 제공 용역 관련 거래"
@@ -32,12 +29,10 @@ def _row(article, day, basis_date, question, inputs, addenda=()):
     sources = _sources()
     editions = sources["조문"][article]
     on = day.isoformat()
-    covered = [start for start, record in editions.items() if start <= on <= record["확인일"]]
-    preferred = edition_on(day).isoformat() if article == "제3조" else None
-    edition = preferred if preferred in covered else max(covered, default=None)
-    reference = edition
+    reference = next((start for start, record in editions.items() if start <= on <= record["확인일"]), None)
+    edition = reference if "2016-01-01" <= on <= "2027-12-31" else None
     comparison = {}
-    if edition is None:
+    if reference is None:
         previous = max((start for start in editions if editions[start]["확인일"] < on),
                        key=lambda start: editions[start]["확인일"], default=None)
         following = min((start for start in editions if start > on), default=None)
@@ -48,7 +43,14 @@ def _row(article, day, basis_date, question, inputs, addenda=()):
         origin = "앞 원문" if previous else "뒤 원문"
         comparison["대조 시행본"] = reference
         comparison["대조 범위"] = f"{on} 시행본 미확인. {', '.join(bounds)}. 조문 위치와 발췌는 {origin}에서 가져왔다."
-    source = editions[reference]
+        if on > "2027-12-31":
+            comparison["대조 범위"] += " 2027-12-31 뒤 개정은 확인하지 않았다."
+    elif edition is None:
+        comparison["대조 시행본"] = reference
+        comparison["대조 범위"] = (f"{on}은 연도별 대조 범위(2016-01-01~2027-12-31) 밖이다. "
+                               f"조문 위치와 발췌는 시행일 {reference}, 조회 기준일 {editions[reference]['확인일']} 원문에서 가져왔다.")
+    # 같은 위치와 발췌를 쓰는 판은 최초 인용판을 가리킨다. 적용 기간은 각 판의 기록을 따른다.
+    source = editions[editions[reference].get("인용판", reference)]
     return {
         "근거": source["위치"].rsplit(" ", 1)[0],
         "무엇을 가르는가": question,
@@ -68,8 +70,6 @@ def _attach_definition(row, day, basis_date, before, date_input):
             "offshore_kind": deepcopy(row["계산 MCP 입력"]["offshore_kind"]),
             date_input: row["계산 MCP 입력"][date_input],
         })
-    if day >= date(2019, 1, 1):
-        row["한계"] = DEFINITION_LIMIT
 
 
 def _penalties(day, basis_date):
