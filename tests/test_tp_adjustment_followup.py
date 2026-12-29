@@ -24,6 +24,8 @@ RETURN = "기한 안 반환·확인서 제출로 처분하지 않는 요건"
 RELATION = "미반환 금액 처분을 위한 상대방 구분"
 MAP = "상호합의 개시에 따른 반환 확인 기한 특례"
 CORRELATIVE = "대응조정 신청 요건"
+MAP_START_NOTE = ("임시유보 처분 통지서를 받은 날부터 90일 안에 상호합의절차가 개시된 경우에는 "
+                  "결과를 통보받은 날(map_notice_date)을 확인한 뒤 계산한다.")
 
 
 def load(name):
@@ -296,16 +298,43 @@ def test_calc_handoff_combinations_respect_input_rules():
             assert route == "결정·경정" and not reason
             assert day <= args[map_start] <= args.get(map_notice, "2027-12-31")
 
-        map_path = basis != "신고" and not reason
+        invalid_election = exclusion == election and (basis == "결정·경정" or day < "2023-02-28")
+        map_path = basis != "신고" and (not exclusion or invalid_election)
         notice_only = map_path and map_notice in fields and map_start not in fields
         start_only = map_path and map_start in fields and map_notice not in fields
         notes = result["주의·한계"]
         assert any("개시일(map_start_date)을 확인한 뒤" in note for note in notes) == notice_only
-        assert ("상호합의 개시일만 있으면 결과 통보일(map_notice_date)을 받은 뒤 계산한다." in notes) == start_only
+        assert (MAP_START_NOTE in notes) == start_only
         if notice_only:
             assert map_notice not in args and map_start in fill
         if start_only:
             assert args[map_start] == day and map_notice in fill
+
+
+@pytest.mark.parametrize("day,start,notice,accepted", [
+    ("2025-01-01", "2024-12-31", None, False),
+    ("2025-01-01", "2024-12-31", "2024-12-31", False),
+    ("2025-01-01", "2025-01-01", "2024-12-31", False),
+    ("2025-01-01", "2025-01-16", "2025-01-15", False),
+    ("2025-01-01", "2025-01-15", "2025-01-15", True),
+    ("2025-01-01", "2025-04-01", None, True),
+    ("2025-01-01", "2025-04-02", None, True),
+    ("2025-01-01", "2025-04-02", "2025-04-03", True),
+    ("2027-12-31", "2028-01-01", None, False),
+    ("2027-12-31", "2028-01-01", "2028-01-02", True),
+])
+def test_map_handoff_date_order(day, start, notice, accepted):
+    result = tp.guide(day, basis="결정·경정", exclusion="", map_start_date=start, map_notice_date=notice)
+    args, fill = result["계산 MCP 입력"], result["채울 인자"]
+    assert result["계산 다음 단계"]["인자"] == args
+    assert result["계산 다음 단계"]["채울 인자"] == fill
+    for key, value in (("map_start_date", start), ("map_notice_date", notice)):
+        if accepted and value is not None:
+            assert args[key] == value and key not in fill
+        else:
+            assert key not in args and key in fill
+    assert (MAP_START_NOTE in result["주의·한계"]) == (accepted and notice is None)
+    assert any("계산 인자에서 뺐다" in note for note in result["주의·한계"]) == (not accepted)
 
 
 @pytest.mark.parametrize("args,kind", [

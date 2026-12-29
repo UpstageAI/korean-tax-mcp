@@ -174,7 +174,7 @@ def test_english_verdicts_quotes_and_next_tools(kind):
         assert english["applied_edition"] == korean["적용 시행본"]
     assert all(not re.search("[가-힣]", r["requirements"]) for r in en["requirement_findings"])
     expected = {
-        "정상원가분담": ["transfer_pricing_guide"],
+        "정상원가분담": ["transfer_pricing_guide", "tp_adjustment_followup_guide"],
         "제3자 개입 거래": ["transfer_pricing_guide", "tp_comparability_review"],
         "상계거래": ["royalty_withholding_guide", "interest_withholding_guide", "tp_adjustment_followup_guide"],
     }[kind]
@@ -216,7 +216,11 @@ def test_share_prerequisite_uses_the_act_in_force_independently_of_ratio(day, ke
     result = json.loads(response.content[0].text)
     rows = findings(result)
     assert rows[key]["근거"] == ACT + location
-    assert phrase in rows[key]["요건"] and rows[key]["요건"] in rows[key]["원문 발췌"][0]
+    prefix, separator, wording = rows[key]["요건"].partition(" — ")
+    assert prefix == "지분 조정 전제" and separator
+    assert phrase in wording and wording in rows[key]["원문 발췌"][0]
+    english = tp.guide(KINDS[0], day, lang="en")["requirement_findings"]
+    assert next(row["requirements"] for row in english if row["arguments"] == key).startswith("Share adjustment prerequisite — ")
     assert rows[key]["판정"] == ("확인 필요" if day == "2021-01-01" else "미충족")
     assert rows["benefit_ratio_changed"]["판정"] == ("확인 필요" if day == "2021-01-01" else "충족")
     assert other not in rows and any(other in line and "2021-01-01" in line for line in result["주의·한계"])
@@ -226,6 +230,10 @@ def test_share_prerequisite_uses_the_act_in_force_independently_of_ratio(day, ke
 def test_expected_benefit_quotes_cover_both_the_measure_and_timing(day):
     row = findings(tp.guide(KINDS[0], day))["expected_benefit_measure"]
     quotes = row["원문 발췌"]
+    assert row["요건"].startswith("분담액 조정 요건 — 기대편익 산정 기준 — ")
+    english = tp.guide(KINDS[0], day, lang="en")["requirement_findings"]
+    assert next(r["requirements"] for r in english if r["arguments"] == "expected_benefit_measure").startswith(
+        "Contribution adjustment condition — Expected-benefit measure — ")
     if day < "2021-02-17":
         assert row["근거"] == DECREE + "14조의3제1항·제2항"
         first, second = quotes

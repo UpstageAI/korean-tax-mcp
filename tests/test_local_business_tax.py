@@ -234,8 +234,8 @@ def test_date_errors(case):
     assert local.guide(**case)["오류 종류"] == "입력"
 
 
-def test_default_and_coverage(monkeypatch):
-    monkeypatch.setattr(local.law, "today_date", lambda: date(2025, 12, 31))
+def test_default_and_coverage(law_today):
+    law_today(date(2025, 12, 31))
     assert local.guide("사업소분")["기준일"] == "2025-07-01"
     for day in ("2015-12-31", "2028-01-01"):
         assert business(day)["오류 종류"] == "범위 밖"
