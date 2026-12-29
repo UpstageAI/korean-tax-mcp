@@ -457,6 +457,25 @@ def sample_environment(workspace):
                 KOREAN_TAX_MCP_TOOL_GROUPS="")
 
 
+# 서버 설정의 정식 이름과 옛 이름이 쓰는 앞머리(korean_tax_mcp.settings.SETTINGS와 시험으로 맞춘다).
+# 서버 패키지를 가져오면 고정 환경을 넣기 전에 엔진 캐시가 만들어지므로 여기서는 이름만 쓴다.
+SERVER_SETTING_PREFIXES = ("KOREAN_TAX_MCP_", "KTM_", "KTCM_")
+
+
+def isolate_environment(workspace, environ=None, **extra):
+    """녹화 환경의 고정 설정만 남긴다. 셸에 있던 다른 서버 설정(옛 이름 포함)은 지운 뒤 고정값을 넣는다.
+
+    LAW_OC와 LAWCORE_CALL_LOG·LAWCORE_CALL_BUDGET은 녹화 실행에 필요한 인증·기록·상한이라 그대로 둔다.
+    """
+    environ = os.environ if environ is None else environ
+    fixed = {**sample_environment(workspace), **extra}
+    for key in list(environ):
+        if key not in fixed and key.startswith(SERVER_SETTING_PREFIXES):
+            del environ[key]
+    environ.update(fixed)
+    return environ
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
@@ -479,7 +498,7 @@ def main():
     sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
     with TemporaryDirectory() as work:
         workspace = Path(work)
-        os.environ.update(sample_environment(workspace))
+        isolate_environment(workspace)
         from korean_tax_mcp.lawcore.calls import CallBudgetExceeded
         from scripts.network_sample_tape import SampleError
 

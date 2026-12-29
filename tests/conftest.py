@@ -5,6 +5,7 @@ KOREAN_TAX_MCP_BLOCK_NET=1: 모든 테스트에서 urllib.request.urlopen(net.re
 urlopen을 직접 가짜로 바꾸는 테스트가 아니라 law._get·ntis._act 위에서 가짜 응답을 주는 테스트만 통과한다.
 국세청 디스크 캐시(~/.cache/korean-tax-mcp)도 빈 임시 폴더로 돌려 지난 실제 응답이 네트워크 호출을 숨기지 않게 한다.
 """
+import os
 import errno
 import time
 import urllib.error
@@ -94,7 +95,10 @@ class NetworkClock:
     """가짜 조회와 재시도가 소비한 시간을 스레드 사이에서도 같은 시계로 잰다."""
 
     def __init__(self):
-        self._start = time.monotonic()
+        # TEST_CLOCK_START: 시작값을 고정한다. 부팅 직후 CI처럼 작은 시작값에서 (s+3)-s가 3을 넘는
+        # 부동소수 반올림을 push 전 훅이 일부러 재현해, 시계 경계에 기대는 시험을 미리 잡는다(12/27 #371).
+        start = os.environ.get("TEST_CLOCK_START")
+        self._start = float(start) if start else time.monotonic()
         self._wall_start = time.time()
         self._elapsed = 0.0
         self._lock = Lock()
@@ -123,6 +127,18 @@ def network_clock(monkeypatch):
     monkeypatch.setattr(ntis, "time", clock)
     monkeypatch.setattr(ntis, "_last", [0.0])
     return clock
+
+
+@pytest.fixture
+def budget_clock(network_clock, monkeypatch):
+    """시간 예산 계산을 벽시계와 떼어 0초에서 멈춘 시계로 고정한다. 시간은 sleep(초)으로만 흐른다.
+
+    시작값이 0이면 net.budget(s) 직후 남은 시간은 (0 + s) - 0 = s로 정확하다. 실제 시작값
+    t에서는 (t + s) - t가 부동소수 반올림으로 s보다 커질 수 있다(예: t=61.001, s=3이면
+    3.000000000000007). 경계값을 비교하는 시험은 이 고정 시계를 쓴다.
+    """
+    monkeypatch.setattr(network_clock, "_start", 0.0)
+    return network_clock
 
 
 @pytest.fixture
