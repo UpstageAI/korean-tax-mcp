@@ -19,6 +19,7 @@ from .rows import row as _j, won as _won
 
 YEAR_MIN, YEAR_MAX = rules.FIRST_YEAR.year, 2027
 LINK_YEAR_MAX = 2026            # 고리 1~3의 판정 도구(내국법인·국내원천소득·국내사업장·실질 귀속)가 받는 마지막 연도
+REPORTING_HANDOFF_FIRST_YEAR = 2022  # overseas_reporting_obligations 연결 시작 연도. 계산 입력 계약에는 하한 근거가 없다.
 ACTORS = ("개인", "법인")
 STATUSES = ("거주자·내국법인", "비거주자·외국법인")
 STRUCTURES = ("차명재산", "명의위장 사업자", "기지회사", "도관회사", "우회거래", "특수관계 거래")
@@ -30,6 +31,8 @@ _PERIOD_THROUGH = rules.dotted(rules.PERIOD_CHANGE - timedelta(days=1))
 _PENALTY_FROM = rules.dotted(rules.PENALTY_CHANGE)
 _PENALTY_THROUGH = rules.dotted(rules.PENALTY_CHANGE - timedelta(days=1))
 _TRUST_FROM = rules.dotted(rules.TRUST_START)
+_PROPERTY_EDITION = rules.dotted(rules.TRANSITIONAL_PROPERTY.start)
+_PROPERTY_HOLDING_FROM = rules.dotted(rules.PROPERTY_HOLDING_FROM)
 _CAP_FROM = rules.dotted(rules.TRUST_CAP_CHANGE)
 _OLD_CAP = rules.PRIOR_TRUST_CAP.value
 _NEW_CAP = rules.NEW_TRUST_CAP.value
@@ -66,9 +69,9 @@ LIMITS = [
     "외국환거래법의 신고 의무와 제재는 계산 MCP foreign_exchange_reporting이 맡는다",
     "고리별 판정(거주자, 내국법인, 국내원천소득, 실질 귀속)은 각 도구를 불러야 나온다",
 ]
-APPLICATION = ("year는 소득·보유가 속하는 과세기간(사업연도)의 연도. 2020년분까지는 전부개정 전 조문(해외금융계좌 국제조세조정에 관한 법률 제34조, 해외현지법인·해외부동산 소득세법 제165조의2·법인세법 제121조의2), "
-               f"2021년분부터 국제조세조정에 관한 법률 제53조·제58조. 해외부동산은 2021.1.1. 시행본이 취득·처분 명세(물건별 {rules.TRANSITIONAL_PROPERTY.value.limit_eok}억원 이상), 2022.1.1. 시행 개정으로 보유현황이 더해짐"
-               f"(시행 전 {rules.TRANSITIONAL_PROPERTY.value.limit_eok}억원 이상으로 취득해 시행 당시 보유 중이면 제출기한이 시행 뒤에 오는 2021년분부터 보유현황 제출, 보유현황 과태료는 2023.1.1. 이후 위반부터), "
+APPLICATION = (f"year는 소득·보유가 속하는 과세기간(사업연도)의 연도. {rules.REFORM.year - 1}년분까지는 전부개정 전 조문(해외금융계좌 국제조세조정에 관한 법률 제34조, 해외현지법인·해외부동산 소득세법 제165조의2·법인세법 제121조의2), "
+               f"{rules.REFORM.year}년분부터 국제조세조정에 관한 법률 제53조·제58조. 해외부동산은 {_PROPERTY_EDITION} 시행본이 취득·처분 명세(물건별 {rules.TRANSITIONAL_PROPERTY.value.limit_eok}억원 이상), {_PROPERTY_HOLDING_FROM} 시행 개정으로 보유현황이 더해짐"
+               f"(시행 전 {rules.TRANSITIONAL_PROPERTY.value.limit_eok}억원 이상으로 취득해 시행 당시 보유 중이면 제출기한이 시행 뒤에 오는 {rules.TRANSITIONAL_PROPERTY.start.year}년분부터 보유현황 제출, 보유현황 과태료는 2023.1.1. 이후 위반부터), "
                f"해외신탁명세는 {_TRUST_FROM} 이후 개시하는 과세기간부터. 2027년분은 법률 2027.1.1. 시행본 기준(시행령은 2026.2.27. 시행본)")
 
 
@@ -352,8 +355,8 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
             tools4.append({"도구": f"law_article(law_name='{law}', article='{art}', as_of='{year}1231')", "용도": f"{h} — {year}년 시행본의 제출 의무"})
             continue
         if h == "해외부동산" and property_rule.value.transitional:
-            late = (f"{property_rule.start.year}년분은 2021.1.1. 시행본 제58조제1항에 따라 물건별 취득가액·처분가액 {property_rule.value.limit_eok}억원 이상인 해외부동산등의 취득·처분 명세 제출. "
-                    f"보유현황은 2022.1.1. 전에 {property_rule.value.limit_eok}억원 이상으로 취득해 2022.1.1. 당시 보유 중이면 2021년분(기한이 2022.1.1. 이후)부터 제출, 보유현황 미제출 과태료는 2023.1.1. 이후 위반부터")
+            late = (f"{property_rule.start.year}년분은 {_PROPERTY_EDITION} 시행본 제58조제1항에 따라 물건별 취득가액·처분가액 {property_rule.value.limit_eok}억원 이상인 해외부동산등의 취득·처분 명세 제출. "
+                    f"보유현황은 {_PROPERTY_HOLDING_FROM} 전에 {property_rule.value.limit_eok}억원 이상으로 취득해 {_PROPERTY_HOLDING_FROM} 당시 보유 중이면 {property_rule.start.year}년분(기한이 {_PROPERTY_HOLDING_FROM} 이후)부터 제출, 보유현황 미제출 과태료는 2023.1.1. 이후 위반부터")
             if status is None:
                 J.append(_j(h, "확인 필요" if h in unreported else "의무 확인", ("제출하지 않았다고 입력 — 거주자·내국법인으로 정해지면 미이행. " if h in unreported else "") + late,
                             f"{property_rule.article}, {property_rule.addendum}"))
@@ -452,7 +455,7 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
     # 계산 MCP로 넘길 값 — 대상 목록(filings)은 확정값으로 넣지 않고, 금액·면제·적용 시기를 확인한 뒤 채우게 한다
     calc = []
     live = [x["항목"] for x in J if x["판정"] in ("의무 확인", "미이행", "확인 필요")]
-    if live and year >= 2022:
+    if live and year >= REPORTING_HANDOFF_FIRST_YEAR:
         missed = [x["항목"] for x in J if x["판정"] == "미이행"]
         args = {"fiscal_end": f"{year}-12-31"} if actor == "개인" else {}
         fill = ([] if actor == "개인" else ["fiscal_end — 사업연도 종료일(해외금융계좌는 그 날이 속하는 연도 보유분, 그 도구는 2027-12-31까지 받음)"])

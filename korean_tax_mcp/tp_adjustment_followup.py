@@ -19,6 +19,7 @@ DECREE_REFORM = "2021-02-17"
 TRANSITION = ("법은 신 조문, 시행령은 구 조문 번호로 시행 중 — "
               "구 시행령이 신법 아래에서 계속 적용되는지는 2021년 전부개정 법 부칙에서 확인")
 CALC = "계산 MCP tp_adjustment_followup"
+CALC_LAST_DATE = "2027-12-31"  # 계산 MCP 지원 끝과 맞춤. test_map_handoff_date_order에서 개시일 상한을 확인한다.
 STATES = {True: "충족", False: "미충족", None: "확인 필요"}
 
 
@@ -185,11 +186,11 @@ def guide(start_date, *, basis=None, counterparty=None, exclusion=None, related_
         del values["map_notice_date"]
         limits.append("상호합의 결과 통보일(map_notice_date)만 입력해 계산 인자에서 뺐다. 개시일(map_start_date)을 확인한 뒤 두 날짜를 함께 입력한다.")
     elif (new_law and not exclusion and map_start_date is not None
-          and not start_date <= map_start_date <= (map_notice_date or "2027-12-31")):
+          and not start_date <= map_start_date <= (map_notice_date or CALC_LAST_DATE)):
         values["map_start_date"] = values["map_notice_date"] = None
         limits.append("상호합의 날짜를 계산 인자에서 뺐다. 개시일(map_start_date)은 기준일 당일 또는 그 이후이고 "
                       "결과 통보일(map_notice_date)보다 늦지 않아야 한다. 결과 통보일을 생략하면 계산 도구가 "
-                      "받는 개시일은 2027-12-31까지다. 날짜를 확인한 뒤 다시 입력한다.")
+                      f"받는 개시일은 {CALC_LAST_DATE}까지다. 날짜를 확인한 뒤 다시 입력한다.")
     elif map_start_date is not None and map_notice_date is None:
         limits.append("임시유보 처분 통지서를 받은 날부터 90일 안에 상호합의절차가 개시된 경우에는 "
                       "결과를 통보받은 날(map_notice_date)을 확인한 뒤 계산한다.")
@@ -207,7 +208,7 @@ def guide(start_date, *, basis=None, counterparty=None, exclusion=None, related_
                   f"law_article(law_name='국제조세조정에 관한 법률 시행령', article='제2조', as_of='{as_of}') — 특수관계의 세부 기준",
                   "계산 MCP assessment_limitation — 부과제척기간 만료일"]}
     if not new_law:
-        limits.append("계산 지원 기간 밖이다. start_date는 2021-01-01~2027-12-31만 지원한다.")
+        limits.append(f"계산 지원 기간 밖이다. start_date는 2021-01-01~{CALC_LAST_DATE}만 지원한다.")
         return result
     if transition or any(s["적용 시행본"] is None for s in sources.values()):
         return result

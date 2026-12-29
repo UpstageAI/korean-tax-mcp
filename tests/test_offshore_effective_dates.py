@@ -129,6 +129,7 @@ def test_rows_without_article_or_addendum():
         ("FISCAL_YEAR_NOTICE", 2016), ("FISCAL_YEAR_NOTICE", 2021),
         ("ACCOUNT_CRIME_LIMIT", 2021), ("TRUST_CFC", 2016), ("TRUST_CFC", 2022), ("STATEMENT_CHECKED", 2016),
         ("PROPERTY_STATEMENT", 2016), ("OLD_ACCOUNT_SOURCE", 2016), ("OLD_ACCOUNT_DEADLINE", 2016),
+        ("SUBMISSION_REQUEST", 2025),
         ("VIRTUAL_ACCOUNT", 2021), ("INTERNATIONAL_STAFF", 2021), ("SUBSIDIARY_DISPOSAL", 2021), ("SUBSIDIARY_DISPOSAL", 2023),
         ("ACCOUNT_DECREE_NOTE", 2021), ("ACCOUNT_DECREE_NOTE", 2027),
         ("INTERNATIONAL_ORG_NOTE", 2021), ("INTERNATIONAL_ORG_NOTE", 2024),
@@ -136,6 +137,25 @@ def test_rows_without_article_or_addendum():
 
     assert missing("article") == {(name, date(year, 1, 1)) for name, year in empty_articles}
     assert missing("addendum") == {(name, date(year, 1, 1)) for name, year in empty_addenda}
+
+
+def test_trust_cap_uses_year_of_missed_deadline():
+    assert rules.NEW_TRUST_CAP.start == date(2026, 1, 1)
+    assert rules.TRUST_CAP_CHANGE == date(2027, 1, 1)
+    for year in (2026, 2027):
+        deadline = date(year + 1, 6, 30)
+        assert deadline > rules.TRUST_CAP_CHANGE
+        result = offshore_case_guide(year=year, actor="개인", holdings=[TRUST])
+        wording = result[DUTIES][TRUST]["미이행"]
+        assert "2027.1.1. 전의 위반행위" in wording
+        assert "제출기한(다음 해 6.30.)이 2027.1.1. 이후라 기한 경과 위반에는 10억원 한도" in wording
+
+
+def test_reporting_handoff_first_year():
+    for year in (2021, 2022):
+        result = offshore_case_guide(year=year, actor="개인", holdings=[ACCOUNT])
+        tools = [step["도구"] for step in result["계산 다음 단계"]]
+        assert ("계산 MCP overseas_reporting_obligations" in tools) == (year == 2022)
 
 
 @pytest.mark.parametrize("case", CASES, ids=[f"{name}-{year}" for name, year, *_ in CASES])
