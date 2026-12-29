@@ -17,8 +17,10 @@ LABELS = sorted(packed.catalog(ROOT))
 # 재생에서 쓰지 않는 녹화 응답 수(2026-12-29 기준). 직렬·-n 8 반복 실행에서 매번 같았다.
 # 코드가 녹화 때보다 요청을 덜 보내면 늘어난다. 작은 최적화(검색 한두 쪽)는 다시 녹화하지 않아도 되게
 # 입력마다 2개까지 여유를 두고, 그보다 늘면 녹화가 코드와 멀어진 것으로 보고 실패한다.
-UNUSED_BASELINE = {"article_addenda-1": 5, "article_history-1": 5, "find_article-1": 2,
-                   "law_article-1": 22, "verify_statement-1": 5}
+# 7판에서 article_addenda-1은 사건일 주변의 본문을 비교해 조 단건 11개를 덜 쓴다.
+# research_issue-1은 병렬 연혁 검색에서 제명 경계를 확인한 뒤의 4쪽을 덜 읽는다.
+UNUSED_BASELINE = {"article_addenda-1": 16, "article_history-1": 5, "find_article-1": 2,
+                   "law_article-1": 22, "research_issue-1": 4, "verify_statement-1": 5}
 UNUSED_SLACK = 2
 
 

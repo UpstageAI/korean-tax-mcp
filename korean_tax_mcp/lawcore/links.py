@@ -193,7 +193,7 @@ def _primary_from_document(law, norm, as_of, edition):
         # 입력 조 본문을 만드는 article은 편·장·절 머리를 제외한다.
         fetch = partial(_article_for_reading, document=document, primary_edition=edition)
         return article(law, norm, as_of, edition=edition, fetch_article=fetch)
-    return article(law, norm, as_of, edition=edition, fetch_article=_jo)
+    return article(law, norm, as_of, edition=edition, fetch_article=None)
 
 
 def tiers(law, article_no, as_of="", notes=None, *, edition=None, with_primary_document=False):

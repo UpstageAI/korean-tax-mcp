@@ -665,3 +665,30 @@ def test_primary_uses_matching_document_for_body_and_addenda(drf, metadata):
     assert result["위임체계"][0]["본문"] == unit["조문내용"]
     direct = [query for path, query in drf.calls if path == PATH and "&JO=" in query]
     assert bool(direct) == (metadata != {"시행일자": DAY})
+
+
+def test_primary_document_timeout_reuses_received_response(budget_clock, monkeypatch):
+    from korean_tax_mcp import net
+    from korean_tax_mcp.lawcore import links
+
+    name, label = "소득세법 시행령", "제8조의2"
+    row = {"법령명한글": name, "법령일련번호": MST, "시행일자": DAY}
+    responses = fixture("decree_article_readings.json")
+    def fetch(path, query):
+        if path == "lawSearch.do":
+            return {"LawSearch": {"law": row}}
+        return responses[parse_qs(query).get("JO", ["full"])[0]]
+
+    with source.use(source=source.RecordedSource(handler=fetch)):
+        expected = text.article(name, label, DAY, edition=row)
+    assert expected["확인 범위"] == f"{label} 본문"
+
+    def timed_out(mst, day):
+        raise TimeoutError("전문 대기 시간 초과")
+
+    reader = source.RecordedSource(handler=fetch)
+    with source.use(source=reader), memo.request_scope(), net.budget(45):
+        text._eflaw(MST, DAY)  # 같은 호출의 다른 작업에서 이미 전문을 받았다.
+        monkeypatch.setattr(links, "_eflaw", timed_out)
+        assert links._primary_from_document(name, label, DAY, row) == expected
+    assert [query for path, query in reader.calls if path == PATH] == [f"target=eflaw&MST={MST}&efYd={DAY}"]
