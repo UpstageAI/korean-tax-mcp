@@ -128,8 +128,10 @@ def guide(acquired_on, listed=None, ratio_after=None, ratio_before_max=None, pri
     if (relations["적용 시행본"] and related_parties and all(rel == employee for rel in related_parties)
             and any("1. 임원과 그 밖의 사용인" in quote.splitlines() for quote in relations["원문 발췌"])):
         relation_verdict = True
-    add("특수관계인 범위", relations, relation_verdict,
-        "합산한 사람별로 취득일의 촌수·혼인, 고용·생계 또는 지배 관계를 발췌와 대조")
+    relation_check = "합산한 사람별로 취득일의 촌수·혼인, 고용·생계 또는 지배 관계를 발췌와 대조"
+    if related_parties == []:
+        relation_check += "\n합산할 특수관계인 없음으로 입력됨 — 본인 지분만으로 비율 판단"
+    add("특수관계인 범위", relations, relation_verdict, relation_check)
     special = None
     if narrowed:
         if related_parties is not None:
@@ -184,8 +186,15 @@ def guide(acquired_on, listed=None, ratio_after=None, ratio_before_max=None, pri
         reasons.append("취득일에 상장된 법인")
     if ratio_after is not None and ratio_after <= 0.5:
         reasons.append("취득 후 합산 비율 50% 이하")
-    if reasons:
-        limits.append("계산 인계 보류 사유 — " + ", ".join(reasons) + ".")
+    hold_reasons = [", ".join(reasons)] if reasons else []
+    if exercises_rights is False:
+        hold_reasons.append("과점주주 비율과 실질적 권리 행사 요건 미충족")
+    if at_incorporation is True:
+        hold_reasons.append("설립 시 취득 제외 해당")
+    if special is False:
+        hold_reasons.append("시행령 제10조의2의 과점주주 범위 미충족")
+    if hold_reasons:
+        limits.extend(f"계산 인계 보류 사유 — {reason}." for reason in hold_reasons)
     elif handoff_case == "다시 과점주주" and ratio_before_max is not None and ratio_before_max != ratio_at_prior_entry and narrowed:
         limits.append("제11조제3항의 종전 과점주주가 된 당시 비율과 이전 최고비율이 다르다. 계산 MCP에는 ratio_before_max만 있어 계산 인계를 보류한다.")
     elif narrowed:

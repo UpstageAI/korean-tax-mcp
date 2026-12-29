@@ -25,6 +25,9 @@ def build(contract_path, source):
     contract = json.loads(Path(contract_path).read_text(encoding="utf-8"))
     tools = {n: {"properties": contract[n]["입력"]["properties"], "required": contract[n]["입력"].get("required", [])}
              for n in sorted(referenced()) if n in contract}
+    name = "corporate_local_income_tax"
+    if name in tools:
+        tools[name]["$defs"] = {"Site": contract[name]["입력"]["$defs"]["Site"]}
     return {"_출처": source, "tools": tools}
 
 

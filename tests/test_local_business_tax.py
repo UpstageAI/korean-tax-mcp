@@ -51,7 +51,10 @@ def test_all_dates_select_the_calendar_edition_and_quote_received_text():
     received = {name: sorted(rows) for name, rows in by_article.items()}
     for day in days():
         compact = day.replace("-", "")
-        cases = [(business(day), {local.PLACE, local.PAYER}),
+        business_basis = {local.PLACE, local.PAYER}
+        if day >= "2021-01-01":
+            business_basis.add("지방세법 제83조제2항")
+        cases = [(business(day), business_basis),
                  (payroll(day[:7], pay_date=day), {local.PLACE, local.PAYER, local.STAFF, local.PAY,
                                                   local.EXEMPT, local.AVERAGE, local.SME, local.COUNT}),
                  (local.guide("법인지방소득세 안분", fiscal_start=day), {local.SITES})]
@@ -79,6 +82,10 @@ def test_all_dates_select_the_calendar_edition_and_quote_received_text():
                 assert reference["판 시행일"] == row["같은 문언 판"].replace("-", "")
                 assert reference["원문 위치"] == row["원문 위치"]
                 assert row["원문 발췌"] and all(q and q in reference["본문"] for q in row["원문 발췌"])
+                if article == local.BASE_DATE:
+                    assert row in basis and "판정" not in row
+                    quote, = row["원문 발췌"]
+                    assert quote.startswith("② 사업소분의 과세기준일은 7월 1일로 한다.")
             assert all(r["판정"] in {"충족", "미충족", "확인 필요"} for r in result["요건별 판정"])
 
 
@@ -92,7 +99,7 @@ def test_different_nonadjacent_sources_leave_findings_open(monkeypatch):
     source, = [r for r in result["판정 근거(행위시점)"] if r["근거"] == local.AVERAGE]
     assert source["적용 시행본"] is None and source["대조 시행본"] == "2016-01-01"
     assert all(s in source["대조 범위"] for s in ("2016-01-01", "2025-11-01", "2026-12-03"))
-    assert findings(result)["종업원분 면세점"]["판정"] == "확인 필요"
+    assert findings(result)["면세점 초과"]["판정"] == "확인 필요"
 
 
 def test_reform_and_individual_business_size():
@@ -102,7 +109,8 @@ def test_reform_and_individual_business_size():
     assert {"구 균등분의 사업주 요건", "구 재산분 납세의무자"} <= old.keys()
     assert "재산분" in old["구 재산분 납세의무자"]["원문 발췌"][0] and "계산 다음 단계" not in before
     new = findings(after)["사업소분 납세의무자"]
-    assert new["판정"] == "충족" and new["적용 시행본"] == "2021-01-01" and "② 사업소분" in new["원문 발췌"][0]
+    assert new["판정"] == "확인 필요" and new["적용 시행본"] == "2021-01-01" and "② 사업소분" in new["원문 발췌"][0]
+    assert findings(business("2021-07-01", **facts))["사업소분 납세의무자"]["판정"] == "충족"
     assert before["판정 근거(행위시점)"][0]["원문 발췌"][1].startswith('2. "재산분"')
     assert after["계산 다음 단계"]["인자"] == {"kind": "사업소분", "year": 2021, "owner": "법인"}
     for size, outcome in ((True, "충족"), (False, "미충족"), (None, "확인 필요")):
@@ -116,8 +124,12 @@ def test_reform_and_individual_business_size():
                                            ("2020-01", 150_000_000), ("2024-12", 150_000_000),
                                            ("2025-01", 180_000_000), ("2027-12", 180_000_000)])
 def test_exemption_at_threshold_and_one_won_above(month, ceiling):
-    for average, outcome in ((ceiling, "충족"), (ceiling + 1, "미충족"), (None, "확인 필요")):
-        assert findings(payroll(month, avg_monthly_payroll=average))["종업원분 면세점"]["판정"] == outcome
+    for average, outcome in ((ceiling, "미충족"), (ceiling + 1, "충족"), (None, "확인 필요")):
+        row = findings(payroll(month, avg_monthly_payroll=average))["면세점 초과"]
+        assert row["판정"] == outcome
+        entered = "미입력" if average is None else f"{average:,}원"
+        assert f"입력: 월평균 {entered}, 기준: {ceiling:,}원(영 제85조의2제2항 {ceiling // 500_000}만원 × 50)" in row["확인할 사실"]
+        assert all(s in row["확인할 사실"] for s in ("최근 1년", "영업일 15일 미만", "미충족 = 제84조의4제1항에 따라 부과하지 아니하는 쪽"))
 
 
 def test_sme_changes_and_box_drawing():
@@ -146,12 +158,14 @@ def test_employees_and_pay_exclusions_are_independent():
         "국외근무자", "임원", "일용", "국내 고용계약 종사자", "비과세 급여", "제외 항목 없는 근로소득 급여"])
     rows = findings(payroll("2025-12", **facts))
     assert rows["종업원분 납세의무자"]["판정"] == rows["종업원 범위(국내 고용계약 종사자)"]["판정"] == "충족"
-    assert rows["종업원 범위(국외근무자)"]["판정"] == rows["급여총액 산입(비과세 급여)"]["판정"] == "미충족"
+    assert rows["종업원 범위(국외근무자)"]["판정"] == "미충족"
+    assert rows["급여총액 산입 여부(비과세 급여)"]["판정"] == "확인 필요"
+    assert "소득세법 제12조제3호" in rows["급여총액 산입 여부(비과세 급여)"]["확인할 사실"]
     assert rows["종업원 범위(일용)"]["판정"] == rows["종업원 범위(임원)"]["판정"] == "확인 필요"
-    assert rows["급여총액 산입(제외 항목 없는 근로소득 급여)"]["판정"] == "충족"
+    assert rows["급여총액 산입 여부(제외 항목 없는 근로소득 급여)"]["판정"] == "충족"
     category = {"employee_types": ["출산전후휴가 급여"]}
-    assert findings(payroll("2020-12", **category))["급여총액 산입(출산전후휴가 급여)"]["판정"] == "확인 필요"
-    assert findings(payroll("2021-01", **category))["급여총액 산입(출산전후휴가 급여)"]["판정"] == "미충족"
+    assert findings(payroll("2020-12", **category))["급여총액 산입 여부(출산전후휴가 급여)"]["판정"] == "확인 필요"
+    assert findings(payroll("2021-01", **category))["급여총액 산입 여부(출산전후휴가 급여)"]["판정"] == "미충족"
 
 
 def test_midmonth_amendment_can_be_resolved_with_actual_pay_date():
@@ -188,12 +202,17 @@ def test_site_facts_and_missing_facts():
     def allocate(**facts):
         return local.guide("법인지방소득세 안분", fiscal_start="2025-01-01", **facts)
 
-    sites = [dict(name="본점", employees=2, floor_area=40), dict(name="지점", employees=1, floor_area=15)]
-    for confirmed, verdict in ((True, "충족"), (False, "미충족"), (None, "확인 필요")):
-        r = allocate(sites=sites, sites_confirmed=confirmed)
-        assert findings(r)["안분 대상 사업장"]["판정"] == verdict
-        assert "small_sincere" not in r["계산 MCP 입력"] and "영 제88조" in str(r["주의·한계"])
-    assert allocate(sites=sites)["계산 MCP 입력"]["sites"] == sites
+    sites = [dict(name="중구", employees=2, floor_area=40), dict(name="서구", employees=1, floor_area=15)]
+    for owner, verdict in (("법인", "충족"), ("개인", "미충족"), (None, "확인 필요")):
+        for confirmed in (True, False, None):
+            r = allocate(owner=owner, sites=sites, sites_confirmed=confirmed)
+            assert findings(r).keys() == {"내국법인"}
+            assert findings(r)["내국법인"]["판정"] == verdict
+            assert ("sites" in r["채울 인자"]) == (confirmed is not True)
+            assert ("계산 다음 단계" in r) == (owner != "개인" and confirmed is not False)
+            assert "small_sincere" not in r["계산 MCP 입력"] and "영 제88조" in str(r["주의·한계"])
+    assert allocate(sites=sites, sites_confirmed=True)["계산 MCP 입력"]["sites"] == sites
+    assert allocate(sites=[*sites, dict(name=" 중구 ")])["오류 종류"] == "입력"
     for incomplete in ([], [dict(name="본점")]):
         assert "sites" in allocate(sites=incomplete)["채울 인자"]
 
@@ -249,7 +268,7 @@ def test_english_wire_preserves_calc_arguments_and_quotes(args):
         assert row["edition_with_matching_excerpt"] == original["같은 문언 판"]
 
 
-def test_majority_shareholder_output_bytes_match_before_extraction():
+def test_majority_shareholder_output_bytes_with_empty_related_parties_note():
     digest = hashlib.sha256()
     known = dict(listed=False, ratio_after=0.7, exercises_rights=True, related_parties=[], at_incorporation=False,
                  prior_majority=False, status_before="그 밖의 주주·유한책임사원")
@@ -257,7 +276,7 @@ def test_majority_shareholder_output_bytes_match_before_extraction():
         for facts in ({}, known):
             result = majority_shareholder.guide(day, **facts)
             digest.update(json.dumps(result, ensure_ascii=False).encode())
-    assert digest.hexdigest() == "b18e0085e8004d5f67fba51ca6af86e4fb0623983644e43bd1fda5429d086dde"
+    assert digest.hexdigest() == "5acc86cfdba374da77df12858a21aaa217b5fa096dd8ea655986bdbd5cad29e2"
 
 
 def test_calculator_field_lists_match_contract_and_reject_invalid_facts():
@@ -271,3 +290,90 @@ def test_calculator_field_lists_match_contract_and_reject_invalid_facts():
     for site in ({"name": ""}, {"name": "지점", "employees": -1}, {"name": "지점", "other": 0}):
         result = local.guide("법인지방소득세 안분", fiscal_start="2026-01-01", sites=[site])
         assert result["오류 종류"] == "입력"
+
+
+def test_handoff_requirement_roles():
+    assert local.REQUIREMENT_ROLES == {
+        "사업소 범위": "성립", "구 균등분의 사업주 요건": "성립", "구 재산분 납세의무자": "성립",
+        "사업소분 납세의무자": "성립", "종업원분 납세의무자": "성립", "면세점 초과": "성립",
+        "내국법인": "성립", "안분 대상 사업장": "성립",
+        "중소기업 추가 고용": "감면", "중소기업 신설·추가 고용 특례": "감면",
+    }
+
+
+@pytest.mark.parametrize("kind,facts,failed", [
+    ("종업원분", dict(pay_month="2025-01", employees=40, avg_monthly_payroll=3_000_000), ["면세점 초과"]),
+    ("사업소분", dict(base_date="2024-07-01", owner="법인", has_business_place=True, suspended_year=True), ["사업소분 납세의무자"]),
+    ("사업소분", dict(base_date="2024-07-01", has_business_place=False), ["사업소 범위", "사업소분 납세의무자"]),
+    ("종업원분", dict(pay_month="2025-01", has_business_place=False), ["사업소 범위", "종업원분 납세의무자"]),
+    ("종업원분", dict(pay_month="2025-01", pays_wages=False), ["종업원분 납세의무자"]),
+    ("법인지방소득세 안분", dict(fiscal_start="2025-01-01", sites_confirmed=False), ["안분 대상 사업장"]),
+    ("법인지방소득세 안분", dict(fiscal_start="2025-01-01", owner="개인"), ["내국법인"]),
+])
+def test_failed_liability_conditions_withhold_next_step(kind, facts, failed):
+    r = local.guide(kind, **facts)
+    assert "계산 다음 단계" not in r
+    for name in failed:
+        assert f"{name} 요건 미충족으로 계산 단계를 제시하지 않음" in r["주의·한계"]
+
+
+def test_failed_relief_and_excluded_pay_leave_next_step_available():
+    result = payroll("2025-01", employees=40, avg_monthly_payroll=180_000_001,
+                     employee_types=["국외근무자", "육아휴직 기간 급여"])
+    assert "deduction" not in result["계산 다음 단계"]["인자"]
+    for title in ("중소기업 추가 고용", "중소기업 신설·추가 고용 특례"):
+        assert findings(result)[title]["판정"] == "미충족"
+        assert any(title in line and "deduction을 비워" in line for line in result["주의·한계"])
+
+
+@pytest.mark.parametrize("day,title,ref", [
+    ("2018-03-15", "구 재산분 납세의무자", "구 제74조제5호·구 제75조제2항"),
+    ("2020-03-15", "구 재산분 납세의무자", "구 제75조제2항"),
+    ("2024-03-15", "사업소분 납세의무자", "지방세법 제83조제2항"),
+])
+def test_off_date_requires_confirmation(day, title, ref):
+    result = business(day, owner="법인", has_business_place=True, suspended_year=False, registered_owner=True)
+    assert findings(result)[title]["판정"] == "확인 필요"
+    assert any(ref in line and "입력한 날짜는 7월 1일이 아니다" in line for line in result["주의·한계"])
+
+
+@pytest.mark.parametrize("category,item", [("육아휴직 기간 급여", "제2호"), ("6개월 이상 육아휴직 뒤 복귀 후 1년 급여", "제3호")])
+def test_parental_leave_exclusions_start_in_2020(category, item):
+    title = f"급여총액 산입 여부({category})"
+    for month, verdict in (("2019-12", "확인 필요"), ("2020-01", "미충족")):
+        r = findings(payroll(month, employee_types=[category, "육아휴직 급여"]))
+        assert r[title]["판정"] == verdict
+        assert r[title]["근거"].endswith(item) == (month == "2020-01")
+        general = r["급여총액 산입 여부(육아휴직 급여)"]
+        assert general["판정"] == "확인 필요" and "직무 복귀 후 1년" in general["확인할 사실"]
+
+
+@pytest.mark.parametrize("amount,verdict", [(180_000_000, "not met"), (180_000_001, "met")])
+def test_english_payroll_verdict_direction(amount, verdict):
+    args = dict(kind="종업원분", pay_month="2025-01", avg_monthly_payroll=amount,
+                employee_types=["제외 항목 없는 근로소득 급여", "육아휴직 기간 급여", "비과세 급여"])
+    response = asyncio.run(mcp.call_tool("local_business_tax_guide", {**args, "lang": "en"}))
+    en = json.loads(response.content[0].text)
+    rows = {ko["요건"]: row["verdict"] for ko, row in zip(local.guide(**args)["요건별 판정"], en["requirement_findings"])}
+    assert rows["면세점 초과"] == verdict
+    assert rows["급여총액 산입 여부(제외 항목 없는 근로소득 급여)"] == "met"
+    assert rows["급여총액 산입 여부(육아휴직 기간 급여)"] == "not met"
+    assert rows["급여총액 산입 여부(비과세 급여)"] == "needs confirmation"
+    assert ("next_calculation" in en) == (verdict == "met")
+
+
+@pytest.mark.parametrize("key", ["has_business_place", "sme", "suspended_year", "individual_scale_met",
+                                 "registered_owner", "pays_wages", "hired_more", "sites_confirmed"])
+def test_direct_booleans_reject_numbers_and_strings(key):
+    for invalid in (0, 1, "yes", "no"):
+        assert payroll("2025-01", **{key: invalid})["오류 종류"] == "입력"
+    for valid in (True, False, None):
+        assert "오류 종류" not in payroll("2025-01", **{key: valid})
+
+
+def test_site_fields_match_calculator_contract():
+    from korean_tax_mcp.tools.local_tax import BusinessSite
+
+    contract = CALC["corporate_local_income_tax"]
+    assert contract["properties"]["sites"]["anyOf"][0]["items"]["$ref"] == "#/$defs/Site"
+    assert set(BusinessSite.model_fields) == set(contract["$defs"]["Site"]["properties"]) == {"name", "employees", "floor_area"}

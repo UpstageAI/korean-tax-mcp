@@ -21,6 +21,8 @@ def excerpts(record):
     # 제목 뒤에 바로 본문이 오는 조문도 있다.
     text = body.partition(")")[2].strip()
     paragraphs = re.split(r"\n(?=[①-⑳])", text)
+    if article == "제83조":
+        return paragraphs[1:2]
     if article == "제100조의13":
         return paragraphs[:1]
     if article == "제84조의5":

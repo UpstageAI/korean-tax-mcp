@@ -1185,7 +1185,29 @@
     "fiscal_end",
     "fiscal_start",
     "tax_base"
-   ]
+   ],
+   "$defs": {
+    "Site": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "employees": {
+       "type": "number",
+       "default": 0
+      },
+      "floor_area": {
+       "type": "number",
+       "default": 0
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   }
   },
   "corporate_tax": {
    "properties": {

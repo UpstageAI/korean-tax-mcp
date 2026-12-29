@@ -102,7 +102,7 @@ def majority_shareholder_acquisition_guide(
 class BusinessSite(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    name: Annotated[str, Field(min_length=1, description="사업장 이름")]
+    name: Annotated[str, Field(min_length=1, description="사업장이 있는 시·군·구 이름")]
     employees: Annotated[float | None, Field(ge=0, description="사업장의 종업원 수")] = None
     floor_area: Annotated[float | None, Field(ge=0, description="사업장의 연면적(㎡)")] = None
 
@@ -112,16 +112,16 @@ def local_business_tax_guide(
     base_date: Annotated[str | None, Field(description="사업소분 기준일 YYYY-MM-DD. 생략하면 올해 7월 1일")] = None,
     pay_month: Annotated[str | None, Field(description="종업원분 급여 지급 달 YYYY-MM")] = None,
     fiscal_start: Annotated[str | None, Field(description="법인지방소득세 사업연도 개시일 YYYY-MM-DD")] = None,
-    owner: Annotated[_business.Owner | None, Field(description="사업소를 둔 사업주가 개인인지 법인인지")] = None,
+    owner: Annotated[_business.Owner | None, Field(description="사업소를 둔 사업주가 개인인지 법인인지. 법인지방소득세 안분에서는 내국법인으로 확인한 경우에 법인을 입력")] = None,
     has_business_place: Annotated[bool | None, Field(description="해당 지방자치단체에 인적·물적 설비를 갖추고 계속 사업하거나 사무를 보는 장소를 두었는지")] = None,
-    employee_types: Annotated[list[_business.EmployeeType] | None, Field(description="확인할 종사자·급여 유형. 비과세 급여는 소득세법 제12조제3호 해당분")] = None,
+    employee_types: Annotated[list[_business.EmployeeType] | None, Field(description="확인할 종사자·급여 유형. 육아휴직 기간 급여와 6개월 이상 계속 육아휴직 뒤 복귀 후 1년 급여를 구분한다. 육아휴직 급여와 비과세 급여만 입력하면 세부 요건은 확인 필요")] = None,
     sme: Annotated[bool | None, Field(description="중소기업기본법 제2조 요건을 별도로 확인한 결과")] = None,
     employees: Annotated[int | None, Field(ge=0, description="해당 월 사업소의 월 통상인원")] = None,
     prior_avg_employees: Annotated[float | None, Field(ge=0, allow_inf_nan=False, description="해당 판 제84조의5에 따른 직전 평균 종업원 수")] = None,
     avg_monthly_payroll: Annotated[int | None, Field(ge=0, description="영 제85조의2에 따라 산정한 해당 사업소의 급여총액 월평균(원)")] = None,
-    sites: Annotated[list[BusinessSite] | None, Field(description="본점·사업장별 이름, 종업원 수, 연면적(㎡). 모르는 수치는 생략")] = None,
+    sites: Annotated[list[BusinessSite] | None, Field(description="사업장이 있는 시·군·구 이름과 종업원 수, 연면적(㎡). 같은 이름은 한 번만 입력하고 모르는 수치는 생략")] = None,
     pay_date: Annotated[str | None, Field(description="지급 달 도중 개정이 있으면 실제 급여 지급일 YYYY-MM-DD")] = None,
-    suspended_year: Annotated[bool | None, Field(description="해당 과세기준일에 1년 이상 계속 휴업 중인지(구 제74조제5호는 7월 1일 현재)")] = None,
+    suspended_year: Annotated[bool | None, Field(description="해당 연도 7월 1일 현재 1년 이상 휴업을 계속하고 있는지")] = None,
     individual_scale_met: Annotated[bool | None, Field(description="개인 사업주의 당시 시행령상 규모 요건을 확인한 결과")] = None,
     registered_owner: Annotated[bool | None, Field(description="2019년 전 재산분 과세대장에 등재된 사업주인지")] = None,
     pays_wages: Annotated[bool | None, Field(description="사업주가 해당 사업소 종업원에게 급여를 지급했는지")] = None,

@@ -10681,7 +10681,7 @@
                 }
               ],
               "default": null,
-              "description": "사업소를 둔 사업주가 개인인지 법인인지",
+              "description": "사업소를 둔 사업주가 개인인지 법인인지. 법인지방소득세 안분에서는 내국법인으로 확인한 경우에 법인을 입력",
               "title": "Owner"
             },
             "has_business_place": {
@@ -10710,6 +10710,8 @@
                       "근로소득 급여",
                       "제외 항목 없는 근로소득 급여",
                       "육아휴직 급여",
+                      "육아휴직 기간 급여",
+                      "6개월 이상 육아휴직 뒤 복귀 후 1년 급여",
                       "출산전후휴가 급여",
                       "대체인력 급여",
                       "근속수당"
@@ -10723,7 +10725,7 @@
                 }
               ],
               "default": null,
-              "description": "확인할 종사자·급여 유형. 비과세 급여는 소득세법 제12조제3호 해당분",
+              "description": "확인할 종사자·급여 유형. 육아휴직 기간 급여와 6개월 이상 계속 육아휴직 뒤 복귀 후 1년 급여를 구분한다. 육아휴직 급여와 비과세 급여만 입력하면 세부 요건은 확인 필요",
               "title": "Employee Types"
             },
             "sme": {
@@ -10794,7 +10796,7 @@
                 }
               ],
               "default": null,
-              "description": "본점·사업장별 이름, 종업원 수, 연면적(㎡). 모르는 수치는 생략",
+              "description": "사업장이 있는 시·군·구 이름과 종업원 수, 연면적(㎡). 같은 이름은 한 번만 입력하고 모르는 수치는 생략",
               "title": "Sites"
             },
             "pay_date": {
@@ -10820,7 +10822,7 @@
                 }
               ],
               "default": null,
-              "description": "해당 과세기준일에 1년 이상 계속 휴업 중인지(구 제74조제5호는 7월 1일 현재)",
+              "description": "해당 연도 7월 1일 현재 1년 이상 휴업을 계속하고 있는지",
               "title": "Suspended Year"
             },
             "individual_scale_met": {
@@ -10921,7 +10923,7 @@
               "additionalProperties": false,
               "properties": {
                 "name": {
-                  "description": "사업장 이름",
+                  "description": "사업장이 있는 시·군·구 이름",
                   "minLength": 1,
                   "title": "Name",
                   "type": "string"
@@ -11627,7 +11629,7 @@
   ],
   "sha256": {
     "initialize": "92337fff30f1c99f208435158409100106afcea5e02e09bee81250e035dfe743",
-    "tools_list": "9ac71777b6eb0be733038a2f1318351d8c3a841cac47eb861876ce240af9711c",
+    "tools_list": "1210f0903dbb175ef2729bed4e131742a549e89d205f858a8bcb8ad935e601c0",
     "wire": "9a4a1445023fdae5a7ebbb1afc6def5fd6a51f5edc8a22e6044d1ea74ebba6b0",
     "evaluator_tools": "ae1d1b8a613bd45186d678d3245711483d0023ab358b20f27a8734aa9f3369e9",
     "direct": "995b0e8fd276d419e1c48e41ee872d403def575e1663057f0c2f2fa277282b23",
