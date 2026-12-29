@@ -14,6 +14,11 @@ PUBLIC_NAMES = (
 def _list(x): return x if isinstance(x, list) else ([x] if x else [])
 
 
+def body_comparison_key(text: str) -> str:
+    """시행본 비교용으로 공백과 상자 그리기 기호만 지운다."""
+    return re.sub(r"[\s\u2500-\u257f]+", "", text)
+
+
 # ── 항 번호 ①~⑳ ↔ 1~20 (U+2460~U+2473) — 법제처 본문·인용·보기 번호가 모두 이 원문자를 쓴다 ──
 def hang_circled(n):
     """1 → '①', …, 20 → '⑳'. 범위 밖이면 None."""

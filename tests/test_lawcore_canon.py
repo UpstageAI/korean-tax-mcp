@@ -306,6 +306,9 @@ def check_history():
     later = {**first, "법령일련번호": "1", "공포번호": "10"}
     assert addenda.ordered_editions([later, first, first]) == [first, later]
     assert list(addenda.body_changes(["가", None, "가", "나"])) == ["기준", "확인 불가", "그대로", "바뀜"]
+    border = "".join(chr(i) for i in range(0x2500, 0x2580))
+    bodies = ["① 공제액 = 3 - 1", None, f"{border}\n①공제액\t=3-1", "①공제액=3+1", "①공제액=3+2"]
+    assert list(addenda.body_changes(bodies)) == ["기준", "확인 불가", "그대로", "바뀜", "바뀜"]
     def response(path, query):
         if path == "lawSearch.do":
             return {"LawSearch": {"law": [later, first]}}

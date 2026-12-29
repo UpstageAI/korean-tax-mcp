@@ -12,6 +12,31 @@ def all_changes(editions, bodies):
     return [row for row, change in zip(editions, addenda.body_changes(bodies)) if change == "바뀜"]
 
 
+def test_table_borders_in_history_and_event_addenda(drf, law_today):
+    from korean_tax_mcp import server
+
+    name, article = "가상세법", "제84조의5"
+    law_today("20221231")
+    plain = "공제액 = 10"
+    boxed = "┌──────┐\n│ 공제액 = 10 │\n└──────┘"
+    for day, body in [("20200101", boxed), ("20210101", plain), ("20210601", boxed),
+                      ("20220101", boxed.replace("10", "11"))]:
+        drf.edition(name, day, day, 공포일자="20191201")
+        drf.article(day, article, body)
+    clause = "제2조(적용례) 제84조의5의 공제액은 │ 11 │로 한다."
+    drf.document("20220101", 부칙={"부칙단위": [{"부칙공포일자": "20191201",
+                                             "부칙내용": [["부칙 <제1호,2019.12.1>", clause]]}]})
+
+    rows = server.article_history(name, article)["연혁"]
+    assert [(row["시행일"], row["이 조 변경"]) for row in rows] == [
+        ("20200101", "기준"), ("20210101", "그대로"), ("20210601", "그대로"), ("20220101", "바뀜")]
+    event = server.article_addenda(name, article, event_date="20210301")
+    assert event["이 조 본문이 바뀐 시행일(최근 시행본 비교)"] == {"사건 전": [], "사건 뒤": ["20220101"]}
+    assert event["사건 뒤 시행일·사건 전 공포일(최근 시행본 비교)"] == [{"시행일": "20220101", "공포일": "20191201"}]
+    assert event["사건 전 공포 부칙(이 조 언급)"][0]["이 조 관련"] == [clause]
+    assert server.law_article(name, article, as_of="20210601")["본문"] == boxed
+
+
 def test_old_application_in_cumulative_document(drf, law_today, monkeypatch):
     """누적 부칙에서 옛 적용례를 읽고, 옛 판 단건을 생략해도 변경일은 전 판 비교와 같다."""
     from korean_tax_mcp import law, server

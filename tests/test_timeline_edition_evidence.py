@@ -189,6 +189,15 @@ def test_different_version_with_same_text(setup):
     assert en["vs_base_date_text"] == "different version (20260101), same article text"
 
 
+def test_table_borders_in_current_and_ruling_comparisons(setup):
+    base = _row("┌───┐\n│공제액 = 10│\n└───┘", "20250101")
+    later = _row("공제액=10", "20260101")
+    setup(base, later, {"20260301": later})
+    result = _call()
+    assert result["현행과 비교"]["조문 변경"] == "없음(요청 조문 본문 동일)"
+    assert result["해석·판례"][0]["기준일 조문과"] == "다른 시행본(20260101)이나 이 조 본문 동일"
+
+
 def test_amended_text_and_partial_ruling_failure(setup, drf):
     setup(_row(OLD, "20250101"), _row(NEW, "20260501"),
           {"20260301": _row(NEW, "20260101"), "20260401": _fail()},
