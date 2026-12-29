@@ -178,7 +178,8 @@ INTANGIBLE_METHOD = (
 STATEMENT_EXEMPT_FROM = date(2023, 1, 1)
 INITIAL_INTANGIBLE_LIMIT = 100_000_000
 STATEMENT_EXEMPT_LIMIT = (
-    Row(date.min, STATEMENT_EXEMPT_FROM, None, "구 국제조세조정에 관한 법률 제11조제1항", FISCAL_START),
+    Row(date.min, ICTCA_NEW_FROM, None, "구 국제조세조정에 관한 법률 제11조제1항", FISCAL_START),
+    Row(ICTCA_NEW_FROM, STATEMENT_EXEMPT_FROM, None, "법 제16조제2항", FISCAL_START),
     Row(STATEMENT_EXEMPT_FROM, None, INITIAL_INTANGIBLE_LIMIT, "법 제16조제2항 단서·시행령 제36조", FISCAL_START,
         "국제거래명세서 금액 면제(5억·1억·1억): 2023.1.1. 이후 개시하는 과세연도(법률 제19191호 부칙 제2조, 대통령령 제33272호 부칙 제2조)"),
 )

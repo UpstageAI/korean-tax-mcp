@@ -5,7 +5,7 @@ from runpy import run_path
 
 import pytest
 
-from korean_tax_mcp import ntis, royalty_rules as rules, royalty_withholding
+from korean_tax_mcp import interest_withholding, ntis, royalty_rules as rules, royalty_withholding, treaty_benefit
 from korean_tax_mcp.effective_dates import EffectiveRow, row_on
 from korean_tax_mcp.tools.international import royalty_withholding_guide
 
@@ -55,7 +55,8 @@ def test_rows_without_article():
     }
 
 
-def test_shared_boundaries_with_an_extra_first_row(monkeypatch):
+@pytest.fixture
+def prefixed_boundaries(monkeypatch):
     boundaries = [
         ("WITHHOLDING_ITEMS", "HO_RENUMBER_FROM", date(2019, 1, 1)),
         ("FILING_DUTY", "FILING_DUTY_FROM", date(2026, 1, 1)),
@@ -71,12 +72,49 @@ def test_shared_boundaries_with_an_extra_first_row(monkeypatch):
         split = first.start + DAY
         prefixed = (replace(first, end=split), replace(first, start=split), *rest)
         monkeypatch.setattr(rules, table_name, prefixed)
+    return boundaries
 
+
+def test_shared_boundaries_with_an_extra_first_row(prefixed_boundaries):
     # 모듈을 따로 읽어 이미 계산해 둔 상수가 행 번호 의존을 가리지 않게 한다.
     consumer = run_path(royalty_withholding.__file__, run_name=royalty_withholding.__name__)
-    for table_name, name, expected in boundaries:
+    interest = run_path(interest_withholding.__file__, run_name=interest_withholding.__name__)
+    interest_boundaries = {"HO_RENUMBER_FROM", "FILING_DUTY_FROM", "RATE_SPECIAL_FROM", "PROOF_DOC_FROM", "ICTCA_NEW_FROM"}
+    for table_name, name, expected in prefixed_boundaries:
         assert consumer[name] == expected
         assert row_on(expected, getattr(rules, table_name)).start == expected
+        if name in interest_boundaries:
+            assert interest[name] == expected
+
+
+@pytest.mark.parametrize(("start", "item", "marker", "facts"), [
+    (date(2018, 12, 1), None, "다음 달 11일부터", {}),
+    (date(2020, 1, 1), None, "그 사유를 안 날부터 3개월", {}),
+    (date(2023, 1, 1), "신청 절차", "실질귀속자임을 증명하는 서류", {}),
+    (date(2026, 1, 1), None, "지급일이 속하는 연도의 다음 연도 2월 말일", {}),
+    (date(2026, 1, 1), "신청 절차 대상 소득", "지급일·소득 발생일 모두",
+     {"benefit": "비과세·면제", "income_kind": "인적용역", "accrual_date": "2026-01-01"}),
+])
+def test_treaty_boundaries_with_an_extra_first_row(prefixed_boundaries, start, item, marker, facts):
+    # 조약 안내는 공유 상수를 함수를 호출할 때 읽으므로 전날·당일 응답으로 확인한다.
+    module = run_path(treaty_benefit.__file__, run_name=treaty_benefit.__name__)
+    for day in (start - DAY, start):
+        result = module["guide"](day.isoformat(), "외국법인", today="2026-12-31", **facts)
+        wording = "\n".join(result["절차"]) if item is None else judgment(result, item)["사유"]
+        assert (marker in wording) == (day == start)
+
+
+@pytest.mark.parametrize("name", ["DOMESTIC_RATE", "US_GENERAL", "US_COPYRIGHT"])
+def test_undated_decision_tree_has_one_value_in_supported_range(name):
+    first, last = royalty_withholding.DATE_MIN, royalty_withholding.DATE_MAX
+    table = TABLES[name]
+    overview_value = row_on(last, table).value
+    for row in table:
+        if row.start <= last and (row.end is None or row.end > first):
+            assert row.value == overview_value, (
+                f"{name}의 지급일별 값이 달라졌습니다. royalty_withholding._decision_tree의 "
+                "지급일 없는 개요에 기준일 문구를 넣거나 적용 행을 나열하세요."
+            )
 
 
 def test_statement_rate_cites_the_articles_for_each_payment_period():
@@ -87,6 +125,15 @@ def test_statement_rate_cites_the_articles_for_each_payment_period():
             personal = row_on(day, rules.PERSONAL_STATEMENT_ARTICLE).article
             assert row_on(day, rules.STATEMENT_RATE).article == f"{corp}·{personal}"
     assert row_on(date.min, rules.STATEMENT_EXEMPT_LIMIT).article == "구 국제조세조정에 관한 법률 제11조제1항"
+
+
+def test_statement_exemption_before_amount_limit():
+    old = row_on(date(2020, 12, 31), rules.STATEMENT_EXEMPT_LIMIT)
+    new = row_on(date(2021, 1, 1), rules.STATEMENT_EXEMPT_LIMIT)
+    assert old.article == "구 국제조세조정에 관한 법률 제11조제1항"
+    assert new.article == "법 제16조제2항"
+    assert row_on(date(2022, 12, 31), rules.STATEMENT_EXEMPT_LIMIT) is new
+    assert old.value is None and new.value is None
 
 
 def ask(day, **facts):
@@ -135,12 +182,20 @@ CASES = [
 
 
 def test_every_table_has_boundary_cases():
-    separately_tested = {
-        "DOMESTIC_RATE": "첫 지급일의 본세·지방세·합계를 확인한다.",
-        "US_GENERAL": "첫 지급일의 일반 사용료 제한세율과 조약 조항을 확인한다.",
-        "US_COPYRIGHT": "첫 지급일의 저작권 사용료 제한세율과 조약 조항을 확인한다.",
-        "PENALTY_DAILY_INTEREST": "모든 경과기간을 함께 보여 주므로 지급일 전후의 전체 이자율 문구를 확인한다.",
+    # 한 행이라 개정 경계가 없는 표는 첫 지급일의 값으로 확인한다.
+    single_row_tests = {
+        "DOMESTIC_RATE": test_domestic_rate_and_local_share_at_first_payment,
+        "US_GENERAL": test_guide_treaty_caps_at_first_payment,
+        "US_COPYRIGHT": test_guide_treaty_caps_at_first_payment,
     }
+    for name in single_row_tests:
+        assert len(TABLES[name]) == 1, f"{name} 개정 행의 경계를 CASES에 추가하세요."
+    separately_tested = {
+        **single_row_tests,
+        # 지급일에 관계없이 모든 경과기간을 함께 보여 준다.
+        "PENALTY_DAILY_INTEREST": test_guide_shows_all_overdue_interest_periods_regardless_of_payment,
+    }
+    assert all(callable(test) and test.__name__.startswith("test_") for test in separately_tested.values())
     covered = {case[0] for case in CASES}
     assert covered == TABLES.keys() - separately_tested.keys()
     assert separately_tested.keys() <= TABLES.keys()

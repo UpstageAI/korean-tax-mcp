@@ -105,7 +105,7 @@ TRUST_FILING = (
 
 _TRUST_CAP_BASIS = "기한 경과 위반일(역년이면 다음 해 6.30.이 제출기한인 연도분)"
 TRUST_CAP_CHANGE = date(2027, 1, 1)
-# 본문은 구·신 한도를 함께 보여 주고, 새 한도가 기한 경과 위반에 적용될 연도면 안내를 덧붙인다.
+# 역년 2026년분의 제출기한은 2027.6.30.이므로 2027.1.1. 시행 후 기한 경과 위반은 2026년분부터 안내한다.
 _TRUST_CAP_YEAR = date(TRUST_CAP_CHANGE.year - 1, 1, 1)
 PRIOR_TRUST_CAP = Row(REFORM, _TRUST_CAP_YEAR, 1, "제91조제4항", _TRUST_CAP_BASIS, "부칙 제22146호 제4조")
 NEW_TRUST_CAP = Row(_TRUST_CAP_YEAR, None, 10, "제91조제4항", _TRUST_CAP_BASIS, "부칙 제22146호 제4조")
@@ -132,11 +132,12 @@ class PropertyStatement(NamedTuple):
 # 2016~2019년 안내에도 2020년 시행본의 기준금액을 싣고, 해당 연도 판정은 확인 필요로 둔다.
 PRIOR_PROPERTY = Row(FIRST_YEAR, REFORM, PropertyStatement(2),
                      "소득세법 제165조의2(2020.8.28. 시행본), 법인세법 제121조의2(2020.1.1. 시행본)", HOLDING_YEAR)
-TRANSITIONAL_PROPERTY = Row(REFORM, date(2022, 1, 1), PropertyStatement(2, transitional=True),
+PROPERTY_HOLDING_FROM = date(2022, 1, 1)
+TRANSITIONAL_PROPERTY = Row(REFORM, PROPERTY_HOLDING_FROM, PropertyStatement(2, transitional=True),
                             "국제조세조정에 관한 법률 제58조제1항(2021.1.1. 시행본)", HOLDING_YEAR, "부칙 제18588호 제5조·제6조")
 PROPERTY_STATEMENT = (
     PRIOR_PROPERTY, TRANSITIONAL_PROPERTY,
-    Row(date(2022, 1, 1), None, PropertyStatement(2), "국제조세조정에 관한 법률 제58조제2항",
+    Row(PROPERTY_HOLDING_FROM, None, PropertyStatement(2), "국제조세조정에 관한 법률 제58조제2항",
         HOLDING_YEAR, "부칙 제18588호 제5조·제6조"),
 )
 
@@ -179,7 +180,7 @@ SUBMISSION_REQUEST = (
     Row(date(2022, 1, 1), date(2025, 1, 1), "제58조제5항·제6항 — 이 법 시행 당시(부칙 제19928호 제1조: 법 2024.1.1., 제58조제5항 개정규정 2025.1.1. 시행) 기한 다음 날부터 2년이 지나지 않았으면 2년 제한이 없는 현행 규정을 적용(부칙 제3조의2)",
         "제58조제5항·제6항", HOLDING_YEAR, "부칙 제19928호 제1조·제3조의2"),
     Row(date(2025, 1, 1), None, "제58조제5항·제6항",
-        "제58조제5항·제6항", HOLDING_YEAR, "부칙 제19928호 제1조"),
+        "제58조제5항·제6항", HOLDING_YEAR),
 )
 
 VIRTUAL_ACCOUNT = (
