@@ -165,9 +165,9 @@ def links(law_name, article_no, as_of=""):
     return {"상위": mark(dedup(up), "상위"), "하위": mark(dedup(down), "하위")}
 
 
-# 동시 6건에서 단건 13개는 세 묶음(약 2.1초), 전문 한 번은 약 1.55초다.
+# 하위 법령 하나의 단건이 동시 작업 한 묶음을 넘으면 전문 한 번으로 읽는다.
 _TIER_WORKERS = 6
-_DOCUMENT_THRESHOLD = 2 * _TIER_WORKERS + 1
+_DOCUMENT_THRESHOLD = _TIER_WORKERS + 1
 _DOCUMENT_SECONDS = 3.25  # 전문 1.55초와 느린 전송 한 칸(1.4초), 응답 처리 여유
 
 

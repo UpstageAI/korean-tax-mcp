@@ -13,6 +13,7 @@ def all_changes(editions, bodies):
 
 
 def test_old_application_in_cumulative_document(drf, law_today, monkeypatch):
+    """누적 부칙에서 옛 적용례를 읽고, 옛 판 단건을 생략해도 변경일은 전 판 비교와 같다."""
     from korean_tax_mcp import law, server
 
     # article_addenda-1 녹화에서 시행일·공포일과 2030년 시행본의 누적 부칙을 발췌했다.
@@ -65,7 +66,7 @@ def test_old_application_in_cumulative_document(drf, law_today, monkeypatch):
 def reported_changes(changes, event):
     before = [row for row in changes if row["시행일자"] <= event][-3:]
     after = [row for row in changes if row["시행일자"] > event][:3]
-    delayed = [row for row in changes if row["공포일자"] <= event < row["시행일자"]]
+    delayed = [row for row in changes if row["공포일자"] and row["공포일자"] <= event < row["시행일자"]]
     return before, after, delayed
 
 
@@ -76,7 +77,8 @@ def compare_window(monkeypatch, editions, bodies, event, case):
     with monkeypatch.context() as patch:
         patch.setattr(addenda, "_history_bodies", read)
         actual = reported_changes(addenda._event_changes(editions, "000100", event), event)
-    assert actual == reported_changes(all_changes(editions, bodies), event), (case, event)
+    expected = all_changes(editions, read("000100", editions))
+    assert actual == reported_changes(expected, event), (case, event)
     return actual
 
 
@@ -92,13 +94,38 @@ def test_seeded_event_windows(monkeypatch):
         unreadable = rng.choice((0, 0.1, 0.3))
         delayed = rng.choice((0, 0.1, 0.3))
         editions, bodies = [], []
-        for i, offset in enumerate(sorted(rng.sample(range(3000), count))):
+        offsets = sorted(rng.sample(range(3000), count))
+        if case % 2 == 0:
+            i = rng.randrange(1, count)
+            offsets[i] = offsets[i - 1]  # 같은 시행일, 서로 다른 판
+        for i, offset in enumerate(offsets):
             lag = rng.randint(100, 1500) if rng.random() < delayed else rng.randint(0, 40)
             editions.append({"법령일련번호": str(i), "시행일자": days[offset],
                              "공포일자": days[max(0, offset - lag)]})
             bodies.append(None if rng.random() < unreadable else str(rng.randrange(alphabet)))
-        event = rng.choice(days)
+        if case % 3 == 0:
+            rng.choice(editions)["공포일자"] = ""
+        if case % 5 == 0:
+            rng.shuffle(editions)  # 본문은 원래 판 번호로 찾는다.
+        event = rng.choice([row["시행일자"] for row in editions]) if case % 2 == 0 else rng.choice(days)
         compare_window(monkeypatch, editions, bodies, event, case)
+
+
+@pytest.mark.parametrize("has_delayed_edition,limit", [(False, 12), (True, 14)])
+def test_event_window_limits_single_article_requests(drf, has_delayed_edition, limit):
+    event = "20250115"
+    editions, bodies = [], []
+    for day in range(1, 31):
+        effective = f"202501{day:02}"
+        published = event if has_delayed_edition and day == 30 else effective
+        editions.append({"법령일련번호": str(day), "시행일자": effective, "공포일자": published})
+        drf.article(str(day), "제1조", effective)
+        bodies.append(effective)
+
+    changes = addenda._event_changes(editions, "000100", event)
+    assert reported_changes(changes, event) == reported_changes(all_changes(editions, bodies), event)
+    # 양쪽 여섯 판씩, 멀리 떨어진 지연 시행본이 있으면 그 판과 직전 판까지 읽는다.
+    assert len(drf.calls) <= limit
 
 
 @pytest.mark.parametrize("case", ["reversion", "scheduled", "unreadable", "delayed"])

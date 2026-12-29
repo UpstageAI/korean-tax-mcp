@@ -18,9 +18,10 @@ LABELS = sorted(packed.catalog(ROOT))
 # 코드가 녹화 때보다 요청을 덜 보내면 늘어난다. 작은 최적화(검색 한두 쪽)는 다시 녹화하지 않아도 되게
 # 입력마다 2개까지 여유를 두고, 그보다 늘면 녹화가 코드와 멀어진 것으로 보고 실패한다.
 # 7판에서 article_addenda-1은 사건일 주변의 본문을 비교해 조 단건 11개를 덜 쓴다.
-# research_issue-1은 병렬 연혁 검색에서 제명 경계를 확인한 뒤의 4쪽을 덜 읽는다.
+# research_issue-1의 4개는 사건일 창과 별개다. 연혁 검색이 제명 경계를 지나면 뒤쪽 검색을 멈춘다.
+# law_article-1은 시행규칙 단건 11개를 같은 시행본 전문 1개로 대신해 녹화 응답 34개를 남긴다.
 UNUSED_BASELINE = {"article_addenda-1": 16, "article_history-1": 5, "find_article-1": 2,
-                   "law_article-1": 22, "research_issue-1": 4, "verify_statement-1": 5}
+                   "law_article-1": 34, "research_issue-1": 4, "verify_statement-1": 5}
 UNUSED_SLACK = 2
 
 
@@ -49,10 +50,11 @@ def check_unused(label, summary):
 
 
 def test_unused_bound_allows_slack_then_asks_to_rerecord():
-    check_unused("law_article-1", f"law_article-1 미사용 응답 {22 + UNUSED_SLACK}개")
+    limit = UNUSED_BASELINE["law_article-1"] + UNUSED_SLACK
+    check_unused("law_article-1", f"law_article-1 미사용 응답 {limit}개")
     check_unused("new-1", f"new-1 미사용 응답 {UNUSED_SLACK}개")
     with pytest.raises(AssertionError, match="다시 녹화"):
-        check_unused("law_article-1", f"law_article-1 미사용 응답 {22 + UNUSED_SLACK + 1}개")
+        check_unused("law_article-1", f"law_article-1 미사용 응답 {limit + 1}개")
 
 
 def test_recorded_files_are_public_and_complete():
