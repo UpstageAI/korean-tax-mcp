@@ -141,6 +141,12 @@ def clear_caches():
         cached_fn.cache_clear()
 
 
+def peek_cached(fn, *args):
+    """호스트 캐시가 지원하면 이미 받은 유효한 값만 읽는다."""
+    peek = getattr(fn, "cache_peek", None)
+    return peek(*args) if peek is not None else None
+
+
 def job_result(wait):
     value, error = wait()
     if error is not None:

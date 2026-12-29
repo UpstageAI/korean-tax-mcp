@@ -4,7 +4,7 @@ from collections import Counter
 from functools import partial
 
 from .calls import CallBudgetExceeded
-from .runtime import cached, job_result
+from .runtime import cached, job_result, peek_cached
 from .law_text import _jo_str, _list, normalize_article
 from .edition import (
     as_of_or_today, concurrent_version_searches, get, jo6, runtime, today, valid_document,
@@ -165,9 +165,10 @@ def links(law_name, article_no, as_of=""):
     return {"상위": mark(dedup(up), "상위"), "하위": mark(dedup(down), "하위")}
 
 
-# 하위 법령 하나의 단건이 동시 작업 한 묶음을 넘으면 전문 한 번으로 읽는다.
+# 소득세법 제12조 위임을 빈 캐시에서 3회씩 조회했다. 문턱을 13→7조로 낮추자
+# 요청은 25→15회였지만 평균 5.06→5.13초, 전송량은 5.35→11.67MB였다.
 _TIER_WORKERS = 6
-_DOCUMENT_THRESHOLD = _TIER_WORKERS + 1
+_DOCUMENT_THRESHOLD = 2 * _TIER_WORKERS + 1
 _DOCUMENT_SECONDS = 3.25  # 전문 1.55초와 느린 전송 한 칸(1.4초), 응답 처리 여유
 
 
@@ -175,10 +176,7 @@ def _tier_document(name, as_of):
     row = version_row(name, as_of)
     if row is None:
         return None, None
-    doc = _eflaw(row["법령일련번호"], row["시행일자"])
-    if not valid_document(doc):
-        return row, None
-    return row, doc
+    return row, _eflaw(row["법령일련번호"], row["시행일자"])
 
 
 def _primary_from_document(law, norm, as_of, edition):
@@ -191,7 +189,7 @@ def _primary_from_document(law, norm, as_of, edition):
     document, error = receive()
     if error is None and valid_document(document):
         # 입력 조 본문을 만드는 article은 편·장·절 머리를 제외한다.
-        fetch = partial(_article_for_reading, document=document, primary_edition=edition)
+        fetch = partial(_article_for_reading, document=document, edition=edition, include_headings=True)
         return article(law, norm, as_of, edition=edition, fetch_article=fetch)
     return article(law, norm, as_of, edition=edition, fetch_article=None)
 
@@ -291,7 +289,14 @@ def _read_tier_rows(law, norm, as_of, notes, edition, tier, names, primary):
                 return {"단계": x[0], "법령": law, "조": norm, **job_result(primary)}
             selected = {"edition": edition} if edition is not None and x[1:] == (law, norm) else {}
             if x[1] in lower:
-                selected["fetch_article"] = _jo if doc is None else partial(_article_for_reading, document=doc)
+                if x[1] not in planned:
+                    # 단건 조회에 필요한 행을 한 번 골라 캐시와 article 양쪽에 쓴다.
+                    # 빈 행도 넘겨 시행본이 없을 때 다시 검색하지 않게 한다.
+                    row = version_row(x[1], as_of) or {}
+                    if row:
+                        doc = peek_cached(_eflaw, row["법령일련번호"], row["시행일자"])
+                selected["fetch_article"] = (partial(_article_for_reading, document=doc, edition=row)
+                                             if doc is not None and valid_document(doc) else _jo)
                 if row is not None:
                     selected["edition"] = row
             return {"단계": x[0], "법령": x[1], "조": x[2], **article(x[1], x[2], as_of, **selected)}
