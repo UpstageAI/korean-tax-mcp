@@ -199,8 +199,6 @@ def _basis_date(value, name):
         day = None
     if day is None or day.isoformat() != value:
         raise ValueError(f"{name}는 실제 날짜를 YYYY-MM-DD 형식으로 입력")
-    if not YEAR_MIN <= day.year <= YEAR_MAX:
-        raise ValueError(f"{name}는 {YEAR_MIN}~{YEAR_MAX}년 날짜")
     return day
 
 

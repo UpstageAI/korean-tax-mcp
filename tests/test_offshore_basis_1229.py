@@ -8,11 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from korean_tax_mcp import i18n, offshore_basis, offshore_case, tax_crime
+from korean_tax_mcp import i18n, offshore_basis, offshore_case
 from korean_tax_mcp.server import mcp
 
 FIXTURES = Path(__file__).parent / "fixtures" / "offshore_basis"
 ORIGINALS = json.loads((FIXTURES / "originals_1229.json").read_text(encoding="utf-8"))
+ARTICLES = ORIGINALS["조문"] + [
+    {**record, "본문": ORIGINALS["연도별 본문"][record["본문 참조"]]} for record in ORIGINALS["연도별 판"]
+]
+FIRST, LAST = date(2016, 1, 1), date(2027, 12, 31)
 FIELD = "판정 근거(행위시점)"
 INPUTS = set("fraud fraud_tax offshore offshore_kind traded_on accrued_on due_date tax filing "
              "unreported_account_amount account_filing_due".split())
@@ -39,7 +43,12 @@ def test_accrual_selects_limitation(day, edition, term):
     assert "제16097호" in str(row["적용 부칙"]) and "종전의 규정" in str(row["적용 부칙"])
     if day == "2018-12-31":
         assert "대조 범위" not in row and row["같은 문언 판"] == "2018-01-01"
-        january = next(r for r in ORIGINALS["조문"] if r["조"] == "제26조의2" and r["적용 시행일"] == "20180101")
+        january = next(r for r in ARTICLES if r["조"] == "제26조의2" and r["적용 시행일"] == "20180101")
+        april = next(r for r in ARTICLES if r["조"] == "제26조의2" and r["적용 시행일"] == "20180401")
+        # 원문에 조 제목이 앞 또는 뒤에 붙어 있다.
+        title = "제26조의2(국세 부과의 제척기간)"
+        assert january["본문"].splitlines()[0] == april["본문"].splitlines()[-1] == title
+        assert january["본문"].splitlines()[1:] == april["본문"].splitlines()[:-1]
         assert all(text in january["본문"] for text in row["원문 발췌"])
 
 
@@ -69,22 +78,18 @@ def test_missing_dates_explain_assumption_and_both_trade_periods(year):
 
 
 @pytest.mark.parametrize("day,decree,ref,crime", [
-    ("2016-12-31", None, "제1항제1호", None),
-    ("2018-12-31", "2018-06-26", "제1항제1호", None),
-    ("2020-02-10", None, "제1항제1호", "2019-01-01"),
+    ("2016-12-31", "2016-09-01", "제1항제1호", "2016-03-02"),
+    ("2018-12-31", "2018-06-26", "제1항제1호", "2016-03-02"),
+    ("2020-02-10", "2020-01-01", "제1항제1호", "2019-01-01"),
     ("2020-02-11", "2020-02-11", "제2항제2호", "2019-01-01"),
-    ("2021-01-01", None, "제2항제2호", "2021-01-01"),
+    ("2021-01-01", "2020-10-05", "제2항제2호", "2021-01-01"),
 ])
 def test_fraud_referral_and_seven_acts(day, decree, ref, crime):
     result = rows(2018, accrued_on=day)
     link, = article(result, "국세기본법 시행령 제12조의2제1항")
     acts, = article(result, "조세범 처벌법 제3조제6항")
     assert link["적용 시행본"] == decree and acts["적용 시행본"] == crime
-    if decree is None:
-        assert link["대조 시행본"] == {"2016-12-31": "2016-05-10", "2020-02-10": "2019-02-12",
-                                    "2021-01-01": "2020-02-11"}[day]
-    if crime is None:
-        assert acts["대조 시행본"] == "2015-12-29"
+    assert "대조 시행본" not in link and "대조 시행본" not in acts
     assert "법 제26조의2" + ref in link["원문 발췌"][0]
     assert "「조세범 처벌법」 제3조제6항" in link["원문 발췌"][0]
     assert "적극적 행위" in acts["원문 발췌"][0] and "\n7. " in acts["원문 발췌"][0]
@@ -144,7 +149,7 @@ def _matches_location(body, article_number, row):
 def test_each_excerpt_is_from_named_edition_and_provision():
     # 연도 말 외에 시행일과 조회일도 모두 거쳐 연중 바뀐 시행본과 미보관 구간을 검사한다.
     dates = {f"{year}-12-31" for year in range(2016, 2028)}
-    for source in ORIGINALS["조문"]:
+    for source in ARTICLES:
         for key in ("기준일", "적용 시행일"):
             raw = source[key]
             if raw >= "20160101":
@@ -158,7 +163,7 @@ def test_each_excerpt_is_from_named_edition_and_provision():
             law, position = row["그 판의 조문 위치"].rsplit(" ", 1)
             number = re.match(r"제\d+조(?:의\d+)?", position).group()
             edition = row["적용 시행본"] or row["대조 시행본"]
-            originals = [r["본문"] for r in ORIGINALS["조문"] if (r["법령"], r["조"], r["적용 시행일"]) ==
+            originals = [r["본문"] for r in ARTICLES if (r["법령"], r["조"], r["적용 시행일"]) ==
                          (law, number, edition.replace("-", ""))]
             assert law == row["근거"] and row["원문 발췌"] and row["계산 MCP 입력"].keys() <= INPUTS
             assert any(_matches_location(body, number, row) for body in originals), row
@@ -264,35 +269,73 @@ def test_invalid_date_is_an_input_error(name, invalid):
     assert name in offshore_case.guide(2020, "개인", **{name: invalid})["error"]
 
 
-def test_missing_editions_are_identified():
-    result = rows(2016, accrued_on="2016-01-01", traded_on="2016-01-01")
-    for name in ("국세기본법 시행령 제12조의2", "국세기본법 제47조의2", "국제조세조정에 관한 법률 시행령 제49조"):
+@pytest.mark.parametrize("day", [FIRST - timedelta(days=1), LAST + timedelta(days=1)])
+def test_dates_outside_archive_are_identified(day):
+    year = FIRST.year if day < FIRST else LAST.year
+    result = rows(year, accrued_on=str(day), traded_on=str(day))
+    for name in ("국세기본법 시행령 제12조의2", "국세기본법 제47조의2"):
         row, = article(result, name)
-        assert row["적용 시행본"] is None and row["대조 시행본"] and "미확인" in row["대조 범위"]
+        assert row["적용 시행본"] is None and row["대조 시행본"] and str(day) in row["대조 범위"]
+    amount, = article(result, "국제조세조정에 관한 법률 시행령")
+    assert amount["적용 시행본"] and f"{year}-12-31" in amount["기준 날짜"]
 
 
 def _original_date(raw):
     return date(int(raw[:4]), int(raw[4:6]), int(raw[6:]))
 
 
+def _editions_on(records, day):
+    raw = day.strftime("%Y%m%d")
+    return {str(_original_date(r["적용 시행일"])) for r in records if r["적용 시행일"] <= raw <= r["기준일"]}
+
+
+@pytest.mark.parametrize("year", range(FIRST.year, LAST.year + 1))
+@pytest.mark.parametrize("month,dom", [(1, 1), (6, 30), (12, 31)])
+def test_evidence_on_representative_dates(year, month, dom):
+    day = date(year, month, dom)
+    result = offshore_basis.evidence(year, day, day)
+    for row in result + [r["국제거래 정의"] for r in result if "국제거래 정의" in r]:
+        law, position = row["그 판의 조문 위치"].rsplit(" ", 1)
+        number = re.match(r"제\d+조(?:의\d+)?", position).group()
+        records = [r for r in ARTICLES if (r["법령"], r["조"]) == (law, number)]
+        event = date(year, 12, 31) if number in ("제34조", "제53조", "제49조", "제92조") else day
+        assert _editions_on(records, event) == {row["적용 시행본"]}, (number, event)
+
+
 @pytest.mark.parametrize("number", [
     "제26조의2", "제12조의2", "제3조", "제47조의2", "제47조의3", "제2조", "제34조", "제53조", "제49조", "제92조",
 ])
 def test_applied_edition_at_every_archive_boundary(number):
-    records = [r for r in ORIGINALS["조문"] if r["조"] == number]
+    records = [r for r in ARTICLES if r["조"] == number]
     intervals = [(_original_date(r["적용 시행일"]), _original_date(r["기준일"])) for r in records]
     assert intervals
+    first = {"제53조": date(2021, 1, 1), "제92조": date(2021, 2, 17)}.get(number, FIRST)
+    last = {"제34조": date(2020, 12, 31), "제49조": date(2021, 2, 16)}.get(number, LAST)
+    for record, (start, end) in zip(records, intervals):
+        row = offshore_basis._row(number, end, str(end), "", {})
+        assert row["근거"] == record["법령"]
+        assert (row["적용 시행본"] or row["대조 시행본"]) == str(start)
+        assert _matches_location(record["본문"], number, row), (number, start)
+    # 존속 기간 안에 공백이나 서로 다른 판의 겹침이 하루라도 있으면 실패한다.
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        row = offshore_basis._row(number, day, str(day), "", {})
+        assert _editions_on(records, day) == {row["적용 시행본"]}, (number, day)
     for day in sorted({edge + timedelta(days=n) for interval in intervals for edge in interval for n in (-1, 0, 1)}):
         row = offshore_basis._row(number, day, str(day), "", {})
         covered = {str(start) for start, end in intervals if start <= day <= end}
         if covered:
-            assert row["적용 시행본"] in covered, (number, day)
-            if number == "제3조":
-                assert row["적용 시행본"] == tax_crime.edition_on(day).isoformat()
+            if first <= day <= last:
+                assert covered == {row["적용 시행본"]}, (number, day)
+            else:
+                assert row["적용 시행본"] is None and row["대조 시행본"] in covered
+                assert str(day) in row["대조 범위"]
             continue
         assert row["적용 시행본"] is None, (number, day)
         previous = max(((d, e) for e, d in intervals if d < day), default=None)
-        following = min(((e, d) for e, d in intervals if day < e), default=None)
+        # 같은 시행본을 여러 번 조회한 경우 그 판의 마지막 조회일까지 대조할 수 있다.
+        following_start = min((start for start, end in intervals if day < start), default=None)
+        following = max(((e, d) for e, d in intervals if e == following_start), default=None)
         coverage = row["대조 범위"]
         if previous:
             end, start = previous
@@ -317,20 +360,19 @@ def test_definition_follows_each_event_date(accrued, traded):
     for number, day, cutoff in (("제26조의2", accrued, "2019-01-01"), ("제47조의2", traded, "2020-01-01"),
                                 ("제47조의3", traded, "2020-01-01")):
         parent, = article(result, "국세기본법 " + number)
-        if day >= "2019-01-01":
-            assert "제2조 원문" in parent["한계"]
+        assert "한계" not in parent
         if day >= cutoff:
             assert "국제거래 정의" not in parent
             continue
         definition = parent["국제거래 정의"]
         assert definition["기준 날짜"] == parent["기준 날짜"] and day in definition["기준 날짜"]
         assert definition["그 판의 조문 위치"] == "국제조세조정에 관한 법률 제2조제1항제1호"
-        original, = [r for r in ORIGINALS["조문"] if r["조"] == "제2조" and r["기준일"] == "20181231"]
+        records = [r for r in ARTICLES if r["조"] == "제2조"]
+        expected, = _editions_on(records, date.fromisoformat(day))
+        original = next(r for r in records if r["적용 시행일"] == expected.replace("-", ""))
         assert definition["원문 발췌"] == [next(line for line in original["본문"].splitlines() if line.startswith("1."))]
-        expected = "2018-07-01" if "2018-07-01" <= day <= "2018-12-31" else None
         assert definition["적용 시행본"] == expected
-        if expected is None:
-            assert definition["대조 시행본"] == "2018-07-01" and "2018-12-31" in definition["대조 범위"]
+        assert "대조 시행본" not in definition and "대조 범위" not in definition
 
 
 def test_existing_successful_mcp_samples_match_release_bytes(monkeypatch):
