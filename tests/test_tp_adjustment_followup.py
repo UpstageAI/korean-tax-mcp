@@ -5,6 +5,7 @@ import json
 import re
 from bisect import bisect_right
 from datetime import date, timedelta
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -244,6 +245,69 @@ def test_calc_inputs_and_enums_match_contract_exactly():
         assert "계산 다음 단계" not in old and "계산 지원 기간 밖" in str(old["주의·한계"])
 
 
+def test_calc_handoff_combinations_respect_input_rules():
+    election = "신고 때 바로 처분 선택"
+    limitation = "부과제척기간 4개월 내 만료"
+    periods = [
+        ("2021-01-01", "2021-05-01"), ("2021-02-16", "2021-06-16"), ("2021-02-17", "2021-06-17"),
+        ("2023-02-27", "2023-06-27"), ("2023-02-28", "2023-06-28"), ("2025-01-01", "2025-05-01"),
+        ("2027-12-31", "2028-04-30"),
+    ]
+    map_start, map_notice = "map_start_date", "map_notice_date"
+    transfer, assessment = "transfer_notice_date", "assessment_period_end"
+    date_fields = [(), (map_start,), (map_notice,), (map_start, map_notice), (transfer,), (assessment,),
+                   (map_start, map_notice, transfer, assessment)]
+    for (day, period_end), basis, party, exclusion, in_time, amounts, fields in product(
+        periods, (None, "신고", "결정·경정"), (None, "주주", "출자한 법인", "그 밖"),
+        (None, "", "폐업", "처분 요청서 제출", limitation, election), (None, False, True),
+        ({}, {"adjustment": 100}, {"adjustment": 100, "returned": 10}, {"adjustment": 100, "returned": 100}),
+        date_fields,
+    ):
+        dates = {key: period_end if key == assessment else day for key in fields}
+        result = tp.guide(day, basis=basis, counterparty=party, exclusion=exclusion,
+                          returned_in_time=in_time, **amounts, **dates)
+        args, fill = result["계산 MCP 입력"], result["채울 인자"]
+        if "계산 다음 단계" in result:
+            assert result["계산 다음 단계"]["인자"] == args
+            assert result["계산 다음 단계"]["채울 인자"] == fill
+
+        # 계산 호출 전에 빈 필수 인자는 선택한 경로와 맞는 값으로 채운다.
+        reason = args.get("exclusion", "")
+        route = args.get("basis", "신고" if reason == election else "결정·경정")
+        assert args.keys().isdisjoint(fill)
+        assert args.get("adjustment", 100) > 0
+        assert 0 <= args.get("returned", 0) <= args.get("adjustment", 100)
+        assert args.get("counterparty", "주주") in ("주주", "출자한 법인", "그 밖")
+        assert route in ("신고", "결정·경정")
+        assert reason in ("", "폐업", "처분 요청서 제출", limitation, election)
+        assert "2021-01-01" <= args["start_date"] <= "2027-12-31"
+        assert reason != election or (route == "신고" and day >= "2023-02-28")
+        assert reason != limitation or route == "결정·경정"
+        assert (assessment in args or assessment in fill) == (reason == limitation)
+        if assessment in args:
+            assert day <= args[assessment] <= period_end
+        if transfer in args:
+            assert reason and route == "결정·경정" and args[transfer] >= day
+        if exclusion == election:
+            assert transfer not in args and transfer not in fill
+        if map_notice in args:
+            assert map_start in args and args[map_notice] >= day and route == "결정·경정"
+        if map_start in args:
+            assert route == "결정·경정" and not reason
+            assert day <= args[map_start] <= args.get(map_notice, "2027-12-31")
+
+        map_path = basis != "신고" and not reason
+        notice_only = map_path and map_notice in fields and map_start not in fields
+        start_only = map_path and map_start in fields and map_notice not in fields
+        notes = result["주의·한계"]
+        assert any("개시일(map_start_date)을 확인한 뒤" in note for note in notes) == notice_only
+        assert ("상호합의 개시일만 있으면 결과 통보일(map_notice_date)을 받은 뒤 계산한다." in notes) == start_only
+        if notice_only:
+            assert map_notice not in args and map_start in fill
+        if start_only:
+            assert args[map_start] == day and map_notice in fill
+
+
 @pytest.mark.parametrize("args,kind", [
     ({"start_date": "2025-02-29"}, "입력"), ({"start_date": "2015-12-31"}, "범위 밖"),
     ({"start_date": "2028-01-01"}, "범위 밖"), ({"return_date": "20250201"}, "입력"),
@@ -279,7 +343,7 @@ def test_english_response_keeps_calc_enums_and_verbatim_sources():
 
 @pytest.mark.parametrize("name,digest", [
     ("majority_shareholder_acquisition_guide", "fd28723f54ff3e89dee8e2b2658b85947d2840767da3d833c169e3014d8b19ea"),
-    ("local_business_tax_guide", "4cdbcbf228a2ec6fda9420551fa92ac0d95951254c1db6dddbbb91a7eb2d7952"),
+    ("local_business_tax_guide", "5da9dce6d60b80beb7c24719869d326fba199d8237587b7e5dad874ac3f8414d"),
     ("transfer_pricing_guide", "ad0b792aef6e2f44343eac93d74cd29b6027053515915e57e8784d1b202f82df"),
     ("transfer_pricing_far", "d62cea702181df58c0773d824199e71d6357b4f8e4e566a148c0d260b151d593"),
     ("transfer_pricing_cases", "22cd13ab33d3f1ab1be8ad6ed1caa708345f37042feec9486122cf5786011f7d"),
@@ -291,6 +355,13 @@ def test_existing_tool_response_bytes(name, digest, monkeypatch):
     for key in ("LAW_OC", "UPSTAGE_API_KEY", "KOREAN_TAX_MCP_SOLAR_BASE_URL"):
         monkeypatch.delenv(key, raising=False)
     samples = load("tool_io_samples.json")[name]
+    if name == "local_business_tax_guide":
+        samples.extend([
+            dict(kind="법인지방소득세 안분", fiscal_start="2025-01-01", sites_confirmed=True,
+                 sites=[dict(name="본점", employees=2, floor_area=40)]),
+            dict(kind="종업원분", pay_month="2025-01", employees=40, avg_monthly_payroll=180_000_000,
+                 employee_types=["육아휴직 기간 급여"]),
+        ])
     hashed = hashlib.sha256()
     for case in samples if isinstance(samples, list) else [samples]:
         for lang in ("ko", "en"):

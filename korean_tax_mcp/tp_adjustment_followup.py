@@ -181,9 +181,14 @@ def guide(start_date, *, basis=None, counterparty=None, exclusion=None, related_
         values["counterparty"] = None
     if values["exclusion"] or basis == "신고":
         del values["map_start_date"], values["map_notice_date"]
+    elif map_notice_date is not None and map_start_date is None:
+        del values["map_notice_date"]
+        limits.append("상호합의 결과 통보일(map_notice_date)만 입력해 계산 인자에서 뺐다. 개시일(map_start_date)을 확인한 뒤 두 날짜를 함께 입력한다.")
+    elif map_start_date is not None and map_notice_date is None:
+        limits.append("상호합의 개시일만 있으면 결과 통보일(map_notice_date)을 받은 뒤 계산한다.")
     if values["exclusion"] != "부과제척기간 4개월 내 만료":
         del values["assessment_period_end"]
-    if not values["exclusion"] or basis == "신고":
+    if not values["exclusion"] or basis == "신고" or values["exclusion"] == "신고 때 바로 처분 선택":
         del values["transfer_notice_date"]
     args = {k: v for k, v in values.items() if v is not None}
     fill = [k for k in values if k not in args]

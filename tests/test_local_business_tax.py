@@ -212,6 +212,13 @@ def test_site_facts_and_missing_facts():
             assert ("계산 다음 단계" in r) == (owner != "개인" and confirmed is not False)
             assert "small_sincere" not in r["계산 MCP 입력"] and "영 제88조" in str(r["주의·한계"])
     assert allocate(sites=sites, sites_confirmed=True)["계산 MCP 입력"]["sites"] == sites
+    single_site_note = "둘 이상 지방자치단체에 사업장이 있는지는 보관 원문(영 제88조 미보관)으로 판정하지 않으니 별도로 확인한다."
+    for entered in (None, [], sites[:1], sites):
+        result = allocate(sites=entered)
+        assert (single_site_note in result["주의·한계"]) == (entered == sites[:1])
+    one_site = allocate(sites=sites[:1], sites_confirmed=True)
+    assert single_site_note in one_site["주의·한계"]
+    assert one_site["계산 다음 단계"]["인자"]["sites"] == sites[:1]
     assert allocate(sites=[*sites, dict(name=" 중구 ")])["오류 종류"] == "입력"
     for incomplete in ([], [dict(name="본점")]):
         assert "sites" in allocate(sites=incomplete)["채울 인자"]
@@ -313,6 +320,7 @@ def test_handoff_requirement_roles():
 def test_failed_liability_conditions_withhold_next_step(kind, facts, failed):
     r = local.guide(kind, **facts)
     assert "계산 다음 단계" not in r
+    assert all("deduction을 비워" not in note for note in r["주의·한계"])
     for name in failed:
         assert f"{name} 요건 미충족으로 계산 단계를 제시하지 않음" in r["주의·한계"]
 
@@ -343,6 +351,7 @@ def test_parental_leave_exclusions_start_in_2020(category, item):
     for month, verdict in (("2019-12", "확인 필요"), ("2020-01", "미충족")):
         r = findings(payroll(month, employee_types=[category, "육아휴직 급여"]))
         assert r[title]["판정"] == verdict
+        assert r[title]["확인할 사실"].startswith("입력한 유형이 사실이면") == (verdict == "미충족")
         assert r[title]["근거"].endswith(item) == (month == "2020-01")
         general = r["급여총액 산입 여부(육아휴직 급여)"]
         assert general["판정"] == "확인 필요" and "직무 복귀 후 1년" in general["확인할 사실"]

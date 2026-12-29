@@ -97,6 +97,7 @@ class Evidence:
         row.update({"요건": title, "판정": {True: "충족", False: "미충족", None: "확인 필요"}[verdict],
                     "확인할 사실": check})
         self.rows.append(row)
+        return row
 
 
 def _business(ev, owner, place, suspended, scale, registered):
@@ -139,7 +140,9 @@ def _pay_item(ev, category):
         check += detail
     else:
         check += checks.get(category, "소득세법상 근로소득인지와 기준일 발췌의 제외 항목에 드는지 확인")
-    ev.add(label, PAY, location, verdict, check, also=(PLACE,))
+    row = ev.add(label, PAY, location, verdict, check, also=(PLACE,))
+    if row["판정"] == "미충족":
+        row["확인할 사실"] = "입력한 유형이 사실이면 이 급여는 급여총액에서 제외한다. " + check
 
 
 def _payroll_threshold(ev, average):
@@ -294,6 +297,8 @@ def guide(kind, base_date=None, pay_month=None, fiscal_start=None, owner=None, h
                "영 제100조의13제1항의 신고 주체가 내국법인인지 확인. 안분에서 owner의 법인은 내국법인으로 확인한 경우에 입력",
                indices=[0])
         limits.append("사업연도 개시일 판을 제시한다. 신고 시 적용할 부칙도 확인한다. 영 제88조 본문과 small_sincere 요건은 보관 자료에 없다.")
+        if sites and len(sites) == 1:
+            limits.append("둘 이상 지방자치단체에 사업장이 있는지는 보관 원문(영 제88조 미보관)으로 판정하지 않으니 별도로 확인한다.")
         complete = sites and all(site.get("employees") is not None and site.get("floor_area") is not None for site in sites)
         args = {"fiscal_start": day, "sites": sites if complete and sites_confirmed is True else None}
         if sites_confirmed is None:
@@ -311,9 +316,10 @@ def guide(kind, base_date=None, pay_month=None, fiscal_start=None, owner=None, h
         unmet.append("안분 대상 사업장")
     blocked = [name for name in unmet if REQUIREMENT_ROLES.get(name) == "성립"]
     limits.extend(f"{name} 요건 미충족으로 계산 단계를 제시하지 않음" for name in blocked)
-    for name in unmet:
-        if REQUIREMENT_ROLES.get(name) == "감면":
-            limits.append(f"{name} 요건 미충족. 이 항목의 공제를 제외하고, 다른 공제가 확인되지 않으면 deduction을 비워 둔다.")
+    if not blocked:
+        for name in unmet:
+            if REQUIREMENT_ROLES.get(name) == "감면":
+                limits.append(f"{name} 요건 미충족. 이 항목의 공제를 제외하고, 다른 공제가 확인되지 않으면 deduction을 비워 둔다.")
     if supported and not blocked:
         result["계산 다음 단계"] = {"도구": tool, "인자": args, "채울 인자": fill, "용도": "미확인 요건과 계산 인자를 채운 뒤 계산"}
     if not supported:
