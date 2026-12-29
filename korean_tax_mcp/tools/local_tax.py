@@ -5,7 +5,8 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .. import acquisition_surcharge as _acq_surcharge, local_tax_relief as _local_relief
-from ..server_runtime import bilingual
+from .. import majority_shareholder as _majority
+from ..server_runtime import LANG, bilingual
 
 
 @bilingual
@@ -62,3 +63,36 @@ def local_tax_relief_guide(
     다루지 않는 것: 생애최초 밖의 감면(농업·산업단지·임대주택 등)과 감면조례. 산출세액은 계산하지 않음(2025년 이후는 계산 MCP calc_acquisition_house). 읽기 전용, 외부 호출 없음.
     """
     return _local_relief.guide(acquisition_date, acquisition_price, no_prior_home, paid_transfer, minor, small_home, computed_tax, citizen, live_in)
+
+
+@bilingual
+def majority_shareholder_acquisition_guide(
+    acquired_on: Annotated[str, Field(description="과점주주가 되거나 지분이 늘어난 취득일 YYYY-MM-DD(2016~2027년)")],
+    listed: Annotated[bool | None, Field(description="취득일에 대통령령으로 정한 증권시장에 상장한 법인인지")] = None,
+    ratio_after: Annotated[float | None, Field(ge=0, le=1, description="취득 뒤 본인과 특수관계인의 합산 비율(0~1). 의결권 없는 주식 제외")] = None,
+    ratio_before_max: Annotated[float | None, Field(ge=0, le=1, description="취득 전 보유했던 최고비율(0~1)")] = None,
+    prior_majority: Annotated[bool | None, Field(description="이번 취득 전에 과점주주였던 적이 있는지")] = None,
+    related_parties: Annotated[list[_majority.Relation] | None,
+                               Field(description="합산한 사람별로 취득일 당시 시행령상 확인한 관계. 본인만이면 빈 목록, 모르면 생략")] = None,
+    exercises_rights: Annotated[bool | None, Field(description="합산한 주식 또는 출자에 관한 권리를 실질적으로 행사하는지")] = None,
+    at_incorporation: Annotated[bool | None, Field(description="법인설립 시 발행 주식·지분을 취득하여 과점주주가 되었는지")] = None,
+    voting_excluded_shares: Annotated[bool | None, Field(description="의결권 없는 주식이 있는지")] = None,
+    status_before: Annotated[_majority.BeforeStatus | None,
+                             Field(description="취득 직전 지위. 계속 보유와 과점주주 재진입을 구별. "
+                                               "2023-03-14 이후 ‘과점주주’는 지방세법 시행령 제10조의2 기준")] = None,
+    ratio_at_prior_entry: Annotated[float | None, Field(ge=0, le=1, description="재진입인 경우 종전에 과점주주가 된 당시 비율(0~1)")] = None,
+) -> dict:
+    """Check the acquisition-date requirements for a majority shareholder's deemed acquisition under the Local Tax Act.
+
+    언제: 주식·지분 취득으로 과점주주가 되거나 지분이 늘어난 때의 요건, 설립 시 제외 및 계산에 필요한 사실을 확인할 때.
+    입력: acquired_on(취득일)과 확인한 사실. 비율은 0~1, 모르는 사실은 생략한다.
+    반환: {기준일, 요건별 판정, '판정 근거(행위시점)', 계산 MCP 입력, 채울 인자, 계산 다음 단계?, 주의·한계}.
+    취득일 당시 조문 위치·발췌와 적용 시행본 또는 대조 범위를 제시한다. 감면·중과와 금액은 별도로 확인한다.
+    """
+    result = _majority.guide(acquired_on, listed=listed, ratio_after=ratio_after, ratio_before_max=ratio_before_max,
+                             prior_majority=prior_majority, related_parties=related_parties, exercises_rights=exercises_rights,
+                             at_incorporation=at_incorporation, voting_excluded_shares=voting_excluded_shares,
+                             status_before=status_before, ratio_at_prior_entry=ratio_at_prior_entry)
+    if LANG.get() == "en" and "판정 근거(행위시점)" in result:
+        result["acquisition_basis_at_event"] = result.pop("판정 근거(행위시점)")
+    return result

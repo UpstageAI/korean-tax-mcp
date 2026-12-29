@@ -344,9 +344,9 @@ def _call(name, args):
     return json.loads(asyncio.run(mcp.call_tool(name, args)).content[0].text)
 
 
-def test_descriptions_say_finished_docx_first():
+def test_descriptions_say_finished_docx_first(documented_tools):
     tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
-    assert len(tools) == 73
+    assert len(tools) == len(documented_tools)
     g, b = tools["tax_memo_guide"].description, tools["build_tax_memo"].description
     assert g.startswith("Start here whenever the user wants a tax memo, opinion, review note or report as a Word file")
     assert b.startswith("Produces a finished Word (.docx) tax memo file — use this instead of writing your own docx script")
@@ -362,12 +362,13 @@ def test_descriptions_say_finished_docx_first():
     assert "finished .docx" in M.guide("en")["next"] and "Do not write the docx yourself" in M.guide("en")["next"]
 
 
-def test_every_requirement_guide_points_to_the_memo_tools():
+def test_every_requirement_guide_points_to_the_memo_tools(documented_tools):
     names = [t.name for t in asyncio.run(mcp.list_tools()) if t.name.endswith("_guide") and t.name != "tax_memo_guide"]
-    assert len(names) == 35
+    assert len(names) == sum(n.endswith("_guide") and n != "tax_memo_guide" for n in documented_tools)
     offline = [n for n in names if n != "transfer_pricing_guide"]          # 필수 인자가 없는 요건 안내는 인자 없이 불러 본다(외부 호출 없음)
     for n in offline:
-        r = _call(n, {})
+        args = {"acquired_on": "2026-12-03"} if n == "majority_shareholder_acquisition_guide" else {}
+        r = _call(n, args)
         assert "error" not in r, n
         assert r[S.NEXT_KEY][-1] == S.MEMO_NEXT["ko"], n
     en = _call("tax_crime_guide", {"lang": "en"})

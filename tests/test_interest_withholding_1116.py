@@ -307,10 +307,10 @@ def test_beneficial_owner_facts_are_not_judged(look):
 
 # ── 서버 등록 · 영문 키 · 조약 도구 안내 ───────────────────────────────────
 
-def test_server_tool_and_english_keys(look):
+def test_server_tool_and_english_keys(look, documented_tools):
     tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
     names = list(tools)
-    assert len(names) == 73 and names.index("interest_withholding_guide") == names.index("royalty_withholding_guide") + 1
+    assert len(names) == len(documented_tools) and names.index("interest_withholding_guide") == names.index("royalty_withholding_guide") + 1
     t = tools["interest_withholding_guide"]
     assert t.annotations.read_only_hint and t.description.startswith("Requirement guide for withholding on interest paid from Korea")
     assert "interest_withholding_guide" in tools["royalty_withholding_guide"].description

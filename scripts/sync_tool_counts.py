@@ -35,6 +35,10 @@ def count_updates(tools):
             updated, matches = re.subn(pattern, replacement, updated)
             if matches != 1:
                 raise ValueError(f"{name}: expected one count for {pattern!r}, found {matches}")
+        if name.startswith("README"):
+            # Each group starts with a labelled tool row, followed by rows with a blank group cell.
+            groups = r"^(\| [^|`\n]+ \()\d+(\) \| `\w+` \|[^\n]*(?:\n\| \| `\w+` \|[^\n]*)*)"
+            updated = re.sub(groups, lambda m: f"{m[1]}{len(m[2].splitlines())}{m[2]}", updated, flags=re.M)
         if updated != original:
             yield path, updated
 

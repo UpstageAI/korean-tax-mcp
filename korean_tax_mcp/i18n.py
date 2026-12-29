@@ -9,10 +9,12 @@ from functools import lru_cache
 from pathlib import Path
 
 KEYS = {
+    "요건별 판정": "requirement_findings", "주의·한계": "notes_and_limits",
     "판정 근거(행위시점)": "offshore_basis_at_event", "무엇을 가르는가": "question_addressed",
     "기준 날짜": "edition_selection_date", "그 판의 조문 위치": "provision_in_edition", "적용 부칙": "applicable_addenda",
     "계산 MCP 입력": "calculation_inputs", "대조 시행본": "reference_edition", "대조 범위": "edition_coverage",
     "국제거래 정의": "international_transaction_definition", "같은 문언 판": "edition_with_matching_excerpt",
+    "확인 방법": "verification_method", "조문 상태": "article_status",
     # tax_audit_procedure_check
     "확인 기준일": "verified_through",
     "연혁 재확인": "edition_history_recheck", "앞날 기준일": "future_as_of", "확인한 날": "checked_on",

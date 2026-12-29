@@ -622,5 +622,21 @@
    "departure_date": "2022-08-31"
   },
   {}
+ ],
+ "majority_shareholder_acquisition_guide": [
+  {
+   "acquired_on": "2026-12-03",
+   "listed": false,
+   "prior_majority": false,
+   "status_before": "그 밖의 주주·유한책임사원",
+   "ratio_after": 0.7,
+   "related_parties": [],
+   "exercises_rights": true,
+   "voting_excluded_shares": false,
+   "at_incorporation": false
+  },
+  {
+   "acquired_on": "2016-01-01"
+  }
  ]
 }

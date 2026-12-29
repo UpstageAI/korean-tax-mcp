@@ -6,6 +6,7 @@ urlopen을 직접 가짜로 바꾸는 테스트가 아니라 law._get·ntis._act
 국세청 디스크 캐시(~/.cache/korean-tax-mcp)도 빈 임시 폴더로 돌려 지난 실제 응답이 네트워크 호출을 숨기지 않게 한다.
 """
 import os
+import re
 import errno
 import time
 import urllib.error
@@ -38,6 +39,13 @@ def pytest_terminal_summary(terminalreporter):
         terminalreporter.write_sep("-", "확정 입력별 미사용 응답")
         for line in logs:
             terminalreporter.write_line(line)
+
+
+@pytest.fixture(scope="session")
+def documented_tools():
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    table = readme.split("<summary><b>도구 전체 ", 1)[1].split("</details>", 1)[0]
+    return re.findall(r"^\|[^|]*\| `(\w+)` \|", table, re.M)
 
 
 @pytest.fixture

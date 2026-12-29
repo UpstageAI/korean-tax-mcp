@@ -668,5 +668,50 @@
    "resident": true,
    "residence_years_in_10": 7.5
   }
+ },
+ {
+  "모듈": "majority_shareholder",
+  "입력": {
+   "acquired_on": "2026-12-03",
+   "listed": false,
+   "prior_majority": false,
+   "status_before": "그 밖의 주주·유한책임사원",
+   "ratio_after": 0.7,
+   "related_parties": [],
+   "exercises_rights": true,
+   "voting_excluded_shares": false,
+   "at_incorporation": false
+  }
+ },
+ {
+  "모듈": "majority_shareholder",
+  "입력": {
+   "acquired_on": "2026-12-03",
+   "listed": false,
+   "prior_majority": true,
+   "status_before": "과점주주",
+   "ratio_after": 0.7,
+   "related_parties": [],
+   "exercises_rights": true,
+   "voting_excluded_shares": false,
+   "at_incorporation": false,
+   "ratio_before_max": 0.6
+  }
+ },
+ {
+  "모듈": "majority_shareholder",
+  "입력": {
+   "acquired_on": "2026-12-03",
+   "listed": false,
+   "prior_majority": true,
+   "status_before": "그 밖의 주주·유한책임사원",
+   "ratio_after": 0.7,
+   "related_parties": [],
+   "exercises_rights": true,
+   "voting_excluded_shares": false,
+   "at_incorporation": false,
+   "ratio_before_max": 0.6,
+   "ratio_at_prior_entry": 0.6
+  }
  }
 ]

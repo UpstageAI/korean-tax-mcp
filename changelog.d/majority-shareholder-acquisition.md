@@ -1,0 +1,1 @@
+- 새 도구 `majority_shareholder_acquisition_guide`는 2016년 이후 취득일의 과점주주 간주취득 요건, 조문별 시행본과 대조 범위, 계산 MCP에 넘길 입력을 안내합니다.
