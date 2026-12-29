@@ -120,10 +120,13 @@ def guide(start_date, *, basis=None, counterparty=None, exclusion=None, related_
     assessed = _matches(basis, "결정·경정")
     add("정상가격 조정 익금산입액의 국외특수관계인 이전", tax, 1, "제1항", target,
         "해당 조정으로 내국법인의 익금에 산입된 금액이 이전되었는지와 상대방의 국외특수관계인 해당 여부")
-    reserve_check = "반환 여부 확인 전 과세당국의 결정·경정 경로인지 확인. 배제 사유는 별도 확인"
-    if "내국법인" in sources[reserve]["원문 발췌"][0]:
-        reserve_check += ". 이 판은 내국법인이 임시유보로 처분하는 경로도 정한다"
-    add("결정·경정에 따른 임시유보 처분 대상", reserve, 1, "제1항", assessed, reserve_check, also=(tax,))
+    filing_reserve = "내국법인" in sources[reserve]["원문 발췌"][0]
+    if basis != "신고" or not filing_reserve:
+        add("과세당국의 결정·경정에 따른 임시유보 처분 대상", reserve, 1, "제1항", assessed,
+            "반환 여부 확인 전 과세당국의 결정·경정 경로인지 확인. 배제 사유는 별도 확인", also=(tax,))
+    if filing_reserve and basis != "결정·경정":
+        add("내국법인의 신고에 따른 임시유보 처분 대상", reserve, 1, "제1항", _matches(basis, "신고"),
+            "반환 여부 확인 전 내국법인의 신고 경로인지 확인. 배제 사유는 별도 확인", also=(tax,))
 
     exclusion_para = 1 if new_decree else 3
     rules = sources[exclude]["원문 발췌"][exclusion_para - 1].splitlines()
@@ -176,27 +179,43 @@ def guide(start_date, *, basis=None, counterparty=None, exclusion=None, related_
         values["exclusion"] = None
     if relation_ok is False:
         values["counterparty"] = None
+    if values["exclusion"] or basis == "신고":
+        del values["map_start_date"], values["map_notice_date"]
+    if values["exclusion"] != "부과제척기간 4개월 내 만료":
+        del values["assessment_period_end"]
+    if not values["exclusion"] or basis == "신고":
+        del values["transfer_notice_date"]
     args = {k: v for k, v in values.items() if v is not None}
     fill = [k for k in values if k not in args]
+    as_of = start_date.replace("-", "")
     result = {"기준일": start_date, "요건별 판정": rows, "판정 근거(행위시점)": list(sources.values()),
               "계산 MCP 입력": args, "채울 인자": fill, "주의·한계": limits,
-              "다음에 부를 도구": ["transfer_pricing_guide — 국외특수관계인 범위", "계산 MCP assessment_limitation — 부과제척기간 만료일"]}
+              "다음에 부를 도구": [
+                  f"law_article(law_name='국제조세조정에 관한 법률', article='제2조', as_of='{as_of}') — 국외특수관계인의 정의",
+                  f"law_article(law_name='국제조세조정에 관한 법률 시행령', article='제2조', as_of='{as_of}') — 특수관계의 세부 기준",
+                  "계산 MCP assessment_limitation — 부과제척기간 만료일"]}
     if not new_law:
         limits.append("계산 지원 기간 밖이다. start_date는 2021-01-01~2027-12-31만 지원한다.")
         return result
     if transition or any(s["적용 시행본"] is None for s in sources.values()):
         return result
+    limits.append("처분 요청서 제출·폐업은 처음부터 임시유보를 하지 않는 경우(시행령 제25조제1항)만 계산 MCP가 다룬다. "
+                  "임시유보 뒤에 생긴 경우(제2항)는 계산 밖이다.")
     if target is False:
         limits.append("조정 대상 요건이 미충족이어서 후속 계산을 안내하지 않는다.")
     elif exclusion and not supported_reason:
         limits.append("선택한 배제 사유가 기준일 시행본에 없어 계산 인계 전에 exclusion을 다시 확인한다.")
-    elif reason_met is True:
-        limits.append("임시유보 적용 배제 사유가 확인되어 임시유보 계산을 생략한다. 미반환 금액의 처분 구분은 해당 행에서 확인한다.")
     elif reason_met is False or relation_ok is False:
         limits.append("입력한 분류가 확인한 사실과 맞지 않아 계산 인계 전에 다시 확인한다.")
     elif returned_in_time is True and adjustment is not None and returned == adjustment:
         limits.append("익금산입액 전액의 기한 내 반환과 확인서 제출을 확인하여 미반환 금액 처분 계산을 생략한다.")
+        limits.append("반환이자와 확인서 기한은 계산 MCP tp_adjustment_followup으로 셀 수 있다.")
     else:
+        purpose = "미확인 요건과 필요한 인자를 확인한 뒤 반환 금액·기한 계산"
+        if reason_met is True:
+            purpose = "임시유보 없이 바로 처분하는 경로의 처분 계산"
+            if basis != "신고":
+                purpose += ". 결정·경정 시 15일 통지 기한, 통지서 수령일 기준 90일 확인서 기한 확인. 배당이면 지급시기도 확인"
         result["계산 다음 단계"] = {"도구": CALC, "인자": args, "채울 인자": fill,
-                                   "용도": "미확인 요건과 필요한 인자를 확인한 뒤 반환 금액·기한 계산"}
+                                   "용도": purpose}
     return result

@@ -16,7 +16,8 @@ from scripts.pack_tp_adjustment_followup import build
 FIX = Path(__file__).parent / "fixtures"
 NAME = "tp_adjustment_followup_guide"
 TARGET = "정상가격 조정 익금산입액의 국외특수관계인 이전"
-RESERVE = "결정·경정에 따른 임시유보 처분 대상"
+RESERVE = "과세당국의 결정·경정에 따른 임시유보 처분 대상"
+FILING_RESERVE = "내국법인의 신고에 따른 임시유보 처분 대상"
 EXCLUSION = "임시유보 적용 배제 사유 해당"
 RETURN = "기한 안 반환·확인서 제출로 처분하지 않는 요건"
 RELATION = "미반환 금액 처분을 위한 상대방 구분"
@@ -108,7 +109,7 @@ def test_amendment_changes_the_available_exclusion_and_its_effect():
         assert row["판정"] == expected
         assert (election in row["확인할 사실"]) == (day == "2023-02-28")
         assert ("조정하기를 원하는 경우" in str(row["원문 발췌"])) == (day == "2023-02-28")
-        assert "계산 다음 단계" not in result
+        assert ("계산 다음 단계" in result) == (expected == "충족")
         if expected == "확인 필요":
             assert "exclusion" in result["채울 인자"]
     for reason, basis, item in [("처분 요청서 제출", "신고", 1), ("폐업", "결정·경정", 2),
@@ -116,7 +117,18 @@ def test_amendment_changes_the_available_exclusion_and_its_effect():
         result = tp.guide("2025-12-31", basis=basis, exclusion=reason)
         row = findings(result)[EXCLUSION]
         assert row["판정"] == "충족" and row["근거"].endswith(f"제25조제1항제{item}호")
-        assert "계산 다음 단계" not in result and "배제 사유가 확인" in str(result["주의·한계"])
+        step = result["계산 다음 단계"]
+        assert step["도구"] == tp.CALC and step["인자"] == result["계산 MCP 입력"]
+        assert step["인자"]["exclusion"] == reason and "임시유보 없이 바로 처분" in step["용도"]
+        assert ("15일 통지 기한" in step["용도"]) == (basis == "결정·경정")
+        assert ("90일 확인서 기한" in step["용도"]) == (basis == "결정·경정")
+        assert ("배당이면 지급시기" in step["용도"]) == (basis == "결정·경정")
+        assert step["채울 인자"] == result["채울 인자"]
+        assert not {"map_start_date", "map_notice_date"}.intersection(step["채울 인자"])
+        assert ("assessment_period_end" in step["채울 인자"]) == (reason == "부과제척기간 4개월 내 만료")
+        assert ("transfer_notice_date" in step["채울 인자"]) == (basis == "결정·경정")
+        assert ("처분 요청서 제출·폐업은 처음부터 임시유보를 하지 않는 경우(시행령 제25조제1항)만 계산 MCP가 다룬다. "
+                "임시유보 뒤에 생긴 경우(제2항)는 계산 밖이다.") in result["주의·한계"]
     assert verdicts(tp.guide("2025-01-01", basis="신고", exclusion="부과제척기간 4개월 내 만료"))[EXCLUSION] == "미충족"
     assert verdicts(tp.guide("2025-01-01", exclusion=election))[EXCLUSION] == "확인 필요"
 
@@ -129,6 +141,19 @@ def test_return_confirmation_and_correlative_application_amendments():
     assert "상호합의절차가 개시된 경우" in new[RETURN]["원문 발췌"][0]
     for d, term in (("2019-02-11", "2개월"), ("2019-02-12", "3개월")):
         assert term in findings(tp.guide(d))[CORRELATIVE]["원문 발췌"][0]
+
+
+def test_filing_reserve_follows_the_subject_in_the_archived_decree():
+    old = findings(tp.guide("2020-02-10", basis="신고"))
+    assert FILING_RESERVE not in old and old[RESERVE]["판정"] == "미충족"
+    assert "과세당국은" in old[RESERVE]["원문 발췌"][0]
+    for day, article, verdict in (("2020-02-11", "15조", "충족"), ("2021-02-16", "15조", "확인 필요"),
+                                  ("2021-02-17", "24조", "충족")):
+        rows = findings(tp.guide(day, basis="신고"))
+        assert RESERVE not in rows
+        assert rows[FILING_RESERVE]["판정"] == verdict
+        assert rows[FILING_RESERVE]["근거"] == tp.DECREE + article + "제1항"
+        assert "내국법인" in rows[FILING_RESERVE]["원문 발췌"][0]
 
 
 def test_independent_verdicts_and_ambiguous_facts():
@@ -188,11 +213,32 @@ def test_calc_inputs_and_enums_match_contract_exactly():
     for key, kind in (("basis", tp.Basis), ("counterparty", tp.Counterparty), ("exclusion", tp.Exclusion)):
         assert list(tp.get_args(kind)) == schema["properties"][key]["enum"]
     result = tp.guide(**args)
-    assert result["계산 MCP 입력"] == result["계산 다음 단계"]["인자"] == args
+    exclusion_dates = {"assessment_period_end", "transfer_notice_date"}
+    reserve_args = {k: v for k, v in args.items() if k not in exclusion_dates}
+    assert result["계산 MCP 입력"] == result["계산 다음 단계"]["인자"] == reserve_args
     assert result["채울 인자"] == []
     empty = tp.guide(day)
-    assert set(empty["채울 인자"]) == set(args) - {"start_date"}
-    assert "assessment_limitation" in str(result["다음에 부를 도구"]) and "transfer_pricing_guide" in str(result["다음에 부를 도구"])
+    assert set(empty["채울 인자"]) == set(args) - {"start_date"} - exclusion_dates
+    for exclusion, basis, expected_dates in (
+        ("", "결정·경정", {"map_start_date", "map_notice_date"}),
+        ("", "신고", set()),
+        ("부과제척기간 4개월 내 만료", "결정·경정", exclusion_dates),
+        ("폐업", "결정·경정", {"transfer_notice_date"}),
+        ("처분 요청서 제출", "신고", set()),
+    ):
+        supplied = dict(args, exclusion=exclusion, basis=basis)
+        branch_dates = exclusion_dates | {"map_start_date", "map_notice_date"}
+        expected = {k: v for k, v in supplied.items() if k not in branch_dates - expected_dates}
+        populated = tp.guide(**supplied)
+        assert populated["계산 MCP 입력"] == populated["계산 다음 단계"]["인자"] == expected
+        assert populated["채울 인자"] == []
+        missing = tp.guide(**{k: v for k, v in supplied.items() if k not in branch_dates})
+        assert set(missing["채울 인자"]) == set(missing["계산 다음 단계"]["채울 인자"]) == expected_dates
+    tools = result["다음에 부를 도구"]
+    assert "assessment_limitation" in str(tools)
+    for law_name in ("국제조세조정에 관한 법률", "국제조세조정에 관한 법률 시행령"):
+        assert any(tool.startswith(f"law_article(law_name='{law_name}', article='제2조', as_of='20271231')") for tool in tools)
+    assert "transfer_pricing_guide" not in str(tools)
     for day in ("2016-01-01", "2020-12-31"):
         old = tp.guide(day)
         assert "계산 다음 단계" not in old and "계산 지원 기간 밖" in str(old["주의·한계"])
@@ -232,8 +278,8 @@ def test_english_response_keeps_calc_enums_and_verbatim_sources():
 
 
 @pytest.mark.parametrize("name,digest", [
-    ("majority_shareholder_acquisition_guide", "e4cb5c61e240f5c4b24b51d3acd3643850821c74ad984ded303d77ae1a61e785"),
-    ("local_business_tax_guide", "f6f84a019943e69f6ff65fa64735ea417bd503e4becd9a0f4cfec0b0ead4217c"),
+    ("majority_shareholder_acquisition_guide", "fd28723f54ff3e89dee8e2b2658b85947d2840767da3d833c169e3014d8b19ea"),
+    ("local_business_tax_guide", "4cdbcbf228a2ec6fda9420551fa92ac0d95951254c1db6dddbbb91a7eb2d7952"),
     ("transfer_pricing_guide", "ad0b792aef6e2f44343eac93d74cd29b6027053515915e57e8784d1b202f82df"),
     ("transfer_pricing_far", "d62cea702181df58c0773d824199e71d6357b4f8e4e566a148c0d260b151d593"),
     ("transfer_pricing_cases", "22cd13ab33d3f1ab1be8ad6ed1caa708345f37042feec9486122cf5786011f7d"),
@@ -241,7 +287,7 @@ def test_english_response_keeps_calc_enums_and_verbatim_sources():
     ("tp_comparability_review", "8bee9156a2fef4e99916a2f151a5889f9829ef531dd0bdb776c55d9e08f38f91"),
     ("oecd_tp_guidelines", "54ee78cec1a7df056a502e18a8fa088904354a3c2340bd080cd1226910d1fdc8")])
 def test_existing_tool_response_bytes(name, digest, monkeypatch):
-    # 주민세 기준판에서 같은 오프라인 입력으로 기록한 한국어·영어 MCP 본문.
+    # 기준 가지의 같은 오프라인 입력으로 기록한 한국어·영어 MCP 본문.
     for key in ("LAW_OC", "UPSTAGE_API_KEY", "KOREAN_TAX_MCP_SOLAR_BASE_URL"):
         monkeypatch.delenv(key, raising=False)
     samples = load("tool_io_samples.json")[name]
@@ -257,5 +303,6 @@ def test_full_and_partial_return_handoff():
     facts = dict(adjustment=100, returned_in_time=True)
     full = tp.guide("2024-01-01", returned=100, **facts)
     assert "계산 다음 단계" not in full and "전액" in str(full["주의·한계"])
+    assert "반환이자와 확인서 기한은 계산 MCP tp_adjustment_followup으로 셀 수 있다." in full["주의·한계"]
     partial = tp.guide("2024-01-01", returned=90, **facts)
     assert partial["계산 다음 단계"]["인자"]["returned"] == 90
