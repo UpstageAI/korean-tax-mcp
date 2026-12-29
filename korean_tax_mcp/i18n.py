@@ -9,6 +9,10 @@ from functools import lru_cache
 from pathlib import Path
 
 KEYS = {
+    "판정 근거(행위시점)": "offshore_basis_at_event", "무엇을 가르는가": "question_addressed",
+    "기준 날짜": "edition_selection_date", "그 판의 조문 위치": "provision_in_edition", "적용 부칙": "applicable_addenda",
+    "계산 MCP 입력": "calculation_inputs", "대조 시행본": "reference_edition", "대조 범위": "edition_coverage",
+    "국제거래 정의": "international_transaction_definition", "같은 문언 판": "edition_with_matching_excerpt",
     # tax_audit_procedure_check
     "확인 기준일": "verified_through",
     "연혁 재확인": "edition_history_recheck", "앞날 기준일": "future_as_of", "확인한 날": "checked_on",
@@ -342,7 +346,7 @@ DATA_KEYED = {"income_item 값": 1, "facts 키": 1, "배당 유형": 1, "소득 
               "판정할 신호": 1, "숫자 판정(도구)": 1, "형식": 99,
               "단순경비율(직전 수입금액 미만)": 1, "복식부기(직전 수입금액 이상)": 1, "성실신고확인(해당 과세기간 수입금액 이상)": 1,
               "쟁점": 1, "감면율": 1, "related_amounts": 1}
-DATA_KEYED_UNDER = {("사실 요청", "항목"): 1}   # 그 부모 아래에서만 데이터 키인 것
+DATA_KEYED_UNDER = {("사실 요청", "항목"): 1, ("offshore_kind", "요건"): 1}   # 그 부모 아래에서만 데이터 키인 것
 # 키 일부가 데이터인 표 — 번역표에 있는 키는 영어로, 없는 키(받지 못한 법령 이름 등)는 그대로
 OPEN_KEYED = {"부분 결과"}
 # 도구 입력의 고를 수 있는 값이 결과에서 키로 쓰이는 것 — 영어 결과에서도 그대로(그 값을 다시 넣으므로). 번역표에 넣지 않는다

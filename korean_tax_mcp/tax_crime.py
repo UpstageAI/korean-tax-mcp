@@ -33,12 +33,21 @@ _FRAUD_ACTS = ["이중장부의 작성 등 장부의 거짓 기장", "거짓 증
                "전사적 기업자원 관리설비의 조작 또는 전자세금계산서의 조작", "그 밖에 위계에 의한 행위 또는 부정한 행위"]
 
 
-def _period(d):
+def edition_on(d: datetime.date) -> datetime.date:
+    """행위일에 적용하는 조세범 처벌법의 대조 시행일."""
     if d < datetime.date(2019, 1, 1):
-        return "2016.1.1.~2018.12.31.", "2015.12.29. 시행본"
+        return datetime.date(2015, 12, 29)
     if d < datetime.date(2021, 1, 1):
-        return "2019.1.1.~2020.12.31.", "2019.1.1. 시행본"
-    return "2021.1.1. 이후", "2021.1.1. 시행본(2026.11.13. 현재 같음)"
+        return datetime.date(2019, 1, 1)
+    return datetime.date(2021, 1, 1)
+
+
+def _period(d):
+    return {
+        datetime.date(2015, 12, 29): ("2016.1.1.~2018.12.31.", "2015.12.29. 시행본"),
+        datetime.date(2019, 1, 1): ("2019.1.1.~2020.12.31.", "2019.1.1. 시행본"),
+        datetime.date(2021, 1, 1): ("2021.1.1. 이후", "2021.1.1. 시행본(2026.11.13. 현재 같음)"),
+    }[edition_on(d)]
 
 
 def _won(n):

@@ -11,7 +11,7 @@
 from datetime import date, timedelta
 
 from .errors import input_error, out_of_scope
-from . import law as _law
+from . import law as _law, offshore_basis
 
 from .periods import roll_deadline
 from .rows import row as _j, won as _won
@@ -190,15 +190,34 @@ def _exposure(holding, structures, outside=False, year=YEAR_MAX):
     return {"대상": holding, "등급": grade, "이유": why}
 
 
+def _basis_date(value, name):
+    if value is None:
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        day = None
+    if day is None or day.isoformat() != value:
+        raise ValueError(f"{name}는 실제 날짜를 YYYY-MM-DD 형식으로 입력")
+    if not YEAR_MIN <= day.year <= YEAR_MAX:
+        raise ValueError(f"{name}는 {YEAR_MIN}~{YEAR_MAX}년 날짜")
+    return day
+
+
 def guide(year=None, actor=None, status=None, structures=None, holdings=None, unreported=None, unreported_account_amount=None,
-          no_return=None, fraud=None, treaty_country=None, today=None):
+          no_return=None, fraud=None, treaty_country=None, today=None, *, accrued_on=None, traded_on=None):
+    try:
+        accrued = _basis_date(accrued_on, "accrued_on")
+        traded = _basis_date(traded_on, "traded_on")
+    except ValueError as error:
+        return input_error(str(error))
     if year is None or actor is None:
         return {"고리": ["1. 사람·법인이 국내법에 닿는가 — 거주자·내국법인이면 국내외 모든 소득, 비거주자·외국법인이면 국내원천소득만",
                        "2. 소득이 닿는가 — 국내원천소득 구분, 국내사업장, 조세조약의 과세권 배분",
                        "3. 귀속 바로잡기 — 명의·구조가 실질과 다르면 실질 귀속자 기준, 특수관계 거래는 정상가격, 저세율국 유보소득은 배당간주",
                        "4. 드러내기 — 해외금융계좌·해외현지법인·해외부동산·해외신탁의 신고·자료 제출, 미이행 제재, 제척기간·가산세"],
                 "신고·자료 제출": _duties(YEAR_MAX), "적용 기준": APPLICATION,
-                "안내": "year(2016~2027)와 actor(개인·법인), 구조(structures)·보유(holdings)를 넣으면 고리별로 부를 도구와 확인할 사실을 돌려줍니다.", "한계": LIMITS, "확인 시행본": VERIFIED}
+                "안내": "year(2016~2027)와 actor(개인·법인), 구조(structures)·보유(holdings)를 넣으면 고리별로 부를 도구와 확인할 사실을 돌려줍니다.", "한계": LIMITS, "확인 시행본": VERIFIED, offshore_basis.FIELD: []}
     try:
         year = int(year)
     except (TypeError, ValueError):
@@ -427,4 +446,5 @@ def guide(year=None, actor=None, status=None, structures=None, holdings=None, un
             "다음 단계": ["고리 1부터 차례로 — 앞 고리의 답이 바뀌면 뒤 고리를 다시 돌림",
                        ("law_article(law_name='국제조세조정에 관한 법률', article='제34조', as_of=...)와 소득세법 제165조의2·법인세법 제121조의2로 그해 의무 확인(전부개정 전)" if old
                         else "law_article(law_name='국제조세조정에 관한 법률', article='제53조' 또는 '제58조', as_of=...)로 그해 의무 확인")],
-            "한계": LIMITS, "확인 시행본": VERIFIED}
+            "한계": LIMITS, "확인 시행본": VERIFIED,
+            offshore_basis.FIELD: offshore_basis.evidence(year, accrued, traded, has_account="해외금융계좌" in holdings)}

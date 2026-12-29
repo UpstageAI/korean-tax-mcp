@@ -2715,6 +2715,16 @@
     "필수": false,
     "기본값": null
    },
+   "accrued_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "traded_on": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
    "lang": {
     "꼴": "string",
     "필수": false,
@@ -2738,6 +2748,7 @@
    "다음 단계",
    "한계",
    "확인 시행본",
+   "판정 근거(행위시점)",
    "다음에 부를 도구?"
   ]
  },
