@@ -672,5 +672,23 @@
     }
    ]
   }
+ ],
+ "tp_adjustment_followup_guide": [
+  {
+   "start_date": "2025-01-01",
+   "basis": "결정·경정",
+   "counterparty": "주주",
+   "counterparty_relation": "내국법인의 주주",
+   "adjustment": 1000000,
+   "returned": 0
+  },
+  {
+   "start_date": "2016-01-01"
+  },
+  {
+   "start_date": "2023-02-28",
+   "basis": "신고",
+   "exclusion": "신고 때 바로 처분 선택"
+  }
  ]
 }

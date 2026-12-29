@@ -14,7 +14,9 @@ from .. import (
     foreign_gift_requirements as _fgift_req,
     foreign_resident_scope as _frs,
     global_minimum_tax as _gmt,
+    i18n,
     law,
+    tp_adjustment_followup as _followup,
     ntis,
     offshore_case as _offshore,
     pass_through_entity as _pte,
@@ -23,7 +25,7 @@ from .. import (
     substance_attribution as _substance,
     treaty_benefit as _treaty_benefit,
 )
-from ..server_runtime import LANG, bilingual
+from ..server_runtime import LANG, LangT, _memo_next, bilingual
 
 
 _INCOME_EN = {"dividends": "배당", "interest": "이자", "royalties": "사용료"}
@@ -544,3 +546,59 @@ def foreign_pass_through_entity_guide(
     """
     return _pte.guide(date, investor, entity_form, established_abroad, investors_directly_liable, no_tax_on_anyone, applied,
                       still_meets_requirements, tiered, exclusion_filed)
+
+
+def tp_adjustment_followup_guide(
+    start_date: Annotated[str, Field(description="기준일 YYYY-MM-DD. 신고일 또는 임시유보 처분 통지서 수령일·결정·경정일")],
+    basis: Annotated[_followup.Basis | None, Field(description="조정의 신고 또는 결정·경정 경로")] = None,
+    counterparty: Annotated[_followup.Counterparty | None, Field(description="내국법인을 기준으로 본 상대방의 구분")] = None,
+    exclusion: Annotated[_followup.Exclusion | None, Field(description="확인한 임시유보 배제 사유. 미확인 시 생략")] = None,
+    related_party_confirmed: Annotated[bool | None, Field(description="상대방의 국외특수관계인 해당 여부")] = None,
+    income_transferred: Annotated[bool | None, Field(description="정상가격 조정에 따른 내국법인 익금산입액이 그 상대방에게 이전되었는지")] = None,
+    counterparty_relation: Annotated[str | None, Field(description="출자 방향 또는 주주 관계를 뒷받침하는 사실")] = None,
+    relation_confirmed: Annotated[bool | None, Field(description="관계 자료를 대조한 결과가 선택한 counterparty와 일치하는지")] = None,
+    returned_in_time: Annotated[bool | None, Field(description="검토하는 금액에 반환이자를 더해 반환하고 해당 기한 안에 확인서를 제출했는지")] = None,
+    map_started: Annotated[bool | None, Field(description="상호합의절차가 개시되었는지")] = None,
+    map_started_in_time: Annotated[bool | None, Field(description="계산한 기한 안에 상호합의가 개시된 사실을 확인했는지")] = None,
+    correlative_conditions_met: Annotated[bool | None, Field(description="체약상대국의 정상가격 조정, 상호합의 종결, 거주자의 서류 구비와 기한 내 수정신고·경정청구를 모두 확인했는지")] = None,
+    adjustment: Annotated[int | None, Field(gt=0, description="계산에 넘길 익금산입액(원)")] = None,
+    returned: Annotated[int | None, Field(ge=0, description="계산에 넘길 반환액(원)")] = None,
+    fiscal_year_end: Annotated[str | None, Field(description="거래일이 속한 사업연도 종료일 YYYY-MM-DD")] = None,
+    return_date: Annotated[str | None, Field(description="반환일 YYYY-MM-DD")] = None,
+    interest_rate: Annotated[float | None, Field(allow_inf_nan=False, description="해당 시행규칙에서 확인한 반환이자율. 계산 도구 입력 단위")] = None,
+    assessment_period_end: Annotated[str | None, Field(description="부과제척기간 만료일 YYYY-MM-DD")] = None,
+    map_notice_date: Annotated[str | None, Field(description="상호합의 결과 통보일 YYYY-MM-DD")] = None,
+    map_start_date: Annotated[str | None, Field(description="상호합의 개시일 YYYY-MM-DD")] = None,
+    transfer_notice_date: Annotated[str | None, Field(description="이전소득금액통지서 수령일 YYYY-MM-DD")] = None,
+    correlative_notice_date: Annotated[str | None, Field(description="대응조정을 위한 상호합의 종결 통보일 YYYY-MM-DD")] = None,
+    *, lang: LangT = "ko",
+) -> dict:
+    """Check post-adjustment transfer pricing requirements against the Korean statute and decree in force on the event date.
+
+    언제: 이전가격 조정 뒤 임시유보, 반환 확인, 미반환액 처분 구분, 상호합의·대응조정 신청 요건을 확인할 때.
+    입력: 2016~2027년 start_date와 확인한 사실. 금액·기한 계산은 계산 MCP tp_adjustment_followup에서 한다.
+    반환: {기준일, 요건별 판정, '판정 근거(행위시점)', 계산 MCP 입력, 채울 인자, 계산 다음 단계?, 주의·한계, 다음에 부를 도구}.
+    읽기 전용. 보관 원문을 사용한다.
+    """
+    result = _followup.guide(
+        start_date, basis=basis, counterparty=counterparty, exclusion=exclusion,
+        related_party_confirmed=related_party_confirmed, income_transferred=income_transferred,
+        counterparty_relation=counterparty_relation, relation_confirmed=relation_confirmed,
+        returned_in_time=returned_in_time, map_started=map_started, map_started_in_time=map_started_in_time,
+        correlative_conditions_met=correlative_conditions_met, adjustment=adjustment, returned=returned,
+        fiscal_year_end=fiscal_year_end, return_date=return_date, interest_rate=interest_rate,
+        assessment_period_end=assessment_period_end, map_notice_date=map_notice_date, map_start_date=map_start_date,
+        transfer_notice_date=transfer_notice_date, correlative_notice_date=correlative_notice_date)
+    result = _memo_next("tp_adjustment_followup_guide", result, lang)
+    if lang == "ko":
+        return result
+    if "error" in result:
+        return i18n.english(result, translate=False)
+    result["transfer_pricing_basis_at_event"] = result.pop("판정 근거(행위시점)")
+    en = i18n.english(result, translate=False)
+    en["calculation_inputs"] = result["계산 MCP 입력"]
+    if "next_calculation" in en:
+        en["next_calculation"]["arguments"] = en["calculation_inputs"]
+    for row, original in zip(en["requirement_findings"], result["요건별 판정"]):
+        row["verdict"] = {"충족": "met", "미충족": "not met", "확인 필요": "needs confirmation"}[original["판정"]]
+    return en

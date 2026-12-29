@@ -63,6 +63,13 @@ def http(tmp_path, monkeypatch, network_clock):
 
 
 @pytest.fixture
+def http_env(http):
+    # 호출 상한을 시험 전 값으로 되돌린 뒤 http가 프로세스 공용 상한을 다시 읽는다.
+    with pytest.MonkeyPatch.context() as env:
+        yield env
+
+
+@pytest.fixture
 def catalog(monkeypatch):
     names = ("search_tax_rulings", "search_tribunal_decisions", "get_tribunal_decision")
     monkeypatch.setattr(recorder, "SAMPLES", {name: recorder.SAMPLES[name] for name in names})
@@ -73,14 +80,14 @@ def read_rows(path):
     return [json.loads(line) for line in path.read_bytes().splitlines()]
 
 
-def test_budget_resume_and_final_replay(tmp_path, monkeypatch, capsys, http, catalog):
+def test_budget_resume_and_final_replay(tmp_path, http_env, capsys, http, catalog):
     fixtures = tmp_path / "fixtures"
     fixtures.mkdir()
     first, rest = catalog[:4], catalog[4:]
     inputs = fixtures / recorder.INPUTS
     final = fixtures / recorder.OUTPUT
     http.errors[1] = TimeoutError()  # 첫 요청은 재시도 후 성공. 실측과 가짜 추정의 차이.
-    monkeypatch.setenv("LAWCORE_CALL_BUDGET", "6")
+    http_env.setenv("LAWCORE_CALL_BUDGET", "6")
     calls.reset_for_tests()
     with pytest.raises(calls.CallBudgetExceeded, match="상한 6회, 사용 6회"):
         asyncio.run(recorder.record(fixtures, tmp_path, catalog))
@@ -136,7 +143,7 @@ def test_budget_resume_and_final_replay(tmp_path, monkeypatch, capsys, http, cat
         json.loads((inputs / s.label / "output.json").read_bytes()) for s in catalog])
     inode = final.stat().st_ino
     http.sent.clear()
-    monkeypatch.delenv("LAW_OC")
+    http_env.delenv("LAW_OC")
     asyncio.run(recorder.replay_all(fixtures, tmp_path, catalog))
     asyncio.run(recorder.record(fixtures, tmp_path, catalog))
     assert http.sent == []
@@ -189,13 +196,13 @@ def test_transport_failure_exits_without_secret(tmp_path, http, catalog, monkeyp
 
 
 @pytest.mark.parametrize("second", ["오류 결과", "전송 실패", "상한"])
-def test_auth_failure_then_block_stops_before_third_input(tmp_path, http, catalog, monkeypatch, capsys, second):
+def test_auth_failure_then_block_stops_before_third_input(tmp_path, http, http_env, catalog, monkeypatch, capsys, second):
     # 정상 HTTP 응답 안의 인증 오류는 실제 MCP에서 isError=False인 JSON 결과가 된다.
     http.response = lambda req, **opts: recorder.encode({"status": "FAIL", "message": "인증 실패\n상세 본문"})
     if second == "전송 실패":
         http.errors[2] = OSError("offline-sample")
     elif second == "상한":
-        monkeypatch.setenv("LAWCORE_CALL_BUDGET", "1")
+        http_env.setenv("LAWCORE_CALL_BUDGET", "1")
         calls.reset_for_tests()
     monkeypatch.setattr(recorder, "FIXTURES", tmp_path)
     monkeypatch.setattr(sys, "argv", ["recorder", "--record"])
