@@ -1,13 +1,13 @@
 {
-  "CORE_VERSION": "9",
+  "CORE_VERSION": "10",
   "files": {
-    "__init__.py": "25f534b0702a15ee46648d2b3aaf9ea05a0a84edc1b2e3d7643d65a3856fac3b",
-    "addenda.py": "002af02a4e16d04dea0e670f64ca8556528e0bc93bd5ade7e03671e66d8b587a",
+    "__init__.py": "8294e3e24459b1bdca617fc74cd16c2ff751064f1ff3ae83a1503f01990b6877",
+    "addenda.py": "c42288d60986dd642fa4f4db84f1d6fade2fbb89160a580925ba5316a360fd53",
     "calls.py": "fa1af3ad7a0f5c96e3119f4e05715b3431b1c96d0282487f2bce7a3861d37ef4",
     "edition.py": "1f6c9bd3c18c21573721122f38b13ee3a10ad66915d7d0a098f155296a878624",
     "find.py": "44a78db5d2e89e215ff4f5c27b1807783dd45fb8812efe28c52d0c31a8d5656f",
     "law_article.py": "4c30e3238ead8ee479760110d06e70d7bb9124331b7adcfb09c04d01d5ea936a",
-    "law_text.py": "ddb6639bf89dcd68b20b4fdefffd857dde3ba2f5aab78cd37c6f974fbcb5a21a",
+    "law_text.py": "7325fa259f7460728c12714c21af308ede63759833631a92adec5d8ef32cdef7",
     "law_toc.py": "05d20e31d6a547e9f0b16eefb80d64a2a19a46fbaf332475ff3725f82900b6f1",
     "links.py": "0bc651bc5d16b6be079b01943f670ab089c7e8c13579ccd21b32aa2a3b0ba860",
     "memo.py": "989c706b08b38f86a3f642f18eb06e839a3582d7beefb5d3ae3d7fc33af8da77",

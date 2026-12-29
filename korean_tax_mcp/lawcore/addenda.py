@@ -8,7 +8,7 @@ from .runtime import cached, job_result
 from . import reading
 from . import law_article
 from .law_article import texts as _texts
-from .law_text import _AMEND_TAG, _article_mentioned, _list, _name_key, normalize_article
+from .law_text import _AMEND_TAG, _article_mentioned, _list, _name_key, body_comparison_key, normalize_article
 from .edition import (
     _day_key, _version_order, _versions, as_of_or_today,
     edition_day, edition_order, jo6, runtime, today, version, version_row,
@@ -30,13 +30,18 @@ def ordered_editions(rows):
 
 def body_changes(bodies):
     """읽지 못한 판(None)은 건너뛰고 직전에 확인한 본문과 비교한다."""
+    return _changes_from_keys(body_comparison_key(body) if body is not None else None for body in bodies)
+
+
+def _changes_from_keys(keys):
+    """body_comparison_key로 만든 비교 키만 받는다(날 본문을 넘기면 공백·테두리 차이를 다시 바뀜으로 셈)."""
     previous = None
-    for body in bodies:
-        if body is None:
+    for key in keys:
+        if key is None:
             yield "확인 불가"
         else:
-            yield "기준" if previous is None else ("그대로" if body == previous else "바뀜")
-            previous = body
+            yield "기준" if previous is None else ("그대로" if key == previous else "바뀜")
+            previous = key
 
 
 def _history_editions(law, day, last, compare_editions=False):
@@ -55,7 +60,7 @@ def _history_body(jo, edition):
     try:
         # 연혁은 편·장·절 머리도 비교한다. 한쪽에만 있는 머리는 전문만 보고 알 수 없다.
         d = _jo(edition["법령일련번호"], edition["시행일자"], jo)
-        return re.sub(r"\s+", "", "".join(_texts(d.get("법령", d))))
+        return body_comparison_key("".join(_texts(d.get("법령", d))))
     except (CallBudgetExceeded, *runtime.interrupted):
         raise
     except Exception:
@@ -77,7 +82,7 @@ def history(law, article_no, last=8, *, compare_editions=False):
     if not vs: return {"error": f"'{law}' 연혁을 찾지 못함 — 정식 법령명 확인"}
     bodies = _history_bodies(jo6(norm), vs)
     rows = []
-    for v, change in zip(vs, body_changes(bodies)):
+    for v, change in zip(vs, _changes_from_keys(bodies)):
         상태 = "시행예정" if _day_key(v["시행일자"]) > day else ("현행" if past and v is past[-1] else "연혁")
         rows.append({"시행일": v["시행일자"], "공포일": v.get("공포일자", ""), "제개정": v.get("제개정구분명", ""),
                      "상태": 상태, "이 조 변경": change})
@@ -646,7 +651,7 @@ def _event_changes(editions, jo, event):
         needed.update((i - 1, i))  # 멀리 떨어진 지연 시행본도 직전 본문과 비교한다.
     indexes = sorted(needed)
     bodies = dict(zip(indexes, _history_bodies(jo, (editions[i] for i in indexes))))
-    near = list(body_changes(bodies[i] for i in range(start, stop)))
+    near = list(_changes_from_keys(bodies[i] for i in range(start, stop)))
     # 가까운 판만으로 양쪽 세 건이 확정되지 않거나 직전 판을 못 읽었으면 비교 범위를 복구한다.
     if ((start and near[:split - start].count("바뀜") < 3)
             or (stop < len(editions) and near[split - start:].count("바뀜") < 3)

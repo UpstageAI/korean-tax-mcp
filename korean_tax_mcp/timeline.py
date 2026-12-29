@@ -10,6 +10,7 @@ import re
 
 from . import _mask_oc, law, net, ntis
 from .lawcore.edition import concurrent_version_searches
+from .lawcore.law_text import body_comparison_key
 
 
 EVENTS = {   # 세목별 기준일 — 납세의무 성립·적용 법령을 가르는 날
@@ -56,9 +57,6 @@ def base_date(period, tax=None, event=None, registered=None):
     raise ValueError("period는 '2023'(사업연도), '2023-1'(부가 과세기간) 또는 '2023-12-31'(날짜)")
 
 
-def _norm(t): return re.sub(r"\s+", "", t or "")
-
-
 _NO_ARTICLE = "조문 없음"
 
 
@@ -99,7 +97,7 @@ def _vs_base(then_row, then_body, row):
     body = _body(row)
     if not then_body or not body:
         return "확인 불가", None
-    same_text = _norm(body) == _norm(then_body)
+    same_text = body_comparison_key(body) == body_comparison_key(then_body)
     base_date, base_issue = _edition_date(then_row)
     ruling_date, ruling_issue = _edition_date(row)
     if base_issue or ruling_issue:
@@ -188,7 +186,7 @@ def _research_result(law_name, article, day, why, results, tier_notes, dated_art
         now_body = _body(now)
         if not then_body or not now_body:
             change = "확인 불가"
-        elif _norm(then_body) == _norm(now_body):
+        elif body_comparison_key(then_body) == body_comparison_key(now_body):
             change = "없음(요청 조문 본문 동일)"
         else:
             change = "있음 — 현행 조문을 그대로 적용하면 안 됨"
