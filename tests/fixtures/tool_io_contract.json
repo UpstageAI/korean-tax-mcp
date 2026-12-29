@@ -5705,6 +5705,16 @@
     "필수": false,
     "기본값": null
    },
+   "shares_determined": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "shares_fixed_by_agreement": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
    "lang": {
     "꼴": "string",
     "필수": false,

@@ -629,7 +629,10 @@ def tp_special_transactions_guide(
     prior_offset_agreement: Annotated[StrictBool | None, Field(description=_special.LABELS["prior_offset_agreement"][0])] = None,
     offset_proven: Annotated[StrictBool | None, Field(description=_special.LABELS["offset_proven"][0])] = None,
     withholding_transaction: Annotated[StrictBool | None, Field(description=_special.LABELS["withholding_transaction"][0])] = None,
-    *, lang: LangT = "ko",
+    *,
+    shares_determined: Annotated[StrictBool | None, Field(description="2021-01-01 전 구법 — " + _special.LABELS["shares_determined"][0])] = None,
+    shares_fixed_by_agreement: Annotated[StrictBool | None, Field(description="2021-01-01부터 — " + _special.LABELS["shares_fixed_by_agreement"][0])] = None,
+    lang: LangT = "ko",
 ) -> dict:
     """Check cost sharing, third-party transactions and offsets against Korean transfer pricing law in force on the transaction or tax-year reference date.
 
@@ -648,6 +651,8 @@ def tp_special_transactions_guide(
         excluded_costs_removed=excluded_costs_removed,
         costs_shared_as_agreed=costs_shared_as_agreed,
         expected_benefit_measure=expected_benefit_measure,
+        shares_determined=shares_determined,
+        shares_fixed_by_agreement=shares_fixed_by_agreement,
         benefit_ratio_changed=benefit_ratio_changed,
         entry_or_withdrawal=entry_or_withdrawal,
         consideration_differs=consideration_differs,

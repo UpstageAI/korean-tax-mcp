@@ -14,39 +14,74 @@ ACT = "국제조세조정에 관한 법률 제"
 DECREE = "국제조세조정에 관한 법률 시행령 제"
 TRANSITION = "법은 신 조문, 시행령은 구 조문 번호로 시행 중 — 2021년 전부개정 법 부칙에서 확인"
 LABELS = {
-    "joint_development_agreement": ("사전 원가분담 약정에 따른 무형자산 공동개발 또는 확보",
-                                    "Joint development or acquisition of an intangible under a prior cost-sharing agreement"),
-    "foreign_related_participant": ("거주자와 국외특수관계인의 공동 참여", "Participation by the resident and a foreign related party"),
-    "contribution_differs": ("거주자의 실제 분담액이 정상원가분담액보다 적거나 많음",
-                             "Resident’s actual contribution below or above the arm’s-length contribution"),
-    "benefit_proportionate_share": ("독립 당사자 간 통상적인 약정을 기준으로 한 기대편익 비례 배분",
-                                    "Allocation in proportion to expected benefits under an arm’s-length agreement"),
-    "force_majeure": ("천재지변 등 불가항력으로 약정대로 분담하지 못한 사정의 인정",
-                      "Recognized inability to share costs as agreed due to force majeure"),
-    "excluded_costs_removed": ("참여자 소유 무형자산 사용대가와 분담액 차입 지급이자 제외",
-                               "Exclusion of charges for participants’ intangibles and interest on borrowing to fund contributions"),
-    "costs_shared_as_agreed": ("약정 체결과 실제 원가등의 분담", "Conclusion of an agreement and actual sharing of costs"),
-    "expected_benefit_measure": ("개발 후 예상되는 원가 절감 또는 매출액·영업이익·사용량·생산량·판매량 증가로 기대편익 산정",
-                                 "Use of projected cost savings or increases in sales, operating profit, usage, output or sales volume"),
-    "benefit_ratio_changed": ("개발 후 거주자의 기대편익 비율이 당초 예상 비율보다 20% 이상 증가 또는 감소",
-                              "Increase or decrease of at least 20% in the resident’s expected-benefit ratio compared with the initial estimate"),
-    "entry_or_withdrawal": ("원가분담 약정에 중도 참여 또는 중도 탈퇴", "Entry into or withdrawal from the cost-sharing agreement"),
-    "consideration_differs": ("중도 참여·탈퇴 시 수수한 기대편익 대가와 정상가격의 차이",
-                              "Difference between the consideration exchanged for expected benefits on entry or withdrawal and its arm’s-length price"),
-    "statement_filed": ("신고 시 원가등의 분담액 조정 명세서 제출", "Filing of the cost contribution adjustment statement with the tax return"),
-    "unrelated_international_transaction": ("거주자와 국외특수관계인이 아닌 자 사이의 국제거래",
-                                            "International transaction between the resident and a party other than a foreign related party"),
-    "prior_contract": ("거주자와 국외특수관계인 간 사전계약 또는 거래 증거로 인정되는 사전 실질 합의",
-                       "Prior contract between the resident and the foreign related party, including a prior substantive agreement established by evidence"),
-    "terms_determined": ("거주자와 국외특수관계인 간 거래 조건의 실질적 결정",
-                         "Substantive determination of the transaction terms by the resident and the foreign related party"),
-    "price_differs": ("국제거래의 거래가격과 정상가격의 차이", "Difference between the transaction price and the arm’s-length price"),
-    "same_foreign_related_party": ("같은 국외특수관계인과의 다른 국제거래", "Another international transaction with the same foreign related party"),
-    "same_tax_year": ("두 국제거래의 과세연도 일치", "Both international transactions in the same tax year"),
-    "prior_offset_agreement": ("다른 국제거래로 차액을 상계하기로 한 사전 합의", "Prior agreement to offset the price difference through the other transaction"),
-    "offset_proven": ("거주자가 사전 합의 사실과 상계거래 내용을 증명", "Evidence from the resident establishing the prior agreement and the offsetting transaction"),
-    "withholding_transaction": ("상계거래 중 해당 조문이 열거한 원천징수 대상 거래 존재",
-                                "Presence of a transaction subject to the withholding provisions listed in the article"),
+    "joint_development_agreement": ("분담액 조정 전제 — 사전 원가분담 약정에 따른 무형자산 공동개발 또는 확보",
+                                    "Contribution adjustment prerequisite — joint development or acquisition of an intangible under a prior cost-sharing agreement"),
+    "foreign_related_participant": ("분담액 조정 전제 — 거주자와 국외특수관계인의 공동 참여",
+                                    "Contribution adjustment prerequisite — participation by the resident and a foreign related party"),
+    "contribution_differs": ("분담액 조정 요건 — 거주자의 실제 분담액이 정상원가분담액보다 적거나 많음",
+                             "Contribution adjustment condition — the resident’s actual contribution is below or above the arm’s-length contribution"),
+    "benefit_proportionate_share": ("정상원가분담액 산정 기준 — 독립 당사자 간 통상적인 약정을 기준으로 한 기대편익 비례 배분",
+                                    "Arm’s-length contribution measure — allocation in proportion to expected benefits under an arm’s-length agreement"),
+    "force_majeure": ("약정대로 분담하지 못한 불가항력 사유 인정 — 충족이면 그 사유를 고려해 재산정한 금액을 정상원가분담액으로 할 수 있음",
+                      "Recognized inability to share costs as agreed due to force majeure — if met, the amount recalculated to reflect that cause may serve as the arm’s-length contribution"),
+    "excluded_costs_removed": ("정상원가분담액 산정 시 제외 — 참여자 소유 무형자산 사용대가와 분담액 차입 지급이자",
+                               "Amounts excluded from the arm’s-length contribution — charges for participants’ intangibles and interest on borrowing to fund contributions"),
+    "costs_shared_as_agreed": ("비용 산입 요건 — 약정 체결과 실제 원가등의 분담",
+                               "Deductibility condition — conclusion of an agreement and actual sharing of costs"),
+    "expected_benefit_measure": ("기대편익 산정 기준 — 개발 후 예상되는 원가 절감 또는 매출액·영업이익·사용량·생산량·판매량 증가",
+                                 "Expected-benefit measure — projected post-development cost savings or increases in sales, operating profit, usage, output or sales volume"),
+    "shares_determined": ("적정하게 원가등을 배분하여 각 참여자의 지분을 결정한 후",
+                          "After costs have been appropriately allocated and each participant’s share determined"),
+    "shares_fixed_by_agreement": ("적정하게 원가등을 배분하여 각 참여자의 지분을 결정하는 약정을 체결한 후",
+                                  "After an agreement has been concluded that appropriately allocates costs and fixes each participant’s share"),
+    "benefit_ratio_changed": ("지분 조정의 변동 요건 — 개발 후 거주자의 기대편익 비율이 당초 예상 비율보다 20% 이상 증가 또는 감소",
+                              "Change required for a share adjustment — the resident’s post-development expected-benefit ratio rises or falls by at least 20% from the initial estimate"),
+    "entry_or_withdrawal": ("중도 참여·탈퇴 시 과세조정 전제 — 원가분담 약정에 새로 참여하거나 중도에 탈퇴",
+                            "Prerequisite for a tax adjustment on entry or withdrawal — joining or leaving the agreement"),
+    "consideration_differs": ("중도 참여·탈퇴 시 과세조정 요건 — 수수한 기대편익 대가와 정상가격의 차이",
+                              "Adjustment condition — consideration exchanged for expected benefits on entry or withdrawal differs from its arm’s-length price"),
+    "statement_filed": ("신고 시 제출 요건 — 원가등의 분담액 조정 명세서 제출",
+                        "Filing requirement — submission of the cost contribution adjustment statement with the tax return"),
+    "unrelated_international_transaction": ("국외특수관계인과의 거래로 보는 전제 — 거주자와 국외특수관계인이 아닌 자 사이의 국제거래",
+                                            "Prerequisite for related-party treatment — an international transaction with a party other than a foreign related party"),
+    "prior_contract": ("국외특수관계인과의 거래로 보는 요건 — 거주자와 국외특수관계인 간 사전계약 또는 거래 증거로 인정되는 사전 실질 합의",
+                       "Condition for related-party treatment — a prior contract between the resident and the foreign related party, including a prior substantive agreement established by evidence"),
+    "terms_determined": ("국외특수관계인과의 거래로 보는 요건 — 거주자와 국외특수관계인 간 거래 조건의 실질적 결정",
+                         "Condition for related-party treatment — substantive determination of the transaction terms by the resident and the foreign related party"),
+    "price_differs": ("상계 인정 전제 — 국제거래의 거래가격과 정상가격의 차이",
+                      "Prerequisite for recognizing an offset — the transaction price differs from the arm’s-length price"),
+    "same_foreign_related_party": ("상계 인정 요건 — 같은 국외특수관계인과의 다른 국제거래",
+                                   "Condition for recognizing an offset — another international transaction with the same foreign related party"),
+    "same_tax_year": ("상계 인정 요건 — 두 국제거래의 과세연도 일치",
+                      "Condition for recognizing an offset — both international transactions fall in the same tax year"),
+    "prior_offset_agreement": ("상계 인정 요건 — 다른 국제거래로 차액을 상계하기로 한 사전 합의",
+                               "Condition for recognizing an offset — prior agreement to offset the price difference through the other transaction"),
+    "offset_proven": ("상계 인정 요건 — 거주자가 사전 합의 사실과 상계거래 내용을 증명",
+                      "Condition for recognizing an offset — the resident establishes the prior agreement and the offsetting transaction"),
+    "withholding_transaction": ("상계거래 중 조문에 열거된 원천징수 대상 거래 — 충족이면 그 거래는 상계거래가 없는 것으로 보아 해당 원천징수 규정 적용",
+                                "Transaction covered by the listed withholding provisions — if met, withholding applies to that transaction as if there were no offset"),
+}
+
+NEXT_TOOLS = {
+    "정상원가분담": ("transfer_pricing_guide",),
+    "제3자 개입 거래": ("transfer_pricing_guide", "tp_comparability_review"),
+    "상계거래": ("royalty_withholding_guide", "interest_withholding_guide", "tp_adjustment_followup_guide"),
+}
+TOOL_PURPOSE = {
+    "transfer_pricing_guide": ("정상가격 산출방법과 범위", "arm’s-length methods and ranges"),
+    "tp_comparability_review": ("비교대상 후보의 비교가능성 검토", "review of comparable transactions"),
+    "royalty_withholding_guide": ("사용료 원천징수", "royalty withholding"),
+    "interest_withholding_guide": ("이자 원천징수", "interest withholding"),
+    "tp_adjustment_followup_guide": ("이전가격 조정 뒤 처리", "follow-up after a transfer pricing adjustment"),
+}
+# 정상원가분담에서 기준일에 따라 달라지는 사실만 해당한다.
+EDITION_LIMITS = {
+    "force_majeure": ("2022-01-01 시행 법 제9조제2항부터 불가항력 단서가 있음",
+                      "the force majeure proviso first appears in Article 9(2) effective 2022-01-01"),
+    "shares_fixed_by_agreement": ("2021-01-01 전 법 제6조의2제2항의 전제는 각 참여자의 지분 결정",
+                                  "before 2021-01-01, Article 6-2(2) refers to determining each participant’s share"),
+    "shares_determined": ("2021-01-01 시행 법 제9조제3항의 전제는 지분을 결정하는 약정 체결",
+                          "from 2021-01-01, Article 9(3) refers to concluding an agreement fixing the shares"),
 }
 
 
@@ -86,6 +121,10 @@ def _requirements(kind, day):
         yield "excluded_costs_removed", share, 2, 0
         yield "costs_shared_as_agreed", share, 3, 0
         yield "expected_benefit_measure", benefit, 4 if new_decree else 1, 0
+        if new_act:
+            yield "shares_fixed_by_agreement", act, 3, 0
+        else:
+            yield "shares_determined", act, 2, 0
         yield "benefit_ratio_changed", change, 1, 0
         yield "entry_or_withdrawal", entry, 0, 0
         yield "consideration_differs", entry, 0, 0
@@ -137,15 +176,28 @@ def guide(kind, base_date, *, lang="ko", **facts):
             location += f"제{item}호"
         elif key in ("unrelated_international_transaction", "price_differs"):
             quote = quote.splitlines()[0]
+        quotes = [quote]
+        if key == "expected_benefit_measure" and article == DECREE + "14조의3":
+            quotes.append(source["원문 발췌"][1])
+            location += "·제2항"
         value = facts.get(key)
         if value is None:
             missing.append(key)
         verdict = None if transition or source["적용 시행본"] is None else value
-        rows.append({**source, "근거": article + location, "원문 발췌": [quote], "요건": LABELS[key][int(english)],
+        rows.append({**source, "근거": article + location, "원문 발췌": quotes, "요건": LABELS[key][int(english)],
                      "인자": key, "판정": states[verdict]})
 
-    next_tools = (["transfer_pricing_guide — arm’s-length methods and ranges", "tp_comparability_review — review of comparable transactions"]
-                  if english else ["transfer_pricing_guide — 정상가격 산출방법과 범위", "tp_comparability_review — 비교대상 후보의 비교가능성 검토"])
+    applicable = {row["인자"] for row in rows}
+    for key, value in facts.items():
+        if value is None or key in applicable:
+            continue
+        if kind == "정상원가분담" and key in EDITION_LIMITS:
+            reason = EDITION_LIMITS[key][int(english)]
+        else:
+            reason = "requirement for a different transaction type" if english else "다른 거래 유형의 요건"
+        limits.append(f"Unused input: {key} ({reason})" if english else f"반영하지 않은 입력: {key}({reason})")
+
+    next_tools = [f"{tool} — {TOOL_PURPOSE[tool][int(english)]}" for tool in NEXT_TOOLS[kind]]
     result = {"기준일": base_date, "요건별 판정": rows, "판정 근거(행위시점)": list(sources.values()),
               "채울 인자": missing, "주의·한계": limits, "다음에 부를 도구": next_tools}
     if english:

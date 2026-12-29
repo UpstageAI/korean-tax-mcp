@@ -76,14 +76,21 @@ def test_all_event_dates_match_archived_articles_and_independent_calendars():
                 header = f"{provision}({row['제목']})"
                 assert ref["본문"].startswith(header)
                 body = ref["본문"][len(header):].lstrip()
-                paragraph = re.search(r"제(\d+)항", row["근거"])
-                if paragraph:
-                    marker = chr(ord("①") + int(paragraph[1]) - 1)
-                    body, = (p for p in re.split(r"\n(?=[①-⑳])", body) if p.startswith(marker))
+                paragraphs = re.findall(r"제(\d+)항", row["근거"])
+                quotes = row["원문 발췌"]
+                assert quotes and all(q and q in body for q in quotes)
+                if paragraphs:
+                    assert len(quotes) == len(paragraphs)
+                    for number, quote in zip(paragraphs, quotes, strict=True):
+                        marker = chr(ord("①") + int(number) - 1)
+                        paragraph, = (p for p in re.split(r"\n(?=[①-⑳])", body) if p.startswith(marker))
+                        assert quote in paragraph
+                        if len(paragraphs) == 1:
+                            body = paragraph
                 item = re.search(r"제(\d+)호", row["근거"])
                 if item:
-                    body, = (line for line in body.splitlines() if line.startswith(item[1] + ". "))
-                assert row["원문 발췌"] and all(q and q in body for q in row["원문 발췌"])
+                    line, = (s for s in body.splitlines() if s.startswith(item[1] + ". "))
+                    assert all(q in line for q in quotes)
 
 
 @pytest.mark.parametrize("day,law,decree,pending", [
@@ -166,7 +173,77 @@ def test_english_verdicts_quotes_and_next_tools(kind):
         assert english["source_excerpt"] == korean["원문 발췌"]
         assert english["applied_edition"] == korean["적용 시행본"]
     assert all(not re.search("[가-힣]", r["requirements"]) for r in en["requirement_findings"])
-    assert {"transfer_pricing_guide", "tp_comparability_review"} <= {s.split()[0] for s in en["next_tools"]}
+    expected = {
+        "정상원가분담": ["transfer_pricing_guide"],
+        "제3자 개입 거래": ["transfer_pricing_guide", "tp_comparability_review"],
+        "상계거래": ["royalty_withholding_guide", "interest_withholding_guide", "tp_adjustment_followup_guide"],
+    }[kind]
+    assert [s.split()[0] for s in ko["다음에 부를 도구"]] == expected
+    assert [s.split()[0] for s in en["next_tools"][:-1]] == expected
+    assert "tax_memo_guide" in en["next_tools"][-1]
+    assert set(expected) <= {t.name for t in asyncio.run(mcp.list_tools())}
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_unused_inputs_report_the_reason_even_for_false(lang):
+    en = lang == "en"
+    limits = "notes_and_limits" if en else "주의·한계"
+    prefix = "Unused input: " if en else "반영하지 않은 입력: "
+
+    def notices(kind, day, **facts):
+        response = asyncio.run(mcp.call_tool(NAME, {"kind": kind, "base_date": day, "lang": lang, **facts}))
+        return [line for line in json.loads(response.content[0].text)[limits] if line.startswith(prefix)]
+
+    other_kind = "different transaction type" if en else "다른 거래 유형"
+    before = notices(KINDS[0], "2021-12-31", force_majeure=False, prior_contract=True, terms_determined=None)
+    assert len(before) == 2
+    assert any("force_majeure" in line and "2022-01-01" in line for line in before)
+    assert any("prior_contract" in line and other_kind in line for line in before)
+    assert notices(KINDS[0], "2022-01-01", force_majeure=False) == []
+    wrong_kind, = notices("상계거래", "2016-06-01", force_majeure=True)
+    assert "force_majeure" in wrong_kind and other_kind in wrong_kind
+
+
+@pytest.mark.parametrize("day,key,location,phrase", [
+    ("2020-12-31", "shares_determined", "6조의2제2항", "각 참여자의 지분을 결정한 후"),
+    ("2021-01-01", "shares_fixed_by_agreement", "9조제3항", "각 참여자의 지분을 결정하는 약정을 체결한 후"),
+    ("2021-02-17", "shares_fixed_by_agreement", "9조제3항", "각 참여자의 지분을 결정하는 약정을 체결한 후"),
+])
+def test_share_prerequisite_uses_the_act_in_force_independently_of_ratio(day, key, location, phrase):
+    other = "shares_determined" if key == "shares_fixed_by_agreement" else "shares_fixed_by_agreement"
+    args = {"kind": KINDS[0], "base_date": day, key: False, other: True, "benefit_ratio_changed": True}
+    response = asyncio.run(mcp.call_tool(NAME, args))
+    result = json.loads(response.content[0].text)
+    rows = findings(result)
+    assert rows[key]["근거"] == ACT + location
+    assert phrase in rows[key]["요건"] and rows[key]["요건"] in rows[key]["원문 발췌"][0]
+    assert rows[key]["판정"] == ("확인 필요" if day == "2021-01-01" else "미충족")
+    assert rows["benefit_ratio_changed"]["판정"] == ("확인 필요" if day == "2021-01-01" else "충족")
+    assert other not in rows and any(other in line and "2021-01-01" in line for line in result["주의·한계"])
+
+
+@pytest.mark.parametrize("day", ["2016-01-01", "2021-02-16", "2021-02-17"])
+def test_expected_benefit_quotes_cover_both_the_measure_and_timing(day):
+    row = findings(tp.guide(KINDS[0], day))["expected_benefit_measure"]
+    quotes = row["원문 발췌"]
+    if day < "2021-02-17":
+        assert row["근거"] == DECREE + "14조의3제1항·제2항"
+        first, second = quotes
+        assert "원가의 절감" in first and "공동개발 후 실현될 것으로 추정되는" in second
+    else:
+        assert row["근거"] == DECREE + "17조제4항"
+        quote, = quotes
+        assert "원가의 절감" in quote and "공동개발한 후 실현될 것으로 추정되는" in quote
+
+
+@pytest.mark.parametrize("kind,key,ko,en", [
+    (KINDS[0], "force_majeure", "재산정한 금액을 정상원가분담액으로 할 수 있음", "may serve as the arm’s-length contribution"),
+    (KINDS[2], "withholding_transaction", "상계거래가 없는 것으로 보아 해당 원천징수 규정 적용", "as if there were no offset"),
+])
+def test_exception_labels_explain_the_effect_of_meeting_the_condition(kind, key, ko, en):
+    assert ko in findings(tp.guide(kind, "2022-01-01"))[key]["요건"]
+    row, = (r for r in tp.guide(kind, "2022-01-01", lang="en")["requirement_findings"] if r["arguments"] == key)
+    assert en in row["requirements"]
 
 
 def test_unverified_edition_leaves_only_affected_findings_open(monkeypatch):
