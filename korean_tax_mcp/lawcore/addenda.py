@@ -39,10 +39,7 @@ def body_changes(bodies):
             previous = body
 
 
-def history(law, article_no, last=8, *, compare_editions=False):
-    """최근 시행본에서 본문이 바뀐 시점. compare_editions는 같은 날 시행된 각 판도 비교한다."""
-    norm, _ = normalize_article(article_no)
-    day = today()
+def _history_editions(law, day, last, compare_editions=False):
     versions = _versions(law)
     if compare_editions:
         allv = [{**v, "시행일자": edition_day(v["시행일자"])} for v in ordered_editions(versions)]
@@ -51,21 +48,34 @@ def history(law, article_no, last=8, *, compare_editions=False):
         allv = list({_day_key(v["시행일자"]): v for v in sorted(versions, key=_version_order)}.values())
     past = [v for v in allv if _day_key(v["시행일자"]) <= day]
     future = [v for v in allv if _day_key(v["시행일자"]) > day]
-    vs = past[-last:] + future      # 시행 예정본이 많아도 지난 시행본 last개는 항상 비교
-    if not vs: return {"error": f"'{law}' 연혁을 찾지 못함 — 정식 법령명 확인"}
-    jo = jo6(norm)
-    def body(v):
-        try:
-            # 연혁은 편·장·절 머리도 비교한다. 한쪽에만 있는 머리는 전문만 보고 알 수 없다.
-            d = _jo(v["법령일련번호"], v["시행일자"], jo)
-            return re.sub(r"\s+", "", "".join(_texts(d.get("법령", d))))
-        except (CallBudgetExceeded, *runtime.interrupted):
-            raise                      # 망 장애·시간 예산 소진은 '확인 불가'로 덮지 않고 그대로 올림
-        except Exception:
-            return None
+    return past[-last:], future
+
+
+def _history_body(jo, edition):
+    try:
+        # 연혁은 편·장·절 머리도 비교한다. 한쪽에만 있는 머리는 전문만 보고 알 수 없다.
+        d = _jo(edition["법령일련번호"], edition["시행일자"], jo)
+        return re.sub(r"\s+", "", "".join(_texts(d.get("법령", d))))
+    except (CallBudgetExceeded, *runtime.interrupted):
+        raise
+    except Exception:
+        return None
+
+
+def _history_bodies(jo, editions):
     with runtime.job_scope(6):
-        jobs = [runtime.start_job(partial(body, v)) for v in vs]
-        bodies = [job_result(wait) for wait in jobs]
+        jobs = [runtime.start_job(partial(_history_body, jo, v)) for v in editions]
+        return [job_result(wait) for wait in jobs]
+
+
+def history(law, article_no, last=8, *, compare_editions=False):
+    """최근 시행본에서 본문이 바뀐 시점. compare_editions는 같은 날 시행된 각 판도 비교한다."""
+    norm, _ = normalize_article(article_no)
+    day = today()
+    past, future = _history_editions(law, day, last, compare_editions)
+    vs = past + future
+    if not vs: return {"error": f"'{law}' 연혁을 찾지 못함 — 정식 법령명 확인"}
+    bodies = _history_bodies(jo6(norm), vs)
     rows = []
     for v, change in zip(vs, body_changes(bodies)):
         상태 = "시행예정" if _day_key(v["시행일자"]) > day else ("현행" if past and v is past[-1] else "연혁")
@@ -625,6 +635,37 @@ def _later_event_addenda(law, norm, selected):
                                     _STATUTE_FIELDS, include_heading=True)
 
 
+def _event_changes(editions, jo, event):
+    """사건 양쪽 세 변경과 사건 전에 공포해 뒤에 시행하는 변경을 찾는다."""
+    split = sum(row["시행일자"] <= event for row in editions)
+    start, stop = max(0, split - 6), min(len(editions), split + 6)
+    delayed = [i for i in range(stop, len(editions))
+               if editions[i].get("공포일자") and editions[i]["공포일자"] <= event]
+    needed = set(range(start, stop))
+    for i in delayed:
+        needed.update((i - 1, i))  # 멀리 떨어진 지연 시행본도 직전 본문과 비교한다.
+    indexes = sorted(needed)
+    bodies = dict(zip(indexes, _history_bodies(jo, (editions[i] for i in indexes))))
+    near = list(body_changes(bodies[i] for i in range(start, stop)))
+    # 가까운 판만으로 양쪽 세 건이 확정되지 않거나 직전 판을 못 읽었으면 비교 범위를 복구한다.
+    if ((start and near[:split - start].count("바뀜") < 3)
+            or (stop < len(editions) and near[split - start:].count("바뀜") < 3)
+            or any(bodies[i - 1] is None for i in delayed)
+            or any(row["시행일자"] <= event for row in editions[split:])):
+        missing = [i for i in range(len(editions)) if i not in bodies]
+        bodies.update(zip(missing, _history_bodies(jo, (editions[i] for i in missing))))
+    changed = []
+    previous = None
+    for i, edition in enumerate(editions):
+        if i not in bodies:
+            previous = None
+        elif bodies[i] is not None:
+            if previous is not None and bodies[i] != previous:
+                changed.append(edition)
+            previous = bodies[i]
+    return changed
+
+
 def addenda_for_event(law, article_no, event_date, last=20, *, after_promulgated=None, with_search_scope=False):
     """사건 일자 기준 부칙 고르기(2026-11-18). 판단하지 않고 부칙 줄을 원문 그대로 낸다.
     - after_promulgated: 선택 판의 공포일·공포번호 뒤의 적용례·경과조치 원문 전체(사건일 전 공포 포함).
@@ -638,10 +679,12 @@ def addenda_for_event(law, article_no, event_date, last=20, *, after_promulgated
             row = version_row(law, ev)
             selected = row if row and row.get("공포일자") == after_promulgated else {"공포일자": after_promulgated}
         return _later_event_addenda(law, norm, selected)
-    h = history(law, norm, last=last)
-    if h.get("error"): return h
-    rows = h["연혁"]
-    latest = max([r["시행일"] for r in rows] + [today()])
+    day = today()
+    past, future = _history_editions(law, day, last)
+    editions = past + future
+    if not editions: return {"error": f"'{law}' 연혁을 찾지 못함 — 정식 법령명 확인"}
+    changed = _event_changes(editions, jo6(norm), ev)
+    latest = max([v["시행일자"] for v in editions] + [today()])
     limit = 20
     got = addenda(law, norm, None, None, limit, as_of=latest)   # 시행 예정 개정의 부칙까지 보려고 가장 늦은 시행본 기준
     if got.get("error"): return got
@@ -666,11 +709,11 @@ def addenda_for_event(law, article_no, event_date, last=20, *, after_promulgated
             "사건 전 공포 부칙(이 조 언급)": before or runtime.profile.prior_addenda_hint,
             "사건 뒤 공포 부칙(이 조 언급)": after or "없음",
             "사건 뒤 시행일·사건 전 공포일(최근 시행본 비교)": [
-                {"시행일": r["시행일"], "공포일": r["공포일"]} for r in rows
-                if r.get("공포일") and r["공포일"] <= ev < r["시행일"] and r["이 조 변경"] == "바뀜"
+                {"시행일": r["시행일자"], "공포일": r["공포일자"]} for r in changed
+                if r.get("공포일자") and r["공포일자"] <= ev < r["시행일자"]
             ],
-            "이 조 본문이 바뀐 시행일(최근 시행본 비교)": {"사건 전": [r["시행일"] for r in rows if r["이 조 변경"] == "바뀜" and r["시행일"] <= ev][-3:],
-                                         "사건 뒤": [r["시행일"] for r in rows if r["이 조 변경"] == "바뀜" and r["시행일"] > ev][:3]},
+            "이 조 본문이 바뀐 시행일(최근 시행본 비교)": {"사건 전": [r["시행일자"] for r in changed if r["시행일자"] <= ev][-3:],
+                                         "사건 뒤": [r["시행일자"] for r in changed if r["시행일자"] > ev][:3]},
             "읽는 법": runtime.profile.event_guide,
             "주의": "부칙 문언을 고른 것 — 어느 규정이 적용되는지는 원문으로 판단. 이 조를 언급하지 않는 일반 적용례는 위 목록에 없음"}
 
