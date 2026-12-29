@@ -198,6 +198,16 @@ def test_table_borders_in_current_and_ruling_comparisons(setup):
     assert result["해석·판례"][0]["기준일 조문과"] == "다른 시행본(20260101)이나 이 조 본문 동일"
 
 
+def test_changed_number_inside_same_table_borders(setup):
+    table = "┌───┐\n│공제액 = {}│\n└───┘"
+    base = _row(table.format(10), "20250101")
+    later = _row(table.format(11), "20260101")
+    setup(base, later, {"20260301": later})
+    result = _call()
+    assert result["현행과 비교"]["조문 변경"] == "있음 — 현행 조문을 그대로 적용하면 안 됨"
+    assert result["해석·판례"][0]["기준일 조문과"] == "조문 개정 후(20260101) — 인용 전 차이 확인"
+
+
 def test_amended_text_and_partial_ruling_failure(setup, drf):
     setup(_row(OLD, "20250101"), _row(NEW, "20260501"),
           {"20260301": _row(NEW, "20260101"), "20260401": _fail()},

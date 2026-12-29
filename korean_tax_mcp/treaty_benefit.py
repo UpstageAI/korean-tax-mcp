@@ -5,14 +5,14 @@
   · 법인세법 제93조의2 — 2019.1.1.(삭제 상태)·2020.1.1.·2026.7.1. 시행본, 소득세법 제119조의2 — 2020.1.1.·2026.7.1. 시행본
   · 소득세법 제156조의6 — 2026.7.1. 시행본, 제156조의2 — 2022.7.1.·2026.7.1. 시행본
   · 국제조세조정에 관한 법률 제3조(2021.1.1.·2026.1.2. 시행본)·제2조의2(2020 연말 시행본)
-지급일로 나눈 경계(실질귀속자 증명서류 2023.1.1., 원천징수의무자의 세무서 제출 2026.1.1., 경정청구 기산일)는 사용료 원천징수 안내(royalty_withholding)가 부칙으로 대조한 상수를 그대로 쓴다.
+지급일로 나눈 경계(실질귀속자 증명서류 2023.1.1., 원천징수의무자의 세무서 제출 2026.1.1., 경정청구 기산일)는 사용료 적용표(royalty_rules)가 부칙으로 대조한 상수를 그대로 쓴다.
 이 모듈은 사실 판단을 하지 않는다 — 입력한 사실을 요건에 대어 보고, 모르는 사실은 '확인 필요'로 둔다.
 """
 import datetime as _dt
 
 from .errors import input_error, out_of_scope
 from . import law as _law
-from . import royalty_withholding as _rw
+from . import royalty_rules as rules
 from .periods import HOLIDAY_TABLE_NOTE, iso_date_or_none as _parse, roll_deadline
 from .rows import row as _j
 
@@ -58,13 +58,13 @@ def _arts(recipient):
 def _claim(d, benefit, A):
     """미적용분 경정청구 — (조·항, 기간). 항 번호는 청구하는 때의 현행 조문(제5항)으로 적고 지급 당시 번호를 괄호로 덧붙인다."""
     if benefit == "제한세율":
-        old = d < _rw.FILING_DUTY_FROM
+        old = d < rules.FILING_DUTY_FROM
         art = A["제한세율"]
     else:
         old = d < EXEMPT_PARA_FROM
         art = A["면제"]
     para = "제5항" + ("(지금 청구하면 현행 제5항 — 지급 당시 시행본에서는 제4항)" if old else "")
-    if d >= _rw.CLAIM_11TH_FROM:
+    if d >= rules.CLAIM_11TH_FROM:
         period = "세액이 원천징수된 날이 속하는 달의 다음 달 11일부터 5년 이내"
     else:
         period = "세액이 원천징수된 날이 속하는 달의 말일부터 5년 이내(2018.11. 이전 원천징수분 — 늦어도 2023.11.30.에 끝남)"
@@ -76,7 +76,7 @@ def _claim_deadline(d):
     2018.12. 이후 원천징수분(부칙으로 2018.12.분 포함): '다음 달 11일부터 5년 이내' — 11일을 넣어 세므로(그날 0시부터 시작하는 기간) 5년 뒤 같은 달 10일.
     2018.11. 이전 원천징수분: '원천징수된 날이 속하는 달의 말일부터 5년 이내' — 말일 다음 날부터 세어 5년 뒤 그 달 말일."""
     y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
-    if d >= _rw.CLAIM_11TH_FROM:
+    if d >= rules.CLAIM_11TH_FROM:
         last = _dt.date(y + 5, m, 10)
     else:
         last = _dt.date(y + 5, m, 1) - _dt.timedelta(days=1)
@@ -130,12 +130,12 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
             service_basis = f"{L} {A['면제']}제1항, {SERVICE_ADDENDA[recipient]}"
             old_rule = (f"2026.1.1. 전에 발생한 국내원천 인적용역소득은 종전 규정이라 {L} {A['면제']}제1항의 비과세·면제 신청 대상에서 제외"
                         f"({SERVICE_ADDENDA[recipient]} — 지급일이 아니라 소득이 발생한 때로 가름)")
-            if d < _rw.EXEMPT_APP_SERVICE_FROM:
+            if d < rules.EXEMPT_APP_SERVICE_FROM:
                 # 지급(원천징수)하는 때에 개정규정이 아직 시행 전 — 발생일과 관계없이 그때의 시행본(인적용역 제외)
                 out_of_procedure = (f"지급일 {d.isoformat()}은 개정규정 시행(2026.1.1.) 전이라 그때 시행본의 {L} {A['면제']}제1항이 국내원천 인적용역소득을 비과세·면제 신청 대상에서 제외"
                                     f" — 2026.1.1. 이후 지급분도 그 전에 발생한 소득이면 종전 규정({SERVICE_ADDENDA[recipient]})")
             elif a is not None:
-                if a < _rw.EXEMPT_APP_SERVICE_FROM:
+                if a < rules.EXEMPT_APP_SERVICE_FROM:
                     out_of_procedure = f"소득 발생일 {a.isoformat()} — " + old_rule
                 else:
                     J.append(_j("신청 절차 대상 소득", "충족", f"지급일·소득 발생일 모두 2026.1.1. 이후 — 국내원천 인적용역소득은 비과세·면제 신청 대상", service_basis))
@@ -228,7 +228,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
 
     # 5. 절차
     proc_art = A["제한세율"] if benefit == "제한세율" else A["면제"]
-    docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= _rw.PROOF_DOC_FROM else "신청서"
+    docs = "신청서와 실질귀속자임을 증명하는 서류" if d >= rules.PROOF_DOC_FROM else "신청서"
     claim_basis, claim_period = _claim(d, benefit, A)
     today = _parse(today or _law.today_date())        # 기한은 한국 날짜 기준(비어 있으면 오늘)
     if today is None or isinstance(today, _dt.datetime):
@@ -236,7 +236,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     claim_last, _skipped, claim_outside = _claim_deadline(d)
     expired = today > claim_last
     if expired:
-        claim_period += f" — 지급일에 원천징수했다면 {claim_last.isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남" + ("(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서, 2020.1.1. 이후 지급분부터)" if d >= _rw.CLAIM_LATE_CAUSE_FROM
+        claim_period += f" — 지급일에 원천징수했다면 {claim_last.isoformat()}에 끝나 기준일({today.isoformat()}) 현재 지남" + ("(국세기본법 제45조의2제2항의 후발적 사유가 생기면 그 사유를 안 날부터 3개월 이내에는 청구 가능 — 같은 항 단서, 2020.1.1. 이후 지급분부터)" if d >= rules.CLAIM_LATE_CAUSE_FROM
                                else "(후발적 사유에 따른 3개월 청구는 2020.1.1. 이후 지급분부터라 이 지급분에는 없음)")
         if claim_outside:
             claim_period += " " + HOLIDAY_TABLE_NOTE
@@ -250,7 +250,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
                     + ("" if full_block else f". 경정청구 기간: {claim_period}"), f"{L} {proc_art}제3항" + ("" if full_block else f", {claim_basis}")))
     else:
         J.append(_j("신청 절차", "확인 필요", f"지급 전에 {docs}를 받아야 {benefit} 적용 — 못 받거나 서류로 실질귀속자를 파악할 수 없으면 국내세율로 원천징수", f"{L} {proc_art}제1항·제3항"))
-        check.append(f"{'제한세율 적용신청서' if benefit == '제한세율' else '비과세·면제신청서'}" + ("와 실질귀속자 증명서류" if d >= _rw.PROOF_DOC_FROM else "") + "를 지급 전에 받았는지(application_received)")
+        check.append(f"{'제한세율 적용신청서' if benefit == '제한세율' else '비과세·면제신청서'}" + ("와 실질귀속자 증명서류" if d >= rules.PROOF_DOC_FROM else "") + "를 지급 전에 받았는지(application_received)")
 
     pending = any(x["판정"] == "확인 필요" for x in J)
     domestic = f"{L} {A['원천']} 각 호의 국내세율로 원천징수"
@@ -275,7 +275,7 @@ def guide(payment_date=None, recipient=None, benefit="제한세율", income_kind
     if out_of_procedure:
         duties.append(f"{L} {proc_art}의 비과세·면제 신청 절차(신청서 제출, 세무서장의 징수, 경정청구) 대상이 아님")
     elif benefit == "제한세율":
-        if d >= _rw.FILING_DUTY_FROM:
+        if d >= rules.FILING_DUTY_FROM:
             duties.append(f"원천징수의무자는 받은 신청서 등을 지급일이 속하는 연도의 다음 연도 2월 말일(원천징수의무자가 휴업·폐업한 경우에는 휴업일·폐업일이 속하는 달의 다음다음 달 말일)까지 납세지 관할 세무서장에게 제출({L} {proc_art}제4항, 2026.1.1. 이후 신청분부터)")
         else:
             duties.append("원천징수의무자가 신청서를 세무서에 내는 의무는 2026.1.1. 이후 신청분부터 — 이 지급일에는 보관")

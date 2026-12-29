@@ -23,7 +23,7 @@ from __future__ import annotations
 import datetime as _dt
 
 from .errors import failure, input_error, out_of_scope
-from . import royalty_withholding as R
+from . import royalty_rules as rules, royalty_withholding as R
 from . import verified_window
 from .periods import add_years
 
@@ -37,11 +37,11 @@ DATE_MIN, DATE_MAX = R.DATE_MIN, R.DATE_MAX   # DATE_MAX 뒤는 연혁 재확인
 LAWS = ("법인세법", "법인세법 시행령", "소득세법", "소득세법 시행령", "국세기본법", "국세기본법 시행령", "지방세법", "지방세기본법",
         "국제조세조정에 관한 법률", "국제조세조정에 관한 법률 시행령")
 CHECKED, SCOPE = _dt.date(2026, 11, 14), "국외이자"
-HO_RENUMBER_FROM = R.HO_RENUMBER_FROM      # 제98조제1항 이자: 2018.12.31.까지 제3호(단서 채권 이자 14%) → 2019.1.1.부터 제1호 가목·나목(법률 제16008호) — 세율 같음
-FILING_DUTY_FROM = R.FILING_DUTY_FROM      # 제98조의6제4항 세무서 제출: 2026.1.1. 이후 제한세율 적용을 신청하는 경우부터(부칙 <제21217호> 제13조)
-RATE_SPECIAL_FROM = R.RATE_SPECIAL_FROM    # 법인세법 제98조의7·소득세법 제156조의8(2021.1.1.) — 그 전 구 국제조세조정에 관한 법률 제29조
-PROOF_DOC_FROM = R.PROOF_DOC_FROM          # 실질귀속자 증명서류: 2023.1.1. 이후 신청분
-ICTCA_NEW_FROM = R.ICTCA_NEW_FROM          # 국제조세조정에 관한 법률 전부개정 — 2021.1.1. 이후 개시 과세연도분부터(부칙 <제17651호> 제2조)
+HO_RENUMBER_FROM = rules.HO_RENUMBER_FROM      # 제98조제1항 이자: 2018.12.31.까지 제3호(단서 채권 이자 14%) → 2019.1.1.부터 제1호 가목·나목(법률 제16008호) — 세율 같음
+FILING_DUTY_FROM = rules.FILING_DUTY_FROM      # 제98조의6제4항 세무서 제출: 2026.1.1. 이후 제한세율 적용을 신청하는 경우부터(부칙 <제21217호> 제13조)
+RATE_SPECIAL_FROM = rules.RATE_SPECIAL_FROM    # 법인세법 제98조의7·소득세법 제156조의8(2021.1.1.) — 그 전 구 국제조세조정에 관한 법률 제29조
+PROOF_DOC_FROM = rules.PROOF_DOC_FROM          # 실질귀속자 증명서류: 2023.1.1. 이후 신청분
+ICTCA_NEW_FROM = rules.ICTCA_NEW_FROM          # 국제조세조정에 관한 법률 전부개정 — 2021.1.1. 이후 개시 과세연도분부터(부칙 <제17651호> 제2조)
 EXCESS_INT_FROM = _dt.date(2019, 1, 1)     # 소득 대비 과다이자(구 제15조의2): 2019.1.1. 이후 개시하는 과세연도분부터(부칙 <제17651호> 제6조가 법률 제15221호 적용례를 옮김)
 SEARCH_DAY = "2026-11-16"
 
