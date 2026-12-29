@@ -63,19 +63,17 @@ def _source(article, location, day):
     return row
 
 
-def _case(prior, status, day):
+def _case(prior, status):
     if status == "과점주주":
         return "지분 증가"
     if prior is False:
         return "최초"
-    if prior and (status == "그 밖의 주주·유한책임사원" or (day < "2018-01-01" and status == "주주·유한책임사원 아님")):
+    if prior and status is not None:
         return "다시 과점주주"
     return None
 
 
-def _share_test(case, ratio, maximum, prior_entry, status, day):
-    if status == "주주·유한책임사원 아님" and (case == "최초" or day >= "2018-01-01"):
-        return False
+def _share_test(case, ratio, maximum, prior_entry, status):
     if case == "최초":
         return True if status == "그 밖의 주주·유한책임사원" else None
     if case == "지분 증가" and ratio is not None and maximum is not None:
@@ -149,43 +147,53 @@ def guide(acquired_on, listed=None, ratio_after=None, ratio_before_max=None, pri
                  None: "의결권 없는 주식 유무와 제외 후 비율 확인"}[voting_excluded_shares]
     add("과점주주 비율과 실질적 권리 행사", definition, majority,
         vote_note + ". 합산한 주식 또는 출자에 관한 실질적 권리 행사 여부.", definition["원문 발췌"][1:])
-    add("특수관계인 범위", relations, True if related_parties is not None else None,
+    employee = "경제적 연관관계(주주·유한책임사원인 임원·사용인)"
+    relation_verdict = None
+    if (relations["적용 시행본"] and related_parties and all(rel == employee for rel in related_parties)
+            and any("1. 임원과 그 밖의 사용인" in quote.splitlines() for quote in relations["원문 발췌"])):
+        relation_verdict = True
+    add("특수관계인 범위", relations, relation_verdict,
         "합산한 사람별로 취득일의 촌수·혼인, 고용·생계 또는 지배 관계를 발췌와 대조")
     special = None
     if narrowed:
         if related_parties is not None:
             if "경제적 연관관계(생계 관계만)" in related_parties:
                 special = False
-            elif all(rel in ("친족관계", "경제적 연관관계(주주·유한책임사원인 임원·사용인)") for rel in related_parties):
+            elif all(rel in ("친족관계", employee) for rel in related_parties):
                 special = True
         add("시행령 제10조의2의 과점주주 범위", scope, special,
             "제1항제1호의 친족인지, 임원·사용인이 주주 또는 유한책임사원인지, 경영지배 경로와 제2항 기준을 충족하는지 확인")
     add("설립 시 취득 제외", act, None if at_incorporation is None else not at_incorporation,
         "법인설립 시 발행하는 주식 또는 지분을 취득하여 과점주주가 되었는지")
 
-    case = _case(prior_majority, status_before, acquired_on)
-    share_verdict = _share_test(case, ratio_after, ratio_before_max, ratio_at_prior_entry, status_before, acquired_on)
+    case = _case(prior_majority, status_before)
     share_check = "취득 직전 주주·유한책임사원 지위와 과점주주 이력 확인. 계속 보유는 종전 최고비율, 재진입은 종전 과점주주가 된 당시 비율과 비교."
     if shares["적용 시행본"] is None:
         share_verdict = case = None
-    elif majority is False or unlisted is False or special is False:
-        share_verdict = False
-    elif share_verdict is True and (majority is None or unlisted is None or related_parties is None or (narrowed and special is None)):
+    elif status_before == "주주·유한책임사원 아님" and (
+        case == "최초" or (case == "다시 과점주주" and acquired_on >= "2018-01-01")
+    ):
         share_verdict = None
+        paragraph = "제1항" if case == "최초" else "제3항"
+        share_check = (f"지방세법 시행령 제11조{paragraph}은 ‘주주 또는 유한책임사원’의 지위를 전제로 한다. "
+                       "지방세법 제7조제5항은 ‘법인의 주식 또는 지분을 취득함으로써’라고 하여 취득 전 주주 지위를 명시하지 않는다. "
+                       "취득 직전에 그 지위가 없었던 사람에게 두 규정을 어떻게 적용하는지 확인.")
+    else:
+        share_verdict = _share_test(case, ratio_after, ratio_before_max, ratio_at_prior_entry, status_before)
     if case:
         share_check = f"{case} — " + share_check
     index = {"최초": 0, "지분 증가": 1, "다시 과점주주": 2}
     quotes = shares["원문 발췌"]
     add("취득으로 보는 지분의 구분", shares, share_verdict, share_check, [quotes[index[case]]] if case else quotes)
-    add("과세표준 규정 위치", base, True if base["적용 시행본"] else None,
-        "취득일에 시행한 과세표준 규정의 위치 확인")
 
     # case는 사실관계가 정해진 경우에만 전달한다. 취득 여부·감면에 대한 결론은 내리지 않는다.
-    if majority is not True or unlisted is not True or (narrowed and special is not True) or share_verdict is not True:
-        case = None
-    args = {k: v for k, v in (("acquired_on", acquired_on), ("case", case), ("ratio_after", ratio_after),
+    handoff_case = case if (majority is True and unlisted is True and related_parties is not None
+                            and (not narrowed or special is True) and share_verdict is True) else None
+    args = {k: v for k, v in (("acquired_on", acquired_on), ("case", handoff_case), ("ratio_after", ratio_after),
                                ("ratio_before_max", ratio_before_max), ("at_incorporation", at_incorporation)) if v is not None}
     fill = [key for key in CALC_FIELDS if key not in args]
+    if case == "다시 과점주주" and ratio_at_prior_entry is not None and ratio_before_max is None:
+        fill[fill.index("ratio_before_max")] = f"ratio_before_max — 종전에 과점주주가 된 당시 비율(ratio_at_prior_entry 값 {ratio_at_prior_entry})"
     limits = [_archive()["설명"], "적용 시행본은 취득일에 시행 중인 법령의 시행일이다. 같은 문언 판과 원문 위치는 발췌 근거로 삼은 판을 가리킨다.",
               "감면(지방세특례제한법)과 취득세 중과는 별도로 확인한다. 개별 부칙의 적용례·경과조치는 보관 자료에 없다."]
     if not old:
@@ -195,9 +203,16 @@ def guide(acquired_on, listed=None, ratio_after=None, ratio_before_max=None, pri
               "계산 MCP 입력": args, "채울 인자": fill, "주의·한계": limits}
     if not narrowed:
         limits.append("계산 MCP의 acquired_on 범위는 2023-03-14~2027-12-31이다.")
-    elif case == "다시 과점주주" and ratio_before_max is not None and ratio_before_max != ratio_at_prior_entry:
+    reasons = []
+    if listed is True:
+        reasons.append("취득일에 상장된 법인")
+    if ratio_after is not None and ratio_after <= 0.5:
+        reasons.append("취득 후 합산 비율 50% 이하")
+    if reasons:
+        limits.append("계산 인계 보류 사유 — " + ", ".join(reasons) + ".")
+    elif handoff_case == "다시 과점주주" and ratio_before_max is not None and ratio_before_max != ratio_at_prior_entry and narrowed:
         limits.append("제11조제3항의 종전 과점주주가 된 당시 비율과 이전 최고비율이 다르다. 계산 MCP에는 ratio_before_max만 있어 계산 인계를 보류한다.")
-    else:
+    elif narrowed:
         result["계산 다음 단계"] = {"도구": CALCULATOR, "인자": args, "채울 인자": fill,
                                "용도": "요건 및 미확인 사실 확인 후 계산. property_total은 계산 도구에서 입력."}
     return result

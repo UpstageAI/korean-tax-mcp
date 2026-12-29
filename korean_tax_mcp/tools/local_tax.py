@@ -78,7 +78,8 @@ def majority_shareholder_acquisition_guide(
     at_incorporation: Annotated[bool | None, Field(description="법인설립 시 발행 주식·지분을 취득하여 과점주주가 되었는지")] = None,
     voting_excluded_shares: Annotated[bool | None, Field(description="의결권 없는 주식이 있는지")] = None,
     status_before: Annotated[_majority.BeforeStatus | None,
-                             Field(description="취득 직전 지위. 계속 보유와 과점주주 재진입을 구별")] = None,
+                             Field(description="취득 직전 지위. 계속 보유와 과점주주 재진입을 구별. "
+                                               "2023-03-14 이후 ‘과점주주’는 지방세법 시행령 제10조의2 기준")] = None,
     ratio_at_prior_entry: Annotated[float | None, Field(ge=0, le=1, description="재진입인 경우 종전에 과점주주가 된 당시 비율(0~1)")] = None,
 ) -> dict:
     """Check the acquisition-date requirements for a majority shareholder's deemed acquisition under the Local Tax Act.

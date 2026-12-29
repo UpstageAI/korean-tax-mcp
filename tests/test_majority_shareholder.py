@@ -25,12 +25,18 @@ def requirement(day, name, **facts):
 
 
 def test_tax_base_location_and_amendment():
-    name = "과세표준 규정 위치"
-    old, new = [requirement(d, name) for d in ("2022-12-31", "2023-01-01")]
+    def base_at(day, article):
+        result = law.guide(day)
+        assert all(r["요건"] != "과세표준 규정 위치" for r in result["요건별 판정"])
+        row, = [r for r in result["판정 근거(행위시점)"] if article_name(r) == article]
+        assert "판정" not in row
+        return row
+
+    old, new = base_at("2022-12-31", law.OLD_BASE), base_at("2023-01-01", law.BASE)
     assert old["근거"].startswith("지방세법 제10조제4항") and old["적용 시행본"] == "2022-01-13"
-    assert old["원문 발췌"][0].startswith("④ 제7조제5항 본문") and old["판정"] == "충족"
+    assert old["원문 발췌"][0].startswith("④ 제7조제5항 본문")
     assert new["근거"] == "지방세법 제10조의6제4항" and new["적용 시행본"] == "2023-01-01"
-    before, after = [requirement(d, name) for d in ("2025-12-31", "2026-01-01")]
+    before, after = [base_at(d, law.BASE) for d in ("2025-12-31", "2026-01-01")]
     assert (before["적용 시행본"], after["적용 시행본"]) == ("2025-10-01", "2026-01-01")
     assert before["원문 발췌"] == after["원문 발췌"] == new["원문 발췌"]
     raw = {r["판 시행일"]: r["본문"] for r in ORIGINALS["조문"] if r["조"] == "제10조의6"}
@@ -117,6 +123,7 @@ def test_unverified_share_decree_is_not_backfilled(monkeypatch):
     ({"ratio_after": 0.51}, "과점주주 비율과 실질적 권리 행사", "확인 필요"),
     ({"exercises_rights": False}, "과점주주 비율과 실질적 권리 행사", "미충족"),
     ({"ratio_after": 0.51, "exercises_rights": True}, "과점주주 비율과 실질적 권리 행사", "충족"),
+    ({"related_parties": []}, "특수관계인 범위", "확인 필요"),
     ({"related_parties": []}, "시행령 제10조의2의 과점주주 범위", "충족"),
     ({"related_parties": ["친족관계", "경제적 연관관계"]}, "시행령 제10조의2의 과점주주 범위", "확인 필요"),
     ({"related_parties": ["경제적 연관관계(생계 관계만)"]}, "시행령 제10조의2의 과점주주 범위", "미충족"),
@@ -125,6 +132,75 @@ def test_unverified_share_decree_is_not_backfilled(monkeypatch):
 ])
 def test_qualified_facts(facts, requirement_name, verdict):
     assert requirement(MODERN, requirement_name, **facts)["판정"] == verdict
+
+
+@pytest.mark.parametrize("day", ["2017-03-27", "2024-03-25", "2024-03-26"])
+@pytest.mark.parametrize("relations,verdict", [
+    (None, "확인 필요"), ([], "확인 필요"), (["친족관계"], "확인 필요"),
+    (["경제적 연관관계"], "확인 필요"), (["경영지배관계"], "확인 필요"),
+    (["경제적 연관관계(생계 관계만)"], "확인 필요"),
+    (["경제적 연관관계(주주·유한책임사원인 임원·사용인)"], "충족"),
+    (["경제적 연관관계(주주·유한책임사원인 임원·사용인)", "친족관계"], "확인 필요"),
+])
+def test_relations_match_each_person_to_acquisition_date_wording(day, relations, verdict):
+    row = requirement(day, "특수관계인 범위", related_parties=relations)
+    assert row["판정"] == verdict
+    if verdict == "충족":
+        assert any("1. 임원과 그 밖의 사용인" in quote for quote in row["원문 발췌"])
+
+
+@pytest.mark.parametrize("day,prior,paragraph", [
+    ("2024-05-01", False, "제1항"), ("2018-01-01", True, "제3항"), ("2024-05-01", True, "제3항"),
+])
+def test_acquirer_without_prior_shares_needs_interpretation(day, prior, paragraph):
+    facts = {"status_before": "주주·유한책임사원 아님", "prior_majority": prior, "ratio_after": 0.7}
+    if prior:
+        facts["ratio_at_prior_entry"] = 0.6
+    row = requirement(day, "취득으로 보는 지분의 구분", **facts)
+    assert row["판정"] == "확인 필요"
+    assert "주주 또는 유한책임사원" in row["원문 발췌"][0]
+    assert all(text in row["확인할 사실"] for text in ("제11조" + paragraph, "제7조제5항", "취득 전 주주 지위를 명시하지 않는다"))
+    assert "case" not in law.guide(day, **{**FACTS, **facts})["계산 MCP 입력"]
+
+
+def test_reentry_before_2018_can_compare_shares_without_prior_membership():
+    row = requirement("2017-12-31", "취득으로 보는 지분의 구분", status_before="주주·유한책임사원 아님",
+                      prior_majority=True, ratio_after=0.7, ratio_at_prior_entry=0.6)
+    assert row["판정"] == "충족" and row["원문 발췌"][0].startswith("③")
+
+
+@pytest.mark.parametrize("facts,other_row", [
+    ({"listed": True, "prior_majority": True, "status_before": "과점주주", "ratio_before_max": 0.6}, "상장법인 제외"),
+    ({"ratio_after": 0.5}, "과점주주 비율과 실질적 권리 행사"),
+    ({"related_parties": ["경제적 연관관계(생계 관계만)"], "prior_majority": True, "ratio_at_prior_entry": 0.6},
+     "시행령 제10조의2의 과점주주 범위"),
+])
+def test_article_11_is_independent_of_other_requirements(facts, other_row):
+    result = law.guide(MODERN, **{**FACTS, **facts})
+    rows = {r["요건"]: r["판정"] for r in result["요건별 판정"]}
+    assert rows[other_row] == "미충족"
+    assert rows["취득으로 보는 지분의 구분"] == "충족"
+    assert "case" not in result["계산 MCP 입력"]
+    unknown = requirement(MODERN, "취득으로 보는 지분의 구분", **facts)
+    assert unknown["판정"] == "확인 필요"
+
+
+@pytest.mark.parametrize("facts,reasons", [
+    ({"listed": True}, ["상장"]), ({"ratio_after": 0.5}, ["50% 이하"]),
+    ({"listed": True, "ratio_after": 0.49}, ["상장", "50% 이하"]),
+])
+def test_no_calculation_for_listed_or_insufficient_ratio(facts, reasons):
+    result = law.guide(MODERN, **facts)
+    assert "계산 다음 단계" not in result
+    assert any(all(reason in line for reason in reasons) for line in result["주의·한계"])
+
+
+def test_reentry_missing_maximum_explains_which_ratio_to_fill():
+    facts = {"prior_majority": True, "status_before": "그 밖의 주주·유한책임사원", "ratio_at_prior_entry": 0.6}
+    result = law.guide("2024-05-01", **facts)
+    assert "ratio_before_max" not in result["계산 MCP 입력"]
+    assert result["채울 인자"] == result["계산 다음 단계"]["채울 인자"]
+    assert "ratio_before_max — 종전에 과점주주가 된 당시 비율(ratio_at_prior_entry 값 0.6)" in result["채울 인자"]
 
 
 def test_calculation_contract_and_unknown_facts():
@@ -280,11 +356,26 @@ def _prose(value):
                 yield from _prose(item)
 
 
+CASE_VERDICT = re.compile(
+    r"(?:과세|부과)(?:가?\s*(?:된|안|되[지며]|한|합|됩|하지))|(?:취득세|세액)(?:를|가)?\s*부과"
+    r"|해당(?:한다|합니다|된다|됩니다|하지\s*않|되지\s*않)"
+    r"|(?:내|납부해|납부하여)야\s*(?:한다|합니다)"
+    r"|납세\s*의무(?:가|는)?\s*(?:있|없)"
+)
+
+
+def test_verdict_filter_catches_conclusions_and_excludes_quotations():
+    for sentence in ("과세된다", "부과된다", "해당한다", "내야 한다", "납세의무가 있다"):
+        assert CASE_VERDICT.search(sentence)
+        sample = {"요건별 판정": [{"원문 발췌": [sentence], "확인할 사실": "취득일 확인"}]}
+        assert list(_prose(sample)) == ["취득일 확인"]
+
+
 @pytest.mark.parametrize("day", ["2016-01-01", "2017-03-28", "2023-03-14", MODERN])
 def test_no_case_verdict_outside_quotations(day):
-    verdict = re.compile(r"과세(?:가?\s*(?:된|안|되[지며]|한|합|됩))|(?:취득세|세액)(?:를|가)?\s*부과")
-    for facts in ({}, FACTS, {**FACTS, "listed": True}):
-        assert not any(verdict.search(s) for s in _prose(law.guide(day, **facts)))
+    for facts in ({}, FACTS, {**FACTS, "listed": True}, {**FACTS, "status_before": "주주·유한책임사원 아님"},
+                  {**FACTS, "prior_majority": True, "ratio_at_prior_entry": 0.6}):
+        assert not any(CASE_VERDICT.search(s) for s in _prose(law.guide(day, **facts)))
 
 
 def test_english_call_preserves_case_and_archived_quotations():

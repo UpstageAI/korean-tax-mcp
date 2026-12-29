@@ -10756,7 +10756,7 @@
                 }
               ],
               "default": null,
-              "description": "취득 직전 지위. 계속 보유와 과점주주 재진입을 구별",
+              "description": "취득 직전 지위. 계속 보유와 과점주주 재진입을 구별. 2023-03-14 이후 ‘과점주주’는 지방세법 시행령 제10조의2 기준",
               "title": "Status Before"
             },
             "ratio_at_prior_entry": {
@@ -11269,7 +11269,7 @@
   ],
   "sha256": {
     "initialize": "92337fff30f1c99f208435158409100106afcea5e02e09bee81250e035dfe743",
-    "tools_list": "1f3ee821627cac26ed1d1daa97116d0f32331b5f518bae47d9350112a66116e1",
+    "tools_list": "ff5dfcb2f41d9e7abaff185043fb65acd2bec59d2ea911f01bdd5b6043b05cb5",
     "wire": "9a4a1445023fdae5a7ebbb1afc6def5fd6a51f5edc8a22e6044d1ea74ebba6b0",
     "evaluator_tools": "ae1d1b8a613bd45186d678d3245711483d0023ab358b20f27a8734aa9f3369e9",
     "direct": "995b0e8fd276d419e1c48e41ee872d403def575e1663057f0c2f2fa277282b23",
