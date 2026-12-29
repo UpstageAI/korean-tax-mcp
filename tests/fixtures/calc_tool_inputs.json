@@ -1,5 +1,5 @@
 {
- "_출처": "계산 MCP 1.7.0 main f290732(2026-12-29)",
+ "_출처": "계산 MCP 1.8.0 main ef5ddc3(2026-12-29)",
  "tools": {
   "acquisition_tax": {
    "properties": {
@@ -1111,6 +1111,103 @@
     "taxes_paid",
     "year"
    ]
+  },
+  "corporate_local_income_tax": {
+   "properties": {
+    "credits": {
+     "type": "integer",
+     "default": 0
+    },
+    "fiscal_end": {
+     "type": "string"
+    },
+    "fiscal_start": {
+     "type": "string"
+    },
+    "foreign_tax": {
+     "type": "integer",
+     "default": 0
+    },
+    "months": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "no_withheld_credit": {
+     "type": "boolean",
+     "default": false
+    },
+    "occasional": {
+     "type": "integer",
+     "default": 0
+    },
+    "preliminary": {
+     "type": "integer",
+     "default": 0
+    },
+    "sincere_filing": {
+     "type": "boolean",
+     "default": false
+    },
+    "sites": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/Site"
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "small_sincere": {
+     "type": "boolean",
+     "default": false
+    },
+    "tax_base": {
+     "type": "integer"
+    },
+    "withheld": {
+     "type": "integer",
+     "default": 0
+    }
+   },
+   "required": [
+    "fiscal_end",
+    "fiscal_start",
+    "tax_base"
+   ],
+   "$defs": {
+    "Site": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "employees": {
+       "type": "number",
+       "default": 0
+      },
+      "floor_area": {
+       "type": "number",
+       "default": 0
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   }
   },
   "corporate_tax": {
    "properties": {
@@ -3317,6 +3414,135 @@
    "required": [
     "amount",
     "year"
+   ]
+  },
+  "resident_tax_business": {
+   "properties": {
+    "area": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "avg_monthly_payroll": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "big_city": {
+     "type": "boolean",
+     "default": false
+    },
+    "capital": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "deduction": {
+     "type": "integer",
+     "default": 0
+    },
+    "employees": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "사업소분",
+      "종업원분"
+     ]
+    },
+    "owner": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "개인",
+        "법인"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "pay_month": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "payroll": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "polluter": {
+     "type": "boolean",
+     "default": false
+    },
+    "prior_avg_employees": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "year": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "kind"
    ]
   },
   "retirement_income_tax": {

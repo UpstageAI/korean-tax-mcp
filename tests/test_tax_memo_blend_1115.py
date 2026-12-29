@@ -367,7 +367,8 @@ def test_every_requirement_guide_points_to_the_memo_tools(documented_tools):
     assert len(names) == sum(n.endswith("_guide") and n != "tax_memo_guide" for n in documented_tools)
     offline = [n for n in names if n != "transfer_pricing_guide"]          # 필수 인자가 없는 요건 안내는 인자 없이 불러 본다(외부 호출 없음)
     for n in offline:
-        args = {"acquired_on": "2026-12-03"} if n == "majority_shareholder_acquisition_guide" else {}
+        args = {"majority_shareholder_acquisition_guide": {"acquired_on": "2026-12-03"},
+                "local_business_tax_guide": {"kind": "사업소분", "base_date": "2026-07-01"}}.get(n, {})
         r = _call(n, args)
         assert "error" not in r, n
         assert r[S.NEXT_KEY][-1] == S.MEMO_NEXT["ko"], n

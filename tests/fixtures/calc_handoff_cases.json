@@ -713,5 +713,48 @@
    "ratio_before_max": 0.6,
    "ratio_at_prior_entry": 0.6
   }
+ },
+ {
+  "모듈": "local_business_tax",
+  "입력": {
+   "kind": "사업소분",
+   "base_date": "2026-07-01",
+   "owner": "법인",
+   "has_business_place": true,
+   "suspended_year": false
+  }
+ },
+ {
+  "모듈": "local_business_tax",
+  "입력": {
+   "kind": "종업원분",
+   "pay_month": "2025-01",
+   "avg_monthly_payroll": 180000001,
+   "employees": 58,
+   "prior_avg_employees": 49.5,
+   "sme": true,
+   "hired_more": true
+  }
+ },
+ {
+  "모듈": "local_business_tax",
+  "입력": {
+   "kind": "법인지방소득세 안분",
+   "fiscal_start": "2023-01-01",
+   "owner": "법인",
+   "sites_confirmed": true,
+   "sites": [
+    {
+     "name": "중구",
+     "employees": 10,
+     "floor_area": 200
+    },
+    {
+     "name": "서구",
+     "employees": 3,
+     "floor_area": 40
+    }
+   ]
+  }
  }
 ]

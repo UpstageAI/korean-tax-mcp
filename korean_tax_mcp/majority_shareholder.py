@@ -1,11 +1,11 @@
 """과점주주 간주취득의 취득일별 요건과 계산 MCP deemed_acquisition_majority_shareholder 입력."""
 import json
-from bisect import bisect_right
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, get_args
 
+from .article_editions import MATCH_METHOD as MATCH_METHOD, edition_source
 from .errors import input_error, out_of_scope
 
 ACQUISITION = "지방세법 제7조"
@@ -25,7 +25,6 @@ Relation = Literal["친족관계", "경제적 연관관계", "경영지배관계
 BeforeStatus = Literal["과점주주", "그 밖의 주주·유한책임사원", "주주·유한책임사원 아님"]
 REFORM = "2023-03-14"
 RENUMBERED = "2017-03-28"
-MATCH_METHOD = "이분 탐색: 앞뒤 받은 판의 문언이 같아 사이 판도 같다고 봄"
 
 
 @lru_cache(maxsize=1)
@@ -34,32 +33,9 @@ def _archive():
 
 
 def _source(article, location, day):
-    archive = _archive()
-    data = archive["조문"][article]
-    editions = archive["법령별 시행일"][article.rsplit(" ", 1)[0]]
-    effective = editions[bisect_right(editions, day) - 1]
-    records = data["시행본"]
-    index = bisect_right(records, day, key=lambda r: r["시행일"])
-    previous = records[index - 1] if index else None
-    following = records[index] if index < len(records) else None
-    ref = previous or following
-    wording = ref["문언"]
-    row = {"근거": article + (location if wording else ""), "기준 날짜": day, "적용 시행본": None,
-           "원문 위치": ref["원문 위치"], "원문 발췌": list(data["문언"][wording]) if wording else []}
-    direct = ref["시행일"] == effective
-    if direct or (previous and following and previous["다음 판과 같은 문언"]):
-        row.update({"적용 시행본": effective, "같은 문언 판": ref["시행일"],
-                    "확인 방법": "취득일 시행본 원문 확인" if direct else MATCH_METHOD})
-        if wording is None:
-            row["조문 상태"] = "조문 없음"
-        return row
-    bounds = []
-    for label, record in (("앞 원문", previous), ("뒤 원문", following)):
-        bounds.append(f"{label}(시행일 {record['시행일']}, 조회 기준일 {record['확인일']})" if record else f"{label} 없음")
-    note = f"{day} 시행본 미확인. " + ", ".join(bounds) + "."
-    if article == SHARES and following and following["시행일"] == "2026-12-03":
-        note += " 2026-12-03 판 제1항에 <개정 2010.12.30, 2017.3.27, 2023.3.14> 표시가 있다. 중간 판 미확인."
-    row.update({"대조 시행본": ref["시행일"], "대조 범위": note})
+    row = edition_source(_archive(), article, location, day, "취득일 시행본 원문 확인")
+    if article == SHARES and "뒤 원문(시행일 2026-12-03," in row.get("대조 범위", ""):
+        row["대조 범위"] += " 2026-12-03 판 제1항에 <개정 2010.12.30, 2017.3.27, 2023.3.14> 표시가 있다. 중간 판 미확인."
     return row
 
 
@@ -152,8 +128,10 @@ def guide(acquired_on, listed=None, ratio_after=None, ratio_before_max=None, pri
     if (relations["적용 시행본"] and related_parties and all(rel == employee for rel in related_parties)
             and any("1. 임원과 그 밖의 사용인" in quote.splitlines() for quote in relations["원문 발췌"])):
         relation_verdict = True
-    add("특수관계인 범위", relations, relation_verdict,
-        "합산한 사람별로 취득일의 촌수·혼인, 고용·생계 또는 지배 관계를 발췌와 대조")
+    relation_check = "합산한 사람별로 취득일의 촌수·혼인, 고용·생계 또는 지배 관계를 발췌와 대조"
+    if related_parties == []:
+        relation_check += "\n합산할 특수관계인 없음으로 입력됨 — 본인 지분만으로 비율 판단"
+    add("특수관계인 범위", relations, relation_verdict, relation_check)
     special = None
     if narrowed:
         if related_parties is not None:
@@ -208,8 +186,15 @@ def guide(acquired_on, listed=None, ratio_after=None, ratio_before_max=None, pri
         reasons.append("취득일에 상장된 법인")
     if ratio_after is not None and ratio_after <= 0.5:
         reasons.append("취득 후 합산 비율 50% 이하")
-    if reasons:
-        limits.append("계산 인계 보류 사유 — " + ", ".join(reasons) + ".")
+    hold_reasons = [", ".join(reasons)] if reasons else []
+    if exercises_rights is False:
+        hold_reasons.append("과점주주 비율과 실질적 권리 행사 요건 미충족")
+    if at_incorporation is True:
+        hold_reasons.append("설립 시 취득 제외 해당")
+    if special is False:
+        hold_reasons.append("시행령 제10조의2의 과점주주 범위 미충족")
+    if hold_reasons:
+        limits.extend(f"계산 인계 보류 사유 — {reason}." for reason in hold_reasons)
     elif handoff_case == "다시 과점주주" and ratio_before_max is not None and ratio_before_max != ratio_at_prior_entry and narrowed:
         limits.append("제11조제3항의 종전 과점주주가 된 당시 비율과 이전 최고비율이 다르다. 계산 MCP에는 ratio_before_max만 있어 계산 인계를 보류한다.")
     elif narrowed:

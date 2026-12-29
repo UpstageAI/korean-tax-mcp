@@ -401,3 +401,26 @@ def test_increase_and_reentry_use_distinct_prior_ratios():
     handoff = law.guide(MODERN, **inputs)
     assert "계산 다음 단계" not in handoff and handoff["계산 MCP 입력"]["case"] == "다시 과점주주"
     assert any("이전 최고비율이 다르다" in item for item in handoff["주의·한계"])
+
+
+@pytest.mark.parametrize("facts,reason", [
+    ({"exercises_rights": False}, "과점주주 비율과 실질적 권리 행사 요건 미충족"),
+    ({"at_incorporation": True}, "설립 시 취득 제외 해당"),
+    ({"related_parties": ["경제적 연관관계(생계 관계만)"]}, "시행령 제10조의2의 과점주주 범위 미충족"),
+])
+def test_each_failed_condition_withholds_calculation(facts, reason):
+    result = law.guide(MODERN, **{**FACTS, **facts})
+    assert "계산 다음 단계" not in result
+    assert f"계산 인계 보류 사유 — {reason}." in result["주의·한계"]
+
+
+def test_all_three_reasons_are_separate_and_empty_relations_explained():
+    result = law.guide(MODERN, exercises_rights=False, at_incorporation=True, related_parties=["경제적 연관관계(생계 관계만)"])
+    assert [s for s in result["주의·한계"] if s.startswith("계산 인계 보류 사유")] == [
+        "계산 인계 보류 사유 — 과점주주 비율과 실질적 권리 행사 요건 미충족.",
+        "계산 인계 보류 사유 — 설립 시 취득 제외 해당.",
+        "계산 인계 보류 사유 — 시행령 제10조의2의 과점주주 범위 미충족.",
+    ]
+    for relations in (None, [], ["친족관계"]):
+        row = requirement(MODERN, "특수관계인 범위", related_parties=relations)
+        assert ("합산할 특수관계인 없음으로 입력됨 — 본인 지분만으로 비율 판단" in row["확인할 사실"].splitlines()) == (relations == [])

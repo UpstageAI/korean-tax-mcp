@@ -2382,6 +2382,152 @@
    "인용?"
   ]
  },
+ "local_business_tax_guide": {
+  "입력": {
+   "kind": {
+    "꼴": "string",
+    "필수": true,
+    "값": [
+     "사업소분",
+     "종업원분",
+     "법인지방소득세 안분"
+    ]
+   },
+   "base_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pay_month": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "fiscal_start": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "owner": {
+    "꼴": "string|null",
+    "필수": false,
+    "값": [
+     "개인",
+     "법인"
+    ],
+    "기본값": null
+   },
+   "has_business_place": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "employee_types": {
+    "꼴": "array[string]|null",
+    "필수": false,
+    "값": [
+     "임원",
+     "일용",
+     "국내 고용계약 종사자",
+     "국외근무자",
+     "비과세 급여",
+     "근로소득 급여",
+     "제외 항목 없는 근로소득 급여",
+     "육아휴직 급여",
+     "육아휴직 기간 급여",
+     "6개월 이상 육아휴직 뒤 복귀 후 1년 급여",
+     "출산전후휴가 급여",
+     "대체인력 급여",
+     "근속수당"
+    ],
+    "기본값": null
+   },
+   "sme": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "employees": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prior_avg_employees": {
+    "꼴": "number|null",
+    "필수": false,
+    "기본값": null
+   },
+   "avg_monthly_payroll": {
+    "꼴": "integer|null",
+    "필수": false,
+    "기본값": null
+   },
+   "sites": {
+    "꼴": "array[any]|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pay_date": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "suspended_year": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "individual_scale_met": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "registered_owner": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "pays_wages": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "hired_more": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "sites_confirmed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "special_start_month": {
+    "꼴": "string|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "요건별 판정",
+   "판정 근거(행위시점)",
+   "계산 MCP 입력",
+   "채울 인자",
+   "계산 다음 단계?",
+   "주의·한계",
+   "다음에 부를 도구?"
+  ]
+ },
  "local_tax_relief_guide": {
   "입력": {
    "acquisition_date": {
