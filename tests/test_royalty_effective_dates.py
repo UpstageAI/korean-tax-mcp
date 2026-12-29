@@ -1,9 +1,11 @@
 """사용료 적용표의 모든 행과 도구가 보여 주는 개정 전후의 값."""
+from dataclasses import replace
 from datetime import date, timedelta
+from runpy import run_path
 
 import pytest
 
-from korean_tax_mcp import ntis, royalty_rules as rules
+from korean_tax_mcp import ntis, royalty_rules as rules, royalty_withholding
 from korean_tax_mcp.effective_dates import EffectiveRow, row_on
 from korean_tax_mcp.tools.international import royalty_withholding_guide
 
@@ -53,6 +55,40 @@ def test_rows_without_article():
     }
 
 
+def test_shared_boundaries_with_an_extra_first_row(monkeypatch):
+    boundaries = [
+        ("WITHHOLDING_ITEMS", "HO_RENUMBER_FROM", date(2019, 1, 1)),
+        ("FILING_DUTY", "FILING_DUTY_FROM", date(2026, 1, 1)),
+        ("LOCAL_RATE_SPECIAL", "RATE_SPECIAL_FROM", date(2021, 1, 1)),
+        ("PROOF_DOCUMENTS", "PROOF_DOC_FROM", date(2023, 1, 1)),
+        ("TRANSFER_PRICING_REFORM", "ICTCA_NEW_FROM", date(2021, 1, 1)),
+        ("CLAIM_START", "CLAIM_11TH_FROM", date(2018, 12, 1)),
+        ("CLAIM_LATE_CAUSE", "CLAIM_LATE_CAUSE_FROM", date(2020, 1, 1)),
+        ("SERVICE_EXEMPT_APPLICATION", "EXEMPT_APP_SERVICE_FROM", date(2026, 1, 1)),
+    ]
+    for table_name, _, _ in boundaries:
+        first, *rest = TABLES[table_name]
+        split = first.start + DAY
+        prefixed = (replace(first, end=split), replace(first, start=split), *rest)
+        monkeypatch.setattr(rules, table_name, prefixed)
+
+    # 모듈을 따로 읽어 이미 계산해 둔 상수가 행 번호 의존을 가리지 않게 한다.
+    consumer = run_path(royalty_withholding.__file__, run_name=royalty_withholding.__name__)
+    for table_name, name, expected in boundaries:
+        assert consumer[name] == expected
+        assert row_on(expected, getattr(rules, table_name)).start == expected
+
+
+def test_statement_rate_cites_the_articles_for_each_payment_period():
+    for table in (rules.STATEMENT_RATE, rules.CORP_STATEMENT_ARTICLE, rules.PERSONAL_STATEMENT_ARTICLE):
+        for row in table:
+            day = row.start
+            corp = row_on(day, rules.CORP_STATEMENT_ARTICLE).article
+            personal = row_on(day, rules.PERSONAL_STATEMENT_ARTICLE).article
+            assert row_on(day, rules.STATEMENT_RATE).article == f"{corp}·{personal}"
+    assert row_on(date.min, rules.STATEMENT_EXEMPT_LIMIT).article == "구 국제조세조정에 관한 법률 제11조제1항"
+
+
 def ask(day, **facts):
     return royalty_withholding_guide(payment_date=day.isoformat(), **facts)
 
@@ -67,6 +103,7 @@ PENALTY = "절차 — 미이행 가산세"
 CLAIM = "절차 — 경정청구"
 TP = "이전가격"
 CASES = [
+    ("SERVICE_RATE", "2017-01-01", "국내 세율", "사유", "이 지급일에는 없음", "소득이면 100분의 3", {"licensed": ["용역"]}),
     ("WITHHOLDING_ITEMS", "2019-01-01", "국내 세율", "근거", "제98조제1항제3호", "제98조제1항제6호", {}),
     ("SOURCE_ITEM_C", "2020-01-01", "국내원천", "근거", "단서 후문", "다목", {"licensed": ["특허"]}),
     ("LOCAL_RATE_SPECIAL", "2021-01-01", "지방소득세", "근거", "구 국제조세조정에 관한 법률 제29조제1항", "법인세법 제98조의7제1항", {}),
@@ -93,14 +130,28 @@ CASES = [
     ("TRANSFER_PRICING_REFORM", "2021-01-01", TP, "근거", "구 국제조세조정에 관한 법률 제4조·제9조·제11조", "국제조세조정에 관한 법률 제7조·제13조·제16조", {}),
     ("INTANGIBLE_METHOD", "2019-02-12", TP, "사유", "그 전 시행본에는 없음", "이익분할방법을 우선 적용", {}),
     ("STATEMENT_EXEMPT_LIMIT", "2023-01-01", TP, "사유", None, "1억원 이하 기준은 충족(경계값 포함)", {"amount_krw": 100_000_000}),
+    ("EDITION_WARNING", "2026-01-01", None, "기준일 주의", "시행본으로 대조해 나눈 것", None, {}),
 ]
+
+
+def test_every_table_has_boundary_cases():
+    separately_tested = {
+        "DOMESTIC_RATE": "첫 지급일의 본세·지방세·합계를 확인한다.",
+        "US_GENERAL": "첫 지급일의 일반 사용료 제한세율과 조약 조항을 확인한다.",
+        "US_COPYRIGHT": "첫 지급일의 저작권 사용료 제한세율과 조약 조항을 확인한다.",
+        "PENALTY_DAILY_INTEREST": "모든 경과기간을 함께 보여 주므로 지급일 전후의 전체 이자율 문구를 확인한다.",
+    }
+    covered = {case[0] for case in CASES}
+    assert covered == TABLES.keys() - separately_tested.keys()
+    assert separately_tested.keys() <= TABLES.keys()
 
 
 @pytest.mark.parametrize("case", CASES, ids=[f"{c[0]}-{c[1]}" for c in CASES])
 def test_guide_payment_boundary(case):
     _, start, item, field, old, new, facts = case
     day = date.fromisoformat(start)
-    before, after = (judgment(ask(d, **facts), item)[field] for d in (day - DAY, day))
+    results = (ask(d, **facts) for d in (day - DAY, day))
+    before, after = (result.get(field, "") if item is None else judgment(result, item)[field] for result in results)
     if old is not None:
         assert old in before and old not in after
     if new is not None:
@@ -165,3 +216,14 @@ def test_domestic_rate_and_local_share_at_first_payment():
     assert ask(date(2015, 12, 31), **facts)["오류 종류"] == "범위 밖"
     decision = ask(date(2016, 1, 1), **facts)["결정"]
     assert (decision["법인세율(%)"], decision["지방소득세율(%)"], decision["합계(%)"]) == (20, 2, 22)
+
+
+def test_domestic_rate_text_uses_the_row_for_the_payment(monkeypatch):
+    day = date(2025, 1, 1)
+    original = row_on(day, rules.DOMESTIC_RATE)
+    amended = replace(original, start=day, value=rules.DomesticRate(18, 0.15))
+    monkeypatch.setattr(rules, "DOMESTIC_RATE", (replace(original, end=day), amended))
+    for payment, expected in ((day - DAY, "20% + 지방 2%"), (day, "18% + 지방 2.7%")):
+        result = ask(payment, licensed=["용역"])
+        assert f"국내 수행: 국내법 {expected}" in result["결정"]["가능한 결과"]
+        assert any(expected in step for step in result["결정 트리"])
