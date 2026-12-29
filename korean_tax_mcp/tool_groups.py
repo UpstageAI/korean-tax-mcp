@@ -33,10 +33,12 @@ GROUPS = {
         "permanent_establishment_guide", "royalty_withholding_guide", "interest_withholding_guide",
         "corporate_residence_guide", "domestic_source_income_guide", "substance_attribution_guide", "cfc_requirements_guide", "exit_tax_requirements_guide", "foreign_gift_requirements_guide", "foreign_asset_transfer_guide", "foreign_resident_scope_guide", "offshore_case_guide", "treaty_benefit_guide", "global_minimum_tax_scope",
         "related_party_interest_guide", "foreign_pass_through_entity_guide", "tp_adjustment_followup_guide",
+        "tp_special_transactions_guide",
     )),
     "transfer_pricing": ("이전가격·정상가격·OECD 지침", (
         "transfer_pricing_guide", "transfer_pricing_far", "transfer_pricing_report",
         "transfer_pricing_cases", "tp_comparability_review", "oecd_tp_guidelines", "tp_adjustment_followup_guide",
+        "tp_special_transactions_guide",
     )),
     "verification": ("진술·인용 검증", ("verify_statement", "judge_options", "verify_citations")),
     "documents": ("서식·발간책자·문서 검색·메모 작성", (

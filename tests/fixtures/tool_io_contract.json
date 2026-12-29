@@ -5585,6 +5585,145 @@
    "사실 요청?"
   ]
  },
+ "tp_special_transactions_guide": {
+  "입력": {
+   "kind": {
+    "꼴": "string",
+    "필수": true,
+    "값": [
+     "정상원가분담",
+     "제3자 개입 거래",
+     "상계거래"
+    ]
+   },
+   "base_date": {
+    "꼴": "string",
+    "필수": true
+   },
+   "joint_development_agreement": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "foreign_related_participant": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "contribution_differs": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "benefit_proportionate_share": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "force_majeure": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "excluded_costs_removed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "costs_shared_as_agreed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "expected_benefit_measure": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "benefit_ratio_changed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "entry_or_withdrawal": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "consideration_differs": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "statement_filed": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "unrelated_international_transaction": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prior_contract": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "terms_determined": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "price_differs": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "same_foreign_related_party": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "same_tax_year": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "prior_offset_agreement": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "offset_proven": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "withholding_transaction": {
+    "꼴": "boolean|null",
+    "필수": false,
+    "기본값": null
+   },
+   "lang": {
+    "꼴": "string",
+    "필수": false,
+    "값": [
+     "ko",
+     "en"
+    ],
+    "기본값": "ko"
+   }
+  },
+  "출력": [
+   "기준일",
+   "요건별 판정",
+   "판정 근거(행위시점)",
+   "채울 인자",
+   "주의·한계",
+   "다음에 부를 도구"
+  ]
+ },
  "transfer_pricing_cases": {
   "입력": {
    "issue": {

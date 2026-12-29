@@ -368,6 +368,7 @@ def test_every_requirement_guide_points_to_the_memo_tools(documented_tools):
     offline = [n for n in names if n != "transfer_pricing_guide"]          # 필수 인자가 없는 요건 안내는 인자 없이 불러 본다(외부 호출 없음)
     for n in offline:
         args = {"majority_shareholder_acquisition_guide": {"acquired_on": "2026-12-03"},
+                "tp_special_transactions_guide": {"kind": "상계거래", "base_date": "2025-01-01"},
                 "tp_adjustment_followup_guide": {"start_date": "2025-01-01"},
                 "local_business_tax_guide": {"kind": "사업소분", "base_date": "2026-07-01"}}.get(n, {})
         r = _call(n, args)

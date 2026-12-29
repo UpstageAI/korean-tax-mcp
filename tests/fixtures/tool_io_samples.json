@@ -690,5 +690,19 @@
    "basis": "신고",
    "exclusion": "신고 때 바로 처분 선택"
   }
+ ],
+ "tp_special_transactions_guide": [
+  {
+   "kind": "정상원가분담",
+   "base_date": "2025-01-01"
+  },
+  {
+   "kind": "제3자 개입 거래",
+   "base_date": "2025-01-01"
+  },
+  {
+   "kind": "상계거래",
+   "base_date": "2025-01-01"
+  }
  ]
 }

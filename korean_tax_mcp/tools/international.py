@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from ..errors import err as _err, exception_error
 from .. import (
@@ -17,6 +17,7 @@ from .. import (
     i18n,
     law,
     tp_adjustment_followup as _followup,
+    tp_special_transactions as _special,
     ntis,
     offshore_case as _offshore,
     pass_through_entity as _pte,
@@ -602,3 +603,65 @@ def tp_adjustment_followup_guide(
     for row, original in zip(en["requirement_findings"], result["요건별 판정"]):
         row["verdict"] = {"충족": "met", "미충족": "not met", "확인 필요": "needs confirmation"}[original["판정"]]
     return en
+
+
+def tp_special_transactions_guide(
+    kind: Annotated[_special.Kind, Field(description="확인할 거래 유형")],
+    base_date: Annotated[str, Field(description="거래일 또는 검토할 과세연도의 기준일 YYYY-MM-DD (2016~2027년)")],
+    joint_development_agreement: Annotated[StrictBool | None, Field(description=_special.LABELS["joint_development_agreement"][0])] = None,
+    foreign_related_participant: Annotated[StrictBool | None, Field(description=_special.LABELS["foreign_related_participant"][0])] = None,
+    contribution_differs: Annotated[StrictBool | None, Field(description=_special.LABELS["contribution_differs"][0])] = None,
+    benefit_proportionate_share: Annotated[StrictBool | None, Field(description=_special.LABELS["benefit_proportionate_share"][0])] = None,
+    force_majeure: Annotated[StrictBool | None, Field(description=_special.LABELS["force_majeure"][0])] = None,
+    excluded_costs_removed: Annotated[StrictBool | None, Field(description=_special.LABELS["excluded_costs_removed"][0])] = None,
+    costs_shared_as_agreed: Annotated[StrictBool | None, Field(description=_special.LABELS["costs_shared_as_agreed"][0])] = None,
+    expected_benefit_measure: Annotated[StrictBool | None, Field(description=_special.LABELS["expected_benefit_measure"][0])] = None,
+    benefit_ratio_changed: Annotated[StrictBool | None, Field(description=_special.LABELS["benefit_ratio_changed"][0])] = None,
+    entry_or_withdrawal: Annotated[StrictBool | None, Field(description=_special.LABELS["entry_or_withdrawal"][0])] = None,
+    consideration_differs: Annotated[StrictBool | None, Field(description=_special.LABELS["consideration_differs"][0])] = None,
+    statement_filed: Annotated[StrictBool | None, Field(description=_special.LABELS["statement_filed"][0])] = None,
+    unrelated_international_transaction: Annotated[StrictBool | None, Field(description=_special.LABELS["unrelated_international_transaction"][0])] = None,
+    prior_contract: Annotated[StrictBool | None, Field(description=_special.LABELS["prior_contract"][0])] = None,
+    terms_determined: Annotated[StrictBool | None, Field(description=_special.LABELS["terms_determined"][0])] = None,
+    price_differs: Annotated[StrictBool | None, Field(description=_special.LABELS["price_differs"][0])] = None,
+    same_foreign_related_party: Annotated[StrictBool | None, Field(description=_special.LABELS["same_foreign_related_party"][0])] = None,
+    same_tax_year: Annotated[StrictBool | None, Field(description=_special.LABELS["same_tax_year"][0])] = None,
+    prior_offset_agreement: Annotated[StrictBool | None, Field(description=_special.LABELS["prior_offset_agreement"][0])] = None,
+    offset_proven: Annotated[StrictBool | None, Field(description=_special.LABELS["offset_proven"][0])] = None,
+    withholding_transaction: Annotated[StrictBool | None, Field(description=_special.LABELS["withholding_transaction"][0])] = None,
+    *, lang: LangT = "ko",
+) -> dict:
+    """Check cost sharing, third-party transactions and offsets against Korean transfer pricing law in force on the transaction or tax-year reference date.
+
+    언제: 정상원가분담 약정, 제3자 개입 거래 또는 상계거래의 요건과 행위일 시행본을 확인할 때.
+    입력: kind, base_date와 선택한 유형에서 확인한 사실. 각 사실은 참·거짓으로 표시하고 모르면 비운다.
+    반환: {기준일, 요건별 판정, '판정 근거(행위시점)', 채울 인자, 주의·한계, 다음에 부를 도구}.
+    보관한 법률·시행령 원문에서 조문과 항·호를 인용한다.
+    """
+    result = _special.guide(
+        kind, base_date, lang=lang,
+        joint_development_agreement=joint_development_agreement,
+        foreign_related_participant=foreign_related_participant,
+        contribution_differs=contribution_differs,
+        benefit_proportionate_share=benefit_proportionate_share,
+        force_majeure=force_majeure,
+        excluded_costs_removed=excluded_costs_removed,
+        costs_shared_as_agreed=costs_shared_as_agreed,
+        expected_benefit_measure=expected_benefit_measure,
+        benefit_ratio_changed=benefit_ratio_changed,
+        entry_or_withdrawal=entry_or_withdrawal,
+        consideration_differs=consideration_differs,
+        statement_filed=statement_filed,
+        unrelated_international_transaction=unrelated_international_transaction,
+        prior_contract=prior_contract,
+        terms_determined=terms_determined,
+        price_differs=price_differs,
+        same_foreign_related_party=same_foreign_related_party,
+        same_tax_year=same_tax_year,
+        prior_offset_agreement=prior_offset_agreement,
+        offset_proven=offset_proven,
+        withholding_transaction=withholding_transaction,
+    )
+    if lang == "en" and "error" in result:
+        return i18n.english(result, translate=False)
+    return _memo_next("tp_special_transactions_guide", result, lang)
