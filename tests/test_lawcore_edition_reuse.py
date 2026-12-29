@@ -4,7 +4,7 @@ from urllib.parse import parse_qs
 import pytest
 
 from drf_fake import article_unit, fixture
-from korean_tax_mcp.lawcore import edition, law_article, memo, source, text
+from korean_tax_mcp.lawcore import edition, law_article, links, memo, source, text
 
 DAY = "20250101"
 MST = "267821"
@@ -344,7 +344,7 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
     assert [row["조"] for row in result["위임체계"]] == ["제12조", "제8조의2", "제9조", *extra]
     assert all(row["본문"].startswith(row["조"]) for row in result["위임체계"])
     requests = [parse_qs(q) for path, q in drf.calls if path == PATH and parse_qs(q).get("MST") == [MST]]
-    if size >= 13 and links_fail:
+    if size > links._TIER_WORKERS and links_fail:
         # 실패는 메모에 남기지 않는다. 본문 폴백 뒤 선택 항목인 연결은 독립적으로 재시도한다.
         assert sum("JO" not in q for q in requests) == 2
     else:
@@ -353,7 +353,7 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
         assert result["연결"]["error"] == "연결 조회 실패"
     else:
         assert "하위" in result["연결"]
-    if size < 13 or links_fail:
+    if size <= links._TIER_WORKERS or links_fail:
         assert {q["JO"][0] for q in requests if "JO" in q} == {"000802", "000900", *(edition.jo6(n) for n in extra)}
     else:
         # 8조의2는 같은 번호의 장·절 머리가 있어 JO를 확인하고, 나머지는 전문만 쓴다.
@@ -361,11 +361,10 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
         assert all("JO" not in q for q in requests if q.get("JO") != ["000802"])
 
 
-@pytest.mark.parametrize("size", [12, 13])
+@pytest.mark.parametrize("size", [links._TIER_WORKERS, links._TIER_WORKERS + 1])
 def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, budget_clock, size):
     from threading import Event
     from korean_tax_mcp import net
-    from korean_tax_mcp.lawcore import links
 
     drf.statute(PARENT, "제1조", "제1조(범위)", effective=DAY)
     drf.delegations["1"] = [
@@ -390,19 +389,19 @@ def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, budget_
         assert [r["본문"] for r in rows if r["법령"] == name] == [f"제{n}조({name})" for n in range(1, size + 1)]
         queries = [q for _, q in drf.calls if f"MST={mst}&" in q]
         assert all(f"efYd={day}" in q for q in queries)
-        assert sum("JO=" not in q for q in queries) == int(size >= 13)
-        assert sum("JO=" in q for q in queries) == (size if size < 13 else 0)
+        assert sum("JO=" not in q for q in queries) == int(size > links._TIER_WORKERS)
+        assert sum("JO=" in q for q in queries) == (size if size <= links._TIER_WORKERS else 0)
 
 
-@pytest.mark.parametrize("failure", ["상한", "시간 초과", "비성공", "짧은 예산", "조문 누락"])
+@pytest.mark.parametrize("failure", ["상한", "시간 초과", "비성공", "짧은 예산", "조문 누락", "시행일 불일치"])
 def test_planned_document_falls_back_with_budget_for_the_rows(drf, budget_clock, monkeypatch, failure):
     from dataclasses import replace
     from threading import Event
 
-    from korean_tax_mcp import net
-    from korean_tax_mcp.lawcore import calls, links
+    from korean_tax_mcp import law, net
+    from korean_tax_mcp.lawcore import calls
 
-    size = 13
+    size = links._TIER_WORKERS + 1
     drf.statute(PARENT, "제1조", "제1조(범위)", effective=DAY)
     drf.edition(CHILD, "2", DAY)
     units = [article_unit(f"제{n}조", f"제{n}조(대상)") for n in range(1, size + 1)]
@@ -420,6 +419,8 @@ def test_planned_document_falls_back_with_budget_for_the_rows(drf, budget_clock,
             assert fallback.wait(GUARD), "전문 전송이 끝나지 않아도 JO를 시작해야 한다"
         if failure == "비성공":
             return {**drf.documents[mst], "error": "실패"}
+        if failure == "시행일 불일치":
+            return {**drf.documents[mst], "기본정보": {"시행일자": "20240101"}}
         return drf.documents[mst]
 
     def single(mst, day, jo):
@@ -428,7 +429,8 @@ def test_planned_document_falls_back_with_budget_for_the_rows(drf, budget_clock,
                 assert started.wait(GUARD)
             return {"법령": drf.documents[mst]}
         fallback.set()
-        return {"법령": {"조문": {"조문단위": units[int(jo[:4]) - 1]}}}
+        return {"법령": {"법령키": mst, "기본정보": {"시행일자": day},
+                       "조문": {"조문단위": units[int(jo[:4]) - 1]}}}
 
     if failure == "시간 초과":
         timed = links.runtime.start_timed_job
@@ -453,6 +455,14 @@ def test_planned_document_falls_back_with_budget_for_the_rows(drf, budget_clock,
     requests = [q for _, q in drf.calls if "MST=2&" in q]
     assert sum("&JO=" not in q for q in requests) == int(failure != "짧은 예산")
     assert sum("&JO=" in q for q in requests) == (1 if failure == "조문 누락" else size)
+
+    # 같은 입력을 단건만으로 다시 읽어 본문 외의 칸과 조문 순서도 비교한다.
+    law.clear_caches()
+    drf.calls.clear()
+    with memo.request_scope(), net.budget(2):
+        direct = links.tiers(PARENT, "제1조", DAY)
+    assert sum("MST=2&" in q and "&JO=" in q for _, q in drf.calls) == size
+    assert result == direct
 
 
 @pytest.mark.parametrize("case", fixture("statute_article_readings.json"), ids=lambda case: case["mst"] + "-" + case["day"])

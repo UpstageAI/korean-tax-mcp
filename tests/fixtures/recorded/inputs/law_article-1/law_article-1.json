@@ -326,6 +326,15 @@
   {
     "site": "law",
     "method": "GET",
+    "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=267943&efYd=20250101",
+    "body": "",
+    "responses": [
+      "55a6f03c029a75b057f1bf1a103319d6809e68bcc816b50bcec7c665a371eed1"
+    ]
+  },
+  {
+    "site": "law",
+    "method": "GET",
     "url": "https://www.law.go.kr/DRF/lawService.do?type=JSON&target=eflaw&MST=267943&efYd=20250101&JO=000502",
     "body": "",
     "responses": [
