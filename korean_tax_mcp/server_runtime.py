@@ -64,10 +64,17 @@ class TaxServer(CatalogServer):
                 from mcp.server.mcpserver.exceptions import ToolError
                 tips = [f"{k} → {_ARG_HINT[k]}" for k in unknown if _ARG_HINT.get(k) in allowed]
                 near = _similar_args(unknown, allowed)
+                listed = allowed
+                if name == "offshore_case_guide":
+                    # 날짜를 쓰지 않은 기존 호출에는 1.3.3의 오류 도움말을 그대로 돌려준다.
+                    # 새 날짜 인자의 유효성 검사와 오타 제안은 전체 스키마를 쓴다.
+                    dates = {"accrued_on", "traded_on"}
+                    if dates.isdisjoint(arguments):
+                        listed = allowed - dates
                 raise ToolError(f"{name}: 모르는 인자 {', '.join(unknown)} — 계산하지 않음."
                                 + (f" 이 이름을 쓰세요: {'; '.join(tips)}." if tips else "")
                                 + (f" 비슷한 인자: {'; '.join(near)}." if near else "")
-                                + f" 쓸 수 있는 인자: {', '.join(sorted(allowed))}"
+                                + f" 쓸 수 있는 인자: {', '.join(sorted(listed))}"
                                 + (" (기준일은 as_of, YYYYMMDD)" if "as_of" in allowed else ""))
         is_http = HTTP_MODE.get() or (context is not None and context.request_context.request is not None)
         transport = HTTP_MODE.set(is_http)
@@ -169,8 +176,18 @@ def bilingual(fn):
             LANG.reset(tok)
         if fn.__name__ == "judge_options" and k.get("mode") == "evidence":
             return localize_error_kind(r, lang)  # 조문 인용을 번역하거나 바꾸지 않는다.
+        # 새 원문 칸은 기존 다음 단계·언어 안내 뒤에 붙이고 번역 서비스에는 보내지 않는다.
+        basis_key = "판정 근거(행위시점)"
+        basis = r.pop(basis_key, None) if fn.__name__ == "offshore_case_guide" else None
         r = _memo_next(fn.__name__, r, lang)
-        return i18n.english(r) if lang == "en" else r
+        if lang == "en":
+            r = i18n.english(r)
+        if basis is not None:
+            if lang == "en":
+                r.update(i18n.localize({basis_key: basis}))
+            else:
+                r[basis_key] = basis
+        return r
     wrapper.__signature__ = sig.replace(parameters=params)
     wrapper.__annotations__ = {**fn.__annotations__, "lang": LangT}
     return wrapper

@@ -1,0 +1,167 @@
+[
+  {
+    "args": {
+      "year": 2025,
+      "actor": "개인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000
+    },
+    "sha256": "404c89e79cd6e208d9fe364cb4d3efb0286e65ef07b76913006b6a9f888e697b"
+  },
+  {
+    "args": {
+      "year": 2025,
+      "actor": "개인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000,
+      "lang": "en"
+    },
+    "sha256": "cb64e45a44a40e463eaad2f348afe049e438fd8bb86489f893ba44efd48062d9"
+  },
+  {
+    "args": {},
+    "sha256": "3492bd394d8455f8a756c08b50475d056214eecf1584dc8ee2cf77f5bb878be2"
+  },
+  {
+    "args": {
+      "lang": "en"
+    },
+    "sha256": "50cf9362d956dbc22476d49e2a344f7110fc395a4da84f32d8ee9bd816a52d25"
+  },
+  {
+    "args": {
+      "year": 2027,
+      "actor": "개인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000
+    },
+    "sha256": "01a80b3b1b082b621fd56e56a79a3a3ed361cad3da1d9ab4c185a81cdf96b4b4"
+  },
+  {
+    "args": {
+      "year": 2027,
+      "actor": "개인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000,
+      "lang": "en"
+    },
+    "sha256": "467d95295a7a5098aa68a75166cb2aeb75981483edb57707d5b3d97195f6234d"
+  },
+  {
+    "args": {
+      "year": 2026,
+      "actor": "개인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000
+    },
+    "sha256": "ee491484075311ef6b48ff4d9ce43655fe3e6dce39b9609dd12d5c22197c0ef6"
+  },
+  {
+    "args": {
+      "year": 2026,
+      "actor": "개인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000,
+      "lang": "en"
+    },
+    "sha256": "de0de2a4582b997af2e3842d93344ef4a2f23bb6312de5cb9d02cf18c230e394"
+  },
+  {
+    "args": {
+      "year": 2025,
+      "actor": "법인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000
+    },
+    "sha256": "3c02bcb91e11ddf1046dccd7e22cab48282d8fa7cdc3efc0d7550d115cb10158"
+  },
+  {
+    "args": {
+      "year": 2025,
+      "actor": "법인",
+      "status": "거주자·내국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000,
+      "lang": "en"
+    },
+    "sha256": "e32a2fc0b9c650e02546d4604ec82aa83a0b2f5cce27ccee2a61b3bab4c1c323"
+  },
+  {
+    "args": {
+      "year": 2025,
+      "actor": "개인",
+      "status": "비거주자·외국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000
+    },
+    "sha256": "b13b2e86bb36926a9e5032956bb351d8b13d4e5ffb3984d015e2567c1f6fe77d"
+  },
+  {
+    "args": {
+      "year": 2025,
+      "actor": "개인",
+      "status": "비거주자·외국법인",
+      "holdings": [
+        "해외금융계좌"
+      ],
+      "unreported": [
+        "해외금융계좌"
+      ],
+      "unreported_account_amount": 2000000000,
+      "lang": "en"
+    },
+    "sha256": "2ef2fddd9a5a97b697fc42f9de83d9a2052e30da49ec417b03d2e88281b719ec"
+  }
+]
