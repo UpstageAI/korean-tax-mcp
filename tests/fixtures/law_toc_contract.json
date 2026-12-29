@@ -9882,7 +9882,7 @@
                 }
               ],
               "default": null,
-              "description": "납세의무 성립일(YYYY-MM-DD). 생략하면 year의 12월 31일로 가정",
+              "description": "납세의무 성립일(YYYY-MM-DD). 생략하면 year의 12월 31일로 가정. 2016~2027년 밖이면 오류 대신 판정 근거에 '대조 범위'로 표시",
               "title": "Accrued On"
             },
             "traded_on": {
@@ -9895,7 +9895,7 @@
                 }
               ],
               "default": null,
-              "description": "거래일(YYYY-MM-DD). 생략하면 year를 쓰고 2019·2020년은 개정 전후를 함께 표시",
+              "description": "거래일(YYYY-MM-DD). 생략하면 year를 쓰고 2019·2020년은 개정 전후를 함께 표시. 2016~2027년 밖이면 오류 대신 판정 근거에 '대조 범위'로 표시",
               "title": "Traded On"
             },
             "lang": {
@@ -11083,7 +11083,7 @@
   ],
   "sha256": {
     "initialize": "92337fff30f1c99f208435158409100106afcea5e02e09bee81250e035dfe743",
-    "tools_list": "985d08be76fde145ce72cd868f73fea77d77c82297b2c82dc1ff4c2814d20718",
+    "tools_list": "2601e81843d4c1f469ed4e74a1b39d90d5db5b6386243fb035ce49c7bb345c2e",
     "wire": "9a4a1445023fdae5a7ebbb1afc6def5fd6a51f5edc8a22e6044d1ea74ebba6b0",
     "evaluator_tools": "b9a47aeb6418c987431f3c47f754b85eb3a1577fb8dee2dccf38fb990f49799d",
     "direct": "995b0e8fd276d419e1c48e41ee872d403def575e1663057f0c2f2fa277282b23",

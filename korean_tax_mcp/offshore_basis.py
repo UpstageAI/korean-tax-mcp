@@ -43,6 +43,8 @@ def _row(article, day, basis_date, question, inputs, addenda=()):
         origin = "앞 원문" if previous else "뒤 원문"
         comparison["대조 시행본"] = reference
         comparison["대조 범위"] = f"{on} 시행본 미확인. {', '.join(bounds)}. 조문 위치와 발췌는 {origin}에서 가져왔다."
+        if on > "2027-12-31":
+            comparison["대조 범위"] += " 2027-12-31 뒤 개정은 확인하지 않았다."
     elif edition is None:
         comparison["대조 시행본"] = reference
         comparison["대조 범위"] = (f"{on}은 연도별 대조 범위(2016-01-01~2027-12-31) 밖이다. "

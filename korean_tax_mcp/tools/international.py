@@ -425,8 +425,8 @@ def offshore_case_guide(
     no_return: Annotated[bool | None, Field(description="해당 세목의 과세표준 신고를 하지 않았는지(선택) — 제척기간·가산세 안내에 씀")] = None,
     fraud: Annotated[bool | None, Field(description="사기나 그 밖의 부정한 행위가 있는지(선택) — 제척기간·가산세 안내에 씀")] = None,
     treaty_country: Annotated[str | None, Field(description="상대국(한글, 선택) — 조약 조회 안내에 씀")] = None,
-    accrued_on: Annotated[str | None, Field(description="납세의무 성립일(YYYY-MM-DD). 생략하면 year의 12월 31일로 가정")] = None,
-    traded_on: Annotated[str | None, Field(description="거래일(YYYY-MM-DD). 생략하면 year를 쓰고 2019·2020년은 개정 전후를 함께 표시")] = None,
+    accrued_on: Annotated[str | None, Field(description="납세의무 성립일(YYYY-MM-DD). 생략하면 year의 12월 31일로 가정. 2016~2027년 밖이면 오류 대신 판정 근거에 '대조 범위'로 표시")] = None,
+    traded_on: Annotated[str | None, Field(description="거래일(YYYY-MM-DD). 생략하면 year를 쓰고 2019·2020년은 개정 전후를 함께 표시. 2016~2027년 밖이면 오류 대신 판정 근거에 '대조 범위'로 표시")] = None,
 ) -> dict:
     """Walk an offshore tax case through four links — does the person or entity fall under Korean tax law, does the income, who is it really attributed to, and what must be reported — with the tool to call at each link, overseas reporting duties and penalties, and how likely the facts are to surface.
 
