@@ -344,7 +344,7 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
     assert [row["조"] for row in result["위임체계"]] == ["제12조", "제8조의2", "제9조", *extra]
     assert all(row["본문"].startswith(row["조"]) for row in result["위임체계"])
     requests = [parse_qs(q) for path, q in drf.calls if path == PATH and parse_qs(q).get("MST") == [MST]]
-    if size > links._TIER_WORKERS and links_fail:
+    if size >= 13 and links_fail:
         # 실패는 메모에 남기지 않는다. 본문 폴백 뒤 선택 항목인 연결은 독립적으로 재시도한다.
         assert sum("JO" not in q for q in requests) == 2
     else:
@@ -353,7 +353,7 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
         assert result["연결"]["error"] == "연결 조회 실패"
     else:
         assert "하위" in result["연결"]
-    if size <= links._TIER_WORKERS or links_fail:
+    if size < 13 or links_fail:
         assert {q["JO"][0] for q in requests if "JO" in q} == {"000802", "000900", *(edition.jo6(n) for n in extra)}
     else:
         # 8조의2는 같은 번호의 장·절 머리가 있어 JO를 확인하고, 나머지는 전문만 쓴다.
@@ -361,7 +361,7 @@ def test_delegation_reads_planned_document_once_and_keeps_link_errors(drf, links
         assert all("JO" not in q for q in requests if q.get("JO") != ["000802"])
 
 
-@pytest.mark.parametrize("size", [links._TIER_WORKERS, links._TIER_WORKERS + 1])
+@pytest.mark.parametrize("size", [12, 13])
 def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, budget_clock, size):
     from threading import Event
     from korean_tax_mcp import net
@@ -389,8 +389,49 @@ def test_each_subordinate_edition_has_its_own_threshold_and_request(drf, budget_
         assert [r["본문"] for r in rows if r["법령"] == name] == [f"제{n}조({name})" for n in range(1, size + 1)]
         queries = [q for _, q in drf.calls if f"MST={mst}&" in q]
         assert all(f"efYd={day}" in q for q in queries)
-        assert sum("JO=" not in q for q in queries) == int(size > links._TIER_WORKERS)
-        assert sum("JO=" in q for q in queries) == (size if size <= links._TIER_WORKERS else 0)
+        assert sum("JO=" not in q for q in queries) == int(size >= 13)
+        assert sum("JO=" in q for q in queries) == (size if size < 13 else 0)
+
+
+@pytest.mark.parametrize(("metadata", "single_count"), [
+    ({"시행일자": DAY}, 0),
+    ({"시행일자": "20240101"}, 3),
+    ({"시행일자": DAY, "법령ID": "999"}, 3),
+], ids=["cached", "wrong-effective-date", "wrong-law-id"])
+def test_delegation_reuses_only_the_cached_edition(drf, budget_clock, metadata, single_count):
+    from korean_tax_mcp import law, net
+
+    drf.statute(PARENT, "제1조", "제1조(범위)", effective=DAY)
+    drf.edition(CHILD, MST, DAY, 법령ID="123")
+    units = [article_unit(f"제{n}조", f"제{n}조(대상)") for n in range(1, 4)]
+    drf.delegations["1"] = [{"조번호": "0001", "시행령조문": {"조번호": f"{n:04d}"}} for n in range(1, 4)]
+    drf.document(MST, units, 법령키=MST, 기본정보={"법령ID": "123", **metadata})
+
+    def single(mst, day, jo):
+        if mst != MST:
+            return {"법령": drf.documents[mst]}
+        return {"법령": {"법령키": mst, "기본정보": {"시행일자": day, "법령ID": "123"},
+                       "조문": {"조문단위": units[int(jo[:4]) - 1]}}}
+
+    drf.article_response = single
+    query = f"target=eflaw&MST={MST}&efYd={DAY}"
+
+    def read(expected_singles):
+        with memo.request_scope(), net.budget(2):
+            rows = links.tiers(PARENT, "제1조", DAY)
+        queries = sorted(q for _, q in drf.calls if q.startswith(query))
+        assert queries == [f"{query}&JO={n:04d}00" for n in range(1, expected_singles + 1)]
+        return rows
+
+    direct = read(3)
+    assert [r["본문"] for r in direct if r["법령"] == CHILD] == [u["조문내용"] for u in units]
+    law.clear_caches()
+    drf.calls.clear()
+    with memo.request_scope():
+        text._eflaw(MST, DAY)
+    assert drf.calls == [(PATH, query)]
+    drf.calls.clear()
+    assert read(single_count) == direct
 
 
 @pytest.mark.parametrize("failure", ["상한", "시간 초과", "비성공", "짧은 예산", "조문 누락", "시행일 불일치"])
@@ -401,7 +442,7 @@ def test_planned_document_falls_back_with_budget_for_the_rows(drf, budget_clock,
     from korean_tax_mcp import law, net
     from korean_tax_mcp.lawcore import calls
 
-    size = links._TIER_WORKERS + 1
+    size = 13
     drf.statute(PARENT, "제1조", "제1조(범위)", effective=DAY)
     drf.edition(CHILD, "2", DAY)
     units = [article_unit(f"제{n}조", f"제{n}조(대상)") for n in range(1, size + 1)]

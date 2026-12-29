@@ -73,7 +73,7 @@ def _edition_query(mst, ef):
     return f"target=eflaw&MST={mst}&efYd={ef}"
 
 
-def _article_for_reading(mst, ef, jo, *, document=None, primary_edition=None):
+def _article_for_reading(mst, ef, jo, *, document=None, edition=None, include_headings=False):
     """조문 본문을 읽기 위한 응답. 전문 유래 기본정보에는 별표편집여부가 없다.
     기본정보 전체나 편·장·절 머리까지 비교하는 호출자는 단건 응답(_jo)을 쓴다.
     """
@@ -92,12 +92,12 @@ def _article_for_reading(mst, ef, jo, *, document=None, primary_edition=None):
             or str(info.get("법령일련번호", doc.get("법령일련번호", mst))) != str(mst)
             or not isinstance(section, dict)):
         return _jo(mst, ef, jo)
-    if primary_edition is not None and not law_article._same_edition(primary_edition, info, primary_edition["법령명한글"]):
+    if edition is not None and not law_article._same_edition(edition, info, edition["법령명한글"]):
         return _jo(mst, ef, jo)
     units = [u for u in _list(section.get("조문단위")) if isinstance(u, dict) and u.get("조문번호")
              and str(u["조문번호"]).zfill(4) + str(u.get("조문가지번호") or 0).zfill(2) == jo]
     if (not any(u.get("조문여부") == "조문" for u in units)
-            or (document is not None and primary_edition is None and any(u.get("조문여부") != "조문" for u in units))):
+            or (document is not None and not include_headings and any(u.get("조문여부") != "조문" for u in units))):
         return _jo(mst, ef, jo)
     return {"법령": {"법령키": doc["법령키"], "기본정보": deepcopy(info),
                    "조문": {"조문단위": deepcopy(units[0] if len(units) == 1 else units)}}}

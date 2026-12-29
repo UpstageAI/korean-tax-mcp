@@ -133,6 +133,14 @@ def ttl_cache(maxsize, ttl):
         lock = threading.Lock()
         inflight = {}
 
+        def peek(*args, **kwargs):
+            key = (args, frozenset(kwargs.items()))
+            with lock:
+                hit = cache.get(key)
+                if hit and runtime.active.monotonic() < hit[1]:
+                    return hit[0]
+                return None
+
         @wraps(func)
         def wrapper(*args, **kwargs):
             key = (args, frozenset(kwargs.items()))
@@ -173,6 +181,7 @@ def ttl_cache(maxsize, ttl):
                 inflight.clear()
 
         wrapper.clear = wrapper.cache_clear = clear
+        wrapper.cache_peek = peek
         return wrapper
 
     return decorator
