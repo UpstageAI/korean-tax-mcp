@@ -95,7 +95,7 @@ STATEMENT_RATE = (
     Row(date(2017, 1, 1), date(2018, 1, 1), StatementRate(1, 0.5, " — 제출기한이 2018.1.1. 이후 도래하는 분부터 적용(휴업·폐업으로 기한이 2017.12.31. 이전에 도래했으면 2%·1%)",
         _CORP_RATE_BASIS, _INDIVIDUAL_RATE_BASIS),
         _STATEMENT_RATE_ARTICLES, STATEMENT_DUE, _STATEMENT_RATE_CHANGE),
-    Row(date(2018, 1, 1), None, StatementRate(1, 0.5, ""), "법인세법 제75조의7(구 제76조제7항)·소득세법 제81조의11(구 제81조제1항)", STATEMENT_DUE, _STATEMENT_RATE_CHANGE),
+    Row(date(2018, 1, 1), None, StatementRate(1, 0.5, ""), "법인세법 제75조의7(2018년 지급분부터)·소득세법 제81조의11(2019년 지급분부터, 그 전은 제81조제1항) — 조 번호는 CORP_STATEMENT_ARTICLE·PERSONAL_STATEMENT_ARTICLE 표를 따름", STATEMENT_DUE, _STATEMENT_RATE_CHANGE),
 )
 _CORP_STATEMENT = "법인세법 제75조의7제1항제1호가목"
 CORP_STATEMENT_ARTICLE = (
@@ -156,7 +156,7 @@ INTANGIBLE_METHOD = (
     Row(date(2019, 2, 12), None, True, "구 시행령 제6조의3제4항", PAYMENT, "신설(대통령령 제29525호) → 2021년부터 제13조제3항"),
 )
 STATEMENT_EXEMPT_LIMIT = (
-    Row(date.min, date(2023, 1, 1), None, "구 국제조세조정에 관한 법률 제11조·법 제16조", FISCAL_START),
+    Row(date.min, date(2023, 1, 1), None, "구 국제조세조정에 관한 법률 제11조(2020년 이전 개시 과세연도)·법 제16조(2021.1.1. 이후 개시 과세연도)", FISCAL_START),
     Row(date(2023, 1, 1), None, 100_000_000, "법 제16조제2항 단서·시행령 제36조", FISCAL_START,
         "국제거래명세서 금액 면제(5억·1억·1억): 2023.1.1. 이후 개시하는 과세연도(법률 제19191호 부칙 제2조, 대통령령 제33272호 부칙 제2조)"),
 )
