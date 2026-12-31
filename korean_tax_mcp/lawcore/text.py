@@ -404,7 +404,12 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                 # P1(항+호), P3(여러 항), 단일 항(기존)
                 a["본문"] = picked
                 if multi is not None:
-                    a["반환 범위"] = ", ".join(multi)              # "제2항, 제3항"
+                    # 조에 없는 항은 싣지 못했으므로 범위에서 빼고 안내한다
+                    labels = [label for label, _ in _split_paragraphs(body)[1]]
+                    a["반환 범위"] = ", ".join(h for h in multi if h in labels)   # "제2항, 제3항"
+                    absent = [h for h in multi if h not in labels]
+                    if absent:
+                        a["안내"] = f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {', '.join(labels)}"
                 elif ho is not None:
                     a["반환 범위"] = f"{hang} {ho}"               # "제2항 제2호"
                 else:

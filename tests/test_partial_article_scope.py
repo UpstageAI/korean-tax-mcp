@@ -137,6 +137,28 @@ def test_scope_states_what_was_given(article):
     assert "본문 범위" not in ask(paragraph="제4항")
 
 
+@pytest.mark.parametrize(("spec", "scope", "absent"), [
+    ("제3항, 제15항", "제10조 일부: 제3항", "제15항"),
+    ("3,15", "제10조 일부: 제3항", "제15항"),
+    ("제4항~제7항", "제10조 일부: 제4항, 제5항", "제6항, 제7항"),
+    ("제1항~제6항", "제10조 본문", "제6항"),
+])
+def test_requested_paragraphs_not_in_the_article_are_not_in_the_scope(article, spec, scope, absent):
+    result = article(CARD)(paragraph=spec)
+    assert result["확인 범위"] == scope
+    assert absent not in result["반환 범위"]
+    assert f"없는 항: {absent}. 이 조의 항: 제1항, 제2항, 제3항, 제4항, 제5항" in result["안내"]
+
+
+def test_no_notice_when_every_requested_paragraph_is_given(article):
+    assert "안내" not in article(CARD)(paragraph="제3항~제5항")
+
+
+def test_citation_is_still_withheld_when_a_requested_paragraph_is_absent(article):
+    result = article(CARD)(paragraph="제3항, 제15항", when=practice_law.When(date="20260101", kind="사건일"))
+    assert result["인용"] == "인용 보류 — 요청한 항을 모두 원문에서 확인할 수 없습니다."
+
+
 def test_selecting_the_whole_article_keeps_the_whole_label(article):
     ask = article("제10조(신고)\n① 사업자는 신고한다. <개정 2025.12.1>")
     assert ask(paragraph="제1항")["확인 범위"] == "제10조 본문"
