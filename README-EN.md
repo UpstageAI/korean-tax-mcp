@@ -12,6 +12,8 @@
 
 > Not tax advice. Results show sources and computations for review; confirm filings and appeals with a tax professional. AI-generated parts are marked — [full notices](#disclaimer-and-ai-notice).
 
+Stuck, or missing something you need? [Open a GitHub issue](https://github.com/UpstageAI/korean-tax-mcp/issues/new/choose) (do not include personal data or API keys).
+
 ## Install
 
 ```bash

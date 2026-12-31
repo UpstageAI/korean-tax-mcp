@@ -11,6 +11,7 @@ from mcp.types import ListToolsResult, ToolAnnotations
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from pydantic import Field
 
+from .issue_guide import with_guide
 from .settings import get_setting
 from .tool_groups import CORE, GROUPS
 
@@ -134,6 +135,8 @@ class CatalogServer(MCPServer):
                              if term in field), default=0) for term in terms)
             if score:
                 matches.append((score, tool.name, heading, groups))
+        if not matches:
+            return with_guide({"matches": []}, lang)
         matches.sort(key=lambda row: (-row[0], row[1]))
         return {"matches": [{"name": name, "description": heading, "groups": groups}
                             for _, name, heading, groups in matches[:n]]}
