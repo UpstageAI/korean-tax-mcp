@@ -21,8 +21,8 @@ HISTORY = ["article_addenda", "article_history"]
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("mode", ["legacy", "auto"])
-def test_stdio_first_list(mode):
+@pytest.mark.parametrize(("mode", "version"), [("legacy", "2025-11-25"), ("auto", "2026-07-28")])
+def test_stdio_first_list(mode, version):
     """실제 stdio 서버: 옛 규약과 새 규약 모두 다섯 개로 시작하고 default로 돌아온다."""
     async def names(client):
         return sorted(t.name for t in (await client.session.list_tools()).tools)
@@ -30,6 +30,7 @@ def test_stdio_first_list(mode):
     async def exercise():
         params = StdioServerParameters(command=sys.executable, args=["-m", "korean_tax_mcp"], cwd=ROOT)
         async with Client(params, mode=mode) as client:
+            assert client.session.protocol_version == version
             assert await names(client) == FIRST_FIVE
             assert not (await client.session.call_tool("find_tool", {"group": "history"})).is_error
             assert await names(client) == sorted(FIRST_FIVE + HISTORY)
@@ -46,10 +47,11 @@ def http_post():
     app = mcp.streamable_http_app(json_response=True)
     with TestClient(app, base_url="http://localhost:8000") as client:
         def post(method, params, headers):
-            response = client.post("/mcp", headers={"accept": "application/json, text/event-stream", **headers}, json={
-                "jsonrpc": "2.0", "id": 1, "method": method, "params": params,
-            })
-            assert response.status_code == 200, response.text
+            message = {"jsonrpc": "2.0", "method": method, "params": params}
+            notification = method.startswith("notifications/")
+            response = client.post("/mcp", headers={"accept": "application/json, text/event-stream", **headers},
+                                   json=message if notification else {**message, "id": 1})
+            assert response.status_code == (202 if notification else 200), response.text
             return response
         yield post
 
@@ -63,7 +65,9 @@ def test_http_handshake_first_list(http_post):
     opened = http_post("initialize", {
         "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "groups-test", "version": "1"},
     }, {})
+    assert opened.json()["result"]["protocolVersion"] == "2025-11-25"
     session = {"mcp-session-id": opened.headers["mcp-session-id"]}
+    http_post("notifications/initialized", {}, session)
     assert _names(http_post("tools/list", {}, session)) == FIRST_FIVE
 
 

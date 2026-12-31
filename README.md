@@ -38,7 +38,7 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 
 - 기본 연결 방식은 stdio입니다. HTTP로 띄우려면 `korean-tax-mcp --http`를 실행합니다(기본 `127.0.0.1:8000`, 경로 `/mcp`, `--host`·`--port`로 변경).
 - 내 PC 밖 주소로 열 때는 `KOREAN_TAX_MCP_HTTP_TOKEN`과 `KOREAN_TAX_MCP_HTTP_HOSTS`를 반드시 설정합니다. HTTP 모드에서는 Word 파일 저장(`build_tax_memo`)을 쓸 수 없습니다.
-- 처음 연결하면 조문(`find_article`·`law_article`)과 해석·판례(`search_tax_rulings`·`get_tax_ruling`) 도구, 그리고 도구 찾기(`find_tool`)만 보입니다. 다른 분야는 `find_tool(query="부칙")`으로 찾고 `find_tool(group="history")`로 연 뒤 도구 목록을 새로 고치면 추가됩니다. 조문은 `as_of`에 기준일(YYYYMMDD)을 넣어 조회하세요.
+- 처음 연결하면 조문(`find_article`·`law_article`)과 해석·판례(`search_tax_rulings`·`get_tax_ruling`) 도구, 그리고 도구 찾기(`find_tool`)만 보입니다. 다른 분야는 `find_tool(query="부칙")`으로 찾습니다. stdio와 HTTP 옛 규약에서는 `find_tool(group="history")`로 연 뒤 도구 목록을 새로 고치면 추가됩니다. HTTP 새 규약(2026-07-28)에서는 대화 중에 열 수 없으니 [시작 설정](#도구-묶음-필요한-묶음만-켜세요)으로 정하세요. 조문은 `as_of`에 기준일(YYYYMMDD)을 넣어 조회하세요.
 - 처음부터 전체 목록이 필요하면 실행 인자에 `--tool-profile full`을 넣거나 `env`에 `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"`을 넣고 다시 연결하세요.
 - 묶음 이름은 `find_tool()` 결과에, 묶음을 연 뒤 보이는 도구는 `find_tool(group=...)` 결과에 나옵니다. 묶음을 열 수 없으면 그 이유가 오류 문구에 나옵니다.
 
@@ -61,8 +61,8 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 | `verification` | 진술·인용 검증 |
 | `documents` | 서식·발간책자·문서 검색·메모 작성 |
 
-- **대화 중에 켜기**: `find_tool(group="묶음 이름")`을 부르고 도구 목록을 새로 고칩니다. 켠 묶음은 처음 다섯 개에 차례로 더해지고, 그 연결에만 적용됩니다.
-- **끄기**: `find_tool(group="default")`가 처음 다섯 개로 되돌립니다. 묶음 하나만 따로 끌 수는 없으니, 되돌린 뒤 필요한 묶음을 다시 켜세요.
+- **대화 중에 켜기**(stdio·HTTP 옛 규약): `find_tool(group="묶음 이름")`을 부르고 도구 목록을 새로 고칩니다. 켠 묶음은 처음 다섯 개에 차례로 더해지고, 그 연결에만 적용됩니다.
+- **끄기**(stdio·HTTP 옛 규약): `find_tool(group="default")`가 처음 다섯 개로 되돌립니다. 묶음 하나만 따로 끌 수는 없으니, 되돌린 뒤 필요한 묶음을 다시 켜세요.
 - **시작할 때 켜기**: 실행 인자 `--tool-profile`이나 `env`의 `KOREAN_TAX_MCP_TOOL_GROUPS`에 묶음 이름을 적습니다. 여럿이면 쉼표로 구분합니다.
 - **HTTP 새 규약(2026-07-28)으로 붙을 때**: 요청 사이에 연결 상태가 남지 않아 대화 중에 묶음을 켤 수 없습니다. 처음에는 똑같이 다섯 개가 보이니, 더 필요하면 위의 시작 설정에 묶음 이름을 적어 서버를 띄우세요. `full`을 적으면 전체가 보입니다. 목록에 없는 도구도 `find_tool(query=...)`로 찾아 이름으로 부를 수 있습니다.
 - **짝 서버와 함께 쓸 때**: korean-tax-calc-mcp는 묶음 이름이 다르고, 묶음이 쌓이지 않고 마지막에 켠 하나로 바뀝니다. 한 서버의 묶음 설정값을 다른 서버에 같이 넣지 마세요. 모르는 묶음 이름이 있으면 이 서버는 시작하지 않습니다.

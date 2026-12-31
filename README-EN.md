@@ -38,7 +38,7 @@ Most tools work without any key. Only statute lookups and Tax Tribunal decisions
 
 - The default transport is stdio. To serve over HTTP, run `korean-tax-mcp --http` (default `127.0.0.1:8000`, path `/mcp`; change with `--host` and `--port`).
 - To listen on an address other than this machine, `KOREAN_TAX_MCP_HTTP_TOKEN` and `KOREAN_TAX_MCP_HTTP_HOSTS` are required. Saving Word files (`build_tax_memo`) is not available in HTTP mode.
-- A new connection lists the statute tools (`find_article`, `law_article`), the ruling tools (`search_tax_rulings`, `get_tax_ruling`) and `find_tool`. Find other tools with `find_tool(query="addenda")`, open a group with `find_tool(group="history")`, then refresh the tool list. Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
+- A new connection lists the statute tools (`find_article`, `law_article`), the ruling tools (`search_tax_rulings`, `get_tax_ruling`) and `find_tool`. Find other tools with `find_tool(query="addenda")`. Over stdio, or HTTP with the older protocol, open a group with `find_tool(group="history")`, then refresh the tool list to add its tools. Over HTTP with the new protocol (2026-07-28), groups cannot be opened during a conversation, so choose them in the [startup setting](#tool-groups-turn-on-only-what-you-need). Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
 - To start with the full list, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect.
 - `find_tool()` returns the group names, and `find_tool(group=...)` returns the tools visible after opening it. If a group cannot be opened, the error message gives the reason.
 
@@ -61,8 +61,8 @@ A longer tool list gives the AI more to read on every request. Start with the fi
 | `verification` | statement and citation checks |
 | `documents` | forms, NTS publications, document search, memo writing |
 
-- **Turn on during a conversation**: call `find_tool(group="group name")`, then refresh the tool list. Each group is added to the first five tools and to any groups already on, for that connection only.
-- **Turn off**: `find_tool(group="default")` goes back to the first five tools. A single group cannot be turned off by itself, so go back and turn on the ones you still need.
+- **Turn on during a conversation** (stdio, or HTTP with the older protocol): call `find_tool(group="group name")`, then refresh the tool list. Each group is added to the first five tools and to any groups already on, for that connection only.
+- **Turn off** (stdio, or HTTP with the older protocol): `find_tool(group="default")` goes back to the first five tools. A single group cannot be turned off by itself, so go back and turn on the ones you still need.
 - **Turn on at startup**: put group names in the `--tool-profile` argument or in `KOREAN_TAX_MCP_TOOL_GROUPS` under `env`. Separate several names with commas.
 - **HTTP with the new protocol (2026-07-28)**: no connection state is kept between requests, so groups cannot be turned on during a conversation. The same five tools are shown first. If you need more, start the server with group names in the startup setting above, or with `full` to show every tool. Tools missing from the list can still be found with `find_tool(query=...)` and called by name.
 - **With the companion server**: korean-tax-calc-mcp has different group names, and its groups do not add up: the last one turned on replaces the one before. Do not give both servers the same group setting. This server does not start if a group name is unknown.
