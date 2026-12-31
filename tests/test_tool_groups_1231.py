@@ -74,10 +74,11 @@ def test_http_handshake_first_list(http_post):
 @pytest.fixture
 def stateless(http_post):
     """HTTP 새 규약: 요청 사이에 연결 상태가 남지 않는다."""
-    from mcp_types import CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY
+    from mcp_types import CLIENT_CAPABILITIES_META_KEY as META_CAPABILITIES
+    from mcp_types import PROTOCOL_VERSION_META_KEY as META_VERSION
     from mcp_types.version import LATEST_MODERN_VERSION
 
-    meta = {"_meta": {PROTOCOL_VERSION_META_KEY: LATEST_MODERN_VERSION, CLIENT_CAPABILITIES_META_KEY: {}}}
+    meta = {"_meta": {META_VERSION: LATEST_MODERN_VERSION, META_CAPABILITIES: {}}}
     version = {"mcp-protocol-version": LATEST_MODERN_VERSION}
 
     class Stateless:
