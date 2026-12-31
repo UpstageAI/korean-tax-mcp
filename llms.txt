@@ -8,7 +8,7 @@ New connections list `find_article` and `law_article` for statute searches and d
 
 Call `find_tool()` for group names or `find_tool(query="addenda")` for matching tools and their groups. Call `find_tool(group="history")` and refresh the tool list to add amendment history and addenda. Groups stay open together on the same connection. Existing tools remain callable by name.
 
-To restore the original full list at startup, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect. To start with selected groups, set e.g. `"KOREAN_TAX_MCP_TOOL_GROUPS": "history,local_tax"`. Startup precedence is `--tool-profile`, then `KOREAN_TAX_MCP_TOOL_GROUPS`, then `KOREAN_TAX_MCP_TOOL_PROFILE`. During a connection, use `group="default"` to reset or `group="full"` for the original list. Stateless HTTP clients get the original full list by default. Choose groups for these clients at server startup.
+To restore the original full list at startup, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect. To start with selected groups, set e.g. `"KOREAN_TAX_MCP_TOOL_GROUPS": "history,local_tax"`. Startup precedence is `--tool-profile`, then `KOREAN_TAX_MCP_TOOL_GROUPS`, then `KOREAN_TAX_MCP_TOOL_PROFILE`. During a connection, use `group="default"` to reset or `group="full"` for the original list. Stateless HTTP clients also start with the short list and cannot open groups during a conversation, so choose groups when starting the server.
 Legacy names (KTM_…, KTCM_TOOL_GROUPS, and KTCM_TOOL_PROFILE) remain supported throughout 1.x. The new name takes precedence when both are set.
 
 Registry name: `io.github.UpstageAI/korean-tax-mcp` · PyPI: `korean-tax-mcp` · License: MIT
@@ -91,6 +91,6 @@ Agent builders: Anthropic's BM25 tool search (`tool_search_tool_bm25_20251119`) 
 - [Site](https://upstageai.github.io/korean-tax-mcp/)
 - [README (English)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md)
 - [README (Korean)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md)
-- [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/changelog/1.10.0-and-earlier.md)
+- [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md)
 - [PyPI: korean-tax-mcp](https://pypi.org/project/korean-tax-mcp/)
 - [MCP Registry: io.github.UpstageAI/korean-tax-mcp](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.UpstageAI/korean-tax-mcp)
