@@ -216,9 +216,11 @@ def test_readme_table_is_clean():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     total = len(asyncio.run(mcp.list_tools()))
-    for name in ("README.md", "README-EN.md"):
+    for name in ("README.md", "README-EN.md", "docs/tools.md", "docs/tools-en.md"):
         text = (root / name).read_text(encoding="utf-8")
         assert not re.search(r"^(<<<<<<< |=======$|>>>>>>> )", text, re.M), name          # 병합 충돌 표시가 남지 않게
+        if name.startswith("README"):
+            continue
         heads = [int(n) for n in re.findall(r"^\| [^|`]+ \((\d+)\) \| `", text, re.M)]
         assert sum(heads) == total, (name, heads)                                          # 묶음 개수의 합 = 도구 수
 

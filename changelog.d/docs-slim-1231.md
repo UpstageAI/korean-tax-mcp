@@ -1,0 +1,2 @@
+- README를 설치, 처음 보이는 도구 다섯 개, 도구 묶음 켜기 중심으로 줄였습니다. 도구 전체 표와 참고 자료는 `docs/tools.md`(영문 `docs/tools-en.md`)로, 작동 방식·외국 기업 안내·영어로 쓰기·시스템 프롬프트·작성 주체·유의 사항은 `docs/guide.md`(영문 `docs/guide-en.md`)로 옮겼습니다.
+- 1.10.0까지의 변경 기록은 내용 그대로 `docs/changelog/1.10.0-and-earlier.md`로 옮겼습니다.
