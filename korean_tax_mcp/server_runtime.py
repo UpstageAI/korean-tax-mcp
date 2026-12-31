@@ -1,15 +1,17 @@
 """MCP 서버 설정, 도구 인자 검사와 한국어·영어 응답 처리."""
 
 import contextvars
+import inspect
 import json
 import sys
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_origin
 
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
 from .errors import ERROR_KINDS, exception_error, localize_error_kind, strict_error_kinds
 from . import __version__, _mask_oc, i18n, net, ntis
+from .issue_guide import guide_unsupported
 from .lawcore.calls import CallBudgetExceeded
 from .lawcore.memo import request_scope
 from .security import HTTP_MODE
@@ -54,6 +56,12 @@ def _check_error_kind(name, values, lang):
                 return
 
 
+def _returns_dict(fn):
+    """글 블록이 맨 바깥 답 전체인 도구인지 본다. SDK는 목록을 항목마다 글 블록으로 나누므로, 항목이 하나면 블록 수로는 가를 수 없다."""
+    declared = inspect.signature(fn).return_annotation
+    return declared is dict or get_origin(declared) is dict
+
+
 class TaxServer(CatalogServer):
     async def call_tool(self, name, arguments, context=None):
         tool = self._tool_manager.get_tool(name)
@@ -83,6 +91,9 @@ class TaxServer(CatalogServer):
                 result = await super().call_tool(name, arguments, context)
             if isinstance(result, CallToolResult) and not result.is_error:
                 values = [result.structured_content]
+                whole = tool is not None and _returns_dict(tool.fn)
+                if whole:
+                    result.structured_content = guide_unsupported(name, result.structured_content)
                 for block in result.content:
                     if isinstance(block, TextContent) and block.text.startswith(("{", "[")):
                         try:
@@ -90,8 +101,9 @@ class TaxServer(CatalogServer):
                         except ValueError:
                             continue  # 일반 텍스트에는 SDK가 붙인 JSON 서식이 없다.
                         values.append(value)
-                        if block.text.startswith(("{\n", "[\n")):
-                            block.text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+                        guided = guide_unsupported(name, value) if whole else value
+                        if guided is not value or block.text.startswith(("{\n", "[\n")):
+                            block.text = json.dumps(guided, ensure_ascii=False, separators=(",", ":"))
                 _check_error_kind(name, values, (arguments or {}).get("lang"))
             return result
         except Exception as e:
@@ -160,7 +172,7 @@ def _memo_next(name, r, lang):
 
 def bilingual(fn):
     """도구에 lang 파라미터를 붙이고 lang='en'이면 결과를 영어로. 요건 안내 도구(_guide)에는 서면 결과물 안내 한 줄을 붙인다."""
-    import functools, inspect
+    import functools
     sig = inspect.signature(fn)
     params = list(sig.parameters.values()) + [inspect.Parameter("lang", inspect.Parameter.KEYWORD_ONLY, default="ko", annotation=LangT)]
 
