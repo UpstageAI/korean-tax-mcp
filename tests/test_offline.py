@@ -69,9 +69,9 @@ def test_published_tools():
     tools = asyncio.run(mcp.list_tools())
     names = {tool.name for tool in tools}
     root = Path(__file__).resolve().parents[1]
-    for name in ("README.md", "README-EN.md"):
-        readme = (root / name).read_text(encoding="utf-8")
-        table = re.search(r"<summary><b>(?:도구 전체|All tools) .*?</details>", readme, re.S)
+    for name in ("docs/tools.md", "docs/tools-en.md"):
+        document = (root / name).read_text(encoding="utf-8")
+        table = re.search(r"^## (?:도구 전체|All tools) .*?(?=^## )", document, re.S | re.M)
         assert table is not None, name
         rows = re.findall(r"^\|[^|]*\| `(\w+)` \|", table[0], re.M)
         assert len(rows) == len(tools), name

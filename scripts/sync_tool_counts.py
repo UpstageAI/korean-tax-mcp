@@ -15,10 +15,14 @@ def count_updates(tools):
     replacements = {
         "README.md": [
             (r"도구 \d+개 — \d+개는 읽기 전용", f"도구 {total}개 — {read_only}개는 읽기 전용"),
-            (r"도구 전체 \(\d+개\)", f"도구 전체 ({total}개)"),
         ],
         "README-EN.md": [
             (r"\d+ tools — \d+ read-only", f"{total} tools — {read_only} read-only"),
+        ],
+        "docs/tools.md": [
+            (r"도구 전체 \(\d+개\)", f"도구 전체 ({total}개)"),
+        ],
+        "docs/tools-en.md": [
             (r"All tools \(\d+\)", f"All tools ({total})"),
         ],
         "docs/index.md": [
@@ -35,7 +39,7 @@ def count_updates(tools):
             updated, matches = re.subn(pattern, replacement, updated)
             if matches != 1:
                 raise ValueError(f"{name}: expected one count for {pattern!r}, found {matches}")
-        if name.startswith("README"):
+        if name.startswith("docs/tools"):
             # Each group starts with a labelled tool row, followed by rows with a blank group cell.
             groups = r"^(\| [^|`\n]+ \()\d+(\) \| `\w+` \|[^\n]*(?:\n\| \| `\w+` \|[^\n]*)*)"
             updated = re.sub(groups, lambda m: f"{m[1]}{len(m[2].splitlines())}{m[2]}", updated, flags=re.M)

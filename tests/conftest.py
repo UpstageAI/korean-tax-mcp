@@ -43,8 +43,8 @@ def pytest_terminal_summary(terminalreporter):
 
 @pytest.fixture(scope="session")
 def documented_tools():
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
-    table = readme.split("<summary><b>도구 전체 ", 1)[1].split("</details>", 1)[0]
+    document = (Path(__file__).resolve().parents[1] / "docs/tools.md").read_text(encoding="utf-8")
+    table = document.split("\n## 도구 전체 ", 1)[1].split("\n## ", 1)[0]
     return re.findall(r"^\|[^|]*\| `(\w+)` \|", table, re.M)
 
 

@@ -62,7 +62,7 @@ export LAWCORE_CALL_BUDGET=10
 - **Cite the statute for every rule and number.** Give the law name, article, 공포번호 and 시행일, checked against the statute text. Do not rely on summaries or memory.
 - **Apply the amendment's effective-date rule (부칙).** Rates and limits are split by year or effective date according to the 부칙 적용례; do not replace an old value wholesale.
 - **Answer tests are hand-computed from the statute**, not copied from the tool's output, and include boundary cases (thresholds, bracket edges, the day before/after an effective date).
-- **New or renamed tools must update the README tool tables and tool counts** (`README.md`, `README-EN.md`, and other files that list tools such as `llms.txt`) so the consistency tests pass in CI.
+- **New or renamed tools must update the tool tables (`docs/tools.md`, `docs/tools-en.md`) and tool counts** (`README.md`, `README-EN.md`, and other files that list tools such as `llms.txt`) so the consistency tests pass in CI.
 - **Tool descriptions start with an English line**, followed by Korean detail.
 - **No secrets.** Never commit API keys (`LAW_OC` or `UPSTAGE_API_KEY`), tokens, or personal data, including in tests and fixtures.
 - Docs-only changes do not need a version bump; maintainers handle releases and `CHANGELOG.md`.
