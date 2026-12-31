@@ -1,5 +1,6 @@
 """서버와 오프라인 시험이 읽는 환경변수. 정식 이름이 있으면 빈 값도 우선한다."""
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,8 @@ SETTINGS = {
     "KOREAN_TAX_MCP_WORK_DIR": Setting(("KTM_WORK_DIR",), "", "Word 문서 저장 폴더. 비워 두면 ~/korean-tax-mcp 사용"),
     "KOREAN_TAX_MCP_LAW_ARTICLE_BUDGET": Setting(("KTM_LAW_ARTICLE_BUDGET",), "45", "조문 조회의 전체 시간 예산(초)"),
     "KOREAN_TAX_MCP_RESP_MAX_CHARS": Setting(("KTM_RESP_MAX_CHARS",), "20000", "도구 응답의 글자 수 상한"),
+    # KTCM_은 계산 서버(korean-tax-calc-mcp)의 약자다. 세법도 처음에는 이 이름을 썼고(#183) 새 이름으로 바꾸면서(#339)
+    # 옛 이름으로 남겼다. 계산 서버가 지금도 같은 이름을 읽으므로 get_setting이 stderr에 새 이름을 알린다.
     "KOREAN_TAX_MCP_TOOL_GROUPS": Setting(("KTCM_TOOL_GROUPS",), "", "시작할 때 표시할 도구 묶음"),
     "KOREAN_TAX_MCP_TOOL_PROFILE": Setting(("KTCM_TOOL_PROFILE",), "default", "시작할 때 표시할 도구 목록"),
     "KOREAN_TAX_MCP_BLOCK_NET": Setting(("KTM_BLOCK_NET",), "0", "시험에서 HTTP 연결 차단"),
@@ -42,5 +45,10 @@ def get_setting(name: str, *, use_aliases: bool = True) -> str:
     for key in names:
         value = os.environ.get(key)
         if value is not None:
+            if key.startswith("KTCM_") and value:
+                # 값이 틀리면 바로 뒤에 시작 오류가 나온다. stdout은 stdio 규약이 쓰므로 stderr에만 적는다.
+                print(f"korean-tax-mcp: 옛 환경변수 이름 {key}에서 값을 읽었습니다. 세법 서버의 새 이름은 {name}입니다. "
+                      f"{key}는 계산 서버(korean-tax-calc-mcp)도 읽고 두 서버가 받는 값이 다르니, 세법 설정은 새 이름으로 따로 적으세요.",
+                      file=sys.stderr)
             return value
     return setting.default
