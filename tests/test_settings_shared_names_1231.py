@@ -69,12 +69,12 @@ def test_new_name_lets_both_servers_have_their_own_groups():
 def test_stateless_http_instructions_point_to_startup():
     """HTTP 새 규약의 안내 글만 시작 설정을 알린다. 묶음 문장 뒤의 글은 같다."""
     from mcp_types import CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY
-    from mcp_types.version import LATEST_MODERN_VERSION
+    from mcp_types.version import LATEST_MODERN_VERSION as LATEST
     from starlette.testclient import TestClient
 
-    headers = {"accept": "application/json, text/event-stream", "mcp-protocol-version": LATEST_MODERN_VERSION,
+    headers = {"accept": "application/json, text/event-stream", "mcp-protocol-version": LATEST,
                "mcp-method": "server/discover"}
-    params = {"_meta": {PROTOCOL_VERSION_META_KEY: LATEST_MODERN_VERSION, CLIENT_CAPABILITIES_META_KEY: {}}}
+    params = {"_meta": {PROTOCOL_VERSION_META_KEY: LATEST, CLIENT_CAPABILITIES_META_KEY: {}}}
     with TestClient(mcp.streamable_http_app(json_response=True), base_url="http://localhost:8000") as client:
         response = client.post("/mcp", headers=headers, json={
             "jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": params})
