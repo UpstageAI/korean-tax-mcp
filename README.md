@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [English](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md)
 
-세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 77개 — 76개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)(도구 141개)가 맡습니다.
+세법 쟁점을 AI에 물으면 **그 시점에 시행 중이던 조문과 국세청 해석·판례·조세심판원 재결례를 문서번호·링크와 함께** 가져오는 MCP 서버입니다(전체 프로필의 업무 도구 77개 — 76개는 읽기 전용, `build_tax_memo`만 Word 파일 하나를 저장. 전체 목록에는 도구 찾기 `find_tool`(읽기 전용) 1개가 더해짐). 기준일 시행본·부칙·별표, 국세 기본통칙·집행기준, 조세조약 96개국과 제한세율, 거주자 3단계 판정과 국내사업장(PE) 판정, 이전가격, 과세연도별 요건 안내 17개(세액공제·감면·소득 종류별·1세대 1주택·가업상속·부가 면세·명의신탁·조세범)를 다룹니다. 모든 도구는 `lang="en"`으로 영어 결과를 돌려줍니다. 금액 계산과 법정서식은 짝 서버 [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)가 맡습니다.
 
 ![데모: 사실관계 입력 → 쟁점별 법리(특수관계인·사택 제공 예외·부당행위계산) → 유사 심판례 → 한글(HWPX) 검토서 초안](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -41,6 +41,34 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 - 처음 연결하면 조문(`find_article`·`law_article`)과 해석·판례(`search_tax_rulings`·`get_tax_ruling`) 도구, 그리고 도구 찾기(`find_tool`)만 보입니다. 다른 분야는 `find_tool(query="부칙")`으로 찾고 `find_tool(group="history")`로 연 뒤 도구 목록을 새로 고치면 추가됩니다. 조문은 `as_of`에 기준일(YYYYMMDD)을 넣어 조회하세요.
 - 처음부터 전체 목록이 필요하면 실행 인자에 `--tool-profile full`을 넣거나 `env`에 `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"`을 넣고 다시 연결하세요.
 - 묶음 이름은 `find_tool()` 결과에, 묶음을 연 뒤 보이는 도구는 `find_tool(group=...)` 결과에 나옵니다. 묶음을 열 수 없으면 그 이유가 오류 문구에 나옵니다.
+
+### 도구 묶음: 필요한 묶음만 켜세요
+
+도구 목록이 길수록 AI가 한 번에 읽을 내용이 늘어납니다. 처음 보이는 다섯 개로 시작하고, 필요한 묶음만 켜세요.
+
+| 묶음 이름 | 들어 있는 도구 |
+|---|---|
+| `statutes` | 조문 조회·검색·시점별 조사 |
+| `history` | 개정 연혁·부칙 적용례 |
+| `rulings` | 판례·해석례·통칙·집행기준 |
+| `procedure` | 불복·경정청구·세무조사·조세범 절차 |
+| `local_tax` | 지방세 이의신청·심판례·취득세 중과·감면·주민세·법인지방소득세 |
+| `income` | 소득 구분·과세 요건 |
+| `property` | 주택 양도·가업승계·명의신탁 |
+| `business` | 중소기업 감면·연구개발·고용 공제·부가가치세 |
+| `international` | 국제조세·거주자·조세조약·원천징수 |
+| `transfer_pricing` | 이전가격·정상가격·OECD 지침 |
+| `verification` | 진술·인용 검증 |
+| `documents` | 서식·발간책자·문서 검색·메모 작성 |
+
+- **대화 중에 켜기**: `find_tool(group="묶음 이름")`을 부르고 도구 목록을 새로 고칩니다. 켠 묶음은 처음 다섯 개에 차례로 더해지고, 그 연결에만 적용됩니다.
+- **끄기**: `find_tool(group="default")`가 처음 다섯 개로 되돌립니다. 묶음 하나만 따로 끌 수는 없으니, 되돌린 뒤 필요한 묶음을 다시 켜세요.
+- **시작할 때 켜기**: 실행 인자 `--tool-profile`이나 `env`의 `KOREAN_TAX_MCP_TOOL_GROUPS`에 묶음 이름을 적습니다. 여럿이면 쉼표로 구분합니다.
+- **HTTP 새 규약(2026-07-28)으로 붙을 때**: 요청 사이에 연결 상태가 남지 않아 대화 중에 묶음을 켤 수 없습니다. 처음에는 똑같이 다섯 개가 보이니, 더 필요하면 위의 시작 설정에 묶음 이름을 적어 서버를 띄우세요. `full`을 적으면 전체가 보입니다. 목록에 없는 도구도 `find_tool(query=...)`로 찾아 이름으로 부를 수 있습니다.
+- **짝 서버와 함께 쓸 때**: korean-tax-calc-mcp는 묶음 이름이 다르고, 묶음이 쌓이지 않고 마지막에 켠 하나로 바뀝니다. 한 서버의 묶음 설정값을 다른 서버에 같이 넣지 마세요. 모르는 묶음 이름이 있으면 이 서버는 시작하지 않습니다.
+- **도구 수 상한**: 두 서버를 모두 `full`로 켜면 도구가 256개를 넘습니다. Solar처럼 한 요청에 실을 수 있는 도구가 256개까지인 모델에서는 요청이 거절될 수 있으니 필요한 묶음만 켜세요.
+
+아래 '도구 전체' 표의 묶음은 설명을 위한 분류라 여기의 묶음 이름과 다릅니다.
 
 ## 작동 방식
 
@@ -153,7 +181,7 @@ flowchart LR
   C --> H
 ```
 
-[korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)는 여기서 찾은 조문·해석을 근거로 세액·한도·판정을 코드로 계산하고(141개 도구), 요약 시트가 붙은 법정서식 엑셀(법인세 별지 서식, 부가가치세 신고서, 원천징수이행상황신고서 등)까지 만듭니다. [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx)는 결과를 기관 서식의 한글(HWPX) 검토서·보고서로 만듭니다. 같이 두면 **근거 찾기 → 계산 → 서식**이 한 대화에서 이어집니다. 조문·판례만 쓰려면 이 서버 하나만 넣어도 됩니다.
+[korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp)는 여기서 찾은 조문·해석을 근거로 세액·한도·판정을 코드로 계산하고, 요약 시트가 붙은 법정서식 엑셀(법인세 별지 서식, 부가가치세 신고서, 원천징수이행상황신고서 등)까지 만듭니다. [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx)는 결과를 기관 서식의 한글(HWPX) 검토서·보고서로 만듭니다. 같이 두면 **근거 찾기 → 계산 → 서식**이 한 대화에서 이어집니다. 조문·판례만 쓰려면 이 서버 하나만 넣어도 됩니다.
 
 </details>
 
@@ -334,7 +362,7 @@ flowchart LR
 | `KOREAN_TAX_MCP_TODAY` (선택) | 기준일을 생략한 조회가 쓰는 '오늘'을 고정(`YYYYMMDD` 또는 `YYYY-MM-DD`, 비워 두면 한국 표준시 오늘). 같은 기준일로 결과를 재현·대조할 때 |
 | `LAWCORE_CALL_LOG` (기본 꺼짐) | 파일 경로를 지정하면 법제처·국세청의 전송 시도와 상한 차단을 한 줄씩 기록 |
 | `LAWCORE_CALL_BUDGET` (기본 꺼짐) | 0 이상의 정수를 지정하면 프로세스 전체에서 두 사이트의 전송을 합해 그 횟수까지 허용. 재시도 포함 |
-| `KOREAN_TAX_MCP_TOOL_GROUPS`·`KOREAN_TAX_MCP_TOOL_PROFILE` (선택) | 처음 표시할 도구 목록. 실행 인자 `--tool-profile`, 묶음 이름, 프로필 순으로 적용 |
+| `KOREAN_TAX_MCP_TOOL_GROUPS`·`KOREAN_TAX_MCP_TOOL_PROFILE` (선택) | 처음 표시할 도구 목록. 묶음이 여럿이면 쉼표로 구분. 실행 인자 `--tool-profile`, 묶음 이름, 프로필 순으로 적용 |
 
 옛 이름(`KTM_…`, `KTCM_TOOL_GROUPS`, `KTCM_TOOL_PROFILE`)도 1.x 동안 계속 받습니다. 두 이름을 함께 설정하면 새 이름을 씁니다.
 

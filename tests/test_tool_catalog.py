@@ -138,7 +138,7 @@ def test_http_connections_and_stateless_fallback(monkeypatch):
         version = LATEST_MODERN_VERSION
         modern = {"mcp-protocol-version": version, "mcp-method": "tools/list"}
         params = {"_meta": {PROTOCOL_VERSION_META_KEY: version, CLIENT_CAPABILITIES_META_KEY: {}}}
-        assert names(modern, params) == {t.name for t in asyncio.run(mcp.list_tools())} | {"find_tool"}
+        assert names(modern, params) == CORE
         monkeypatch.setattr(mcp, "initial_selection", selection("history"))
         assert names(modern, params) == selection("history")
 

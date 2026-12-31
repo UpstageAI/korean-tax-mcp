@@ -4,7 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/korean-tax-mcp)](https://pypi.org/project/korean-tax-mcp/) [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-korean--tax--mcp-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=korean-tax-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/UpstageAI/korean-tax-mcp/blob/main/LICENSE) [![Built with Upstage Solar Pro 4](https://img.shields.io/badge/Built%20with-Upstage%20Solar%20Pro%204-7A3FF2)](https://www.upstage.ai/) · [한국어](https://github.com/UpstageAI/korean-tax-mcp/blob/main/README.md)
 
-**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 77 tools — 76 read-only; `build_tax_memo` alone writes one Word file. These are task tools; the full list also includes the read-only `find_tool`). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) (141 tools).
+**Korea (South Korea) tax law for AI agents.** Ask a Korean tax question and this MCP server returns **the statute as in force on the relevant date, NTS rulings, court cases and Tax Tribunal decisions, with document numbers and links** (full profile: 77 tools — 76 read-only; `build_tax_memo` alone writes one Word file. These are task tools; the full list also includes the read-only `find_tool`). It covers addenda and annexes, NTS basic rules and execution standards, 96 tax treaties and treaty withholding rates, a 3-step residency test, a permanent establishment (PE) test, transfer pricing, and 17 requirement guides whose conditions change by tax year (tax credits and incentives, income types, one-house exemption, family business succession, VAT exemption, nominee property, tax crimes). Every tool takes `lang="en"`. Amounts and statutory forms come from the companion server [korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp).
 
 ![Demo: facts in → issue-by-issue legal analysis (related party, company-house exception, denial of unfair transactions) → similar Tax Tribunal decisions → draft review memo (HWPX)](https://raw.githubusercontent.com/UpstageAI/korean-tax-mcp/main/docs/demo.gif)
 
@@ -41,6 +41,34 @@ Most tools work without any key. Only statute lookups and Tax Tribunal decisions
 - A new connection lists the statute tools (`find_article`, `law_article`), the ruling tools (`search_tax_rulings`, `get_tax_ruling`) and `find_tool`. Find other tools with `find_tool(query="addenda")`, open a group with `find_tool(group="history")`, then refresh the tool list. Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
 - To start with the full list, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect.
 - `find_tool()` returns the group names, and `find_tool(group=...)` returns the tools visible after opening it. If a group cannot be opened, the error message gives the reason.
+
+### Tool groups: turn on only what you need
+
+A longer tool list gives the AI more to read on every request. Start with the five tools shown first and turn on only the groups you need.
+
+| Group name | Tools in it |
+|---|---|
+| `statutes` | statute lookup, search and research by date |
+| `history` | amendment history, addenda and application rules |
+| `rulings` | cases, rulings, basic rules, execution standards |
+| `procedure` | appeals, correction claims, tax audits, tax crime procedure |
+| `local_tax` | local tax objections, tribunal decisions, heavier acquisition tax, relief, resident tax, corporate local income tax |
+| `income` | income types and taxation requirements |
+| `property` | home transfers, family business succession, nominee-held property |
+| `business` | SME incentives, R&D and employment credits, VAT |
+| `international` | international tax, residency, tax treaties, withholding |
+| `transfer_pricing` | transfer pricing, arm's length price, OECD Guidelines |
+| `verification` | statement and citation checks |
+| `documents` | forms, NTS publications, document search, memo writing |
+
+- **Turn on during a conversation**: call `find_tool(group="group name")`, then refresh the tool list. Each group is added to the first five tools and to any groups already on, for that connection only.
+- **Turn off**: `find_tool(group="default")` goes back to the first five tools. A single group cannot be turned off by itself, so go back and turn on the ones you still need.
+- **Turn on at startup**: put group names in the `--tool-profile` argument or in `KOREAN_TAX_MCP_TOOL_GROUPS` under `env`. Separate several names with commas.
+- **HTTP with the new protocol (2026-07-28)**: no connection state is kept between requests, so groups cannot be turned on during a conversation. The same five tools are shown first. If you need more, start the server with group names in the startup setting above, or with `full` to show every tool. Tools missing from the list can still be found with `find_tool(query=...)` and called by name.
+- **With the companion server**: korean-tax-calc-mcp has different group names, and its groups do not add up: the last one turned on replaces the one before. Do not give both servers the same group setting. This server does not start if a group name is unknown.
+- **Tool limit**: turning on `full` in both servers gives more than 256 tools. Models that accept at most 256 tools per request, such as Solar, may reject the request, so turn on only the groups you need.
+
+The groups in the "All tools" table below are for description only and differ from the group names here.
 
 ## How it works
 
@@ -153,7 +181,7 @@ flowchart LR
   C --> H
 ```
 
-[korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) turns the statutes and rulings found here into computed amounts, limits and determinations (141 tools) and fills the statutory Excel forms (corporate tax forms, VAT return, withholding return and more, with a summary sheet). [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx) turns the findings into an agency-format review memo or report in HWPX (Hangul). With all of them installed, "find the basis → compute → fill the form" runs in one conversation. This server alone is enough for statutes and cases.
+[korean-tax-calc-mcp](https://github.com/UpstageAI/korean-tax-calc-mcp) turns the statutes and rulings found here into computed amounts, limits and determinations and fills the statutory Excel forms (corporate tax forms, VAT return, withholding return and more, with a summary sheet). [korean-report-hwpx](https://github.com/UpstageAI/korean-report-hwpx) turns the findings into an agency-format review memo or report in HWPX (Hangul). With all of them installed, "find the basis → compute → fill the form" runs in one conversation. This server alone is enough for statutes and cases.
 
 </details>
 
@@ -335,7 +363,7 @@ Bundled tables return the statute version and the date they were checked. Re-che
 | `KOREAN_TAX_MCP_HTTP_TOKEN`, `KOREAN_TAX_MCP_HTTP_HOSTS` (HTTP mode) | required when listening on an address other than this machine — access token and allowed hosts; `KOREAN_TAX_MCP_HTTP_ORIGINS` to allow browser origins |
 | `KOREAN_TAX_MCP_CACHE_TTL` (optional) | statute and NTS cache lifetime in seconds (default 86400). The legacy `KTM_CACHE_TTL` alone applies only to statutes |
 | `KOREAN_TAX_MCP_TODAY` (optional) | fixes the 'today' used when `as_of` is omitted (`YYYYMMDD` or `YYYY-MM-DD`; blank means today in Korea), to reproduce and compare results for the same date |
-| `KOREAN_TAX_MCP_TOOL_GROUPS`, `KOREAN_TAX_MCP_TOOL_PROFILE` (optional) | tools shown at startup. Precedence is `--tool-profile`, then groups, then profile |
+| `KOREAN_TAX_MCP_TOOL_GROUPS`, `KOREAN_TAX_MCP_TOOL_PROFILE` (optional) | tools shown at startup; separate several groups with commas. Precedence is `--tool-profile`, then groups, then profile |
 
 Legacy names (`KTM_…`, `KTCM_TOOL_GROUPS`, and `KTCM_TOOL_PROFILE`) remain supported throughout 1.x. The new name takes precedence when both are set.
 

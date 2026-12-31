@@ -7,6 +7,7 @@ from weakref import WeakKeyDictionary
 
 from mcp.server.lowlevel.server import NotificationOptions
 from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ListToolsResult, ToolAnnotations
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from pydantic import Field
@@ -81,11 +82,10 @@ class CatalogServer(MCPServer):
 
     async def _handle_list_tools(self, ctx, params):
         connection = connection_for(ctx)
-        if connection is None:
-            # A stateless HTTP caller cannot carry a group choice to its next request.
-            names = None if self.initial_selection == CORE else self.initial_selection
-        else:
-            names = self._selections.get(connection, self.initial_selection)
+        # A stateless HTTP caller cannot carry a group choice to its next request,
+        # so it always sees the startup selection.
+        names = (self.initial_selection if connection is None
+                 else self._selections.get(connection, self.initial_selection))
         return ListToolsResult(tools=await self.tools_for(names))
 
     async def find_tool(
@@ -100,11 +100,15 @@ class CatalogServer(MCPServer):
         Call without arguments for groups. Call with group, then refresh tools/list.
         """
         if group:
-            chosen = selection(group)
+            # The SDK sends only ToolError text to the client.
+            try:
+                chosen = selection(group)
+            except ValueError as error:
+                raise ToolError(str(error)) from None
             request = ctx.request_context
             connection = connection_for(request)
             if connection is None:
-                raise ValueError("Stateless HTTP: set --tool-profile or KTCM_TOOL_GROUPS at startup.")
+                raise ToolError("Stateless HTTP: set --tool-profile or KOREAN_TAX_MCP_TOOL_GROUPS at startup.")
             current = self._selections.get(connection, self.initial_selection)
             if group.strip() not in {"full", "default"}:
                 chosen = None if current is None else current | chosen
@@ -121,6 +125,14 @@ class CatalogServer(MCPServer):
         if not terms:
             titles = {key: key.replace("_", " ") if lang == "en" else title
                      for key, (title, _) in GROUPS.items()}
+            # protocol_version is None when called in-process, outside a request.
+            if ctx.protocol_version is not None and connection_for(ctx.request_context) is None:
+                return {"groups": titles,
+                        "next": "Groups cannot be opened during this connection. Tools missing from the list can still be "
+                                "called by name. To change the list, set --tool-profile or KOREAN_TAX_MCP_TOOL_GROUPS "
+                                "when starting the server." if lang == "en"
+                        else "이 연결에서는 대화 중에 묶음을 켤 수 없습니다. 목록에 없는 도구도 이름으로 부를 수 있습니다. "
+                             "목록을 바꾸려면 서버를 띄울 때 --tool-profile이나 KOREAN_TAX_MCP_TOOL_GROUPS로 정하세요."}
             return {"groups": titles,
                     "next": "Call find_tool(group=...) to open a group." if lang == "en"
                     else "find_tool(group=묶음 이름)으로 목록에 추가하세요."}
