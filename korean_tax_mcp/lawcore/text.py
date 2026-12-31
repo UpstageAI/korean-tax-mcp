@@ -9,15 +9,19 @@ from .law_text import (
     _apply_long_article_logic,
     _ho_tuple,
     _jo_str,
-    _keyword_scope,
+    _keyword_detail,
+    _keyword_scope,  # noqa: F401 — 호스트가 이 모듈에서 가져가는 기존 이름
+    _kw_norm,
     _kw_split,
     _last_cell,
+    _limit_notice,
     _list,
     _name_key,
     _normalize_paragraph_spec,
     _parse_paragraphs,
     _payload_units,
     _pick_paragraph,
+    _split_article_title,
     _split_paragraphs,
     _추출_호_본문,
     _항_내_호_목록,
@@ -340,6 +344,16 @@ def article_en(law, article_no):
 # ── law_article용 항(paragraph) 파싱 헬퍼 ─────────────────────────────────────
 
 
+def _set_body_scope(a, body):
+    """조의 일부만 실었으면 실은 항·호를 '본문 범위'에 적는다. 조 전체를 실었으면 이 칸을 두지 않는다."""
+    given = a.get("본문", "")
+    if _kw_norm(_split_article_title(given)[1]) == _kw_norm(_split_article_title(body)[1]):
+        a.pop("본문 범위", None)
+    elif not a.get("본문 범위"):
+        scope = a.get("반환 범위", "")
+        a["본문 범위"] = scope if re.match(r"제\d+[항호]", scope) else f"앞 {len(given):,}자"
+
+
 def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None, edition=None):
     """law_article 본문 반환 — paragraph/keyword 제한, 긴 본문 항 목록 처리.
 
@@ -439,9 +453,19 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                         a["안내"] = f"'{paragraph}'항은 이 조문 본문에서 확인되지 않음 — 항 번호 확인"
                         a["반환 범위"] = "전체"
     elif keyword:
-        hit = _keyword_scope(body, keyword, a.get("조", ""))
+        hit = _keyword_detail(body, keyword, a.get("조", ""))
         if hit:
-            a["본문"], a["일치_위치"], ctx_locs = hit
+            a["본문"], a["일치_위치"], ctx_locs, given, missing, again = hit
+            a["본문 범위"] = ", ".join(given)
+            if missing:
+                a["빠진 호"] = missing
+            sent = {label for label, _ in _split_paragraphs(a["본문"])[1]}
+            absent = [label for label, _ in _split_paragraphs(body)[1] if label not in sent]
+            notices = [_limit_notice(a["본문"], absent)]
+            if again:
+                notices.append(f"keyword가 든 호만 실은 항이 있습니다. 빠진 호까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요.")
+            if any(notices):
+                a["안내"] = " ".join(filter(None, notices))
             a["반환 범위"] = f"keyword 일치: {', '.join(a['일치_위치'])}"
             if ctx_locs:
                 # 각 호 앞 문장에 keyword가 있어 함께 붙인 호 — 그 호 자체에는 keyword가 없다(실사용 점검 #100)
@@ -479,6 +503,8 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     else:
         a["본문"] = body
         a["반환 범위"] = "전체"
+
+    _set_body_scope(a, body)
 
     if hang_from_input:
         a["요청 항"] = hang_from_input

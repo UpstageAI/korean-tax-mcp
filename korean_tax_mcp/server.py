@@ -109,7 +109,7 @@ def law_article(
     조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.
     결과의 '연결'에 상위·하위 조문 위치가 있으니 그 조를 law_article로 이어서 조회.
     행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.
-    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?, 기준일 결정?, 선택 판 부칙?, 같은 시행일 판?, 뒤 개정 적용례?, 찾아본 범위?, 뒤 개정 시행일?, 인용?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
+    반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 확인 범위?(실제로 실은 항·호), 빠진 호?, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?, 기준일 결정?, 선택 판 부칙?, 같은 시행일 판?, 뒤 개정 적용례?, 찾아본 범위?, 뒤 개정 시행일?, 인용?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).
     읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.
     부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.
     when.date에 사건일 또는 연도를 넣는다. kind를 지정하거나 tax로 기준을 고른다. 사건일은 월·일까지 입력한다. 과세기간은 연도만 주면 그해 종료일을 쓴다(법인 결산월일은 fiscal_year_end).
@@ -144,6 +144,20 @@ except ValueError: LAW_ARTICLE_BUDGET = 45.0
 _READING_EVIDENCE_KEYS = {"원문 위치": "source_location", "확인 범위": "verification_scope"}
 
 
+def _state_given_scope(result, article, given, text):
+    """본문을 일부만 실었으면 '확인 범위'에 실은 항·호만 적는다.
+
+    '제N조 본문'은 인용 줄(practice_law)이 원문을 확인했는지 가리는 값이기도 해서, 그 판정이 끝난 답에만 쓴다.
+    """
+    if result.get("확인 범위") != f"{article} 본문":
+        return
+    parts = [given] if given else []
+    if len(text) > RESP_MAX_CHARS:
+        parts.append(f"앞 {RESP_MAX_CHARS:,}자")
+    if parts:
+        result["확인 범위"] = f"{article} 일부: " + " 가운데 ".join(parts)
+
+
 def _reading_body(source, *fields):
     """지정 필드와 시행본 근거를 묶는다. 전체 행을 쓰는 묶음 조회는 기존 메타데이터도 보존한다."""
     if fields:
@@ -154,6 +168,8 @@ def _reading_body(source, *fields):
             result["error"] = source["error"]
     else:
         result = source.copy()
+    text = _formula_body(source)
+    _state_given_scope(result, source.get("조"), "", text)
     if LANG.get() == "en":
         for key, english_key in _READING_EVIDENCE_KEYS.items():
             if key in result:
@@ -161,7 +177,7 @@ def _reading_body(source, *fields):
     if result.get("error"):
         return result
     body = source.get("본문", "")
-    result["본문"] = _truncate_text(_formula_body(source))
+    result["본문"] = _truncate_text(text)
     return reading.attach_reading_notes(result, body, compact=True)
 
 
@@ -214,6 +230,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
     edition = None
     adm_scope = ""
     rule = {}
+    given_scope = full_text = ""   # 실은 항·호와 자르기 전 본문 — 끝에서 '확인 범위'에 옮긴다
     if with_addenda and str(event_date or "").strip():
         try:
             event = law.as_of_or_today(event_date)
@@ -264,7 +281,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             out = law_result(out, "조회 실패" if "적용 시행일" in out else "입력")
             if not out.get("error") and out.get("원문 위치"):
                 out["링크"] = out["원문 위치"]
-            out["본문"] = _truncate_text(_formula_body(out))
+            given_scope, full_text = out.pop("본문 범위", ""), _formula_body(out)
+            out["본문"] = _truncate_text(full_text)
         if hang and not paragraph:
             out["요청 항"] = hang
         scope = law.article_scope(article) if not paragraph else ""
@@ -438,6 +456,7 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
                 out["부분 결과"] = " ".join(filter(None, (out.get("부분 결과"), note)))
             out["부칙 적용례"] = detail
 
+    _state_given_scope(out, norm, given_scope, full_text)
     return out
 
 

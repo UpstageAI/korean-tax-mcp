@@ -46,8 +46,8 @@
               "description": "최대 검색 결과 수",
               "maximum": 10,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "keyword": {
               "anyOf": [
@@ -65,8 +65,8 @@
             "group": {
               "default": "",
               "description": "추가할 묶음 이름. default는 초기화, full은 전체 목록",
-              "title": "Group",
-              "type": "string"
+              "type": "string",
+              "title": "Group"
             },
             "lang": {
               "default": "ko",
@@ -75,8 +75,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -96,8 +96,8 @@
           "properties": {
             "query": {
               "description": "쟁점 키워드. 예: '업무무관 가지급금 인정이자', '폐업자 세금계산서 매입세액'",
-              "title": "Query",
-              "type": "string"
+              "type": "string",
+              "title": "Query"
             },
             "tax": {
               "anyOf": [
@@ -151,28 +151,28 @@
                 "최신",
                 "정확도"
               ],
-              "title": "Sort",
-              "type": "string"
+              "type": "string",
+              "title": "Sort"
             },
             "since": {
               "default": "",
               "description": "등록일 시작 YYYYMMDD (선택)",
-              "title": "Since",
-              "type": "string"
+              "type": "string",
+              "title": "Since"
             },
             "until": {
               "default": "",
               "description": "등록일 끝 YYYYMMDD (선택)",
-              "title": "Until",
-              "type": "string"
+              "type": "string",
+              "title": "Until"
             },
             "n": {
               "default": 10,
               "description": "종류별 최대 건수 1~30",
               "maximum": 30,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "lang": {
               "default": "ko",
@@ -181,8 +181,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -208,8 +208,8 @@
               "items": {
                 "type": "string"
               },
-              "title": "Issues",
-              "type": "array"
+              "type": "array",
+              "title": "Issues"
             },
             "tax": {
               "anyOf": [
@@ -261,16 +261,16 @@
               "description": "쟁점마다 종류별(해석·판례) 최대 건수 1~10 — search_tax_rulings의 n과 같은 규칙",
               "maximum": 10,
               "minimum": 1,
-              "title": "N Per",
-              "type": "integer"
+              "type": "integer",
+              "title": "N Per"
             },
             "recent_years": {
               "default": 3,
               "description": "최근 등록 문서 포함 연도 범위 0~10, 0이면 생략",
               "maximum": 10,
               "minimum": 0,
-              "title": "Recent Years",
-              "type": "integer"
+              "type": "integer",
+              "title": "Recent Years"
             },
             "lang": {
               "default": "ko",
@@ -279,8 +279,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -303,22 +303,22 @@
           "properties": {
             "query": {
               "description": "쟁점 키워드 또는 사건번호. 예: '대도시 법인 설립 5년 이내 부동산 취득 취득세 중과', '등록세 중과', '2023서9158'·'조심2023서9158'(사건번호면 번호로 찾음)",
-              "title": "Query",
-              "type": "string"
+              "type": "string",
+              "title": "Query"
             },
             "n": {
               "default": 10,
               "description": "결과 수 1~30",
               "maximum": 30,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "local_only": {
               "default": false,
               "description": "True면 지방세(청구번호에 '지'가 들어간 조심) 결정례만",
-              "title": "Local Only",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Local Only"
             },
             "sort": {
               "default": "정확도",
@@ -327,8 +327,8 @@
                 "최신",
                 "정확도"
               ],
-              "title": "Sort",
-              "type": "string"
+              "type": "string",
+              "title": "Sort"
             },
             "lang": {
               "default": "ko",
@@ -337,8 +337,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -361,8 +361,8 @@
           "properties": {
             "id": {
               "description": "search_tribunal_decisions 결과의 id ('tt:2098157' 또는 '2098157')",
-              "title": "Id",
-              "type": "string"
+              "type": "string",
+              "title": "Id"
             },
             "lang": {
               "default": "ko",
@@ -371,8 +371,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -402,13 +402,13 @@
                 "세무조사 결과 서면통지",
                 "기타"
               ],
-              "title": "Disposition",
-              "type": "string"
+              "type": "string",
+              "title": "Disposition"
             },
             "as_of": {
               "description": "판정 기준일 YYYY-MM-DD",
-              "title": "As Of",
-              "type": "string"
+              "type": "string",
+              "title": "As Of"
             },
             "received_on": {
               "anyOf": [
@@ -437,8 +437,8 @@
                 "심판청구 결정 대기",
                 "재조사 결정"
               ],
-              "title": "Stage",
-              "type": "string"
+              "type": "string",
+              "title": "Stage"
             },
             "decision_received_on": {
               "anyOf": [
@@ -498,8 +498,8 @@
             "special_case": {
               "default": false,
               "description": "기한 연장, 국제거래 기간 특례, 부적법 결정 등 개별 검토가 필요한 경우",
-              "title": "Special Case",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Special Case"
             },
             "tax_system": {
               "default": "국세",
@@ -508,8 +508,8 @@
                 "국세",
                 "지방세"
               ],
-              "title": "Tax System",
-              "type": "string"
+              "type": "string",
+              "title": "Tax System"
             },
             "local_jurisdiction": {
               "anyOf": [
@@ -583,8 +583,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -599,8 +599,8 @@
                 "issue": {
                   "description": "다툴 쟁점 이름",
                   "pattern": "\\S",
-                  "title": "Issue",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Issue"
                 },
                 "tax": {
                   "anyOf": [
@@ -654,8 +654,8 @@
           "properties": {
             "id": {
               "description": "search_tax_rulings·rulings_by_article 결과의 id (숫자 12~20자리 또는 prec:/expc: 접두어 포함)",
-              "title": "Id",
-              "type": "string"
+              "type": "string",
+              "title": "Id"
             },
             "lang": {
               "default": "ko",
@@ -664,8 +664,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -688,13 +688,13 @@
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "description": "조문 번호. '제52조' 또는 '제28조의2' 형식",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "kinds": {
               "anyOf": [
@@ -744,8 +744,8 @@
             "keyword": {
               "default": "",
               "description": "결과를 좁힐 추가 키워드 (선택)",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "sort": {
               "default": "정확도",
@@ -754,16 +754,16 @@
                 "최신",
                 "정확도"
               ],
-              "title": "Sort",
-              "type": "string"
+              "type": "string",
+              "title": "Sort"
             },
             "n": {
               "default": 10,
               "description": "종류별 최대 건수 1~30",
               "maximum": 30,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "lang": {
               "default": "ko",
@@ -772,8 +772,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -797,20 +797,20 @@
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "default": "",
               "description": "법 조문('제52조'). 주면 그 조에 딸린 통칙 전부, 생략하면 전체에서 keyword로 검색",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "keyword": {
               "default": "",
               "description": "통칙 제목·본문 검색어 (선택)",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "as_of": {
               "anyOf": [
@@ -832,8 +832,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -856,20 +856,20 @@
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "default": "",
               "description": "법 조문('제52조'). 주면 그 조의 집행기준 항목만",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "keyword": {
               "default": "",
               "description": "항목 제목 검색어 (선택)",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "as_of": {
               "anyOf": [
@@ -891,8 +891,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -915,8 +915,8 @@
           "properties": {
             "query": {
               "description": "쟁점 문장이나 키워드",
-              "title": "Query",
-              "type": "string"
+              "type": "string",
+              "title": "Query"
             },
             "area": {
               "anyOf": [
@@ -946,8 +946,8 @@
               "description": "결과 수 1~10",
               "maximum": 10,
               "minimum": 1,
-              "title": "K",
-              "type": "integer"
+              "type": "integer",
+              "title": "K"
             },
             "lang": {
               "default": "ko",
@@ -956,8 +956,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -975,18 +975,18 @@
       },
       {
         "name": "law_article",
-        "description": "Get statute text as in force on a date, with optional Act → Decree → Rule chain. 조문 원문(기준일 시행본)과 3단 위임.\n\nas_of에는 그 일이 있은 날을 넣는다 — 양도일·증여일·상속개시일·지급일·공급시기처럼 사건일이 기준이면 그 날짜, 소득세·법인세·부가가치세처럼 과세기간 단위면 과세기간(사업연도) 종료일(생략하면 오늘 시행본).\n언제: 세액·요건 판단처럼 사실 발생 시점의 법령이 필요할 때. 해석·판례는 회신 당시 법 기준이므로 이 도구로 적용 연도 조문과 대조.\n별표: article='별표 1'(가지번호는 '별표 3의2')이면 그 시행본의 별표 원문(표는 글자 그림 그대로), article='별표'면 별표 목록. 긴 별표는 keyword로 그 낱말이 든 줄과 앞뒤 줄만.\n조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.\n결과의 '연결'에 상위·하위 조문 위치가 있으니 그 조를 law_article로 이어서 조회.\n행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.\n반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?, 기준일 결정?, 선택 판 부칙?, 같은 시행일 판?, 뒤 개정 적용례?, 찾아본 범위?, 뒤 개정 시행일?, 인용?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).\n읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.\n부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.\nwhen.date에 사건일 또는 연도를 넣는다. kind를 지정하거나 tax로 기준을 고른다. 사건일은 월·일까지 입력한다. 과세기간은 연도만 주면 그해 종료일을 쓴다(법인 결산월일은 fiscal_year_end).\nwhen을 주면 선택 판·같은 시행일 판·뒤 개정의 적용례와 경과조치를 찾는다. 같은 시행일에는 공포일·번호 순으로 마지막 판을 인용하고, 뒤 개정 적용례가 없으면 찾아본 범위를 표시한다.\n전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.",
+        "description": "Get statute text as in force on a date, with optional Act → Decree → Rule chain. 조문 원문(기준일 시행본)과 3단 위임.\n\nas_of에는 그 일이 있은 날을 넣는다 — 양도일·증여일·상속개시일·지급일·공급시기처럼 사건일이 기준이면 그 날짜, 소득세·법인세·부가가치세처럼 과세기간 단위면 과세기간(사업연도) 종료일(생략하면 오늘 시행본).\n언제: 세액·요건 판단처럼 사실 발생 시점의 법령이 필요할 때. 해석·판례는 회신 당시 법 기준이므로 이 도구로 적용 연도 조문과 대조.\n별표: article='별표 1'(가지번호는 '별표 3의2')이면 그 시행본의 별표 원문(표는 글자 그림 그대로), article='별표'면 별표 목록. 긴 별표는 keyword로 그 낱말이 든 줄과 앞뒤 줄만.\n조문 번호를 모르면 find_article로 먼저 찾는다. 긴 조문(4,000자 초과)은 keyword(키워드가 든 항만) 또는 paragraph(특정 항)로 필요한 항만 조회 — 둘 다 없으면 항 목록과 안내 반환.\n결과의 '연결'에 상위·하위 조문 위치가 있으니 그 조를 law_article로 이어서 조회.\n행정규칙(외국환거래규정·국세청 고시 등)은 법령에 없을 때 자동 폴백 — as_of를 주면 그 날짜에 시행 중이던 연혁본(법제처 등록분)과 부칙, 생략하면 현행본.\n반환: {법령, 조, 적용 시행일, 적용 기준일, 본문, 링크, 반환 범위, 확인 범위?(실제로 실은 항·호), 빠진 호?, 연결, 읽기 주의(조회 범위의 조건 발췌와 위치별 건수), 기준일 안내?, 최근 개정?, 시행 예정 개정 안내?, 다시 조회?, 기준일 결정?, 선택 판 부칙?, 같은 시행일 판?, 뒤 개정 적용례?, 찾아본 범위?, 뒤 개정 시행일?, 인용?} 또는 {위임체계: [{단계, 법령, 조, 적용 시행일, 본문}]} (+ 기본통칙·집행기준).\n읽기 전용. 법제처 공식 API — 환경변수 LAW_OC(무료) 필요, 없으면 발급 안내 오류.\n부칙 포함: with_addenda=True이면 본문 시행본의 공포일·공포번호와 일치하는 부칙을 함께 반환한다. 확인이 어려우면 사유와 대체 조회 방법을 안내한다. 사건일은 적용례 원문과 대조한다.\nwhen.date에 사건일 또는 연도를 넣는다. kind를 지정하거나 tax로 기준을 고른다. 사건일은 월·일까지 입력한다. 과세기간은 연도만 주면 그해 종료일을 쓴다(법인 결산월일은 fiscal_year_end).\nwhen을 주면 선택 판·같은 시행일 판·뒤 개정의 적용례와 경과조치를 찾는다. 같은 시행일에는 공포일·번호 순으로 마지막 판을 인용하고, 뒤 개정 적용례가 없으면 찾아본 범위를 표시한다.\n전체 시간 예산 약 45초 — 넘으면 받은 부분(본문 등)만 돌려주고 '부분 결과'에 빠진 항목을 적는다.",
         "inputSchema": {
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "description": "조문 번호. '제52조' 또는 '제28조의2' 형식. '제52조 제1항'처럼 항을 함께 줄 수 있음. 별표는 '별표 1', 목록은 '별표'",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "as_of": {
               "anyOf": [
@@ -1004,32 +1004,32 @@
             "with_delegation": {
               "default": false,
               "description": "True면 법률 조문에 연결된 시행령·시행규칙 위임 조문 전부(3단)",
-              "title": "With Delegation",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "With Delegation"
             },
             "with_rules": {
               "default": false,
               "description": "True면 그 조의 기본통칙 전문과 집행기준 항목도 함께",
-              "title": "With Rules",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "With Rules"
             },
             "keyword": {
               "default": "",
               "description": "키워드가 들어간 항만 반환. 긴 조문(4,000자 초과)에서 항 번호 모를 때 사용",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "paragraph": {
               "default": "",
               "description": "원하는 항만 지정. '1'·'제1항'·'2' 등. 호 지정: '제2항 제2호', 여러 호: '제1항 제5호,제6호'·'제1항 제5호~제6호'(항을 빼면 제1항의 호로 봄), 여러 항: '2,3'·'제2항, 제3항'. 그 항·호만 반환",
-              "title": "Paragraph",
-              "type": "string"
+              "type": "string",
+              "title": "Paragraph"
             },
             "with_addenda": {
               "default": false,
               "description": "True면 조회한 법령 시행본의 부칙 전문과 해당 조문의 적용례를 함께 반환",
-              "title": "With Addenda",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "With Addenda"
             },
             "event_date": {
               "anyOf": [
@@ -1064,8 +1064,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1079,8 +1079,8 @@
               "properties": {
                 "date": {
                   "description": "YYYYMMDD 또는 종료일이 속하는 연도 YYYY",
-                  "title": "Date",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Date"
                 },
                 "kind": {
                   "anyOf": [
@@ -1150,8 +1150,8 @@
           "properties": {
             "keyword": {
               "description": "찾을 키워드(공백으로 여러 단어). 예: '압류금지 생계비계좌'",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "law_name": {
               "anyOf": [
@@ -1184,20 +1184,20 @@
               "description": "반환 건수(1~20)",
               "maximum": 20,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "include_subordinate": {
               "default": true,
               "description": "법률 하나를 지정할 때 시행령·시행규칙도 조회",
-              "title": "Include Subordinate",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Include Subordinate"
             },
             "hybrid": {
               "default": true,
               "description": "일상어를 법령 용어로 확장한 결과도 결합",
-              "title": "Hybrid",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Hybrid"
             },
             "lang": {
               "default": "ko",
@@ -1206,8 +1206,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1230,8 +1230,8 @@
           "properties": {
             "issue": {
               "description": "쟁점 한 문장. 예: '특정 임원만을 위한 퇴직금 지급규정에 따른 퇴직금의 손금산입 여부'",
-              "title": "Issue",
-              "type": "string"
+              "type": "string",
+              "title": "Issue"
             },
             "tax": {
               "anyOf": [
@@ -1263,14 +1263,14 @@
               "description": "본문까지 읽을 결정·판결 수(4~20). 많을수록 느림(건당 약 0.5초)",
               "maximum": 20,
               "minimum": 4,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "explain": {
               "default": false,
               "description": "True면 '승패를 가른 지점' 정리. 기본은 사용자 AI용 판단 안내 반환(전송 없음), Solar 설정 시 Solar가 요약",
-              "title": "Explain",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Explain"
             },
             "lang": {
               "default": "ko",
@@ -1279,8 +1279,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1303,13 +1303,13 @@
           "properties": {
             "facts": {
               "description": "사실관계: 누가·언제·무엇을·얼마 (최대 1500자 사용)",
-              "title": "Facts",
-              "type": "string"
+              "type": "string",
+              "title": "Facts"
             },
             "our_view": {
               "description": "우리 주장: 과세 논리 또는 납세자 주장 한두 문장",
-              "title": "Our View",
-              "type": "string"
+              "type": "string",
+              "title": "Our View"
             },
             "tax": {
               "anyOf": [
@@ -1343,8 +1343,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1368,18 +1368,18 @@
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "description": "조문 번호. '제52조' 또는 '제28조의2' 형식",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "period": {
               "description": "사실이 속한 시점: '2023'(사업연도·과세기간), '2023-1'(부가 1기), '2023-12-31'(날짜)",
-              "title": "Period",
-              "type": "string"
+              "type": "string",
+              "title": "Period"
             },
             "tax": {
               "anyOf": [
@@ -1411,8 +1411,8 @@
               "description": "해석·판례 종류별 최대 건수 1~20",
               "maximum": 20,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "event": {
               "anyOf": [
@@ -1436,8 +1436,8 @@
             "registered": {
               "default": "",
               "description": "양도: 소유권이전등기 접수일 YYYY-MM-DD (잔금일보다 빠르면 이 날이 양도일, 선택)",
-              "title": "Registered",
-              "type": "string"
+              "type": "string",
+              "title": "Registered"
             },
             "lang": {
               "default": "ko",
@@ -1446,8 +1446,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1472,20 +1472,20 @@
           "properties": {
             "text": {
               "description": "보고서·의견서·답변 초안 (해석·판례 문서번호와 '법인세법 제52조' 같은 조문 인용이 들어간 글, 최대 2만 자)",
-              "title": "Text",
-              "type": "string"
+              "type": "string",
+              "title": "Text"
             },
             "as_of": {
               "default": "",
               "description": "기준일 YYYYMMDD. 생략하면 오늘",
-              "title": "As Of",
-              "type": "string"
+              "type": "string",
+              "title": "As Of"
             },
             "procedure_as_of": {
               "default": "",
               "description": "불복·기간·송달 등 절차 조문의 기준일 YYYYMMDD. 생략하면 as_of",
-              "title": "Procedure As Of",
-              "type": "string"
+              "type": "string",
+              "title": "Procedure As Of"
             },
             "lang": {
               "default": "ko",
@@ -1494,8 +1494,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1523,8 +1523,8 @@
                 "en",
                 "ko"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -1558,8 +1558,8 @@
             "output_dir": {
               "default": ".",
               "description": "Folder to write the .docx into. Default '.' (the server's working folder; falls back to ~/korean-tax-mcp when that is not writable). 저장 폴더",
-              "title": "Output Dir",
-              "type": "string"
+              "type": "string",
+              "title": "Output Dir"
             },
             "filename": {
               "anyOf": [
@@ -1582,22 +1582,22 @@
                 "en",
                 "ko"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             },
             "check_only": {
               "default": false,
               "description": "True = validate only, write no file. True면 점검만 하고 파일을 만들지 않음",
-              "title": "Check Only",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Check Only"
             },
             "target_pages": {
               "default": 0,
               "description": "Length the memo should fit in, in A4 pages. 0 = structure.target_pages, else the recommended 5. A warning names the longest blocks when the estimate is over. 목표 분량(A4 쪽). 0이면 structure.target_pages, 없으면 권고값 5쪽 — 어림 쪽수가 넘으면 가장 긴 블록을 짚어 경고",
               "maximum": 50,
               "minimum": 0,
-              "title": "Target Pages",
-              "type": "integer"
+              "type": "integer",
+              "title": "Target Pages"
             },
             "english": {
               "default": "",
@@ -1607,8 +1607,8 @@
                 "US",
                 "GB"
               ],
-              "title": "English",
-              "type": "string"
+              "type": "string",
+              "title": "English"
             },
             "audience": {
               "default": "",
@@ -1619,8 +1619,8 @@
                 "owner",
                 "both"
               ],
-              "title": "Audience",
-              "type": "string"
+              "type": "string",
+              "title": "Audience"
             },
             "payment_review": {
               "anyOf": [
@@ -1660,26 +1660,26 @@
           "properties": {
             "country": {
               "description": "체약국 이름(한글). 예: '미국', '중국', '일본', '베트남'. 모르면 아무 이름이나 넣으면 체결국 목록을 돌려줌",
-              "title": "Country",
-              "type": "string"
+              "type": "string",
+              "title": "Country"
             },
             "article": {
               "default": "",
               "description": "조문. 예: '제10조', '의정서'. 조약마다 번호 체계가 다르므로 주제로 찾을 땐 keyword 사용",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "keyword": {
               "default": "",
               "description": "조문 제목·본문 검색어. 예: '배당', '고정사업장', '이자', 'dividends'",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "english": {
               "default": false,
               "description": "True면 영문 본문",
-              "title": "English",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "English"
             },
             "lang": {
               "default": "ko",
@@ -1688,8 +1688,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1712,16 +1712,16 @@
           "properties": {
             "query": {
               "description": "찾을 내용. 예: '이전가격 정상가격 산출방법', '해외현지법인 명세서 제출', 'APA'",
-              "title": "Query",
-              "type": "string"
+              "type": "string",
+              "title": "Query"
             },
             "n": {
               "default": 8,
               "description": "결과 수 1~20",
               "maximum": 20,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "lang": {
               "default": "ko",
@@ -1730,8 +1730,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1754,16 +1754,16 @@
           "properties": {
             "query": {
               "description": "찾을 내용. 영어·한국어·문단 번호(예: '2.14', 'comparability analysis', '무형자산')",
-              "title": "Query",
-              "type": "string"
+              "type": "string",
+              "title": "Query"
             },
             "k": {
               "default": 5,
               "description": "결과 수 1~10",
               "maximum": 10,
               "minimum": 1,
-              "title": "K",
-              "type": "integer"
+              "type": "integer",
+              "title": "K"
             },
             "lang": {
               "default": "ko",
@@ -1772,8 +1772,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -1831,20 +1831,20 @@
             "kind": {
               "default": "",
               "description": "구분 필터(띄어쓰기 무시). 예: '납세의무 성립', '납세의무 확정', '부과제척기간 기산일', '징수권 소멸시효 기산일', '양도·취득시기', '증여재산 취득시기', '손익 귀속', '과세기간', '신고기한', '재화 공급시기', '용역 공급시기', '공급시기 특례', '근로소득 수입시기'",
-              "title": "Kind",
-              "type": "string"
+              "type": "string",
+              "title": "Kind"
             },
             "keyword": {
               "default": "",
               "description": "항목·시기·예외 중 어디에든 포함된 글자 필터 (선택)",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "as_of": {
               "default": "",
               "description": "사안 기준일 YYYYMMDD(선택). 표는 현행 조문만 정리 — 기준일이 표의 확인 시행본보다 앞이면 '기준일 주의'로 알림",
-              "title": "As Of",
-              "type": "string"
+              "type": "string",
+              "title": "As Of"
             },
             "lang": {
               "default": "ko",
@@ -1853,8 +1853,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -1944,8 +1944,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -1972,14 +1972,14 @@
                 "지급보증",
                 "무형자산"
               ],
-              "title": "Transaction",
-              "type": "string"
+              "type": "string",
+              "title": "Transaction"
             },
             "foreign_related": {
               "default": true,
               "description": "거래 상대가 국외특수관계인인지(기본 True). False면 법인세법 제52조 대상이라고만 안내",
-              "title": "Foreign Related",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Foreign Related"
             },
             "exception": {
               "anyOf": [
@@ -2017,8 +2017,8 @@
             "as_of": {
               "default": "",
               "description": "사안 기준일 YYYYMMDD(선택). 표는 2021.1.1. 이후 시행본 기준 — 그 전이면 '기준일 주의'로 알림",
-              "title": "As Of",
-              "type": "string"
+              "type": "string",
+              "title": "As Of"
             },
             "comparable": {
               "anyOf": [
@@ -2041,8 +2041,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -2066,26 +2066,26 @@
             "founded_on": {
               "default": "",
               "description": "창업일(법인 설립등기일) YYYYMMDD(선택, 2016~2027). 생략하면 창업 시기별 감면율 표와 제도 개요",
-              "title": "Founded On",
-              "type": "string"
+              "type": "string",
+              "title": "Founded On"
             },
             "region": {
               "default": "",
               "description": "창업 지역 — 수도권과밀억제권역 | 수도권(과밀억제권역도 인구감소지역도 아닌 수도권) | 수도권 인구감소지역 | 수도권 밖. founded_on을 주면 필수",
-              "title": "Region",
-              "type": "string"
+              "type": "string",
+              "title": "Region"
             },
             "youth": {
               "default": false,
               "description": "청년창업 여부 — 대표자가 창업 당시 15~34세(병역 기간 6년 한도 차감)이고 법인의 최대주주",
-              "title": "Youth",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Youth"
             },
             "industry": {
               "default": "",
               "description": "업종 — 제조업 | 위탁제조(제조업체에 맡겨 생산) | 통신판매업 | 도매업 | 소매업 | 그 밖의 대상 업종. founded_on을 주면 필수",
-              "title": "Industry",
-              "type": "string"
+              "type": "string",
+              "title": "Industry"
             },
             "oem": {
               "anyOf": [
@@ -2104,8 +2104,8 @@
             "venture_confirmed_on": {
               "default": "",
               "description": "벤처기업 확인일 YYYYMMDD(선택)",
-              "title": "Venture Confirmed On",
-              "type": "string"
+              "type": "string",
+              "title": "Venture Confirmed On"
             },
             "size": {
               "default": "",
@@ -2115,8 +2115,8 @@
                 "중기업",
                 ""
               ],
-              "title": "Size",
-              "type": "string"
+              "type": "string",
+              "title": "Size"
             },
             "hq_in_capital_area": {
               "anyOf": [
@@ -2138,8 +2138,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -2217,8 +2217,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -2511,8 +2511,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -2559,8 +2559,8 @@
             "sme": {
               "default": true,
               "description": "중소기업 여부",
-              "title": "Sme",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Sme"
             },
             "staff": {
               "anyOf": [
@@ -2651,8 +2651,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -2994,8 +2994,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -3255,8 +3255,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -3425,8 +3425,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -3692,8 +3692,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -3772,8 +3772,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -3915,8 +3915,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -4143,8 +4143,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -4429,8 +4429,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -4462,8 +4462,8 @@
                 "type": "string"
               },
               "minItems": 1,
-              "title": "Issues",
-              "type": "array"
+              "type": "array",
+              "title": "Issues"
             },
             "facts": {
               "$ref": "#/$defs/AuditFacts",
@@ -4472,8 +4472,8 @@
             "as_of": {
               "description": "절차 판정 기준일 YYYY-MM-DD",
               "format": "date",
-              "title": "As Of",
-              "type": "string"
+              "type": "string",
+              "title": "As Of"
             },
             "lang": {
               "default": "ko",
@@ -4482,8 +4482,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -5006,18 +5006,18 @@
                 "tax": {
                   "description": "정식 세목명. 같은 세목에는 같은 이름 사용",
                   "minLength": 1,
-                  "title": "Tax",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Tax"
                 },
                 "start": {
                   "format": "date",
-                  "title": "Start",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Start"
                 },
                 "end": {
                   "format": "date",
-                  "title": "End",
-                  "type": "string"
+                  "type": "string",
+                  "title": "End"
                 }
               },
               "required": [
@@ -5034,18 +5034,18 @@
                 "tax": {
                   "description": "정식 세목명. 같은 세목에는 같은 이름 사용",
                   "minLength": 1,
-                  "title": "Tax",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Tax"
                 },
                 "start": {
                   "format": "date",
-                  "title": "Start",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Start"
                 },
                 "end": {
                   "format": "date",
-                  "title": "End",
-                  "type": "string"
+                  "type": "string",
+                  "title": "End"
                 },
                 "exception": {
                   "anyOf": [
@@ -5382,8 +5382,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5461,8 +5461,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5530,8 +5530,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5552,14 +5552,14 @@
             "section": {
               "default": "",
               "description": "목차 번호(선택). 'Ⅱ'(장 전체, '2'도 됨) 또는 'Ⅱ-7'('2-7'도 됨). 생략하면 24개 항목 전부",
-              "title": "Section",
-              "type": "string"
+              "type": "string",
+              "title": "Section"
             },
             "keyword": {
               "default": "",
               "description": "제목·작성방법·준비 자료에 들어 있는 말로 좁히기(선택). 예: '다년도', '차이 조정', '계약서'",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "lang": {
               "default": "ko",
@@ -5568,8 +5568,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5632,8 +5632,8 @@
             "tested_party": {
               "default": "",
               "description": "분석대상 당사자로 보려는 쪽의 이름(선택) — 생략하면 도구가 고른 후보 기준",
-              "title": "Tested Party",
-              "type": "string"
+              "type": "string",
+              "title": "Tested Party"
             },
             "lang": {
               "default": "ko",
@@ -5642,8 +5642,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5664,8 +5664,8 @@
             "issue": {
               "default": "",
               "description": "쟁점(선택, 일부만 써도 됨) — 입증책임·다년도 자료·비교대상 선정·비교대상 독립성·분석대상 당사자·차이 조정·판매·생산 자회사와의 거래·정상이자율·지급보증 수수료·용역 대가. 생략하면 전부",
-              "title": "Issue",
-              "type": "string"
+              "type": "string",
+              "title": "Issue"
             },
             "outcome": {
               "anyOf": [
@@ -5693,8 +5693,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5715,8 +5715,8 @@
             "tested": {
               "additionalProperties": true,
               "description": "분석대상 — role: 판매|제조|용역, function(선택): 기능 대분류 A 제조·B 유통·C 서비스·D 무형자산(비우면 role로 — 판매 B, 제조 A, 용역 C), limited_risk: true/false, products: 취급 품목(예: '침구청소기 단일 품목'), channel: 거래단계·채널(예: '국내 도매상에 1차 도매'), description: 기능·위험 설명, product_words(선택): {same: [같은 제품군 낱말], other: [다른 제품군 낱말]} — 업종 팩이 없는 품목을 도구가 같은 잣대로 판정, 숫자(선택, 비율은 0~1) advert: 광고선전비/매출, rnd: 연구개발비/매출, sales: 매출액, export: 수출 비중, inv: 재고/매출",
-              "title": "Tested",
-              "type": "object"
+              "type": "object",
+              "title": "Tested"
             },
             "candidates": {
               "description": "비교대상 후보(최대 20개) — 계산 MCP kr_comparable_candidates의 후보_프로필 항목을 그대로 넣어도 됨(공시 숫자·매출 구성·업종코드를 도구가 규칙으로 읽음). 직접 적을 때는 [{name, description: 사업보고서 '사업의 개요'·감사보고서 회사 개요 원문, sales_lines: 매출 구성 행 이름 목록, 숫자(선택) advert, rnd, related_sales: 특수관계 매출 비중(÷ 매출), related_purchase: 특수관계 매입 비중(÷ 매출원가), related_amounts: 계산 MCP 프로필의 {매출액, 특수관계 매출, 특수관계 매입} 금액(원)(늘 숫자로 보여 주고, 특수관계 수익·비용 합산 ÷ 매출 25% 이상이면 사람 확인 — 선별은 기본 제외·되살릴 수 있음, 25%는 해외 통례이고 법령 기준 아님. 한쪽 50%는 실질 지배 신호로 표시), company_size(선택): 중소|중견|대|일반 — 상증법 정상거래비율 참고선(30%·중견 40%·중소 50%)에 씀, 모르면 빼기, sales, export, inv, production: 계산 MCP kr_comparable_candidates의 production(사업보고서 '원재료 및 생산설비'의 외주 문장·생산능력 원문 — 있으면 직접 제조 여부를 이것으로 먼저 봄), mix: 계산 MCP 프로필의 매출 구성 {product, merchandise, service, sw_license, platform_fee, coverage}, goods_merch_ratio: 계산 MCP 프로필의 재화 원가·재고 상품 비율 — mix나 goods_merch_ratio를 주면 기능 대분류(1층)를 숫자로 먼저 판정, industry_code: 계산 MCP 프로필의 DART 등록 업종코드 — 주면 품목(R1)을 원문 낱말과 교차 확인하고 엇갈리면 '업종코드 오등록 의심'으로 사람 확인, sales_channel: 계산 MCP 프로필의 sales_channel(사업보고서 판매조직·판매경로·주요 매출처 원문) — 거래단계(R2) 관련 문장과 근거 대조 원문에 더함}]. 결과의 후보별 '추가 정보 확인 필요'는 불명인 품목·거래단계·광고·연구개발 가운데 알면 권고가 바뀌는 것만. 계산 MCP kr_comparable_profile_compare 결과의 비율을 그대로 옮겨도 됨",
@@ -5724,8 +5724,8 @@
                 "additionalProperties": true,
                 "type": "object"
               },
-              "title": "Candidates",
-              "type": "array"
+              "type": "array",
+              "title": "Candidates"
             },
             "judgments": {
               "anyOf": [
@@ -5791,8 +5791,8 @@
               "description": "같은 후보를 따로 판정할 횟수(기본 1, 최대 3 — Solar 판정일 때만). 권고를 정하는 신호는 규칙이 정해 회차가 달라도 권고는 같고, 모델이 판정하는 참고 신호가 회차마다 갈린 것을 '갈린 신호'로 적음(다수결 아님). 모델 호출이 그만큼 늘어남",
               "maximum": 3,
               "minimum": 1,
-              "title": "Repeat",
-              "type": "integer"
+              "type": "integer",
+              "title": "Repeat"
             },
             "lang": {
               "default": "ko",
@@ -5801,8 +5801,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -5827,14 +5827,14 @@
             "paragraph": {
               "default": "",
               "description": "문단 번호나 범위. 예: '2.14', '3.55-3.62', '1.36, 2.2'. 한 번에 12개까지 전문",
-              "title": "Paragraph",
-              "type": "string"
+              "type": "string",
+              "title": "Paragraph"
             },
             "keyword": {
               "default": "",
               "description": "찾을 말 — 영어 표현(예: 'limited risk distributor', 'working capital adjustment') 또는 한국어 용어(비교가능성·사분위·판매법인·분석대상당사자·저부가가치·지급보증·손실·다년도 등). 띄어 쓴 낱말은 모두 들어 있어야 함",
-              "title": "Keyword",
-              "type": "string"
+              "type": "string",
+              "title": "Keyword"
             },
             "chapter": {
               "anyOf": [
@@ -5854,16 +5854,16 @@
             "crosswalk": {
               "default": "",
               "description": "국조법령 조문·주제로 대응 문단 찾기. 예: '시행령 제15조', '정상가격 범위', '금전대차'. '전체'면 대응표 전부",
-              "title": "Crosswalk",
-              "type": "string"
+              "type": "string",
+              "title": "Crosswalk"
             },
             "n": {
               "default": 6,
               "description": "keyword 검색 결과 수(기본 6)",
               "maximum": 20,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "lang": {
               "default": "ko",
@@ -5872,8 +5872,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -5893,8 +5893,8 @@
           "properties": {
             "country": {
               "description": "체약국 이름(한글). 예: '미국', '중국', '일본', '싱가포르'",
-              "title": "Country",
-              "type": "string"
+              "type": "string",
+              "title": "Country"
             },
             "income": {
               "anyOf": [
@@ -5924,8 +5924,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -5948,8 +5948,8 @@
           "properties": {
             "query": {
               "description": "별표·서식 이름에 들어가는 말. 예: '소득금액변동통지서', '국제거래명세서', '기준내용연수', '상각률표'",
-              "title": "Query",
-              "type": "string"
+              "type": "string",
+              "title": "Query"
             },
             "kind": {
               "anyOf": [
@@ -5973,8 +5973,8 @@
               "description": "결과 수 1~20",
               "maximum": 20,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "lang": {
               "default": "ko",
@@ -5983,8 +5983,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6007,21 +6007,21 @@
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "description": "조문 번호. '제52조' 또는 '제28조의2' 형식",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "last": {
               "default": 8,
               "description": "비교할 최근 시행본 수 2~20 (시행예정 포함)",
               "maximum": 20,
               "minimum": 2,
-              "title": "Last",
-              "type": "integer"
+              "type": "integer",
+              "title": "Last"
             },
             "lang": {
               "default": "ko",
@@ -6030,8 +6030,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6055,47 +6055,47 @@
           "properties": {
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "default": "",
               "description": "이 조를 언급한 부칙만(예 '제87조'). promulgated를 주면 생략 가능",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "promulgated": {
               "default": "",
               "description": "특정 개정의 공포일 YYYYMMDD — 그 부칙 전문(시행일·일반 적용례·경과조치). article_history의 공포일을 그대로",
-              "title": "Promulgated",
-              "type": "string"
+              "type": "string",
+              "title": "Promulgated"
             },
             "since": {
               "default": "",
               "description": "이 날짜(YYYYMMDD) 이후 공포된 부칙만",
-              "title": "Since",
-              "type": "string"
+              "type": "string",
+              "title": "Since"
             },
             "n": {
               "default": 8,
               "description": "반환 부칙 수(1~20)",
               "maximum": 20,
               "minimum": 1,
-              "title": "N",
-              "type": "integer"
+              "type": "integer",
+              "title": "N"
             },
             "event_date": {
               "default": "",
               "description": "사건 일자 YYYYMMDD(거래·취득·양도·지급일이나 과세기간 종료일). article과 함께 주면 그날 시행본과, 이 조를 언급한 부칙을 사건 전·후 공포로 나눠 적용례·경과조치를 고름",
-              "title": "Event Date",
-              "type": "string"
+              "type": "string",
+              "title": "Event Date"
             },
             "line_offset": {
               "default": 0,
               "description": "부칙의 다음 줄 오프셋으로 이어서 조회",
               "minimum": 0,
-              "title": "Line Offset",
-              "type": "integer"
+              "type": "integer",
+              "title": "Line Offset"
             },
             "when": {
               "anyOf": [
@@ -6117,8 +6117,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6131,8 +6131,8 @@
               "properties": {
                 "date": {
                   "description": "YYYYMMDD 또는 종료일이 속하는 연도 YYYY",
-                  "title": "Date",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Date"
                 },
                 "kind": {
                   "anyOf": [
@@ -6202,18 +6202,18 @@
           "properties": {
             "statement": {
               "description": "대조할 진술·한 문장·주장. 예: '관할 세무서장은 체납자가 2회 체납하고 체납액이 2천만원인 경우 사업의 정지 또는 허가등의 취소를 요구할 수 있다.'",
-              "title": "Statement",
-              "type": "string"
+              "type": "string",
+              "title": "Statement"
             },
             "law_name": {
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "article": {
               "description": "조문 번호. '제112조' 또는 '제21조' 형식",
-              "title": "Article",
-              "type": "string"
+              "type": "string",
+              "title": "Article"
             },
             "as_of": {
               "anyOf": [
@@ -6231,8 +6231,8 @@
             "paragraph": {
               "default": "",
               "description": "특정 항만 대조. '제2항'·'2' 등. 주면 그 항·하위 단위만 대조",
-              "title": "Paragraph",
-              "type": "string"
+              "type": "string",
+              "title": "Paragraph"
             },
             "lang": {
               "default": "ko",
@@ -6241,8 +6241,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6290,8 +6290,8 @@
             "law_name": {
               "default": "",
               "description": "정식 법령명(예: 법인세법, 법인세법 시행령)",
-              "title": "Law Name",
-              "type": "string"
+              "type": "string",
+              "title": "Law Name"
             },
             "articles": {
               "anyOf": [
@@ -6385,8 +6385,8 @@
                 "auto",
                 "evidence"
               ],
-              "title": "Mode",
-              "type": "string"
+              "type": "string",
+              "title": "Mode"
             },
             "references": {
               "anyOf": [
@@ -6414,8 +6414,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6428,13 +6428,13 @@
               "properties": {
                 "law_name": {
                   "minLength": 1,
-                  "title": "Law Name",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Law Name"
                 },
                 "article": {
                   "pattern": "^제[0-9]+조(?:의[0-9]+)?(?:\\s*제[0-9]+항)?(?:\\s*제[0-9]+호(?:의[0-9]+)?)?$",
-                  "title": "Article",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Article"
                 }
               },
               "required": [
@@ -6461,8 +6461,8 @@
           "properties": {
             "judgment_year": {
               "description": "판정 대상 연도 (소득 지급 연도). 예: 2026",
-              "title": "Judgment Year",
-              "type": "integer"
+              "type": "integer",
+              "title": "Judgment Year"
             },
             "domestic_stay_days": {
               "anyOf": [
@@ -6512,122 +6512,122 @@
             "temporary_exit_days": {
               "default": 0,
               "description": "관광·질병 치료 등 명백히 일시적인 출국 기간 합계(일). 시행령 제4조제2항에 따라 국내 거소로 간주.",
-              "title": "Temporary Exit Days",
-              "type": "integer"
+              "type": "integer",
+              "title": "Temporary Exit Days"
             },
             "temporary_exit_reason": {
               "default": "",
               "description": "일시적 출국 사유 (예: '관광 5일, 치료 3일').",
-              "title": "Temporary Exit Reason",
-              "type": "string"
+              "type": "string",
+              "title": "Temporary Exit Reason"
             },
             "family_in_korea": {
               "default": false,
               "description": "국내에 생계를 같이하는 가족이 있는지 여부.",
-              "title": "Family In Korea",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Family In Korea"
             },
             "family_desc": {
               "default": "",
               "description": "국내 가족 상황 설명 (예: '배우자·자녀 2명 서울 거주, 자녀 국내 학교 재학').",
-              "title": "Family Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Family Desc"
             },
             "domestic_assets": {
               "default": false,
               "description": "국내 부동산·예금·사업용 자산 등 국내 소재 자산이 있는지 여부.",
-              "title": "Domestic Assets",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Domestic Assets"
             },
             "asset_desc": {
               "default": "",
               "description": "국내 자산 요약 (예: '서울 아파트 자가(부부 공동명의), 국내 증권사 주식, 성남 상가 임대').",
-              "title": "Asset Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Asset Desc"
             },
             "job_needs_183_days": {
               "default": false,
               "description": "국내 183일 이상 거주를 통상 필요로 하는 직업인지 여부 (시행령 제2조제3항제1호).",
-              "title": "Job Needs 183 Days",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Job Needs 183 Days"
             },
             "domestic_business_activity": {
               "default": false,
               "description": "국내 사업·경영 활동, 국내 사업자등록, 국내 근로소득 등 국내 경제활동 유무.",
-              "title": "Domestic Business Activity",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Domestic Business Activity"
             },
             "economic_activity_desc": {
               "default": "",
               "description": "경제활동 요약 (예: '국내 A건설 자문·임원 근로소득, 국내 C컨설팅 사업, 국내 B법인 배당').",
-              "title": "Economic Activity Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Economic Activity Desc"
             },
             "foreign_nationality": {
               "default": false,
               "description": "외국 국적이 있는지 여부.",
-              "title": "Foreign Nationality",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Foreign Nationality"
             },
             "foreign_permanent_residency": {
               "default": false,
               "description": "외국 영주권 또는 그에 준하는 장기체류자격을 얻었는지 여부 (시행령 제2조제4항).",
-              "title": "Foreign Permanent Residency",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Foreign Permanent Residency"
             },
             "foreign_nationality_desc": {
               "default": "",
               "description": "외국 국적·영주권 상세 (예: '미국 국적, 2015년 미국 영주권 취득').",
-              "title": "Foreign Nationality Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Foreign Nationality Desc"
             },
             "dispatched_by_korean_company": {
               "default": false,
               "description": "내국법인(100% 출자 현지법인 포함) 파견 여부 (시행령 §3 특례 적용 대상).",
-              "title": "Dispatched By Korean Company",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Dispatched By Korean Company"
             },
             "local_hire_not_dispatch": {
               "default": false,
               "description": "해외 현지법인에 '파견'이 아니라 퇴직 후 현지 채용된 경우 (§3 미적용, 대법원 2010두15056 구조).",
-              "title": "Local Hire Not Dispatch",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Local Hire Not Dispatch"
             },
             "dispatch_desc": {
               "default": "",
               "description": "파견/현지채용 상세 (예: 'S국 현지법인에 2018년 파견' 또는 '미국 현지법인에 퇴직 후 Senior Director로 신규 채용').",
-              "title": "Dispatch Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Dispatch Desc"
             },
             "public_official_overseas": {
               "default": false,
               "description": "공무원으로서 국외 근무 중인지 여부 (시행령 §3 특례 적용 대상).",
-              "title": "Public Official Overseas",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Public Official Overseas"
             },
             "overseas_job_desc": {
               "default": "",
               "description": "해외 근무 형태 종합 설명.",
-              "title": "Overseas Job Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Overseas Job Desc"
             },
             "treaty_country": {
               "default": "",
               "description": "상대국 이름(한글). 예: '미국', '일본', '사우디아라비아'. 모르면 빈 문자열.",
-              "title": "Treaty Country",
-              "type": "string"
+              "type": "string",
+              "title": "Treaty Country"
             },
             "treaty_country_is_resident": {
               "default": false,
               "description": "상대국 국내법상 거주자로 취급되는지 여부.",
-              "title": "Treaty Country Is Resident",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Treaty Country Is Resident"
             },
             "treaty_country_resident_desc": {
               "default": "",
               "description": "상대국 거주자 근거 (예: '미국 영주권자로서 미국 세법 거주지 테스트 충족').",
-              "title": "Treaty Country Resident Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Treaty Country Resident Desc"
             },
             "permanent_home": {
               "default": "없음",
@@ -6638,14 +6638,14 @@
                 "양쪽",
                 "없음"
               ],
-              "title": "Permanent Home",
-              "type": "string"
+              "type": "string",
+              "title": "Permanent Home"
             },
             "permanent_home_desc": {
               "default": "",
               "description": "항구적 주거 상세 (예: '국내: 서울 아파트 자가(부부 공동), 국외: S국 아파트 임차(실사용 낮음)').",
-              "title": "Permanent Home Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Permanent Home Desc"
             },
             "center_of_vital_interests": {
               "default": "판단 보류",
@@ -6655,8 +6655,8 @@
                 "국외",
                 "판단 보류"
               ],
-              "title": "Center Of Vital Interests",
-              "type": "string"
+              "type": "string",
+              "title": "Center Of Vital Interests"
             },
             "habitual_abode": {
               "default": "판단 보류",
@@ -6667,8 +6667,8 @@
                 "양쪽",
                 "판단 보류"
               ],
-              "title": "Habitual Abode",
-              "type": "string"
+              "type": "string",
+              "title": "Habitual Abode"
             },
             "nationality": {
               "default": "미입력",
@@ -6679,14 +6679,14 @@
                 "복수국적",
                 "미입력"
               ],
-              "title": "Nationality",
-              "type": "string"
+              "type": "string",
+              "title": "Nationality"
             },
             "notes": {
               "default": "",
               "description": "추가 참고사항.",
-              "title": "Notes",
-              "type": "string"
+              "type": "string",
+              "title": "Notes"
             },
             "lang": {
               "default": "ko",
@@ -6695,8 +6695,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6719,8 +6719,8 @@
           "properties": {
             "judgment_year": {
               "description": "판정 대상 연도. residency_check와 동일.",
-              "title": "Judgment Year",
-              "type": "integer"
+              "type": "integer",
+              "title": "Judgment Year"
             },
             "domestic_stay_days": {
               "anyOf": [
@@ -6770,122 +6770,122 @@
             "temporary_exit_days": {
               "default": 0,
               "description": "일시 출국 기간 합계(일).",
-              "title": "Temporary Exit Days",
-              "type": "integer"
+              "type": "integer",
+              "title": "Temporary Exit Days"
             },
             "temporary_exit_reason": {
               "default": "",
               "description": "일시 출국 사유.",
-              "title": "Temporary Exit Reason",
-              "type": "string"
+              "type": "string",
+              "title": "Temporary Exit Reason"
             },
             "family_in_korea": {
               "default": false,
               "description": "국내 생계 가족 유무.",
-              "title": "Family In Korea",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Family In Korea"
             },
             "family_desc": {
               "default": "",
               "description": "국내 가족 상황.",
-              "title": "Family Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Family Desc"
             },
             "domestic_assets": {
               "default": false,
               "description": "국내 자산 유무.",
-              "title": "Domestic Assets",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Domestic Assets"
             },
             "asset_desc": {
               "default": "",
               "description": "국내 자산 요약.",
-              "title": "Asset Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Asset Desc"
             },
             "job_needs_183_days": {
               "default": false,
               "description": "183일 거주 필요 직업 여부.",
-              "title": "Job Needs 183 Days",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Job Needs 183 Days"
             },
             "domestic_business_activity": {
               "default": false,
               "description": "국내 경제활동 유무.",
-              "title": "Domestic Business Activity",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Domestic Business Activity"
             },
             "economic_activity_desc": {
               "default": "",
               "description": "경제활동 요약.",
-              "title": "Economic Activity Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Economic Activity Desc"
             },
             "foreign_nationality": {
               "default": false,
               "description": "외국 국적 유무.",
-              "title": "Foreign Nationality",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Foreign Nationality"
             },
             "foreign_permanent_residency": {
               "default": false,
               "description": "외국 영주권 유무.",
-              "title": "Foreign Permanent Residency",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Foreign Permanent Residency"
             },
             "foreign_nationality_desc": {
               "default": "",
               "description": "외국 국적·영주권 상세.",
-              "title": "Foreign Nationality Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Foreign Nationality Desc"
             },
             "dispatched_by_korean_company": {
               "default": false,
               "description": "내국법인 파견 여부.",
-              "title": "Dispatched By Korean Company",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Dispatched By Korean Company"
             },
             "local_hire_not_dispatch": {
               "default": false,
               "description": "현지 채용(§3 미적용) 여부.",
-              "title": "Local Hire Not Dispatch",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Local Hire Not Dispatch"
             },
             "dispatch_desc": {
               "default": "",
               "description": "파견/현지채용 상세.",
-              "title": "Dispatch Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Dispatch Desc"
             },
             "public_official_overseas": {
               "default": false,
               "description": "공무원 국외 근무 여부.",
-              "title": "Public Official Overseas",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Public Official Overseas"
             },
             "overseas_job_desc": {
               "default": "",
               "description": "해외 근무 형태.",
-              "title": "Overseas Job Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Overseas Job Desc"
             },
             "treaty_country": {
               "default": "",
               "description": "상대국 이름(한글).",
-              "title": "Treaty Country",
-              "type": "string"
+              "type": "string",
+              "title": "Treaty Country"
             },
             "treaty_country_is_resident": {
               "default": false,
               "description": "상대국 거주자 여부.",
-              "title": "Treaty Country Is Resident",
-              "type": "boolean"
+              "type": "boolean",
+              "title": "Treaty Country Is Resident"
             },
             "treaty_country_resident_desc": {
               "default": "",
               "description": "상대국 거주자 근거.",
-              "title": "Treaty Country Resident Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Treaty Country Resident Desc"
             },
             "permanent_home": {
               "default": "없음",
@@ -6896,14 +6896,14 @@
                 "양쪽",
                 "없음"
               ],
-              "title": "Permanent Home",
-              "type": "string"
+              "type": "string",
+              "title": "Permanent Home"
             },
             "permanent_home_desc": {
               "default": "",
               "description": "항구적 주거 상세.",
-              "title": "Permanent Home Desc",
-              "type": "string"
+              "type": "string",
+              "title": "Permanent Home Desc"
             },
             "center_of_vital_interests": {
               "default": "판단 보류",
@@ -6913,8 +6913,8 @@
                 "국외",
                 "판단 보류"
               ],
-              "title": "Center Of Vital Interests",
-              "type": "string"
+              "type": "string",
+              "title": "Center Of Vital Interests"
             },
             "habitual_abode": {
               "default": "판단 보류",
@@ -6925,8 +6925,8 @@
                 "양쪽",
                 "판단 보류"
               ],
-              "title": "Habitual Abode",
-              "type": "string"
+              "type": "string",
+              "title": "Habitual Abode"
             },
             "nationality": {
               "default": "미입력",
@@ -6937,14 +6937,14 @@
                 "복수국적",
                 "미입력"
               ],
-              "title": "Nationality",
-              "type": "string"
+              "type": "string",
+              "title": "Nationality"
             },
             "notes": {
               "default": "",
               "description": "추가 참고사항.",
-              "title": "Notes",
-              "type": "string"
+              "type": "string",
+              "title": "Notes"
             },
             "lang": {
               "default": "ko",
@@ -6953,8 +6953,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -6995,8 +6995,8 @@
                 "외국법인",
                 "비거주자"
               ],
-              "title": "Taxpayer",
-              "type": "string"
+              "type": "string",
+              "title": "Taxpayer"
             },
             "fixed_place": {
               "anyOf": [
@@ -7203,8 +7203,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -7257,8 +7257,8 @@
                 "corporation",
                 "individual"
               ],
-              "title": "Recipient Type",
-              "type": "string"
+              "type": "string",
+              "title": "Recipient Type"
             },
             "licensed": {
               "anyOf": [
@@ -7543,8 +7543,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -7597,8 +7597,8 @@
                 "corporation",
                 "individual"
               ],
-              "title": "Recipient Type",
-              "type": "string"
+              "type": "string",
+              "title": "Recipient Type"
             },
             "payment_kind": {
               "anyOf": [
@@ -7841,8 +7841,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -7940,8 +7940,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -7961,14 +7961,14 @@
           "properties": {
             "tax": {
               "description": "세목 이름. 예를 들어 부가가치세, 종합소득세, 법인세",
-              "title": "Tax",
-              "type": "string"
+              "type": "string",
+              "title": "Tax"
             },
             "filing_deadline": {
               "description": "해당 세목의 법정신고기한 YYYY-MM-DD. 토·일요일·공휴일인 달력 날짜를 넣으면 다음 날로 미뤄 세고 `신고기한 보정`에 알림(국세기본법 제5조제1항). 개별 기한 연장은 반영된 날짜를 넣음",
               "format": "date",
-              "title": "Filing Deadline",
-              "type": "string"
+              "type": "string",
+              "title": "Filing Deadline"
             },
             "filing": {
               "description": "과세표준신고서 제출 여부와 시기",
@@ -7977,8 +7977,8 @@
                 "기한후",
                 "미신고"
               ],
-              "title": "Filing",
-              "type": "string"
+              "type": "string",
+              "title": "Filing"
             },
             "reason": {
               "description": "제45조의2 또는 시행령 제25조의2에 대응하는 사유 유형",
@@ -7998,8 +7998,8 @@
                 "계산 불능 사유 소멸",
                 "시행령상 유사 사유"
               ],
-              "title": "Reason",
-              "type": "string"
+              "type": "string",
+              "title": "Reason"
             },
             "known_on": {
               "anyOf": [
@@ -8093,8 +8093,8 @@
                 "국세",
                 "지방세"
               ],
-              "title": "Jurisdiction",
-              "type": "string"
+              "type": "string",
+              "title": "Jurisdiction"
             },
             "lang": {
               "default": "ko",
@@ -8103,8 +8103,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -8281,8 +8281,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -8320,8 +8320,8 @@
                 "외국법인",
                 "비거주자"
               ],
-              "title": "Recipient",
-              "type": "string"
+              "type": "string",
+              "title": "Recipient"
             },
             "income_kind": {
               "anyOf": [
@@ -8475,8 +8475,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -8667,8 +8667,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -8774,8 +8774,8 @@
               "description": "사업연도 개월 수(1~12)",
               "maximum": 12,
               "minimum": 1,
-              "title": "Months",
-              "type": "integer"
+              "type": "integer",
+              "title": "Months"
             },
             "has_fixed_facility": {
               "anyOf": [
@@ -8998,8 +8998,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -9162,8 +9162,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -9367,8 +9367,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -9575,8 +9575,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -9685,8 +9685,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -9905,8 +9905,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -9961,8 +9961,8 @@
                 "제한세율",
                 "비과세·면제"
               ],
-              "title": "Benefit",
-              "type": "string"
+              "type": "string",
+              "title": "Benefit"
             },
             "income_kind": {
               "anyOf": [
@@ -10116,8 +10116,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -10278,8 +10278,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -10317,8 +10317,8 @@
                 "내국법인",
                 "외국법인 국내사업장"
               ],
-              "title": "Borrower",
-              "type": "string"
+              "type": "string",
+              "title": "Borrower"
             },
             "from_controlling_shareholder": {
               "anyOf": [
@@ -10431,8 +10431,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -10452,8 +10452,8 @@
           "properties": {
             "start_date": {
               "description": "기준일 YYYY-MM-DD. 신고일 또는 임시유보 처분 통지서 수령일·결정·경정일",
-              "title": "Start Date",
-              "type": "string"
+              "type": "string",
+              "title": "Start Date"
             },
             "basis": {
               "anyOf": [
@@ -10753,8 +10753,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -10782,13 +10782,13 @@
                 "제3자 개입 거래",
                 "상계거래"
               ],
-              "title": "Kind",
-              "type": "string"
+              "type": "string",
+              "title": "Kind"
             },
             "base_date": {
               "description": "거래일 또는 검토할 과세연도의 기준일 YYYY-MM-DD (2016~2027년)",
-              "title": "Base Date",
-              "type": "string"
+              "type": "string",
+              "title": "Base Date"
             },
             "joint_development_agreement": {
               "anyOf": [
@@ -11096,8 +11096,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -11268,8 +11268,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -11294,8 +11294,8 @@
                 "종업원분",
                 "법인지방소득세 안분"
               ],
-              "title": "Kind",
-              "type": "string"
+              "type": "string",
+              "title": "Kind"
             },
             "base_date": {
               "anyOf": [
@@ -11579,8 +11579,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -11594,8 +11594,8 @@
                 "name": {
                   "description": "사업장이 있는 시·군·구 이름",
                   "minLength": 1,
-                  "title": "Name",
-                  "type": "string"
+                  "type": "string",
+                  "title": "Name"
                 },
                 "employees": {
                   "anyOf": [
@@ -11649,8 +11649,8 @@
           "properties": {
             "acquired_on": {
               "description": "과점주주가 되거나 지분이 늘어난 취득일 YYYY-MM-DD(2016~2027년)",
-              "title": "Acquired On",
-              "type": "string"
+              "type": "string",
+              "title": "Acquired On"
             },
             "listed": {
               "anyOf": [
@@ -11810,8 +11810,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "required": [
@@ -12062,8 +12062,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -12207,8 +12207,8 @@
                 "ko",
                 "en"
               ],
-              "title": "Lang",
-              "type": "string"
+              "type": "string",
+              "title": "Lang"
             }
           },
           "type": "object",
@@ -12298,7 +12298,7 @@
   ],
   "sha256": {
     "initialize": "92337fff30f1c99f208435158409100106afcea5e02e09bee81250e035dfe743",
-    "tools_list": "a60c28fe740427a4688df8927183a550066ab0efca6f1d109b7235920f0af95c",
+    "tools_list": "ecdba1a41f995d5daa0f68bbaf0e3736c66abc4fb91681e0eda934ef4519dc6e",
     "wire": "9a4a1445023fdae5a7ebbb1afc6def5fd6a51f5edc8a22e6044d1ea74ebba6b0",
     "evaluator_tools": "ae1d1b8a613bd45186d678d3245711483d0023ab358b20f27a8734aa9f3369e9",
     "direct": "995b0e8fd276d419e1c48e41ee872d403def575e1663057f0c2f2fa277282b23",

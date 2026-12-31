@@ -68,7 +68,7 @@ KEYS = {
     "읽기 주의 전체 건수": "reading_note_count", "읽기 주의 위치별 건수": "reading_notes_by_location",
     "읽기 주의 다시 조회": "reading_notes_followup",
     "AI 생성 표시": "ai_generated_notice",
-    "맥락_위치": "context_locations", "일치 없음": "no_match", "항_호_목록": "paragraph_item_list", "앞30자": "first_30_chars", "그림": "images",
+    "맥락_위치": "context_locations", "빠진 호": "missing_items","일치 없음": "no_match", "항_호_목록": "paragraph_item_list", "앞30자": "first_30_chars", "그림": "images",
     "법령명 안내": "law_name_note", "법령명 경고": "law_name_warning", "일치 문장": "matching_sentences", "관련 부칙": "related_addenda",
     "조문별 적용례·경과조치": "article_application_and_transitional_provisions",
     "선택 판 부칙": "selected_edition_addenda", "뒤 개정 시행일": "later_effective_date_provisions",
