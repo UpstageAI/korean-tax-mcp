@@ -1,6 +1,7 @@
 """판례·해석례·통칙·집행기준 도구."""
 
 import re
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -13,6 +14,22 @@ from ..server_runtime import ART, Kind, LAW, TAXES, Tax, bilingual
 
 def _solar(prompt):
     return solar.chat_json(prompt)
+
+
+def _day(value):
+    """'2023-12-31'·'2023.12.31.'·'20231231' → '20231231'. 빈 값은 '', 여덟 자리가 아니거나 없는 날짜는 None.
+    구분 기호는 연 4자리·월 2자리·일 2자리 사이와 끝에만 받는다('2023-1-231'을 12월 31일로 읽지 않게)."""
+    if not value.strip():
+        return ""
+    match = re.fullmatch(r"([0-9]{4})[\s./년-]*([0-9]{2})[\s./월-]*([0-9]{2})[\s./일-]*", value.strip())
+    if not match:
+        return None
+    digits = "".join(match.groups())
+    try:
+        datetime.strptime(digits, "%Y%m%d")
+    except ValueError:
+        return None
+    return digits
 
 
 @bilingual
@@ -34,18 +51,26 @@ def search_tax_rulings(
     selected_kinds = tuple(kinds or ["해석", "판례"])
     if any(k not in ntis.KINDS for k in selected_kinds): return input_error("kinds: 해석 | 판례")
     if sort not in ("최신", "정확도"): return input_error("sort: 최신 | 정확도")
+    start, end = _day(since), _day(until)
+    if start is None: return input_error("since는 실제 있는 날짜 YYYYMMDD(예: 20230101)")
+    if end is None: return input_error("until은 실제 있는 날짜 YYYYMMDD(예: 20231231)")
+    if start and end and start > end: return input_error("since가 until보다 늦음 — 등록일 시작은 끝과 같거나 앞선 날짜")
     try:
         failures: list[str] = []
         with net.budget(45):
-            results = ntis.search(query, selected_kinds, tax, sort, max(1, min(int(n), 30)), re.sub(r"\D", "", since), re.sub(r"\D", "", until), notes=failures)
+            results = ntis.search(query, selected_kinds, tax, sort, max(1, min(int(n), 30)), start, end, notes=failures)
         partial = {"부분 결과": failures} if failures else {}
         note = localtax.local_tax_note(query, results)
         if note is not None:
             try:
-                t = tribunal.search(query, n, local_only=True)
-                return {**partial, "결과": results, "조세심판원 결정례": t["결과"],
+                dated = bool(start or end)
+                # 법제처 조회에는 기간 조건을 넣지 않으므로, 기간이 있으면 넉넉히 받아 의결일로 거른다.
+                t = tribunal.search(query, 30 if dated else n, local_only=True)
+                decisions = [x for x in t["결과"] if ntis.in_period(x["일자"], start, end)][:n] if dated else t["결과"]
+                return {**partial, "결과": results, "조세심판원 결정례": decisions,
                         "지방세 안내": note,
-                        "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"}
+                        "주의": "해석·판례는 회신·선고 당시 법 기준 — 적용 연도 조문과 대조"
+                              + (". 조세심판원 결정례는 등록일이 아니라 의결일(일자)로, 검색 상위에서 받은 것만 걸렀음" if dated else "")}
             except Exception as e:
                 if isinstance(e, net.CallBudgetExceeded):
                     failures.append(f"조세심판원: {e}")

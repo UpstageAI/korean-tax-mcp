@@ -79,6 +79,13 @@ def _clean(s):
 def _date(s): return f"{s[:4]}.{s[4:6]}.{s[6:8]}." if s and len(s) >= 8 else ""
 
 
+def in_period(day, start="", end=""):
+    """'YYYY.MM.DD.' 일자가 start~end(YYYYMMDD, 양 끝 포함, 빈 값이면 제한 없음) 안인지. 기간이 있는데 일자가 비면 False."""
+    if not (start or end): return True
+    digits = re.sub(r"\D", "", day or "")
+    return len(digits) == 8 and (not start or start <= digits) and (not end or digits <= end)
+
+
 def jo_code(article):
     """'제52조' → '0052005', '제28조의2' → '0028025' (NTIS 조문 고유번호: 조 4자리 + 가지 2자리 + 5)."""
     m = re.fullmatch(r"제?(\d+)조(?:의(\d+))?", (article or "").strip())
@@ -125,15 +132,19 @@ def _keywords(q, k):
 def _search_ntis(query, kinds=("해석", "판례"), tax=None, sort="정확도", n=10, start="", end="", article=None, law=None, *, notes=None):
     if sort == "정확도" and not article and len(_keywords(query, 9).split()) >= 3:
         return _pooled(query, kinds, tax, n, start, end, notes=notes)
-    out = _search(query, kinds, tax, sort, n, start, end, article, law)
+    dated = {"by_registered": True} if start or end else {}
+    out = _search(query, kinds, tax, sort, n, start, end, article, law, **dated)
+    dropped = getattr(out, "dropped", False)
     if not out:   # 긴 문장은 국세청 검색이 모든 단어를 요구해 0건 — 핵심어로 줄여 재시도
         for k in (5, 3):
             q2 = _keywords(query, k)
             if q2 and q2 != query:
-                out = _search(q2, kinds, tax, sort, n, start, end, article, law)
+                out = _search(q2, kinds, tax, sort, n, start, end, article, law, **dated)
+                dropped = dropped or getattr(out, "dropped", False)
                 if out:
                     for r in out: r["검색어(축약)"] = q2
                     break
+    if dropped and notes is not None: notes.append(DROPPED_NOTE)
     return out
 
 
@@ -232,6 +243,8 @@ def search_issues(issues, kinds=("해석", "판례"), tax=None, n_per=5, recent_
                             rec.append({**r, "선정": "최근"})
                             if len(rec) >= 2: break
                     acc += rec
+                    if notes is not None and getattr(recent, "dropped", False):
+                        notes.append(f"쟁점 {len(out) + 1} 최근 검색: {DROPPED_NOTE}")
                 except Exception as e:
                     item["최근_오류"] = _msg(e)
                     if notes is not None and isinstance(e, net.CallBudgetExceeded):
@@ -270,8 +283,10 @@ def _pooled(query, kinds, tax, n, start, end, *, notes=None):
     last_exc = None
     variants = list(dict.fromkeys(x for x in (query[:80], _keywords(query, 5), _keywords(query, 4), _keywords(query, 3), _keywords(query, 2)) if x))
 
+    dated = {"by_registered": True} if start or end else {}
+
     def fetch(variant):
-        return _search(variant, kinds, tax, "정확도", 30, start, end)
+        return _search(variant, kinds, tax, "정확도", 30, start, end, **dated)
 
     first, = net.batch(fetch, variants[:1])
     failure = first[1]
@@ -299,6 +314,8 @@ def _pooled(query, kinds, tax, n, start, end, *, notes=None):
             if k not in pool: pool[k] = (r, i, v == query[:80])
     if not successful and last_exc is not None:
         raise last_exc
+    if notes is not None and any(getattr(rs, "dropped", False) for rs, _ in responses):
+        notes.append(DROPPED_NOTE)
     qb = _bigrams(query)
     terms = _keywords(query, 6).split()
 
@@ -324,13 +341,14 @@ def _excerpt(text, limit):
     return text if len(text) <= limit else text[:max(0, limit - len("…[생략]"))] + "…[생략]"
 
 
-def _search_collections(query, kinds, tax, sort, n, start="", end="", article=None, law=None, *, offset=1):
+def _search_collections(query, kinds, tax, sort, n, start="", end="", article=None, law=None, *, offset=1, by_registered=False):
     p = {"schVcb": re.sub(r"[A-Z]+", lambda m: m.group().lower(), query),   # 국세청 검색은 영문 대문자(NFT 등)를 0건 처리
           "startCount": offset, "collection": ",".join(KINDS[k] for k in kinds), "sortField": "DATE/DESC" if sort == "최신" else "SCORE/DESC",
          "searchType": "", "viewCount": str(max(1, min(int(n), 30))), "useSynonymYn": "Y", "mainIdCtl": [], "icldVcbCtl": [], "exclVcbCtl": [],
          "rltnStttCtl": [], "ntstTlawClCdList": [TAX_CODES[tax]] if tax else []}
     if start: p["bltnStrtDtm"] = start + "000000"
-    if end: p["bltnEndDtm"] = end + "999999"
+    if end: p["bltnEndDtm"] = end + "235959"
+    if by_registered: p["schDtBase"] = "DCM_RGT_DTM"   # 없으면 국세청이 위 두 날짜를 조회에 쓰지 않는다
     if article and law:
         lid = law_id(law)
         if not lid: raise ClassifiedValueError(f"NTIS에 없는 법령명: {law}", "범위 밖")
@@ -407,11 +425,22 @@ def _search_rows(collections, kinds, *, for_citation=False):
     return out
 
 
-def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, start="", end="", article=None, law=None):
+DROPPED_NOTE = "국세청이 보낸 문서 중 등록일이 찾는 기간 밖이거나 비어 있는 것을 뺐습니다. 전체건수는 빼기 전 수일 수 있습니다."
+
+
+class _Rows(list):
+    """검색 결과 목록. dropped: 받은 줄에서 등록일 때문에 뺀 것이 있는지."""
+    dropped = False
+
+
+def _search(query, kinds=("해석", "판례"), tax=None, sort="최신", n=10, start="", end="", article=None, law=None, *, by_registered=False):
     """→ [{구분, 문서번호, 제목, 요지, 세목, 일자, id, 링크}]. sort: 최신 | 정확도. start/end: YYYYMMDD(등록일).
-    article+law: 그 조문을 관련 법령으로 인용한 문서만."""
-    collections = _search_collections(query, kinds, tax, sort, n, start, end, article, law)
-    out = _search_rows(collections, kinds)
+    article+law: 그 조문을 관련 법령으로 인용한 문서만.
+    by_registered: 국세청에도 등록일로 거르게 한다. 이 값과 관계없이 start/end가 있으면 받은 줄을 양 끝을 포함해 거른다."""
+    collections = _search_collections(query, kinds, tax, sort, n, start, end, article, law, by_registered=by_registered)
+    rows = _search_rows(collections, kinds)
+    out = _Rows(r for r in rows if in_period(r["일자"], start, end))
+    out.dropped = len(out) < len(rows)
     if sort == "최신": out.sort(key=lambda x: x["일자"], reverse=True)   # 종류(해석·판례)를 섞어 등록일 내림차순
     return out
 
