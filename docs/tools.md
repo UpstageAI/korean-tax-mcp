@@ -99,7 +99,7 @@
 | 국세청 발간책자 | 책자 본문 검색 | 국세법령정보시스템 | `search_nts_publications` |
 | 국세청 「2025 세법해석 사례집」 | 96건 | 패키지에 내장 | `casebook_search` |
 | OECD 이전가격지침 2022 | 본문 1,391개 문단(영문 원문), 국조법령 대응표 | 패키지에 내장 | `oecd_tp_guidelines` |
-| 시기 규칙표 | 납세의무 성립·손익 귀속·수입시기·공급시기·양도·증여 취득시기·지방세 기산일 168건 | 패키지에 내장(시행본 대조) | `timing_rules` |
+| 시기 규칙표 | 납세의무 성립·손익 귀속·수입시기·공급시기·양도·증여 취득시기·지방세 기산일 169건 | 패키지에 내장(시행본 대조) | `timing_rules` |
 | 이전가격 안내표 | 산출방법, 비교대상 선정 기준, 개별기업보고서 목차 24항목, 쟁점 10개 결정례 | 패키지에 내장(시행본·서식 원문·결정례 요지 대조) | `transfer_pricing_guide`·`transfer_pricing_far`·`transfer_pricing_report`·`transfer_pricing_cases` |
 | 조세범 처벌법 규칙 | 2016.1.1. 이후 행위 — 제3조–제22조, 특정범죄 가중처벌 등에 관한 법률 제8조·제8조의2·제16조 | 패키지에 내장(2015.12.29.·2019.1.1.·2021.1.1. 시행본과 2018.12.31. 부칙 대조) | `tax_crime_guide`·`tax_crime_procedure_guide` |
 | 세액공제·감면 요건 규칙 | 연구·인력개발비 2016–2026, 고용 2018–2026, 중소기업 조세지원 | 패키지에 내장(각 연도 시행본·부칙·해석 대조) | `rnd_credit_requirements_guide`·`employment_credit_requirements_guide`·`sme_tax_incentives_guide` |

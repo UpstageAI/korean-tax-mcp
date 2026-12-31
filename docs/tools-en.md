@@ -97,7 +97,7 @@
 | NTS publications | full-text search | taxlaw.nts.go.kr | `search_nts_publications` |
 | NTS 2025 casebook of tax interpretations | 96 cases | bundled | `casebook_search` |
 | OECD Transfer Pricing Guidelines 2022 | 1,391 paragraphs (English), crosswalk to Korean law | bundled | `oecd_tp_guidelines` |
-| Timing rules | 168 rules on tax liability, income recognition, supply time, transfer and gift acquisition dates, local tax limitation start dates | bundled (checked against statutes) | `timing_rules` |
+| Timing rules | 169 rules on tax liability, income recognition, supply time, transfer and gift acquisition dates, local tax limitation start dates | bundled (checked against statutes) | `timing_rules` |
 | Transfer pricing tables | methods, comparable selection criteria, 24-item local file outline, decisions on 10 issues | bundled | `transfer_pricing_guide`, `transfer_pricing_far`, `transfer_pricing_report`, `transfer_pricing_cases` |
 | Tax crime rules | acts on or after 2016-01-01 — Punishment of Tax Offenses Act art. 3–22, Aggravated Punishment Act art. 8, 8-2, 16 | bundled (checked against the versions in force 2015-12-29, 2019-01-01, 2021-01-01 and the 2018 addenda) | `tax_crime_guide`, `tax_crime_procedure_guide` |
 | Incentive requirement rules | R&D 2016–2026, employment 2018–2026, SME incentives | bundled (checked against each year's statute, addenda and rulings) | `rnd_credit_requirements_guide`, `employment_credit_requirements_guide`, `sme_tax_incentives_guide` |

@@ -18,7 +18,7 @@ keywords = ["mcp", "mcp-server", "korea", "south-korea", "korean", "tax", "tax-l
 Homepage = "https://upstageai.github.io/korean-tax-mcp/"
 Repository = "https://github.com/UpstageAI/korean-tax-mcp"
 Documentation = "https://github.com/UpstageAI/korean-tax-mcp/blob/main/README-EN.md"
-Changelog = "https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/changelog/1.10.0-and-earlier.md"
+Changelog = "https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md"
 "Use cases" = "https://upstageai.github.io/korean-tax-mcp/use-cases/"
 
 [project.optional-dependencies]
