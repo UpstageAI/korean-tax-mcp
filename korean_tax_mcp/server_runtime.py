@@ -15,7 +15,7 @@ from .issue_guide import guide_unsupported
 from .lawcore.calls import CallBudgetExceeded
 from .lawcore.memo import request_scope
 from .security import HTTP_MODE
-from .tool_catalog import CatalogServer
+from .tool_catalog import CatalogServer, connection_for
 
 
 # 모르는 인자는 무시하지 않고 오류로 돌려준다. 기준일을 date로 넣으면 그동안 조용히 오늘 시행본이 나왔다(2026-11-08).
@@ -113,11 +113,17 @@ class TaxServer(CatalogServer):
             HTTP_MODE.reset(transport)
 
 
+_OPEN_GROUP = "목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. "
+# HTTP 새 규약은 요청 사이에 연결이 남지 않아 묶음을 켤 수 없다.
+_OPEN_GROUP_STATELESS = ("목록에 없는 도구는 find_tool(query=검색어)로 찾아 이름으로 바로 부른다. 이 연결에서는 대화 중에 묶음을 켤 수 없다. "
+                         "처음 목록은 서버를 띄울 때 --tool-profile이나 KOREAN_TAX_MCP_TOOL_GROUPS로 정한다. ")
+
+
 mcp = TaxServer(
     "korean-tax-mcp", title="Korea Tax Law (한국 세법 근거)", version=__version__,
     description="Korean tax law evidence for AI agents: NTS rulings, court and tax tribunal decisions, basic rules, "
                 "point-in-time statutes, tax treaties (96 countries), treaty withholding rates, residency, transfer pricing.",
-    instructions="목록에 없는 도구는 find_tool(query=검색어)로 찾고 find_tool(group=묶음 이름)으로 연 뒤 목록을 새로 고친다. "
+    instructions=_OPEN_GROUP +
                  "조문 번호를 모르면 find_article로 찾고, law_article(as_of=기준일)로 그때의 조문을 읽는다. 긴 조문은 keyword나 paragraph로 좁힌다. "
                  "위임 하위법령은 with_delegation으로, 사건일에 적용되는 부칙은 article_addenda로, 그 조의 해석·판례는 rulings_by_article로 확인한다. "
                  "해석·판례를 넓게 찾을 때는 search_tax_rulings로 찾고 get_tax_ruling으로 본문을 읽는다. 통칙은 basic_rules로 찾는다. "
@@ -136,6 +142,23 @@ mcp = TaxServer(
                  "Without Solar, the host handles translation. In host_ai mode, translate Korean titles, summaries, issues, answers and excerpts when presenting them. Preserve document numbers, "
                  "article numbers and URLs. Quote the Korean original beside any passage you rely on. Use only the source and the facts supplied. "
                  "For machine translations, originals of translated fields are in *_ko. Full source texts retain their original language.")
+
+
+def _guide_stateless_discover(server):
+    """새 규약의 server/discover 답에서, 연결이 남지 않는 HTTP일 때만 묶음 안내 문장을 바꾼다."""
+    entry = server.get_request_handler("server/discover")
+
+    async def discover(ctx, params):
+        result = await entry.handler(ctx, params)
+        if connection_for(ctx) is None and result.instructions:
+            text = result.instructions.replace(_OPEN_GROUP, _OPEN_GROUP_STATELESS, 1)
+            return result.model_copy(update={"instructions": text})
+        return result
+
+    server.add_request_handler("server/discover", entry.params_type, discover)
+
+
+_guide_stateless_discover(mcp._lowlevel_server)
 
 _call_tool_strict = mcp.call_tool
 
