@@ -42,7 +42,39 @@ Connect with the default settings. Your AI finds and calls the tools it needs wi
 
 Judgment and conclusions stay with your AI and a professional. This server fetches the sources.
 
-The diagram and details are in the [guide](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/guide-en.md).
+```mermaid
+flowchart LR
+  Q["AI question in English or Korean<br/>law, article, date, facts"]
+  Q --> N["5 tools shown first<br/>your AI finds the rest with find_tool"]
+  N --> A["Statutes<br/>version in force, delegation<br/>addenda, annexes, admin rules"]
+  N --> B["Rulings and cases<br/>rulings, court and tribunal decisions<br/>basic rules, execution standards"]
+  N --> C["Base year<br/>bundle per tax type<br/>timing rules"]
+  N --> D["17 requirement guides<br/>credits, incentives, income types<br/>one-house, succession, VAT exemption"]
+  N --> E["Transfer pricing<br/>methods, FAR analysis<br/>local file outline, decisions, OECD"]
+  N --> F["Foreign companies and expats<br/>96 treaties, withholding caps<br/>residency test, permanent establishment"]
+  N --> G["Compare and verify<br/>statements, options, citations<br/>against the text"]
+  A -.-> S1[("law.go.kr Open API")]
+  B -.-> S2[("taxlaw.nts.go.kr")]
+  B -.->|Tax Tribunal| S1
+  C -.-> S1
+  C -.-> S2
+  F -.-> S2
+  G -.-> S1
+  D -.-> S3[("Built-in tables<br/>checked against statutes and addenda")]
+  E -.-> S3
+  F -.-> S3
+  A --> R["Result, lang=en available<br/>text, in-force date, doc no., link<br/>requirements, judgment, limits"]
+  B --> R
+  C --> R
+  D --> R
+  E --> R
+  F --> R
+  G --> R
+  R --> K["korean-tax-calc-mcp<br/>amounts and statutory forms"]
+  R --> H["korean-report-hwpx<br/>review memo as HWPX"]
+```
+
+Step-by-step details are in the [guide](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/guide-en.md).
 
 ## Try asking
 

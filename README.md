@@ -42,7 +42,39 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 
 판단과 결론은 사용자의 AI와 전문가 몫입니다. 이 서버는 근거를 가져옵니다.
 
-그림과 자세한 설명은 [사용 안내](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/guide.md)에 있습니다.
+```mermaid
+flowchart LR
+  Q["AI의 질문 — 한국어 또는 영어(lang=en)<br/>법령·조문·기준일·사실관계"]
+  Q --> N["처음 보이는 도구 5개<br/>나머지는 AI가 find_tool로 찾아 부름"]
+  N --> A["조문<br/>기준일 시행본·위임 조문<br/>부칙·별표·행정규칙"]
+  N --> B["해석·판례<br/>질의회신·판례·심판례<br/>기본통칙·집행기준"]
+  N --> C["그 해 기준<br/>세목별 기준일 묶음<br/>시기 규칙표"]
+  N --> D["요건 안내 17개<br/>세액공제·감면·소득 종류별<br/>1주택·가업상속·부가 면세·조세범"]
+  N --> E["이전가격<br/>산출방법·기능위험 분석<br/>보고서 목차·결정례·OECD 지침"]
+  N --> F["외국 기업·주재원<br/>조세조약 96개국·제한세율<br/>거주자 3단계·국내사업장(PE)"]
+  N --> G["대조·검증<br/>진술·보기·인용을<br/>원문과 비교"]
+  A -.-> S1[("법제처 Open API")]
+  B -.-> S2[("국세법령정보시스템")]
+  B -.->|심판원 재결례| S1
+  C -.-> S1
+  C -.-> S2
+  F -.-> S2
+  G -.-> S1
+  D -.-> S3[("내장 자료<br/>시행본·부칙으로 대조한 규칙표")]
+  E -.-> S3
+  F -.-> S3
+  A --> R["결과<br/>원문·시행일·문서번호·링크<br/>요건표·판정·한계"]
+  B --> R
+  C --> R
+  D --> R
+  E --> R
+  F --> R
+  G --> R
+  R --> K["korean-tax-calc-mcp<br/>세액 계산·법정서식 엑셀"]
+  R --> H["korean-report-hwpx<br/>검토서 HWPX"]
+```
+
+단계별 설명은 [사용 안내](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/guide.md)에 있습니다.
 
 ## 이렇게 물어보세요
 
