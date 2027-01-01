@@ -376,7 +376,9 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     within = (lambda text: fits({**a, "본문": text})) if fits else None
 
     ho_spec = _호_목록_파싱(paragraph) if paragraph else None
-    if ho_spec and (ho_spec[0] is None or len(ho_spec[1]) > 1
+    # 항 없이 호만 있는 조에 항과 호를 지정했는가 — 조 전체의 호를 그 항의 호로 고르지 않는다
+    no_paragraphs = bool(ho_spec and ho_spec[0]) and not _split_paragraphs(body)[1] and bool(_항_내_호_목록(body))
+    if ho_spec and (no_paragraphs or ho_spec[0] is None or len(ho_spec[1]) > 1
                     or ho_spec[1][0][0] == "구간" or ho_spec[1][0][1][1]):
         # 호 여러 개·구간·항 없는 호 지정 — '5호,6호'·'제1항 제5호~제6호'·'6호' (실사용 점검 #110)
         got = _호_목록_본문(body, paragraph, ho_spec)
@@ -388,6 +390,9 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
             a["본문"] = body[:4000]
             a["반환 범위"] = "전체" if len(body) <= 4000 else "항 목록"
             a["안내"] = f"'{paragraph}'의 호를 이 조문 본문에서 찾지 못함 — 항·호 번호 확인"
+            if no_paragraphs:
+                items = re.sub(r"^(?:[①-⑳]|제?\s*\d+\s*항)\s*", "", str(paragraph).strip())
+                a["안내"] = f"이 조에는 항이 없어 '{paragraph}'의 호를 고르지 않음 — 항을 빼고 paragraph='{items}'로 조회하세요."
     elif paragraph:
         hang, ho, multi = _normalize_paragraph_spec(paragraph)
 

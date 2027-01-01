@@ -352,6 +352,27 @@ def test_item_of_the_joined_paragraph_is_reported_as_absent(article):
     assert one["안내"] == "제2호가 없음. 호 목록: 1"
 
 
+@pytest.mark.parametrize("gap", ["\n", " "])                  # 첫 호 앞 글이 제목 다음 줄에 있는 꼴, 제목 줄에 이어진 꼴
+@pytest.mark.parametrize(("spec", "items", "location"), [
+    ("제20항 제1호, 2", "제1호, 2", "제1호, 제2호"),
+    ("제20항 제1호~제2호", "제1호~제2호", "제1호, 제2호"),
+    ("제20항 제2호", "제2호", "제2호"),
+    ("⑳2호", "2호", "제2호"),
+    ("제1항 제1호, 2", "제1호, 2", "제1호, 제2호"),        # 제1항도 원문에 없는 항이다
+    ("제1항 제2호", "제2호", "제2호"),
+])
+def test_items_are_not_given_to_a_paragraph_the_article_does_not_have(article, gap, spec, items, location):
+    ask = article(f"제10조(비과세){gap}다음 소득은 비과세한다.\n1. 이자\n2. 배당")
+    when = practice_law.When(date="20260101", kind="사건일")
+    result = ask(paragraph=spec, when=when)
+    assert result["반환 범위"] == "전체" and result["확인 범위"] == "제10조 본문"
+    assert result["인용"].startswith("인용 보류")
+    assert result["안내"] == f"이 조에는 항이 없어 '{spec}'의 호를 고르지 않음 — 항을 빼고 paragraph='{items}'로 조회하세요."
+    again = ask(paragraph=items, when=when)                   # 안내가 적은 값으로 조회하면 호를 고르고 인용한다
+    assert again["반환 범위"] == location and "안내" not in again
+    assert again["인용"].endswith(f" 시행) 제10조{location}")
+
+
 @pytest.mark.parametrize(("ho", "text"), [("제1호", "1. 토지"), ("제2호", None)])
 def test_requested_item_in_the_article_argument_stays_in_its_paragraph(article, ho, text):
     article(SPLIT_ITEMS)

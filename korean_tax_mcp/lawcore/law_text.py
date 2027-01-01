@@ -394,8 +394,8 @@ def _호_목록_본문(body, paragraph, spec):
     hang, items = spec
     _, paragraphs = _split_paragraphs(body)
     note = ""
-    if not paragraphs:                                   # 항 없이 호만 있는 조문
-        cands = [("", _split_article_title(body)[1])]
+    if not paragraphs:                                   # 항 없이 호만 있는 조문. 항을 지정했으면 그 항의 호는 없다
+        cands = [] if hang else [("", _split_article_title(body)[1])]
     elif hang:
         cands = [(hn, pt) for hn, pt in paragraphs if hn == hang]
     else:
