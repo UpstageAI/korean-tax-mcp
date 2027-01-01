@@ -9,15 +9,22 @@ from .law_text import (
     _apply_long_article_logic,
     _ho_tuple,
     _jo_str,
-    _keyword_scope,
+    _joined_paragraphs,
+    _keyword_detail,
+    _lookup_again,
+    _keyword_scope,  # noqa: F401 — 호스트가 이 모듈에서 가져가는 기존 이름
+    _kw_norm,
     _kw_split,
     _last_cell,
     _list,
     _name_key,
     _normalize_paragraph_spec,
+    _own_paragraph,
+    _paragraph_span,
     _parse_paragraphs,
     _payload_units,
     _pick_paragraph,
+    _split_article_title,
     _split_paragraphs,
     _추출_호_본문,
     _항_내_호_목록,
@@ -28,6 +35,7 @@ from .law_text import (
     hang_circled,
     hang_num,
     normalize_article,
+    paragraph_in_article,
 )
 from .calls import CallBudgetExceeded
 from .edition import (
@@ -340,8 +348,20 @@ def article_en(law, article_no):
 # ── law_article용 항(paragraph) 파싱 헬퍼 ─────────────────────────────────────
 
 
-def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None, edition=None):
+def _set_body_scope(a, body):
+    """조의 일부만 실었으면 실은 항·호를 '본문 범위'에 적는다. 조 전체를 실었으면 이 칸을 두지 않는다."""
+    given = a.get("본문", "")
+    if _kw_norm(_split_article_title(given)[1]) == _kw_norm(_split_article_title(body)[1]):
+        a.pop("본문 범위", None)
+    elif not a.get("본문 범위"):
+        scope = a.get("반환 범위", "")
+        a["본문 범위"] = scope if re.match(r"제\d+[항호]", scope) else f"앞 {len(given):,}자"
+
+
+def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None, edition=None, fits=None):
     """law_article 본문 반환 — paragraph/keyword 제한, 긴 본문 항 목록 처리.
+
+    fits: 본문을 넣은 결과를 받아 응답 글자 수 한도 안에 드는지 답하는 함수. 한도에 잘릴 호를 '빠진 호'에 넣는 데 쓴다.
 
     keyword 지정 시 항 → 호 → 목 순으로 필터링. 일치한 호 단위만 반환하되
     조 제목·해당 항 머리말 문장(상위 문맥)을 한 줄로 함께 붙인다.
@@ -352,11 +372,14 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     body = "\n".join(re.sub(r" {2,}", " ", line) if any(c in line for c in "|│┌└├┤┐┘─") else line.rstrip()
                      for line in body.split("\n"))
     body = re.sub(r"\n{3,}", "\n\n", body)
-    paragraph = paragraph or " ".join(filter(None, (hang_from_input, requested_ho)))
+    paragraph = paragraph_in_article(hang_from_input, paragraph) or " ".join(filter(None, (hang_from_input, requested_ho)))
     clipped = False
+    within = (lambda text: fits({**a, "본문": text})) if fits else None
 
     ho_spec = _호_목록_파싱(paragraph) if paragraph else None
-    if ho_spec and (ho_spec[0] is None or len(ho_spec[1]) > 1
+    # 항 없이 호만 있는 조에 항과 호를 지정했는가 — 조 전체의 호를 그 항의 호로 고르지 않는다
+    no_paragraphs = bool(ho_spec and ho_spec[0]) and not _split_paragraphs(body)[1] and bool(_항_내_호_목록(body))
+    if ho_spec and (no_paragraphs or ho_spec[0] is None or len(ho_spec[1]) > 1
                     or ho_spec[1][0][0] == "구간" or ho_spec[1][0][1][1]):
         # 호 여러 개·구간·항 없는 호 지정 — '5호,6호'·'제1항 제5호~제6호'·'6호' (실사용 점검 #110)
         got = _호_목록_본문(body, paragraph, ho_spec)
@@ -368,6 +391,11 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
             a["본문"] = body[:4000]
             a["반환 범위"] = "전체" if len(body) <= 4000 else "항 목록"
             a["안내"] = f"'{paragraph}'의 호를 이 조문 본문에서 찾지 못함 — 항·호 번호 확인"
+            if no_paragraphs:
+                items = re.sub(r"^(?:[①-⑳]|제?\s*\d+\s*항)\s*", "", str(paragraph).strip())
+                # 조 번호에도 항을 적었으면 paragraph만 고쳐서는 그 항이 다시 붙는다
+                again = f"article='{norm}', " if hang_from_input and hang_from_input.endswith("항") else ""
+                a["안내"] = f"이 조에는 항이 없어 '{paragraph}'의 호를 고르지 않음 — 항을 빼고 {again}paragraph='{items}'로 조회하세요."
     elif paragraph:
         hang, ho, multi = _normalize_paragraph_spec(paragraph)
 
@@ -390,11 +418,25 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                 # P1(항+호), P3(여러 항), 단일 항(기존)
                 a["본문"] = picked
                 if multi is not None:
-                    a["반환 범위"] = ", ".join(multi)              # "제2항, 제3항"
+                    # 조에 없는 항은 싣지 못했으므로 범위에서 빼고 안내한다
+                    paragraphs = _split_paragraphs(body)[1]
+                    spans = {label: _paragraph_span(label, text) for label, text in paragraphs}
+                    a["반환 범위"] = ", ".join(spans[h] for h in multi if h in spans)   # "제2항, 제3항"
+                    # 항 → 그 항이 실린 덩어리. 앞 항에 묶여 온 항('<16>법 …', '<21>')은 앞 항의 덩어리에 있다
+                    holder = {h: label for label, text in paragraphs for h in (label, *_joined_paragraphs(text))}
+                    notices = []
+                    if absent := [h for h in multi if h not in holder]:
+                        notices.append(f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {', '.join(holder)}")
+                    if apart := [h for h in multi if h in holder and holder[h] not in multi]:
+                        held = list(dict.fromkeys(holder[h] for h in apart))
+                        notices.append(f"{', '.join(apart)}은 {', '.join(held)}에 이어져 있어 싣지 못했습니다. "
+                                       + _lookup_again(body, held, "", within, "조회"))
+                    if notices:
+                        a["안내"] = ". ".join(notices)
                 elif ho is not None:
                     a["반환 범위"] = f"{hang} {ho}"               # "제2항 제2호"
                 else:
-                    a["반환 범위"] = hang                          # "제2항"
+                    a["반환 범위"] = _paragraph_span(hang, picked)   # "제2항", 뒤 항이 묶여 오면 "제20항~제21항"
             else:
                 # P2 / P4 / 일반 not-found
                 handled = False
@@ -404,8 +446,8 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                     para_text = _pick_paragraph(body, hang)
                     if para_text:
                         a["본문"] = para_text
-                        a["반환 범위"] = hang
-                        hos = _항_내_호_목록(para_text)
+                        a["반환 범위"] = _paragraph_span(hang, para_text)
+                        hos = _항_내_호_목록(_own_paragraph(hang, para_text))
                         ho_num = re.sub(r"\D", "", ho)
                         a["안내"] = f"제{ho_num}호가 없음. 호 목록: {', '.join(hos)}"
                         handled = True
@@ -439,9 +481,16 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                         a["안내"] = f"'{paragraph}'항은 이 조문 본문에서 확인되지 않음 — 항 번호 확인"
                         a["반환 범위"] = "전체"
     elif keyword:
-        hit = _keyword_scope(body, keyword, a.get("조", ""))
+        hit = _keyword_detail(body, keyword, a.get("조", ""), within)
         if hit:
-            a["본문"], a["일치_위치"], ctx_locs = hit
+            a["본문"], a["일치_위치"], ctx_locs, given, missing, again = hit
+            a["본문 범위"] = ", ".join(given)
+            if missing:
+                a["빠진 호"] = missing
+            if again and within and not within(a["본문"]):
+                a["안내"] = f"본문이 응답 글자 수 한도에서 잘렸습니다. {_lookup_again(body, again, '싣지 못한 내용까지 보려면', within)}"
+            elif again:
+                a["안내"] = f"keyword가 든 호만 실은 항이 있습니다. {_lookup_again(body, again, '빠진 호까지 보려면', within)}"
             a["반환 범위"] = f"keyword 일치: {', '.join(a['일치_위치'])}"
             if ctx_locs:
                 # 각 호 앞 문장에 keyword가 있어 함께 붙인 호 — 그 호 자체에는 keyword가 없다(실사용 점검 #100)
@@ -479,6 +528,8 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     else:
         a["본문"] = body
         a["반환 범위"] = "전체"
+
+    _set_body_scope(a, body)
 
     if hang_from_input:
         a["요청 항"] = hang_from_input

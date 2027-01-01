@@ -122,6 +122,7 @@ def ho_text(body, hang, ho):
     for ln in lines[start + 1:]:
         t = ln.lstrip()
         if re.match(r"^[①-⑳]", t): break                       # 다음 항
+        if not out and _LATER_PARAGRAPH.match(ln): break            # 이어 실린 다음 항 — 그 항의 호는 이 항의 호가 아니다
         m = _HO_LINE.match(t)
         if m:
             if out: break                                           # 다음 호(9의2 포함)
@@ -367,6 +368,12 @@ def _호_목록_파싱(spec):
     return hang, items
 
 
+def paragraph_in_article(hang, paragraph):
+    """조 번호에 항을, paragraph에 호만 준 지정('제10조 제20항' + '제1호, 2')을 '제20항 제1호, 2'로 잇는다. 그 밖에는 그대로."""
+    spec = _호_목록_파싱(paragraph)
+    return f"{hang} {str(paragraph).strip()}" if spec and spec[0] is None and hang and hang.endswith("항") else paragraph
+
+
 def _호_목록_선택(para_text, items):
     """항 텍스트에서 items에 해당하는 호 tuple 목록(본문 순서)과 없는 호 라벨 목록."""
     have = [_ho_tuple(h) for h in _항_내_호_목록(para_text)]
@@ -393,21 +400,22 @@ def _호_목록_본문(body, paragraph, spec):
     hang, items = spec
     _, paragraphs = _split_paragraphs(body)
     note = ""
-    if not paragraphs:                                   # 항 없이 호만 있는 조문
-        cands = [("", _split_article_title(body)[1])]
+    if not paragraphs:                                   # 항 없이 호만 있는 조문. 항을 지정했으면 그 항의 호는 없다
+        cands = [] if hang else [("", _split_article_title(body)[1])]
     elif hang:
         cands = [(hn, pt) for hn, pt in paragraphs if hn == hang]
     else:
         # 항을 주지 않으면 제1항의 호로 본다. 제1항에 그 호가 없으면 그 호가 있는 첫 항
         cands = sorted(paragraphs, key=lambda x: x[0] != "제1항")
     for hn, pt in cands:
-        pick, missing = _호_목록_선택(pt, items)
+        own = _own_paragraph(hn, pt)                     # 이어 실린 뒤 항의 호는 이 항의 호가 아니다
+        pick, missing = _호_목록_선택(own, items)
         if not pick:
             continue
         if paragraphs and not hang:
             note = f"항을 지정하지 않아 {hn}의 호로 봄 — 다른 항이면 '제2항 5호,6호'처럼 항을 함께 지정"
         if missing:
-            note = (note + ". " if note else "") + f"{', '.join(missing)}가 {hn or '이 조'}에 없음 — 호 목록: {', '.join(_항_내_호_목록(pt))}"
+            note = (note + ". " if note else "") + f"{', '.join(missing)}가 {hn or '이 조'}에 없음 — 호 목록: {', '.join(_항_내_호_목록(own))}"
         head = re.sub(r"<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b", "", pt.split("\n")[0]).strip() if hn else ""
         parts = [head] if head else []
         parts += [_추출_호_본문(pt, _ho_label(*t)) or "" for t in pick]
@@ -610,7 +618,7 @@ def _pick_paragraph(body, paragraph_spec):
         for hn, para_text in paragraphs:
             if hn == hang:
                 ho_body = _추출_호_본문(para_text, ho)
-                if ho_body:
+                if ho_body and _추출_호_본문(_own_paragraph(hn, para_text), ho):   # 이어 실린 뒤 항의 호는 이 항의 호가 아니다
                     lines = para_text.split("\n")
                     head_line = lines[0].strip() if lines else ""
                     head_clean = re.sub(r"<개정[^>]*>|<개정\b|<신설[^>]*>|<신설\b", "", head_line).strip()
@@ -662,6 +670,12 @@ def _apply_long_article_logic(a, body, limit, prefix=""):
         a["안내"] = prefix + base + f" 생략된 항: {omitted_str}"
     else:
         a["안내"] = prefix + base
+
+    # 본문 범위: 실은 항만 적는다. law_article이 마지막에 '확인 범위'로 옮긴다
+    if cut_hang:
+        a["본문 범위"] = f"{cut_hang} 앞부분"
+    elif omitted:
+        a["본문 범위"] = _항_범위(raw_paragraphs[:-len(omitted)], suffix="").strip()
 
     # 반환 범위: 실제로 돌려준 항·본문 범위
     if not raw_paragraphs:
@@ -796,9 +810,8 @@ def _항_블록(block, 항_norm):
     hos = list(re.finditer(_HO_MARKER_IN_BLOCK, block_for_ho))
     if not hos:
         return {"항": 항_norm or "전체", "항_머리말": block.strip(), "호": [{"호": None, "목": [], "본문": block.strip()}]}
-    # 첫 호 마커 앞의 텍스트를 항_머리말로 보존 (원문 기준).
-    first_ho_match = hos[0]
-    항_머리말 = block[:first_ho_match.start()].strip()
+    # 첫 호 마커 앞의 텍스트를 항_머리말로 보존. 마커 위치는 개정 태그를 뺀 글에서 잰 것이라 같은 글에서 자른다.
+    항_머리말 = block_for_ho[:hos[0].start()].strip()
     out = []
     for idx, m in enumerate(hos):
         # 호 마커 매치: \n\s*(제\d+호|\d{1,2}[\.\)])
@@ -875,49 +888,231 @@ def _keyword_scope(body, keyword, jo_label=""):
     - 그 머리말이 "다음 각 호"로 이어지면 그 항의 호 전부를 함께 붙이되, keyword가 없는 호는 '맥락_위치'로 따로 적는다(#100).
     - 대조는 공백·개정 표시를 무시한다.
     """
+    hit = _keyword_detail(body, keyword, jo_label)
+    return hit[:3] if hit else None
+
+
+# 원문자로 바뀌지 않아 앞 항에 묶이는 항: 제21항부터의 '<21>'과, 뒤에 빈칸이 없는 '<16>법 제…'(_DRF_PARAGRAPH_MARK)
+_LATER_PARAGRAPH = re.compile(r"(?m)^\s*<(1[6-9]|[2-9]\d|[1-9]\d{2})>")
+
+
+def _joined_paragraphs(text):
+    """항 하나의 글에 함께 묶여 온 뒤 항의 이름: ["제21항", …]."""
+    return [f"제{n}항" for n in _LATER_PARAGRAPH.findall(text)]
+
+
+def _paragraph_span(label, text):
+    """실은 항의 범위. 뒤 항이 묶여 함께 실리면 '제20항~제22항', 그 밖은 항 이름 그대로."""
+    joined = _joined_paragraphs(text)
+    return f"{label}~{joined[-1]}" if joined else label
+
+
+def _by_paragraph(label, text):
+    """뒤 항이 묶여 온 글을 항마다 나눈다: [("제20항", "⑳ …"), ("제21항", "<21> …")]. label은 글 첫머리의 항."""
+    marks = list(_LATER_PARAGRAPH.finditer(text)) if label else []
+    starts = [0, *(m.start() for m in marks)]
+    return [(name, text[i:j]) for name, i, j in
+            zip([label, *(f"제{m[1]}항" for m in marks)], starts, [*starts[1:], len(text)])]
+
+
+def _own_paragraph(label, text):
+    """뒤 항이 묶여 온 글에서 첫머리 항의 글만."""
+    return _by_paragraph(label, text)[0][1]
+
+
+def _keyword_locations(parts, kwn, ho="", items_follow=False):
+    """항마다 나눈 글(_by_paragraph)에서 keyword가 든 위치. ho는 첫 글이 속한 호, items_follow는 마지막 항의 호가 뒤에 이어지는가.
+
+    항 경계에 걸친 말은 걸친 항만 '제22항~제23항'으로 적는다.
+    """
+    norms = [_kw_norm(text) for _, text in parts]
+    whole = "".join(norms)
+    owner = [i for i, norm in enumerate(norms) for _ in norm]   # 글자마다 그 글자가 든 항
+    out = []
+    at = whole.find(kwn)
+    while at >= 0:
+        i, last = owner[at], owner[at + len(kwn) - 1]
+        label, text = parts[i]
+        if i != last:
+            out.append(f"{label}~{parts[last][0]}")
+        elif ho and i == 0:
+            out.append(f"{label} {ho}{_mok_suffix(text, kwn)}".strip())
+        elif items_follow and i == len(parts) - 1:
+            out.append(f"{label} 각 호 외의 부분".strip())
+        else:
+            out.append(label or "전체")
+        at = whole.find(kwn, at + 1)
+    return list(dict.fromkeys(out))
+
+
+# 삭제 표기 한 줄: '삭제', '삭제 <2023.12.31>', 목까지 삭제된 '가. 삭제 <2018.12.24>'
+_DELETED_LINE = re.compile(r"\s*(?:[가-하]\.\s*)?삭제\s*(?:[<(][\d.,\s]+[>)])?\s*")
+
+
+def _is_deleted_item(text):
+    """호의 모든 줄이 삭제 표기뿐인가. '삭제된 자료의 복구 비용'처럼 '삭제'로 시작하는 효력 있는 호는 아니다."""
+    return text.lstrip().startswith("삭제") and all(map(_DELETED_LINE.fullmatch, text.strip().split("\n")))
+
+
+def _missing_items(hos, unsent):
+    """싣지 않은 호를 '제1호~제3호, 제7호, 제8호(삭제)'처럼 적는다. 삭제된 호는 읽을 내용이 없어 따로 표시한다."""
+    live = [h["호"] for h in unsent if not _is_deleted_item(h["본문"])]
+    deleted = [f"{h['호']}(삭제)" for h in unsent if _is_deleted_item(h["본문"])]
+    return _ho_runs(live, [h["호"] for h in hos]), deleted
+
+
+# 첫 호 앞 글이 이어지지 않은 조 제목 줄: '제10조', '제10조의2(비과세(특례를 포함한다))'
+_TITLE_ONLY = re.compile(r"제\d+조(?:의\d+)?\s*(?:\((?:[^()\n]|\([^()\n]*\))*\))?")
+
+
+def _keyword_detail(body, keyword, jo_label="", fits=None):
+    """_keyword_scope의 세 값에 (실은 위치, 빠진 호, 다시 조회할 항·호)를 더해 돌려준다. 고르는 본문은 같다.
+
+    fits: 본문의 앞부분을 받아 응답 글자 수 한도 안에 드는지 답하는 함수. 주면 한도에 잘려 끝까지 실리지 못하는 호도 빠진 호로 센다.
+    """
     kwn = _kw_norm(keyword)
     if not body or not kwn:
         return None
     first_line = body.split("\n")[0].strip()
     jo_head = re.sub(r"<개정[^>]*>|<개정\b", "", first_line).strip()
     match_locs, ctx_locs, chunks = [], [], []
+    given, missing, again = [], [], []
     for ant in _호_목_분할(body):
-        disp = jo_label if ant["항"] == "전체" else ant["항"]
+        label = "" if ant["항"] == "전체" else ant["항"]
+        disp = label or jo_label
         head = ant.get("항_머리말", "")
         hos = [h for h in ant["호"] if h["본문"]]
         has_ho = any(h["호"] for h in hos)
         head_hit = has_ho and kwn in _kw_norm(head)
         with_all = head_hit and "각호" in _kw_norm(head)
+        # 뒤 항이 묶여 온 덩어리에서는 지금 읽는 글이 속한 항(at)이 '<21>' 표시마다 바뀐다
+        parts = _by_paragraph(label, head) if label else [(disp, head)]
+        at = parts[-1][0] if has_ho else disp
         if head_hit:
-            match_locs.append(f"{disp} 각 호 외의 부분" if disp else "각 호 외의 부분")
-        lines, ctx = [], []
+            match_locs += _keyword_locations(parts, kwn, items_follow=True)
+        lines, own, ctx, sent, unsent, order = [], [], [], [], [], {}   # own: lines에서 이어 온 뒤 항의 글을 뺀 것
         for h in hos:
             hb = h["본문"]
-            if not h["호"]:
-                if kwn in _kw_norm(hb):          # 호 없는 항 — 본문이 곧 항 전체
-                    match_locs.append(disp or "전체")
-                    lines.append(hb)
-                continue
             hit = kwn in _kw_norm(hb)
+            parts = _by_paragraph(at, hb) if label else [(disp, hb)]
+            if not h["호"]:
+                if hit:                          # 호 없는 항 — 본문이 곧 항 전체
+                    match_locs += _keyword_locations(parts, kwn)
+                    lines.append(hb)
+                    own.append(hb)
+                continue
+            order.setdefault(at, []).append(h["호"])
             if hit or with_all:
                 n, b = _ho_tuple(h["호"])
-                lines.append(f"{n}{'의' + str(b) if b else ''}. {hb}")
+                mark = f"{n}{'의' + str(b) if b else ''}. "
+                lines.append(mark + hb)
+                own.append(mark + parts[0][1].rstrip())
+                sent.append(h)
                 if hit:
-                    match_locs.append(f"{disp} {h['호']}{_mok_suffix(hb, kwn)}".strip())
-                else:
-                    ctx.append(h["호"])
+                    match_locs += _keyword_locations(parts, kwn, h["호"], items_follow=h is not hos[-1])
+                if kwn not in _kw_norm(parts[0][1]):   # 호에 이어 온 뒤 항의 글에만 있으면 그 호는 맥락이다
+                    ctx.append((at, h["호"]))
+            else:
+                unsent.append(h)
+            at = parts[-1][0]
         if not (head_hit or lines):
             continue
+        head_sent = False
         if has_ho:
             항_head = re.sub(r"<개정[^>]*>|<개정\b", "", head).strip()
             if 항_head and 항_head != jo_head:
                 chunks.append(항_head)
+                head_sent = True
+        before = "\n".join([jo_head, *chunks])
         chunks.extend(lines)
+        whole = len(lines)                       # 한도 안에서 끝까지 실리는 줄 수
+        while fits and whole and not fits("\n".join([before, *lines[:whole]])):
+            whole -= 1
+        # 호는 끝까지 실렸고 그 뒤에 이어 온 다음 항의 글만 잘렸는가. 그 호는 빠진 호가 아니다
+        tail_cut = bool(fits) and has_ho and whole < len(lines) and fits("\n".join([before, *lines[:whole], own[whole]]))
+        whole += tail_cut
+        # 호가 아닌 글(각 호 앞 문장, 호 없는 항, 이어 온 다음 항의 글)이 한도에 잘렸는가
+        # 항이 없는 조의 첫 호 앞 글은 조 제목 줄에 이어져 있기도 하다. 그때는 따로 싣지 않으므로(head_sent) 제목 줄이 잘렸는지를 본다
+        text_cut = tail_cut or bool(fits) and (not fits(before) if head_sent or has_ho and not label else not has_ho and whole < len(lines))
+        lost_ids = {id(h) for h in (*unsent, *sent[whole:])}
+        lost = [h for h in hos if id(h) in lost_ids]
+        live, deleted = _missing_items(hos, lost)
         all_hos = [h["호"] for h in hos if h["호"]]
-        ctx_locs += [f"{disp} {r}".strip() for r in _ho_runs(ctx, all_hos)]
+        sent_runs = _ho_runs([h["호"] for h in sent], all_hos)
+        for name, labels in order.items():
+            ctx_locs += [f"{name} {r}".strip() for r in _ho_runs([ho for p, ho in ctx if p == name], labels)]
+        if live or text_cut:
+            # 항이 없는 조에서 호가 아닌 글은 paragraph로 받을 수 없다. 그 글이 잘리면 빈 값을 넣어 원문 링크로 안내하게 한다
+            again.append(label or ("" if text_cut else ",".join(live)))
+        span = _paragraph_span(label, "\n".join([head, *(h["본문"] for h in hos)]))
+        if label and span != label:
+            # 다시 조회할 수 있는 단위가 묶음뿐이라('제21항'은 지정할 수 없다) 빠진 호도 묶음으로 적는다
+            given.append(f"{span} 일부" if unsent else span)
+            # '2. 삭제' 뒤에 '<21>' 항의 앞 문장이 이어진 덩어리는 그 문장도 싣지 못한 것이라 삭제된 호로 보지 않는다
+            if lost:
+                missing.append(f"{span}의 일부 호" + ("" if live else "(삭제)"))
+            continue
+        if lost:
+            missing.append(f"{disp} {', '.join(live + deleted)}".strip())
+        if unsent:
+            # 항이 없는 조에서 조 제목 줄에 이어진 첫 호 앞 글은 제목 줄과 함께 실린다
+            head_given = head_sent or not label and not _TITLE_ONLY.fullmatch(jo_head)
+            sent_runs = (["각 호 외의 부분"] if head_given else []) + sent_runs
+            given.append(f"{label} {'·'.join(sent_runs)}".strip())
+        else:
+            given.append(label or "·".join(sent_runs))
     if not match_locs:
         return None
-    return jo_head + "\n" + "\n".join(chunks), match_locs, ctx_locs
+    return jo_head + "\n" + "\n".join(chunks), match_locs, ctx_locs, [g for g in given if g], missing, again
+
+
+def _lookup_again(body, again, lead, fits=None, verb="다시 조회"):
+    """again의 항·호를 빠짐없이 다시 받는 방법을 문장으로 적는다. 다시 조회해도 한도에 잘리는 방법은 적지 않는다.
+
+    항 전체가 한도에 들면 그 항을, 안 들어도 호마다 나눠 모두 받을 수 있으면 호를 안내한다. 둘 다 아니면 원문 링크로 안내한다.
+    뒤 항이 묶여 온 항은 첫 항으로만 지정되고 같은 번호의 호가 겹칠 수 있다. 그래서 나눠 받은 글을 이으면 항의 글과 줄 차례까지 같은지 본다.
+    삭제된 호는 받지 않아도 된다. again의 빈 값은 paragraph로 지정할 수 없는 글(항이 없는 조의 첫 호 앞 글)이 잘렸다는 뜻이다. lead는 항을 다시 조회하라는 문장의 앞머리('빠진 호까지 보려면').
+    """
+    def given(spec):
+        items = _호_목록_파싱(spec)
+        return (_호_목록_본문(body, spec, items) or {}).get("본문") if items else _pick_paragraph(body, spec)
+
+    def sendable(text):
+        return bool(text) and (fits is None or fits(text))
+
+    def lines(text):
+        return [norm for line in text.split("\n") if (norm := _kw_norm(line))]
+
+    whole, by_item, by_link = [], [], []
+    for spec in again:
+        if not spec:
+            by_link.append("이 조")
+            continue
+        text = given(spec) or ""
+        if sendable(text):
+            whole.append(spec)
+            continue
+        hang = "" if "호" in spec else spec
+        items = {ho: _추출_호_본문(text, ho) or "" for ho in (_ho_label(*_ho_tuple(n)) for n in _항_내_호_목록(text))}
+        deleted = {ho for ho, item in items.items() if _is_deleted_item(item.partition(".")[2])}
+        singles = [f"{hang} {ho}".strip() for ho in items if ho not in deleted]
+        # 호를 지정하면 항의 첫 줄과 그 번호의 첫 호가 온다. 같은 번호가 또 있거나 첫 호 앞에 줄이 더 있으면 이은 글이 항의 글보다 짧다
+        joined = [*(lines(text.split("\n")[0]) if hang else []), *(line for item in items.values() for line in lines(item))]
+        if singles and all(sendable(given(single)) for single in singles) and joined == lines(text):
+            by_item.append((spec if hang else "이 조의 호", singles[0]))
+        else:
+            by_link.append(_paragraph_span(spec, text) if hang else "이 조의 호")
+    out = []
+    if len(whole) > 1 and not sendable(given(", ".join(whole))):
+        each = ", ".join(f"paragraph='{spec}'" for spec in whole)
+        out.append(f"{lead} {each}으로 한 항씩 따로 {verb}하세요.".lstrip())
+    elif whole:
+        out.append(f"{lead} paragraph='{', '.join(whole)}'으로 {verb}하세요.".lstrip())
+    for name, single in by_item:
+        out.append(f"{name}{'은' if name.endswith('항') else '는'} 한 번에 다 실리지 않으니 paragraph='{single}'처럼 한 호씩 조회하세요.")
+    if by_link:
+        out.append(f"{', '.join(by_link)}{'은' if by_link[-1].endswith('항') else '는'} paragraph로 나눠 조회해도 다 실리지 않으니 '링크'의 원문에서 확인하세요.")
+    return " ".join(out)
 
 
 def _호_목_맥락_분할(body):

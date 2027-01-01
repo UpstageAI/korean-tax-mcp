@@ -9,6 +9,7 @@ from .lawcore.law_text import (
     normalize_article,
     article_scope,
     requested_ho,
+    paragraph_in_article,
     ho_text,
     _name_key,
     _last_cell,

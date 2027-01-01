@@ -79,6 +79,7 @@ from .law_text import (
     hang_num,
     ho_text,
     normalize_article,
+    paragraph_in_article as paragraph_in_article,
     requested_ho as requested_ho,
 )
 from .statute.edition import (
