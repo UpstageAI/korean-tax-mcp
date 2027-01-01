@@ -662,8 +662,6 @@ def _apply_long_article_logic(a, body, limit, prefix=""):
         a["안내"] = prefix + base + f" 생략된 항: {omitted_str}"
     else:
         a["안내"] = prefix + base
-    if limit_first := _limit_notice(truncated, omitted):
-        a["안내"] += ". " + limit_first
 
     # 본문 범위: 실은 항만 적는다. law_article이 마지막에 '확인 범위'로 옮긴다
     if cut_hang:
@@ -887,12 +885,19 @@ def _keyword_scope(body, keyword, jo_label=""):
     return hit[:3] if hit else None
 
 
-_LATER_PARAGRAPH = re.compile(r"(?m)^\s*<(2[1-9]|[3-9]\d)>")
+# 원문자로 바뀌지 않아 앞 항에 묶이는 항: 제21항부터의 '<21>'과, 뒤에 빈칸이 없는 '<16>법 제…'(_DRF_PARAGRAPH_MARK)
+_LATER_PARAGRAPH = re.compile(r"(?m)^\s*<(1[6-9]|[2-9]\d)>")
 
 
-def _joined_paragraphs(paragraphs):
-    """'<21>'로 와서 앞 항에 묶인 항의 이름: ["제21항", …]. paragraphs는 _split_paragraphs가 낸 항 목록."""
-    return [f"제{n}항" for _, text in paragraphs for n in _LATER_PARAGRAPH.findall(text)]
+def _joined_paragraphs(text):
+    """항 하나의 글에 함께 묶여 온 뒤 항의 이름: ["제21항", …]."""
+    return [f"제{n}항" for n in _LATER_PARAGRAPH.findall(text)]
+
+
+def _paragraph_span(label, text):
+    """실은 항의 범위. 뒤 항이 묶여 함께 실리면 '제20항~제22항', 그 밖은 항 이름 그대로."""
+    joined = _joined_paragraphs(text)
+    return f"{label}~{joined[-1]}" if joined else label
 
 
 def _missing_items(hos, missing):
@@ -950,10 +955,9 @@ def _keyword_detail(body, keyword, jo_label=""):
         ctx_locs += [f"{disp} {r}".strip() for r in _ho_runs(ctx, all_hos)]
         left = [h for h in all_hos if h not in sent]
         label = "" if ant["항"] == "전체" else ant["항"]
-        # 제21항부터는 '<21>'로 와서 앞 항에 묶인다. 묶인 덩어리의 호 번호는 어느 항의 것인지 가를 수 없어 적지 않는다
-        later = _LATER_PARAGRAPH.findall("\n".join([head, *(h["본문"] for h in hos)]))
-        if label and later:
-            span = f"{label}~제{later[-1]}항"
+        # 뒤 항이 묶인 덩어리의 호 번호는 어느 항의 것인지 가를 수 없어 적지 않는다
+        span = _paragraph_span(label, "\n".join([head, *(h["본문"] for h in hos)]))
+        if label and span != label:
             partial = len(sent) < len(all_hos)   # 번호가 겹치므로 개수로 가린다
             given.append(f"{span} 일부" if partial else span)
             if partial:
@@ -972,36 +976,6 @@ def _keyword_detail(body, keyword, jo_label=""):
     if not match_locs:
         return None
     return jo_head + "\n" + "\n".join(chunks), match_locs, ctx_locs, [g for g in given if g], missing, again
-
-
-_OTHER_ARTICLE = re.compile(
-    r"(?:제\d+조(?:의\d+)?|같은\s*조)(?:\s*제\d+항(?:제\d+호(?:의\d+)?)?(?:\s*(?:ㆍ|·|,|및|또는|부터|내지|와|과)\s*(?=제\d+항))?(?:까지)?)*")
-# 항 자체가 한도인 문형만 잡는다: '제N항(및 제M항)에 따른 금액을 한도로', '제N항에 따른 (공제)한도'.
-# 항이 금액의 출처일 뿐인 문장("제2항제7호의 금액(연간 100만원을 한도로")이나 그 항의 한도를 새로 정하는 문장("제1항에 따른 한도는")은 잡지 않는다.
-_LIMIT_PARAGRAPH = r"제\d+항(?:제\d+호(?:의\d+)?)?"
-_LIMIT_REFERENCE = re.compile(
-    rf"({_LIMIT_PARAGRAPH}(?:\s*(?:ㆍ|·|,|및|또는|부터|내지|와|과)\s*{_LIMIT_PARAGRAPH})*)(?:까지)?"
-    r"(?:\s*(?:본문|단서|전단|후단|각\s*호|각\s*목))?(?:에\s*따른|에서\s*정한|에서\s*정하는|의)\s*(?:각각의\s*)?"
-    r"(?:(?:금액의\s*)?(?:금액|합계액)을\s*한도로|(?:공제|감면)?\s*한도(?!(?:액|금액)?[은는]))")
-
-
-def _limit_paragraphs(text, absent):
-    """실은 본문이 같은 조의 다른 항을 한도로 가리킬 때("제10항 및 제11항에 따른 금액을 한도로"), 그 가운데 싣지 않은 항."""
-    found = set()
-    for match in _LIMIT_REFERENCE.finditer(_OTHER_ARTICLE.sub("", text)):
-        numbers = [int(n) for n in re.findall(r"제(\d+)항", match[1])]
-        if re.search(r"부터|내지", match[1]):
-            numbers = list(range(min(numbers), max(numbers) + 1))
-        found.update(f"제{n}항" for n in numbers)
-    return [label for label in absent if label in found]
-
-
-def _limit_notice(text, absent):
-    labels = _limit_paragraphs(text, absent)
-    if not labels:
-        return ""
-    joined = ", ".join(labels)
-    return f"본문이 한도로 가리키는 {joined}은 싣지 않았습니다. paragraph='{joined}'으로 먼저 조회하세요."
 
 
 def _호_목_맥락_분할(body):

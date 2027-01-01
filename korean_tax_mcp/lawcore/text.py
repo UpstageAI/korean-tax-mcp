@@ -15,10 +15,10 @@ from .law_text import (
     _kw_norm,
     _kw_split,
     _last_cell,
-    _limit_notice,
     _list,
     _name_key,
     _normalize_paragraph_spec,
+    _paragraph_span,
     _parse_paragraphs,
     _payload_units,
     _pick_paragraph,
@@ -407,17 +407,22 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                 if multi is not None:
                     # 조에 없는 항은 싣지 못했으므로 범위에서 빼고 안내한다
                     paragraphs = _split_paragraphs(body)[1]
-                    labels = [label for label, _ in paragraphs]
-                    a["반환 범위"] = ", ".join(h for h in multi if h in labels)   # "제2항, 제3항"
-                    # multi에는 제20항까지만 온다(_항_번호_파싱). 제21항부터는 앞 항에 묶여 오므로 이 조의 항에 따로 더한다
-                    absent = [h for h in multi if h not in labels]
-                    if absent:
-                        have = ", ".join([*labels, *_joined_paragraphs(paragraphs)])
-                        a["안내"] = f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {have}"
+                    spans = {label: _paragraph_span(label, text) for label, text in paragraphs}
+                    a["반환 범위"] = ", ".join(spans[h] for h in multi if h in spans)   # "제2항, 제3항"
+                    # 항 → 그 항이 실린 덩어리. 앞 항에 묶여 온 항('<16>법 …', '<21>')은 앞 항의 덩어리에 있다
+                    holder = {h: label for label, text in paragraphs for h in (label, *_joined_paragraphs(text))}
+                    notices = []
+                    if absent := [h for h in multi if h not in holder]:
+                        notices.append(f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {', '.join(holder)}")
+                    if apart := [h for h in multi if h in holder and holder[h] not in multi]:
+                        held = ", ".join(dict.fromkeys(holder[h] for h in apart))
+                        notices.append(f"{', '.join(apart)}은 {held}에 이어져 있어 싣지 못했습니다. paragraph='{held}'으로 조회하세요.")
+                    if notices:
+                        a["안내"] = ". ".join(notices)
                 elif ho is not None:
                     a["반환 범위"] = f"{hang} {ho}"               # "제2항 제2호"
                 else:
-                    a["반환 범위"] = hang                          # "제2항"
+                    a["반환 범위"] = _paragraph_span(hang, picked)   # "제2항", 뒤 항이 묶여 오면 "제20항~제21항"
             else:
                 # P2 / P4 / 일반 not-found
                 handled = False
@@ -427,7 +432,7 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                     para_text = _pick_paragraph(body, hang)
                     if para_text:
                         a["본문"] = para_text
-                        a["반환 범위"] = hang
+                        a["반환 범위"] = _paragraph_span(hang, para_text)
                         hos = _항_내_호_목록(para_text)
                         ho_num = re.sub(r"\D", "", ho)
                         a["안내"] = f"제{ho_num}호가 없음. 호 목록: {', '.join(hos)}"
@@ -468,13 +473,8 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
             a["본문 범위"] = ", ".join(given)
             if missing:
                 a["빠진 호"] = missing
-            sent = {label for label, _ in _split_paragraphs(a["본문"])[1]}
-            absent = [label for label, _ in _split_paragraphs(body)[1] if label not in sent]
-            notices = [_limit_notice(a["본문"], absent)]
             if again:
-                notices.append(f"keyword가 든 호만 실은 항이 있습니다. 빠진 호까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요.")
-            if any(notices):
-                a["안내"] = " ".join(filter(None, notices))
+                a["안내"] = f"keyword가 든 호만 실은 항이 있습니다. 빠진 호까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요."
             a["반환 범위"] = f"keyword 일치: {', '.join(a['일치_위치'])}"
             if ctx_locs:
                 # 각 호 앞 문장에 keyword가 있어 함께 붙인 호 — 그 호 자체에는 keyword가 없다(실사용 점검 #100)

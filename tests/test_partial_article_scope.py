@@ -1,8 +1,7 @@
-"""조문을 일부만 실은 답이 빠진 호, 실제로 실은 범위, 먼저 볼 한도 항을 밝히는지 본다. 네트워크 없이 돈다."""
+"""조문을 일부만 실은 답이 빠진 호와 실제로 실은 범위를 밝히는지 본다. 네트워크 없이 돈다."""
 import pytest
 
 from korean_tax_mcp import practice_law, server
-from korean_tax_mcp.lawcore.law_text import _limit_paragraphs
 
 NAME = "지방세법"
 DAY = "20260101"
@@ -165,49 +164,16 @@ def test_selecting_the_whole_article_keeps_the_whole_label(article):
     assert ask(keyword="신고한다")["확인 범위"] == "제10조 본문"
 
 
-def test_long_article_points_to_the_limit_paragraphs_first(article):
+def test_long_article_states_the_paragraphs_given(article):
     body = CARD.replace("③ 신청", "③ " + "자료를 낸다. " * 500 + "신청")
     result = article(body)()
     assert result["생략된 항"] == ["제3항", "제4항", "제5항"]
     assert result["확인 범위"] == "제10조 일부: 제1항~제2항"
-    assert "paragraph='제4항, 제5항'으로 먼저 조회" in result["안내"]
 
 
 def test_first_paragraph_cut_in_the_middle_is_a_part(article):
     result = article("제10조(신고)\n① " + "신고한다.\n" * 900 + "② 납부한다.")()
     assert result["확인 범위"] == "제10조 일부: 제1항 앞부분"
-
-
-@pytest.mark.parametrize("text", [
-    "「다른법」 제20조제4항에 따른 금액을 한도로 한다.",
-    "제12조제4항 및 제5항에 따른 금액을 한도로 한다.",
-    "같은 조 제4항에 따른 금액을 한도로 한다.",
-    "제4항에 따라 신고한다. 금액은 100만원을 한도로 한다.",
-])
-def test_other_articles_and_other_sentences_are_not_limits(text):
-    assert _limit_paragraphs(text, ["제4항", "제5항"]) == []
-
-
-@pytest.mark.parametrize("text", [
-    # 조세특례제한법 제126조의2 제11항의 문장: 한도는 금액이고 제2항은 더할 금액의 출처다
-    "제2항제1호 및 제2호의 금액의 합계액(연간 200만원을 한도로 하되, 해당 과세연도의 총급여액이 7천만원",
-    "제2항제7호의 금액(연간 100만원을 한도로 한다)",
-    "제2항에 따른 공제금액은 연간 250만원을 한도로 한다.",
-    "제2항에 따른 금액은 250만원을 한도로 한다.",
-    "제2항에 따른 부동산임대업의 소득금액을 차감한 금액을 한도로 한다.",
-    "제2항에 따라 세액공제받는 금액은 종합소득산출세액을 한도로 하며",
-    "제2항에 따른 공제한도는 다음 각 호와 같다.",
-])
-def test_paragraphs_that_are_only_subject_to_a_limit_are_not_limits(text):
-    assert _limit_paragraphs(text, ["제2항"]) == []
-
-
-def test_keyword_answer_does_not_call_the_source_paragraph_a_limit(article):
-    ask = article("제10조(공제)\n① 공제한다.\n② 사용금액은 다음과 같다.\n1. 시장\n2. 교통\n"
-                  "③ 다음 금액을 더한다.\n1. 제2항제1호 및 제2호의 금액의 합계액(연간 200만원을 한도로 하되, 따로 정할 수 있다)")
-    result = ask(keyword="연간 200만원")
-    assert "연간 200만원" in result["본문"] and "② 사용금액" not in result["본문"]
-    assert "안내" not in result
 
 
 def test_paragraphs_after_twenty_are_not_called_absent(article):
@@ -219,16 +185,48 @@ def test_paragraphs_after_twenty_are_not_called_absent(article):
     assert "없는 항: 제15항. 이 조의 항: 제1항, 제20항, 제21항, 제22항" in result["안내"]
 
 
-@pytest.mark.parametrize(("text", "expected"), [
-    ("제5항에 따른 공제한도를 초과하는 금액", ["제5항"]),
-    ("제4항제1호 각 목의 금액을 한도로 한다", ["제4항"]),
-    ("제6항 각 호의 한도 내에서", ["제6항"]),
-    ("제4항 및 제5항에 따른 금액을 한도로 한다.", ["제4항", "제5항"]),
-    ("제4항부터 제6항까지에 따른 한도를 적용한다.", ["제4항", "제5항", "제6항"]),
-    ("제2항에 따른 한도를 넘는다.", []),
+AFTER_TWENTY = ("제10조(특례)\n① 정한다.\n⑲ 신고한다.\n⑳ 다음과 같다.\n1. 토지\n"
+                "<21> 다음은 뺀다.\n1. 임야\n<22> 납부한다.")
+
+
+@pytest.mark.parametrize(("spec", "scope"), [
+    ("제20항", "제20항~제22항"),
+    ("⑳", "제20항~제22항"),
+    ("제20항 제9호", "제20항~제22항"),   # 없는 호를 물으면 항 전체를 싣는다
+    ("제15항, 제20항", "제20항~제22항"),
+    ("제19항, 제20항", "제19항, 제20항~제22항"),
+    ("제19항~제20항", "제19항, 제20항~제22항"),
+    ("제1항, 제19항", "제1항, 제19항"),
 ])
-def test_limit_reference_in_the_same_article(text, expected):
-    assert _limit_paragraphs(text, ["제4항", "제5항", "제6항"]) == expected
+def test_scope_includes_paragraphs_joined_after_twenty(article, spec, scope):
+    result = article(AFTER_TWENTY)(paragraph=spec)
+    assert ("<22> 납부한다." in result["본문"]) == scope.endswith("제22항")
+    assert result["반환 범위"] == scope
+    assert result["확인 범위"] == f"제10조 일부: {scope}"
+
+
+@pytest.mark.parametrize(("spec", "scope", "notice"), [
+    ("제15항", "제15항~제16항", ""),
+    ("제15항, 제16항", "제15항~제16항", ""),
+    ("제1항, 제16항", "제1항", "제16항은 제15항에 이어져 있어 싣지 못했습니다. paragraph='제15항'으로 조회하세요."),
+    ("제1항, 제18항", "제1항", "요청한 항 가운데 이 조문 본문에 없는 항: 제18항. 이 조의 항: 제1항, 제15항, 제16항, 제17항"),
+])
+def test_paragraph_sixteen_without_a_space_is_joined_to_fifteen(article, spec, scope, notice):
+    """소득세법 시행령 제155조처럼 '<16>' 뒤에 빈칸이 없으면 원문자로 바뀌지 않아 제15항에 묶여 온다."""
+    result = article("제10조(특례)\n① 정한다.\n⑮ 신고한다.\n<16>제1항을 적용한다.\n⑰ 납부한다.")(paragraph=spec)
+    assert ("<16>제1항" in result["본문"]) == scope.endswith("제16항")
+    assert result["반환 범위"] == scope
+    assert result["확인 범위"] == f"제10조 일부: {scope}"
+    assert result.get("안내", "") == notice
+
+
+@pytest.mark.parametrize(("spec", "location"), [
+    ("제20항", "제10조제20항"),
+    ("제19항, 제20항", "제10조제19항, 제20항"),
+])
+def test_citation_names_only_the_requested_paragraph(article, spec, location):
+    result = article(AFTER_TWENTY)(paragraph=spec, when=practice_law.When(date="20260101", kind="사건일"))
+    assert result["인용"].endswith(f" 시행) {location}"), result["인용"]
 
 
 def test_response_length_limit_is_stated(article, monkeypatch):

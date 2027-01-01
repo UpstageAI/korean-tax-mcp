@@ -166,7 +166,8 @@ def _citation(source, article, scope, kind, number, published, change):
         return "인용 보류 — 공포 종류·공포일·시행일을 확인할 수 없습니다."
     location = article
     if scope:
-        selected = source.get("반환 범위", "")
+        # 앞 항에 묶여 함께 온 항('제20항~제22항')은 지정한 항이 아니므로 인용 위치에는 적지 않는다
+        selected = re.sub(r"(제[0-9]+항)~제[0-9]+항", r"\1", source.get("반환 범위", ""))
         note = source.get("안내", "")
         _, _, paragraphs = law._normalize_paragraph_spec(scope)
         if paragraphs:
