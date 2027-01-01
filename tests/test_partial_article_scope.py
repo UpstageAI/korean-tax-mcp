@@ -188,7 +188,41 @@ def test_other_articles_and_other_sentences_are_not_limits(text):
     assert _limit_paragraphs(text, ["제4항", "제5항"]) == []
 
 
+@pytest.mark.parametrize("text", [
+    # 조세특례제한법 제126조의2 제11항의 문장: 한도는 금액이고 제2항은 더할 금액의 출처다
+    "제2항제1호 및 제2호의 금액의 합계액(연간 200만원을 한도로 하되, 해당 과세연도의 총급여액이 7천만원",
+    "제2항제7호의 금액(연간 100만원을 한도로 한다)",
+    "제2항에 따른 공제금액은 연간 250만원을 한도로 한다.",
+    "제2항에 따른 금액은 250만원을 한도로 한다.",
+    "제2항에 따른 부동산임대업의 소득금액을 차감한 금액을 한도로 한다.",
+    "제2항에 따라 세액공제받는 금액은 종합소득산출세액을 한도로 하며",
+    "제2항에 따른 공제한도는 다음 각 호와 같다.",
+])
+def test_paragraphs_that_are_only_subject_to_a_limit_are_not_limits(text):
+    assert _limit_paragraphs(text, ["제2항"]) == []
+
+
+def test_keyword_answer_does_not_call_the_source_paragraph_a_limit(article):
+    ask = article("제10조(공제)\n① 공제한다.\n② 사용금액은 다음과 같다.\n1. 시장\n2. 교통\n"
+                  "③ 다음 금액을 더한다.\n1. 제2항제1호 및 제2호의 금액의 합계액(연간 200만원을 한도로 하되, 따로 정할 수 있다)")
+    result = ask(keyword="연간 200만원")
+    assert "연간 200만원" in result["본문"] and "② 사용금액" not in result["본문"]
+    assert "안내" not in result
+
+
+def test_paragraphs_after_twenty_are_not_called_absent(article):
+    """제21항부터는 제20항에 묶여 온다. 있는 항을 없다고 하거나 이 조의 항에서 빼지 않는다."""
+    ask = article("제10조(특례)\n① 정한다.\n⑳ 다음과 같다.\n1. 토지\n<21> 다음은 뺀다.\n1. 임야\n<22> 신고한다.")
+    assert "없는 항" not in ask(paragraph="제20항, 제21항").get("안내", "")
+    result = ask(paragraph="제15항, 제20항")
+    assert "1. 임야" in result["본문"]
+    assert "없는 항: 제15항. 이 조의 항: 제1항, 제20항, 제21항, 제22항" in result["안내"]
+
+
 @pytest.mark.parametrize(("text", "expected"), [
+    ("제5항에 따른 공제한도를 초과하는 금액", ["제5항"]),
+    ("제4항제1호 각 목의 금액을 한도로 한다", ["제4항"]),
+    ("제6항 각 호의 한도 내에서", ["제6항"]),
     ("제4항 및 제5항에 따른 금액을 한도로 한다.", ["제4항", "제5항"]),
     ("제4항부터 제6항까지에 따른 한도를 적용한다.", ["제4항", "제5항", "제6항"]),
     ("제2항에 따른 한도를 넘는다.", []),

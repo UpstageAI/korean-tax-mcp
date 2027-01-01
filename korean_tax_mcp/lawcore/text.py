@@ -9,6 +9,7 @@ from .law_text import (
     _apply_long_article_logic,
     _ho_tuple,
     _jo_str,
+    _joined_paragraphs,
     _keyword_detail,
     _keyword_scope,  # noqa: F401 — 호스트가 이 모듈에서 가져가는 기존 이름
     _kw_norm,
@@ -405,11 +406,14 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                 a["본문"] = picked
                 if multi is not None:
                     # 조에 없는 항은 싣지 못했으므로 범위에서 빼고 안내한다
-                    labels = [label for label, _ in _split_paragraphs(body)[1]]
+                    paragraphs = _split_paragraphs(body)[1]
+                    labels = [label for label, _ in paragraphs]
                     a["반환 범위"] = ", ".join(h for h in multi if h in labels)   # "제2항, 제3항"
+                    # multi에는 제20항까지만 온다(_항_번호_파싱). 제21항부터는 앞 항에 묶여 오므로 이 조의 항에 따로 더한다
                     absent = [h for h in multi if h not in labels]
                     if absent:
-                        a["안내"] = f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {', '.join(labels)}"
+                        have = ", ".join([*labels, *_joined_paragraphs(paragraphs)])
+                        a["안내"] = f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {have}"
                 elif ho is not None:
                     a["반환 범위"] = f"{hang} {ho}"               # "제2항 제2호"
                 else:

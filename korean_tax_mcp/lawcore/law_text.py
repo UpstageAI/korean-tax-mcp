@@ -890,6 +890,11 @@ def _keyword_scope(body, keyword, jo_label=""):
 _LATER_PARAGRAPH = re.compile(r"(?m)^\s*<(2[1-9]|[3-9]\d)>")
 
 
+def _joined_paragraphs(paragraphs):
+    """'<21>'로 와서 앞 항에 묶인 항의 이름: ["제21항", …]. paragraphs는 _split_paragraphs가 낸 항 목록."""
+    return [f"제{n}항" for _, text in paragraphs for n in _LATER_PARAGRAPH.findall(text)]
+
+
 def _missing_items(hos, missing):
     """싣지 않은 호를 '제1호~제3호, 제7호, 제8호(삭제)'처럼 적는다. 삭제된 호는 읽을 내용이 없어 따로 표시한다."""
     deleted = [h["호"] for h in hos if h["호"] in missing and h["본문"].lstrip().startswith("삭제")]
@@ -971,8 +976,13 @@ def _keyword_detail(body, keyword, jo_label=""):
 
 _OTHER_ARTICLE = re.compile(
     r"(?:제\d+조(?:의\d+)?|같은\s*조)(?:\s*제\d+항(?:제\d+호(?:의\d+)?)?(?:\s*(?:ㆍ|·|,|및|또는|부터|내지|와|과)\s*(?=제\d+항))?(?:까지)?)*")
+# 항 자체가 한도인 문형만 잡는다: '제N항(및 제M항)에 따른 금액을 한도로', '제N항에 따른 (공제)한도'.
+# 항이 금액의 출처일 뿐인 문장("제2항제7호의 금액(연간 100만원을 한도로")이나 그 항의 한도를 새로 정하는 문장("제1항에 따른 한도는")은 잡지 않는다.
+_LIMIT_PARAGRAPH = r"제\d+항(?:제\d+호(?:의\d+)?)?"
 _LIMIT_REFERENCE = re.compile(
-    r"(제\d+항(?:\s*(?:ㆍ|·|,|및|또는|부터|내지|와|과)\s*제\d+항)*)(?:(?!제\d+항)[^.\n]){0,40}?한도")
+    rf"({_LIMIT_PARAGRAPH}(?:\s*(?:ㆍ|·|,|및|또는|부터|내지|와|과)\s*{_LIMIT_PARAGRAPH})*)(?:까지)?"
+    r"(?:\s*(?:본문|단서|전단|후단|각\s*호|각\s*목))?(?:에\s*따른|에서\s*정한|에서\s*정하는|의)\s*(?:각각의\s*)?"
+    r"(?:(?:금액의\s*)?(?:금액|합계액)을\s*한도로|(?:공제|감면)?\s*한도(?!(?:액|금액)?[은는]))")
 
 
 def _limit_paragraphs(text, absent):
