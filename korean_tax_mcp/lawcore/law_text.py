@@ -368,6 +368,12 @@ def _호_목록_파싱(spec):
     return hang, items
 
 
+def paragraph_in_article(hang, paragraph):
+    """조 번호에 항을, paragraph에 호만 준 지정('제10조 제20항' + '제1호, 2')을 '제20항 제1호, 2'로 잇는다. 그 밖에는 그대로."""
+    spec = _호_목록_파싱(paragraph)
+    return f"{hang} {str(paragraph).strip()}" if spec and spec[0] is None and hang and hang.endswith("항") else paragraph
+
+
 def _호_목록_선택(para_text, items):
     """항 텍스트에서 items에 해당하는 호 tuple 목록(본문 순서)과 없는 호 라벨 목록."""
     have = [_ho_tuple(h) for h in _항_내_호_목록(para_text)]

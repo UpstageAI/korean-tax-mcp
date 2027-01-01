@@ -35,6 +35,7 @@ from .law_text import (
     hang_circled,
     hang_num,
     normalize_article,
+    paragraph_in_article,
 )
 from .calls import CallBudgetExceeded
 from .edition import (
@@ -371,7 +372,7 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     body = "\n".join(re.sub(r" {2,}", " ", line) if any(c in line for c in "|│┌└├┤┐┘─") else line.rstrip()
                      for line in body.split("\n"))
     body = re.sub(r"\n{3,}", "\n\n", body)
-    paragraph = paragraph or " ".join(filter(None, (hang_from_input, requested_ho)))
+    paragraph = paragraph_in_article(hang_from_input, paragraph) or " ".join(filter(None, (hang_from_input, requested_ho)))
     clipped = False
     within = (lambda text: fits({**a, "본문": text})) if fits else None
 
@@ -392,7 +393,9 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
             a["안내"] = f"'{paragraph}'의 호를 이 조문 본문에서 찾지 못함 — 항·호 번호 확인"
             if no_paragraphs:
                 items = re.sub(r"^(?:[①-⑳]|제?\s*\d+\s*항)\s*", "", str(paragraph).strip())
-                a["안내"] = f"이 조에는 항이 없어 '{paragraph}'의 호를 고르지 않음 — 항을 빼고 paragraph='{items}'로 조회하세요."
+                # 조 번호에도 항을 적었으면 paragraph만 고쳐서는 그 항이 다시 붙는다
+                again = f"article='{norm}', " if hang_from_input and hang_from_input.endswith("항") else ""
+                a["안내"] = f"이 조에는 항이 없어 '{paragraph}'의 호를 고르지 않음 — 항을 빼고 {again}paragraph='{items}'로 조회하세요."
     elif paragraph:
         hang, ho, multi = _normalize_paragraph_spec(paragraph)
 

@@ -373,6 +373,77 @@ def test_items_are_not_given_to_a_paragraph_the_article_does_not_have(article, g
     assert again["인용"].endswith(f" 시행) 제10조{location}")
 
 
+@pytest.mark.parametrize("gap", ["\n", " "])
+@pytest.mark.parametrize(("hang", "items", "location"), [
+    ("제20항", "제1호, 2", "제1호, 제2호"),
+    ("제20항", "제1호~제2호", "제1호, 제2호"),
+    ("제20항", "제2호", "제2호"),
+    ("⑳", "2호", "제2호"),
+    ("제1항", "제1호, 2", "제1호, 제2호"),
+])
+def test_paragraph_in_the_article_argument_applies_to_separately_given_items(article, gap, hang, items, location):
+    """'제10조 제20항'과 '제1호, 2'로 나누어 지정해도 한 칸에 적은 것과 같이 읽는다."""
+    article(f"제10조(비과세){gap}다음 소득은 비과세한다.\n1. 이자\n2. 배당")
+    when = practice_law.When(date="20260101", kind="사건일")
+    result = server.law_article(NAME, f"제10조 {hang}", DAY, paragraph=items, when=when)
+    assert result["반환 범위"] == "전체" and result["확인 범위"] == "제10조 본문"
+    assert result["인용"].startswith("인용 보류")
+    # 안내가 적은 두 값으로 조회하면 호를 고르고 인용한다
+    again = dict(re.findall(r"(article|paragraph)='([^']*)'", result["안내"]))
+    assert again == {"article": "제10조", "paragraph": items}
+    result = server.law_article(NAME, as_of=DAY, when=when, **again)
+    assert result["반환 범위"] == location and "안내" not in result
+    assert result["인용"].endswith(f" 시행) 제10조{location}")
+
+
+def test_notice_for_a_paragraph_only_in_the_article_argument_can_be_followed(article):
+    article("제10조(비과세)\n다음 소득은 비과세한다.\n1. 이자\n2. 배당")
+    notice = server.law_article(NAME, "제10조 제20항 제2호", DAY)["안내"]
+    assert "article='제10조', paragraph='제2호'" in notice
+
+
+@pytest.mark.parametrize("options", [{}, {"with_delegation": True}, {"lang": "en"}])
+@pytest.mark.parametrize(("hang", "items", "location"), [
+    ("제4항", "제1호, 2", "제4항제1호, 제2호"),        # 제1항에도 제1호·제2호가 있다
+    ("제4항", "제2호", "제4항제2호"),
+    ("④", "제1호~제2호", "제4항제1호, 제2호"),
+    ("제4항", "제1호, 3", None),                      # 제3호는 제2항에만 있다
+    ("제3항", "제1호", None),                         # 제3항에는 호가 없다
+    ("제4항", "제2항 제3호", "제2항제3호"),            # paragraph에 항까지 적으면 그 항을 본다
+    ("제4항", "2,3", "제2항, 제3항"),                 # '호'가 없는 숫자는 항이다
+])
+def test_separately_given_items_come_from_the_paragraph_of_the_article_argument(article, options, hang, items, location):
+    article(CARD)
+    result = server.law_article(NAME, f"제10조 {hang}", DAY, paragraph=items, when=practice_law.When(date="20260101", kind="사건일"), **options)
+    cited = result.get("인용") or result["citation"]
+    assert cited.endswith(f" 시행) 제10조{location}") if location else cited.startswith("인용 보류"), cited
+
+
+@pytest.mark.parametrize(("number", "items", "location"), [
+    ("제5조 제2항", "제1호, 2", "제5조제2항제1호, 제2호"),
+    ("제5조 제2항", "제2호", "제5조제2항제2호"),
+    ("제5조 제2항", "제1호, 3", None),                 # 제3호는 제1항에만 있다
+    ("제6조 제20항", "제1호, 2", None),                # 항이 없는 조
+    ("제6조", "제1호, 2", "제6조제1호, 제2호"),
+])
+def test_administrative_rule_citation_keeps_the_paragraph_of_the_article_argument(drf, monkeypatch, number, items, location):
+    monkeypatch.setenv("LAW_OC", "offline")
+    row = {"행정규칙명": "예시고시", "행정규칙일련번호": "501", "행정규칙종류": "고시", "소관부처명": "국세청",
+           "시행일자": "20240101", "발령일자": "20240101", "발령번호": "2024-1"}
+    drf.recorded_target("admrul", {"AdmRulSearch": {"admrul": [row]}}, {})
+    drf.responses["lawService.do?ID=501&target=admrul"] = {"AdmRulService": {"행정규칙기본정보": row, "조문내용": [
+        "제5조(신고)\n① 다음과 같다.\n1. 토지\n2. 건물\n3. 선박\n② 다음은 뺀다.\n1. 임야\n2. 묘지",
+        "제6조(비과세) 다음과 같다.\n1. 이자\n2. 배당"]}}
+    cited = server.law_article("예시고시", number, paragraph=items, when=practice_law.When(date="20241231", kind="사건일"))["인용"]
+    assert cited.endswith(f" 시행) {location}") if location else cited.startswith("인용 보류"), cited
+
+
+def test_separately_given_item_after_an_item_in_the_article_argument(article):
+    """조 번호에 호만 있으면 이을 항이 없으므로 paragraph의 호를 그대로 본다."""
+    article("제10조(비과세)\n다음 소득은 비과세한다.\n1. 이자\n2. 배당")
+    assert server.law_article(NAME, "제10조 제1호", DAY, paragraph="제2호")["반환 범위"] == "제2호"
+
+
 @pytest.mark.parametrize(("ho", "text"), [("제1호", "1. 토지"), ("제2호", None)])
 def test_requested_item_in_the_article_argument_stays_in_its_paragraph(article, ho, text):
     article(SPLIT_ITEMS)

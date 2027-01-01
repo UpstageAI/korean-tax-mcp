@@ -352,7 +352,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
             if administrative:
                 norm = out["조"]
                 lines = _admrul_lines(out.get("본문", ""), split_sentences=False)
-                out["인용"], selected = practice_law.administrative_citation(out, paragraph or adm_scope, lines, rule)
+                out["인용"], selected = practice_law.administrative_citation(
+                    out, law.paragraph_in_article(hang, paragraph) or adm_scope, lines, rule)
             else:
                 source = out
                 if with_delegation or LANG.get() == "en":
