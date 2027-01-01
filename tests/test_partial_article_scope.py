@@ -272,6 +272,32 @@ def test_citation_keeps_a_joined_paragraph_that_was_requested(article, spec, loc
         assert cited == "인용 보류 — 요청한 항을 모두 원문에서 확인할 수 없습니다."
 
 
+@pytest.mark.parametrize(("spec", "location"), [
+    ("제15항, 제17항, 제18항", "제10조제15항, 제17항, 제18항"),
+    ("제17항, 제18항", None),         # 바로 앞 항이 아니라 묶음의 첫 항(제15항)이 있어야 실린다
+    ("제1항, 제17항, 제18항", None),
+])
+def test_citation_needs_the_first_paragraph_of_the_joined_run(article, spec, location):
+    ask = article("제10조(특례)\n① 정한다.\n⑮ 신고한다.\n<16>제1항을 적용한다.\n<17>제2항을 적용한다.\n<18>제3항을 적용한다.")
+    cited = ask(paragraph=spec, when=practice_law.When(date="20260101", kind="사건일"))["인용"]
+    assert cited.endswith(f" 시행) {location}") if location else cited.startswith("인용 보류"), cited
+
+
+@pytest.mark.parametrize(("spec", "location"), [
+    ("제2항 제1호, 2", "제10조제2항제1호, 제2호"),
+    ("제2항 제1호, 4", "제10조제2항제1호, 제4호"),   # '4'는 제4항이 아니라 제2항의 제4호다
+    ("제2항 제1호, 제2호", "제10조제2항제1호, 제2호"),
+    ("제2항 제1호~제2호", "제10조제2항제1호, 제1호의2, 제2호"),
+    ("제2항 제1호, 9", None),                     # 제9호가 없다
+    ("제2항 제8호, 9", None),
+    ("제3항 제1호, 4", None),                     # 제3항에는 호가 없다
+    ("2,3", "제10조제2항, 제3항"),
+])
+def test_citation_of_an_item_list_names_the_items_given(article, spec, location):
+    cited = article(CARD)(paragraph=spec, when=practice_law.When(date="20260101", kind="사건일"))["인용"]
+    assert cited.endswith(f" 시행) {location}") if location else cited.startswith("인용 보류"), cited
+
+
 def test_response_length_limit_is_stated(article, monkeypatch):
     monkeypatch.setattr(server, "RESP_MAX_CHARS", 30)
     ask = article(CARD)

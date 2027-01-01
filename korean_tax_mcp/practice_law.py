@@ -170,9 +170,10 @@ def _citation(source, article, scope, kind, number, published, change):
         # 앞 항에 묶여 함께 온 항('제20항~제22항')은 지정한 항이 아니므로 인용 위치에는 적지 않는다
         selected = re.sub(r"(제[0-9]+항)~제[0-9]+항", r"\1", source.get("반환 범위", ""))
         note = source.get("안내", "")
-        _, _, paragraphs = law._normalize_paragraph_spec(scope)
+        # '제2항 제1호, 2'는 호 목록이다. 본문도 그렇게 골랐으므로 실은 호('반환 범위')를 그대로 적는다
+        paragraphs = None if law._호_목록_파싱(scope) else law._normalize_paragraph_spec(scope)[2]
         if paragraphs:
-            # 앞 항에 묶여 온 항은 그 앞 항도 지정했을 때만 본문에 실린다
+            # 앞 항에 묶여 온 항은 묶음의 첫 항도 지정했을 때만 본문에 실린다
             present = {h for label, text in law._split_paragraphs(source.get("본문", ""))[1] if label in paragraphs
                        for h in (label, *_joined_paragraphs(text))}
             if not present.issuperset(paragraphs):
