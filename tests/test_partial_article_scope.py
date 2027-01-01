@@ -32,7 +32,10 @@ def article(drf, monkeypatch):
 
     def load(body, number="제10조"):
         drf.edition(NAME, "7", DAY, **SOURCE)
-        drf.article("7", number, body)
+        # 법제처 응답처럼 조 제목과 항을 다른 칸에 담는다. 제목 칸에서는 개정 표시가 지워진다
+        title, _, text = body.partition("\n")
+        drf.article("7", number, title)
+        drf.articles["7", number]["항"] = [{"항내용": text}]
 
         def ask(**options):
             return server.law_article(NAME, number, DAY, **options)
@@ -404,6 +407,67 @@ def test_match_before_the_first_item_of_joined_paragraphs(article, keyword, loca
 def test_match_in_joined_paragraphs_without_items(article):
     ask = article("제10조(특례)\n① 정한다.\n⑳ 신고한다.\n<21> 납부한다.")
     assert ask(keyword="납부")["일치_위치"] == ["제21항"]
+
+
+@pytest.mark.parametrize(("keyword", "locations"), [
+    ("갖춘다. <23> 서류는", ["제22항~제23항"]),
+    ("비석 <22> 대장", ["제21항~제22항"]),
+    ("등본 <24> 기한", ["제23항~제24항"]),
+    ("비석 <22> 대장을 갖춘다. <23> 서류는", ["제21항~제23항"]),   # 세 항에 걸친 말
+])
+def test_match_across_joined_paragraphs_names_only_those_paragraphs(article, keyword, locations):
+    result = article(JOINED)(keyword=keyword)
+    assert result["일치_위치"] == locations
+    assert result["반환 범위"].split(" / ")[0] == f"keyword 일치: {locations[0]}"
+
+
+def test_every_boundary_the_keyword_crosses_is_named(article):
+    ask = article("제10조(특례)\n① 정한다.\n⑳ 신고한다.\n<21> 납부한다.\n<22> 보관한다.")
+    assert ask(keyword="다. <")["일치_위치"] == ["제20항~제21항", "제21항~제22항"]
+
+
+@pytest.mark.parametrize("mark", ["<개정 2025.12.1>", "<개정 2020.2.11, 2025.12.1>"])
+def test_amendment_mark_before_the_first_item_does_not_shift_the_location(article, mark):
+    """첫 호 앞 글의 가운데에 개정 표시가 있어도 그 글이 끝까지 실리고 호는 제 항에 붙는다."""
+    ask = article(f"제10조(특례)\n① 정한다.\n⑳ 신고한다. {mark}\n<21> 다음 각 호의 서류를 낸다.\n1. 등본\n2. 초본")
+    result = ask(keyword="등본")
+    assert result["일치_위치"] == ["제21항 제1호"]
+    assert result["반환 범위"] == "keyword 일치: 제21항 제1호"
+    assert "<21> 다음 각 호의 서류를 낸다.\n1. 등본" in result["본문"]
+    result = ask(keyword="서류")
+    assert result["일치_위치"] == ["제21항 각 호 외의 부분"]
+    assert result["맥락_위치"] == ["제21항 제1호~제2호"]
+
+
+def test_text_after_an_amendment_mark_is_searched_and_sent(article):
+    ask = article("제10조(제출)\n① 신고한다. <개정 2025.12.1> 이 경우 다음 각 호의 서류를 낸다.\n1. 등본\n2. 초본\n② 보관한다.")
+    result = ask(keyword="서류")
+    assert result["일치_위치"] == ["제1항 각 호 외의 부분"]
+    assert "다음 각 호의 서류를 낸다.\n1. 등본\n2. 초본" in result["본문"]
+
+
+@pytest.mark.parametrize(("last", "short", "missing"), [
+    ("1. 등본", 0, None),                                # 호는 다 실렸고 제24항의 글만 잘렸다
+    ("1. 등본", 1, ["제20항~제24항의 일부 호"]),
+    ("<24> 기한을", 0, None),
+    ("나. 비석", 0, ["제20항~제24항의 일부 호"]),          # 제23항 제1호가 잘렸다
+])
+def test_item_is_whole_when_only_the_next_paragraph_is_cut(article, monkeypatch, last, short, missing):
+    ask = article(JOINED)
+    full = ask(keyword="다음")["본문"]
+    limit = full.index(last) + len(last) - short
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", limit)
+    result = ask(keyword="다음")
+    assert result["본문"] == full[:limit] + CUT
+    assert result.get("빠진 호") == missing
+    assert "한도에서 잘렸습니다" in result["안내"] and "paragraph='제20항'으로 다시 조회" in result["안내"]
+
+
+def test_next_paragraph_cut_at_the_default_limit(article):
+    result = article(JOINED + " 기한을 지킨다." * 3000)(keyword="다음")
+    assert result["본문"].endswith(CUT)
+    assert "빠진 호" not in result
+    assert "paragraph='제20항'으로 다시 조회" in result["안내"]
 
 
 @pytest.mark.parametrize("last", [99, 100, 101, 999])

@@ -802,9 +802,8 @@ def _항_블록(block, 항_norm):
     hos = list(re.finditer(_HO_MARKER_IN_BLOCK, block_for_ho))
     if not hos:
         return {"항": 항_norm or "전체", "항_머리말": block.strip(), "호": [{"호": None, "목": [], "본문": block.strip()}]}
-    # 첫 호 마커 앞의 텍스트를 항_머리말로 보존 (원문 기준).
-    first_ho_match = hos[0]
-    항_머리말 = block[:first_ho_match.start()].strip()
+    # 첫 호 마커 앞의 텍스트를 항_머리말로 보존. 마커 위치는 개정 태그를 뺀 글에서 잰 것이라 같은 글에서 자른다.
+    항_머리말 = block_for_ho[:hos[0].start()].strip()
     out = []
     for idx, m in enumerate(hos):
         # 호 마커 매치: \n\s*(제\d+호|\d{1,2}[\.\)])
@@ -909,18 +908,28 @@ def _by_paragraph(label, text):
 
 
 def _keyword_locations(parts, kwn, ho="", items_follow=False):
-    """항마다 나눈 글(_by_paragraph)에서 keyword가 든 위치. ho는 첫 글이 속한 호, items_follow는 마지막 항의 호가 뒤에 이어지는가."""
+    """항마다 나눈 글(_by_paragraph)에서 keyword가 든 위치. ho는 첫 글이 속한 호, items_follow는 마지막 항의 호가 뒤에 이어지는가.
+
+    항 경계에 걸친 말은 걸친 항만 '제22항~제23항'으로 적는다.
+    """
+    norms = [_kw_norm(text) for _, text in parts]
+    whole = "".join(norms)
+    owner = [i for i, norm in enumerate(norms) for _ in norm]   # 글자마다 그 글자가 든 항
     out = []
-    for i, (label, text) in enumerate(parts):
-        if kwn not in _kw_norm(text):
-            continue
-        if ho and i == 0:
+    at = whole.find(kwn)
+    while at >= 0:
+        i, last = owner[at], owner[at + len(kwn) - 1]
+        label, text = parts[i]
+        if i != last:
+            out.append(f"{label}~{parts[last][0]}")
+        elif ho and i == 0:
             out.append(f"{label} {ho}{_mok_suffix(text, kwn)}".strip())
         elif items_follow and i == len(parts) - 1:
             out.append(f"{label} 각 호 외의 부분".strip())
         else:
             out.append(label or "전체")
-    return out or [f"{parts[0][0]}~{parts[-1][0]}"]   # 두 항에 걸친 말
+        at = whole.find(kwn, at + 1)
+    return list(dict.fromkeys(out))
 
 
 # 삭제 표기 한 줄: '삭제', '삭제 <2023.12.31>', 목까지 삭제된 '가. 삭제 <2018.12.24>'
@@ -964,7 +973,7 @@ def _keyword_detail(body, keyword, jo_label="", fits=None):
         at = parts[-1][0] if has_ho else disp
         if head_hit:
             match_locs += _keyword_locations(parts, kwn, items_follow=True)
-        lines, ctx, sent, unsent, order = [], [], [], [], {}
+        lines, own, ctx, sent, unsent, order = [], [], [], [], [], {}   # own: lines에서 이어 온 뒤 항의 글을 뺀 것
         for h in hos:
             hb = h["본문"]
             hit = kwn in _kw_norm(hb)
@@ -973,11 +982,14 @@ def _keyword_detail(body, keyword, jo_label="", fits=None):
                 if hit:                          # 호 없는 항 — 본문이 곧 항 전체
                     match_locs += _keyword_locations(parts, kwn)
                     lines.append(hb)
+                    own.append(hb)
                 continue
             order.setdefault(at, []).append(h["호"])
             if hit or with_all:
                 n, b = _ho_tuple(h["호"])
-                lines.append(f"{n}{'의' + str(b) if b else ''}. {hb}")
+                mark = f"{n}{'의' + str(b) if b else ''}. "
+                lines.append(mark + hb)
+                own.append(mark + parts[0][1].rstrip())
                 sent.append(h)
                 if hit:
                     match_locs += _keyword_locations(parts, kwn, h["호"], items_follow=h is not hos[-1])
@@ -999,8 +1011,11 @@ def _keyword_detail(body, keyword, jo_label="", fits=None):
         whole = len(lines)                       # 한도 안에서 끝까지 실리는 줄 수
         while fits and whole and not fits("\n".join([before, *lines[:whole]])):
             whole -= 1
-        # 호가 아닌 글(각 호 앞 문장, 호 없는 항)이 한도에 잘렸는가
-        text_cut = bool(fits) and (not fits(before) if head_sent else not has_ho and whole < len(lines))
+        # 호는 끝까지 실렸고 그 뒤에 이어 온 다음 항의 글만 잘렸는가. 그 호는 빠진 호가 아니다
+        tail_cut = bool(fits) and has_ho and whole < len(lines) and fits("\n".join([before, *lines[:whole], own[whole]]))
+        whole += tail_cut
+        # 호가 아닌 글(각 호 앞 문장, 호 없는 항, 이어 온 다음 항의 글)이 한도에 잘렸는가
+        text_cut = tail_cut or bool(fits) and (not fits(before) if head_sent else not has_ho and whole < len(lines))
         lost_ids = {id(h) for h in (*unsent, *sent[whole:])}
         lost = [h for h in hos if id(h) in lost_ids]
         live, deleted = _missing_items(hos, lost)
