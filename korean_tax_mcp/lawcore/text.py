@@ -11,6 +11,7 @@ from .law_text import (
     _jo_str,
     _joined_paragraphs,
     _keyword_detail,
+    _lookup_again,
     _keyword_scope,  # noqa: F401 — 호스트가 이 모듈에서 가져가는 기존 이름
     _kw_norm,
     _kw_split,
@@ -477,10 +478,9 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
             if missing:
                 a["빠진 호"] = missing
             if again and within and not within(a["본문"]):
-                a["안내"] = (f"본문이 응답 글자 수 한도에서 잘렸습니다. 싣지 못한 내용까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요. "
-                           "또 잘리면 한 항이나 한 호씩 나눠 조회하세요.")
+                a["안내"] = f"본문이 응답 글자 수 한도에서 잘렸습니다. {_lookup_again(body, again, '싣지 못한 내용까지 보려면', within)}"
             elif again:
-                a["안내"] = f"keyword가 든 호만 실은 항이 있습니다. 빠진 호까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요."
+                a["안내"] = f"keyword가 든 호만 실은 항이 있습니다. {_lookup_again(body, again, '빠진 호까지 보려면', within)}"
             a["반환 범위"] = f"keyword 일치: {', '.join(a['일치_위치'])}"
             if ctx_locs:
                 # 각 호 앞 문장에 keyword가 있어 함께 붙인 호 — 그 호 자체에는 keyword가 없다(실사용 점검 #100)

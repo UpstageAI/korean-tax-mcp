@@ -1,4 +1,6 @@
 """조문을 일부만 실은 답이 빠진 호와 실제로 실은 범위를 밝히는지 본다. 네트워크 없이 돈다."""
+import re
+
 import pytest
 
 from korean_tax_mcp import practice_law, server
@@ -308,6 +310,25 @@ def test_response_length_limit_is_stated(article, monkeypatch):
     assert ask(paragraph="제4항")["확인 범위"] == "제10조 일부: 제4항 가운데 앞 30자"
 
 
+def follow(ask, result):
+    """'안내'가 적은 대로 다시 조회한 본문들과, 원문 링크에서 보라고 한 항. 다시 받은 본문은 잘리지 않아야 한다."""
+    note, specs = result["안내"], []
+    for group in re.findall(r"paragraph='([^']+)'으로 다시 조회", note):
+        specs += group.split(", ") if "한 항씩 나눠" in note else [group]
+    for hang in re.findall(r"(제\d+항)은 한 번에 다 실리지 않으니 paragraph='\1 제", note):
+        specs += [f"{hang} 제{n}호{branch}" for n in range(1, 10) for branch in ("", "의2")
+                  if f"제{n}호{branch}(삭제)" not in str(result.get("빠진 호"))]
+    answers = [(spec, ask(paragraph=spec)) for spec in specs]
+    texts = [a["본문"] for spec, a in answers if "호" not in spec or a["반환 범위"] == spec]   # 없는 호를 물은 답은 뺀다
+    assert not [text for text in texts if text.endswith(CUT)]
+    linked = re.search(r"((?:(?:, )?제\d+항(?:~제\d+항)?)+)은 paragraph로 나눠 조회해도", note)
+    if linked:
+        assert result["링크"].startswith("https://www.law.go.kr/")
+        for hang in re.findall(r"제\d+항", re.sub(r"~제\d+항", "", linked[1])):
+            assert ask(paragraph=hang)["본문"].endswith(CUT)   # 다시 조회해도 정말 잘리는 항만 링크로 보낸다
+    return texts, linked[1] if linked else ""
+
+
 ALL_CUT = ["제2항 제1호~제2호, 제4호, 제3호(삭제)", "제4항 제1호~제2호", "제5항 제1호~제2호"]
 NOT_CUT = ["제2항 제1호~제1호의2, 제4호, 제3호(삭제)", "제4항 제2호", "제5항 제2호"]
 
@@ -332,8 +353,14 @@ def test_items_lost_to_the_response_limit_are_missing_items(article, monkeypatch
     result = ask(keyword="7천만원")
     assert result["본문"] == (full[:limit] + CUT if limit < len(full) else full)
     assert result["빠진 호"] == NOT_CUT[:sent] + ALL_CUT[sent:]
-    assert "paragraph='제2항, 제4항, 제5항'으로 다시 조회" in result["안내"]
     assert ("한도에서 잘렸습니다" in result["안내"]) == (limit < len(full))
+    texts, linked = follow(ask, result)
+    if limit < 20:                                       # 조 제목만 실리는 한도에서는 호 하나도 다시 받을 수 없다
+        assert not texts and linked == "제2항, 제4항, 제5항"
+    else:
+        assert not linked
+        seen = "\n".join(texts)
+        assert not [line for line in CARD.split("\n")[4:10] + CARD.split("\n")[11:] if line not in seen and "삭제" not in line]
 
 
 def test_limit_counts_the_formula_text_that_is_added_to_the_body(article, monkeypatch):
@@ -365,7 +392,9 @@ def test_every_item_sent_but_cut_is_reported(article, monkeypatch):
         monkeypatch.setattr(server, "RESP_MAX_CHARS", full["본문"].index(last) + len(last))
         result = ask(keyword="대상은")
         assert result["빠진 호"] == [missing]
-        assert ("paragraph='제1항'" in result.get("안내", "")) is again
+        # 한도가 제1항 전체보다 짧으므로 항이 아니라 호를 안내한다
+        assert ("paragraph='제1항 제1호'처럼 한 호씩" in result.get("안내", "")) is again
+        assert not again or any("2. 건물" in text for text in follow(ask, result)[0])
 
 
 JOINED = ("제10조(특례)\n⑲ 신고한다.\n⑳ 다음 각 호와 같다.\n1. 토지\n2. 건물\n<21> 다음 각 호의 자산은 뺀다.\n1. 임야\n2. 묘지\n"
@@ -460,14 +489,64 @@ def test_item_is_whole_when_only_the_next_paragraph_is_cut(article, monkeypatch,
     result = ask(keyword="다음")
     assert result["본문"] == full[:limit] + CUT
     assert result.get("빠진 호") == missing
-    assert "한도에서 잘렸습니다" in result["안내"] and "paragraph='제20항'으로 다시 조회" in result["안내"]
+    assert "한도에서 잘렸습니다" in result["안내"]
+    texts, linked = follow(ask, result)
+    if last == "<24> 기한을":                             # 조 제목을 빼면 묶음이 한도에 든다
+        assert "paragraph='제20항'으로 다시 조회" in result["안내"]
+        assert texts[0].endswith("<24> 기한을 정한다.") and not linked
+    else:                                                 # 제20항을 다시 조회해도 묶음이 함께 와서 또 잘린다
+        assert not texts and linked == "제20항~제24항"
 
 
 def test_next_paragraph_cut_at_the_default_limit(article):
-    result = article(JOINED + " 기한을 지킨다." * 3000)(keyword="다음")
+    ask = article(JOINED + " 기한을 지킨다." * 3000)
+    result = ask(keyword="다음")
     assert result["본문"].endswith(CUT)
     assert "빠진 호" not in result
-    assert "paragraph='제20항'으로 다시 조회" in result["안내"]
+    assert "paragraph='" not in result["안내"]
+    assert follow(ask, result) == ([], "제20항~제24항")
+
+
+def test_joined_paragraphs_that_fit_alone_are_asked_again(article):
+    """앞 항 때문에 잘렸을 뿐 묶음이 한도에 들면 첫 항으로 다시 받는다."""
+    ask = article(JOINED.replace("⑲ 신고한다.", "⑲ 다음에 신고한다." + " 자료를 낸다." * 2490))
+    result = ask(keyword="다음")
+    assert result["본문"].endswith(CUT)
+    texts, linked = follow(ask, result)
+    assert "paragraph='제20항'으로 다시 조회" in result["안내"] and not linked
+    assert texts[0].endswith("<24> 기한을 정한다.")
+
+
+LONG = " 자료를 낸다." * 1500                                 # 12,000자
+
+
+@pytest.mark.parametrize("keyword", ["대상", "토지"])         # 한도에 잘린 답, 한도에 들고 호만 빠진 답
+def test_paragraph_over_the_limit_is_asked_item_by_item(article, keyword):
+    ask = article(f"제10조(특례)\n① 대상은 다음 각 호와 같다.\n1. 토지{LONG}\n2. 건물{LONG} 끝\n② 정한다.")
+    result = ask(keyword=keyword)
+    assert result["본문"].endswith(CUT) == (keyword == "대상")
+    assert result["빠진 호"] == ["제1항 제2호"]
+    texts, linked = follow(ask, result)
+    assert "paragraph='제1항 제1호'처럼 한 호씩" in result["안내"] and not linked
+    assert [text[-1] for text in texts] == [".", "끝"]
+
+
+@pytest.mark.parametrize("rest", [
+    f"2. 건물{LONG}{LONG}\n② 정한다.",                        # 호 하나가 한도를 넘는다
+    f"2. 건물{LONG}\n② 정한다.\n⑳ 토지는 다음과 같다.\n1. 밭{LONG}\n<21> 다음은 뺀다.\n1. 임야{LONG}",   # 묶인 항에 같은 번호의 호
+])
+def test_what_no_paragraph_value_can_return_is_sent_to_the_link(article, rest):
+    ask = article(f"제10조(특례)\n① 대상은 다음과 같다.\n1. 토지\n{rest}")
+    result = ask(keyword="토지")
+    _, linked = follow(ask, result)
+    assert linked == ("제20항~제21항" if "⑳" in rest else "제1항")
+
+
+def test_article_with_items_only_over_the_limit(article):
+    ask = article(f"제10조(비과세)\n다음 소득에는 과세하지 아니한다.\n1. 이자\n2. 배당{LONG}\n3. 연금{LONG} 끝")
+    note = ask(keyword="이자")["안내"]
+    assert "paragraph='제2호'처럼 한 호씩" in note
+    assert ask(paragraph="제3호")["본문"].endswith("끝")
 
 
 @pytest.mark.parametrize("last", [99, 100, 101, 999])
