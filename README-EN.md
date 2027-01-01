@@ -36,45 +36,45 @@ claude mcp add korean-tax -- uvx korean-tax-mcp
 
 Most tools work without any key. Only statute lookups and Tax Tribunal decisions need `LAW_OC` (free, [open.law.go.kr](https://open.law.go.kr)). The last two entries (calculator and document companions) are optional.
 
-- The default transport is stdio. To serve over HTTP, run `korean-tax-mcp --http` (default `127.0.0.1:8000`, path `/mcp`; change with `--host` and `--port`).
-- To listen on an address other than this machine, `KOREAN_TAX_MCP_HTTP_TOKEN` and `KOREAN_TAX_MCP_HTTP_HOSTS` are required. Saving Word files (`build_tax_memo`) is not available in HTTP mode.
-- A new connection lists the statute tools (`find_article`, `law_article`), the ruling tools (`search_tax_rulings`, `get_tax_ruling`) and `find_tool`. Find other tools with `find_tool(query="addenda")`. Over stdio, or HTTP with the older protocol, open a group with `find_tool(group="history")`, then refresh the tool list to add its tools. Over HTTP with the new protocol (2026-07-28), groups cannot be opened during a conversation, so choose them in the [startup setting](#tool-groups-turn-on-only-what-you-need). Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
-- To start with the full list, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect.
-- `find_tool()` returns the group names, and `find_tool(group=...)` returns the tools visible after opening it. If a group cannot be opened, the error message gives the reason.
-
-### Tool groups: turn on only what you need
-
-A longer tool list gives the AI more to read on every request. Start with the five tools shown first and turn on only the groups you need.
-
-| Group name | Tools in it |
-|---|---|
-| `statutes` | statute lookup, search and research by date |
-| `history` | amendment history, addenda and application rules |
-| `rulings` | cases, rulings, basic rules, execution standards |
-| `procedure` | appeals, correction claims, tax audits, tax crime procedure |
-| `local_tax` | local tax objections, tribunal decisions, heavier acquisition tax, relief, resident tax, corporate local income tax |
-| `income` | income types and taxation requirements |
-| `property` | home transfers, family business succession, nominee-held property |
-| `business` | SME incentives, R&D and employment credits, VAT |
-| `international` | international tax, residency, tax treaties, withholding |
-| `transfer_pricing` | transfer pricing, arm's length price, OECD Guidelines |
-| `verification` | statement and citation checks |
-| `documents` | forms, NTS publications, document search, memo writing |
-
-- **Turn on during a conversation** (stdio, or HTTP with the older protocol): call `find_tool(group="group name")`, then refresh the tool list. Each group is added to the first five tools and to any groups already on, for that connection only.
-- **Turn off** (stdio, or HTTP with the older protocol): `find_tool(group="default")` goes back to the first five tools. A single group cannot be turned off by itself, so go back and turn on the ones you still need.
-- **Turn on at startup**: put group names in the `--tool-profile` argument or in `KOREAN_TAX_MCP_TOOL_GROUPS` under `env`. Separate several names with commas.
-- **HTTP with the new protocol (2026-07-28)**: no connection state is kept between requests, so groups cannot be turned on during a conversation. The same five tools are shown first. If you need more, start the server with group names in the startup setting above, or with `full` to show every tool. Tools missing from the list can still be found with `find_tool(query=...)` and called by name.
-- **With the companion server**: korean-tax-calc-mcp has different group names, and its groups do not add up: the last one turned on replaces the one before. Do not give both servers the same group setting. This server does not start if a group name is unknown.
-- **Tool limit**: turning on `full` in both servers gives more than 256 tools. Models that accept at most 256 tools per request, such as Solar, may reject the request, so turn on only the groups you need.
-
-The groups in the ["All tools" table](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/tools-en.md) are for description only and differ from the group names here.
+Connect with the default settings. Your AI finds and calls the tools it needs with `find_tool`.
 
 ## How it works
 
 Judgment and conclusions stay with your AI and a professional. This server fetches the sources.
 
-The diagram and details are in the [guide](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/guide-en.md).
+```mermaid
+flowchart LR
+  Q["AI question in English or Korean<br/>law, article, date, facts"]
+  Q --> N["5 tools shown first<br/>your AI finds the rest with find_tool"]
+  N --> A["Statutes<br/>version in force, delegation<br/>addenda, annexes, admin rules"]
+  N --> B["Rulings and cases<br/>rulings, court and tribunal decisions<br/>basic rules, execution standards"]
+  N --> C["Base year<br/>bundle per tax type<br/>timing rules"]
+  N --> D["17 requirement guides<br/>credits, incentives, income types<br/>one-house, succession, VAT exemption"]
+  N --> E["Transfer pricing<br/>methods, FAR analysis<br/>local file outline, decisions, OECD"]
+  N --> F["Foreign companies and expats<br/>96 treaties, withholding caps<br/>residency test, permanent establishment"]
+  N --> G["Compare and verify<br/>statements, options, citations<br/>against the text"]
+  A -.-> S1[("law.go.kr Open API")]
+  B -.-> S2[("taxlaw.nts.go.kr")]
+  B -.->|Tax Tribunal| S1
+  C -.-> S1
+  C -.-> S2
+  F -.-> S2
+  G -.-> S1
+  D -.-> S3[("Built-in tables<br/>checked against statutes and addenda")]
+  E -.-> S3
+  F -.-> S3
+  A --> R["Result, lang=en available<br/>text, in-force date, doc no., link<br/>requirements, judgment, limits"]
+  B --> R
+  C --> R
+  D --> R
+  E --> R
+  F --> R
+  G --> R
+  R --> K["korean-tax-calc-mcp<br/>amounts and statutory forms"]
+  R --> H["korean-report-hwpx<br/>review memo as HWPX"]
+```
+
+Step-by-step details are in the [guide](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/guide-en.md).
 
 ## Try asking
 
@@ -147,6 +147,48 @@ This tool does not perform **tax agent services under Article 2 of the Certified
 - When your own AI judges (`mode: "host_ai"`), no AI generation marker is added to the result; instead the instruction text includes "표시하세요" (mark it as AI-generated when presenting to the user). The actual marking is performed by your AI tool.
 
 </details>
+
+## Advanced and developer settings
+
+Most users can skip this. Read it only if you want to fix the initial tool list in advance or serve over HTTP.
+
+### Transport
+
+- The default transport is stdio. To serve over HTTP, run `korean-tax-mcp --http` (default `127.0.0.1:8000`, path `/mcp`; change with `--host` and `--port`).
+- To listen on an address other than this machine, `KOREAN_TAX_MCP_HTTP_TOKEN` and `KOREAN_TAX_MCP_HTTP_HOSTS` are required. Saving Word files (`build_tax_memo`) is not available in HTTP mode.
+
+### Tool groups: turn on only what you need
+
+- A new connection lists the statute tools (`find_article`, `law_article`), the ruling tools (`search_tax_rulings`, `get_tax_ruling`) and `find_tool`. Find other tools with `find_tool(query="addenda")`. Over stdio, or HTTP with the older protocol, open a group with `find_tool(group="history")`, then refresh the tool list to add its tools. Over HTTP with the new protocol (2026-07-28), groups cannot be opened during a conversation, so choose them in the [startup setting](#tool-groups-turn-on-only-what-you-need). Pass the relevant date (YYYYMMDD) as `as_of` when reading a statute.
+- To start with the full list, add `--tool-profile full` to the server arguments or set `"KOREAN_TAX_MCP_TOOL_PROFILE": "full"` in its `env`, then reconnect.
+- `find_tool()` returns the group names, and `find_tool(group=...)` returns the tools visible after opening it. If a group cannot be opened, the error message gives the reason.
+
+
+A longer tool list gives the AI more to read on every request. Start with the five tools shown first and turn on only the groups you need.
+
+| Group name | Tools in it |
+|---|---|
+| `statutes` | statute lookup, search and research by date |
+| `history` | amendment history, addenda and application rules |
+| `rulings` | cases, rulings, basic rules, execution standards |
+| `procedure` | appeals, correction claims, tax audits, tax crime procedure |
+| `local_tax` | local tax objections, tribunal decisions, heavier acquisition tax, relief, resident tax, corporate local income tax |
+| `income` | income types and taxation requirements |
+| `property` | home transfers, family business succession, nominee-held property |
+| `business` | SME incentives, R&D and employment credits, VAT |
+| `international` | international tax, residency, tax treaties, withholding |
+| `transfer_pricing` | transfer pricing, arm's length price, OECD Guidelines |
+| `verification` | statement and citation checks |
+| `documents` | forms, NTS publications, document search, memo writing |
+
+- **Turn on during a conversation** (stdio, or HTTP with the older protocol): call `find_tool(group="group name")`, then refresh the tool list. Each group is added to the first five tools and to any groups already on, for that connection only.
+- **Turn off** (stdio, or HTTP with the older protocol): `find_tool(group="default")` goes back to the first five tools. A single group cannot be turned off by itself, so go back and turn on the ones you still need.
+- **Turn on at startup**: put group names in the `--tool-profile` argument or in `KOREAN_TAX_MCP_TOOL_GROUPS` under `env`. Separate several names with commas.
+- **HTTP with the new protocol (2026-07-28)**: no connection state is kept between requests, so groups cannot be turned on during a conversation. The same five tools are shown first. If you need more, start the server with group names in the startup setting above, or with `full` to show every tool. Tools missing from the list can still be found with `find_tool(query=...)` and called by name.
+- **With the companion server**: korean-tax-calc-mcp has different group names, and its groups do not add up: the last one turned on replaces the one before. Do not give both servers the same group setting. This server does not start if a group name is unknown.
+- **Tool limit**: turning on `full` in both servers gives more than 256 tools. Models that accept at most 256 tools per request, such as Solar, may reject the request, so turn on only the groups you need.
+
+The groups in the ["All tools" table](https://github.com/UpstageAI/korean-tax-mcp/blob/main/docs/tools-en.md) are for description only and differ from the group names here.
 
 ---
 
