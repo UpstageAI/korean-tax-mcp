@@ -900,11 +900,20 @@ def _paragraph_span(label, text):
     return f"{label}~{joined[-1]}" if joined else label
 
 
-def _missing_items(hos, missing):
+# 삭제 표기 한 줄: '삭제', '삭제 <2023.12.31>', 목까지 삭제된 '가. 삭제 <2018.12.24>'
+_DELETED_LINE = re.compile(r"\s*(?:[가-하]\.\s*)?삭제\s*(?:[<(][\d.,\s]+[>)])?\s*")
+
+
+def _is_deleted_item(text):
+    """호의 모든 줄이 삭제 표기뿐인가. '삭제된 자료의 복구 비용'처럼 '삭제'로 시작하는 효력 있는 호는 아니다."""
+    return text.lstrip().startswith("삭제") and all(map(_DELETED_LINE.fullmatch, text.strip().split("\n")))
+
+
+def _missing_items(hos, unsent):
     """싣지 않은 호를 '제1호~제3호, 제7호, 제8호(삭제)'처럼 적는다. 삭제된 호는 읽을 내용이 없어 따로 표시한다."""
-    deleted = [h["호"] for h in hos if h["호"] in missing and h["본문"].lstrip().startswith("삭제")]
-    live = [h for h in missing if h not in deleted]
-    return _ho_runs(live, [h["호"] for h in hos]), [f"{h}(삭제)" for h in deleted]
+    live = [h["호"] for h in unsent if not _is_deleted_item(h["본문"])]
+    deleted = [f"{h['호']}(삭제)" for h in unsent if _is_deleted_item(h["본문"])]
+    return _ho_runs(live, [h["호"] for h in hos]), deleted
 
 
 def _keyword_detail(body, keyword, jo_label=""):
@@ -925,7 +934,7 @@ def _keyword_detail(body, keyword, jo_label=""):
         with_all = head_hit and "각호" in _kw_norm(head)
         if head_hit:
             match_locs.append(f"{disp} 각 호 외의 부분" if disp else "각 호 외의 부분")
-        lines, ctx, sent = [], [], []
+        lines, ctx, sent, unsent = [], [], [], []
         for h in hos:
             hb = h["본문"]
             if not h["호"]:
@@ -942,6 +951,8 @@ def _keyword_detail(body, keyword, jo_label=""):
                     match_locs.append(f"{disp} {h['호']}{_mok_suffix(hb, kwn)}".strip())
                 else:
                     ctx.append(h["호"])
+            else:
+                unsent.append(h)
         if not (head_hit or lines):
             continue
         head_sent = False
@@ -953,23 +964,24 @@ def _keyword_detail(body, keyword, jo_label=""):
         chunks.extend(lines)
         all_hos = [h["호"] for h in hos if h["호"]]
         ctx_locs += [f"{disp} {r}".strip() for r in _ho_runs(ctx, all_hos)]
-        left = [h for h in all_hos if h not in sent]
         label = "" if ant["항"] == "전체" else ant["항"]
         # 뒤 항이 묶인 덩어리의 호 번호는 어느 항의 것인지 가를 수 없어 적지 않는다
         span = _paragraph_span(label, "\n".join([head, *(h["본문"] for h in hos)]))
         if label and span != label:
-            partial = len(sent) < len(all_hos)   # 번호가 겹치므로 개수로 가린다
-            given.append(f"{span} 일부" if partial else span)
-            if partial:
+            given.append(f"{span} 일부" if unsent else span)
+            # '2. 삭제' 뒤에 '<21>' 항의 앞 문장이 이어진 덩어리는 그 문장도 싣지 못한 것이라 삭제된 호로 보지 않는다
+            if any(not _is_deleted_item(h["본문"]) for h in unsent):
                 missing.append(f"{span}의 일부 호")
                 again.append(label)
+            elif unsent:
+                missing.append(f"{span}의 일부 호(삭제)")
             continue
-        if not left:
+        if not unsent:
             given.append(label or "·".join(_ho_runs(sent, all_hos)))
             continue
         parts = (["각 호 외의 부분"] if head_sent else []) + _ho_runs(sent, all_hos)
         given.append(f"{label} {'·'.join(parts)}".strip())
-        live, deleted = _missing_items(hos, left)
+        live, deleted = _missing_items(hos, unsent)
         missing.append(f"{disp} {', '.join(live + deleted)}".strip())
         if live:
             again.append(label or ",".join(live))

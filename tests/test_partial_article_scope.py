@@ -123,6 +123,32 @@ def test_only_deleted_item_left_needs_no_second_lookup(article):
     assert "안내" not in result
 
 
+@pytest.mark.parametrize("live", ["삭제된 자료의 복구 비용", "삭제", "삭제 <2020.1.1>", "삭제<2020.1.1, 2021.1.1>",
+                                  "삭제 <2020.1.1>\n가. 삭제 <2018.1.1>\n나. 삭제 <2018.1.1>", "삭제 <2020.1.1>\n가. 건물",
+                                  "삭제(폐기를 포함한다) 비용"])
+def test_only_a_whole_deletion_mark_is_a_deleted_item(article, live):
+    """'삭제'로 시작해도 내용이 있는 호는 삭제된 호가 아니므로 다시 조회하도록 안내한다."""
+    result = article(f"제10조(대상)\n① 대상은 다음과 같다.\n1. 토지 양도\n2. {live}\n② 절차를 정한다.")(keyword="토지")
+    deleted = "비용" not in live and "건물" not in live
+    assert result["빠진 호"] == ["제1항 제2호(삭제)" if deleted else "제1항 제2호"]
+    assert ("paragraph='제1항'" in result.get("안내", "")) is not deleted
+
+
+@pytest.mark.parametrize(("first", "second", "missing", "again"), [
+    ("2. 삭제 <2020.1.1>\n3. 건물 대상", "1. 임야 대상", "제20항~제21항의 일부 호(삭제)", False),
+    ("2. 건물 대상", "1. 임야 대상\n2. 삭제 <2020.1.1>", "제20항~제21항의 일부 호(삭제)", False),
+    ("2. 건물 대상", "1. 임야 대상\n2. 삭제된 자료", "제20항~제21항의 일부 호", True),
+    ("2. 삭제 <2020.1.1>\n3. 건물", "1. 임야 대상", "제20항~제21항의 일부 호", True),
+    # 삭제된 호에 제21항의 앞 문장이 이어져 있으면 그 문장도 싣지 못했으므로 다시 조회해야 한다
+    ("2. 삭제 <2020.1.1>", "1. 임야 대상", "제20항~제21항의 일부 호", True),
+])
+def test_joined_paragraphs_with_only_deleted_items_left_need_no_second_lookup(article, first, second, missing, again):
+    result = article(f"제10조(특례)\n⑳ 다음 각 호와 같다.\n1. 토지 대상\n{first}\n<21> 다음은 뺀다.\n{second}")(keyword="대상")
+    assert result["빠진 호"] == [missing]
+    assert ("paragraph='제20항'" in result.get("안내", "")) is again
+    assert result["확인 범위"] == "제10조 일부: 제20항~제21항 일부"
+
+
 def test_scope_states_what_was_given(article):
     ask = article(CARD)
     assert ask()["확인 범위"] == "제10조 본문"
@@ -227,6 +253,23 @@ def test_paragraph_sixteen_without_a_space_is_joined_to_fifteen(article, spec, s
 def test_citation_names_only_the_requested_paragraph(article, spec, location):
     result = article(AFTER_TWENTY)(paragraph=spec, when=practice_law.When(date="20260101", kind="사건일"))
     assert result["인용"].endswith(f" 시행) {location}"), result["인용"]
+
+
+@pytest.mark.parametrize(("spec", "location"), [
+    ("제15항", "제10조제15항"),
+    ("제15항, 제16항", "제10조제15항, 제16항"),
+    ("제15항~제17항", "제10조제15항, 제16항, 제17항"),
+    ("제1항, 제15항", "제10조제1항, 제15항"),
+    ("제1항, 제16항", None),          # 제15항 없이는 제16항이 실리지 않는다
+    ("제15항, 제18항", None),
+])
+def test_citation_keeps_a_joined_paragraph_that_was_requested(article, spec, location):
+    ask = article("제10조(특례)\n① 정한다.\n⑮ 신고한다.\n<16>제1항을 적용한다.\n⑰ 납부한다.")
+    cited = ask(paragraph=spec, when=practice_law.When(date="20260101", kind="사건일"))["인용"]
+    if location:
+        assert cited.endswith(f" 시행) {location}"), cited
+    else:
+        assert cited == "인용 보류 — 요청한 항을 모두 원문에서 확인할 수 없습니다."
 
 
 def test_response_length_limit_is_stated(article, monkeypatch):
