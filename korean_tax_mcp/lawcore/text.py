@@ -19,6 +19,7 @@ from .law_text import (
     _list,
     _name_key,
     _normalize_paragraph_spec,
+    _own_paragraph,
     _paragraph_span,
     _parse_paragraphs,
     _payload_units,
@@ -438,7 +439,7 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                     if para_text:
                         a["본문"] = para_text
                         a["반환 범위"] = _paragraph_span(hang, para_text)
-                        hos = _항_내_호_목록(para_text)
+                        hos = _항_내_호_목록(_own_paragraph(hang, para_text))
                         ho_num = re.sub(r"\D", "", ho)
                         a["안내"] = f"제{ho_num}호가 없음. 호 목록: {', '.join(hos)}"
                         handled = True

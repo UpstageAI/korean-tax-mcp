@@ -316,6 +316,89 @@ def test_citation_of_an_item_list_names_the_items_given(article, spec, location)
     assert cited.endswith(f" 시행) {location}") if location else cited.startswith("인용 보류"), cited
 
 
+SPLIT_ITEMS = "제10조(특례)\n① 정한다.\n⑳ 다음과 같다.\n1. 토지\n<21> 다음은 뺀다.\n2. 임야\n3. 묘지\n<22> 납부한다."
+
+
+@pytest.mark.parametrize(("spec", "location"), [
+    ("제20항 제1호", "제10조제20항제1호"),
+    ("제20항 제1호, 2", None),                    # 제2호는 이어 실린 제21항의 호다
+    ("제20항 제1호, 제2호", None),
+    ("제20항 제2호, 3", None),                    # 고른 본문에 '<21>'이 남지 않아도 원문의 항 경계를 본다
+    ("제20항 제2호", None),
+    ("제2호", None),                              # 항을 주지 않아도 제20항의 호로 보지 않는다
+])
+def test_citation_does_not_give_the_next_paragraphs_item_to_this_one(article, spec, location):
+    result = article(SPLIT_ITEMS)(paragraph=spec, when=practice_law.When(date="20260101", kind="사건일"))
+    assert result["인용"].endswith(f" 시행) {location}") if location else result["인용"].startswith("인용 보류"), result["인용"]
+    for field in ("반환 범위", "확인 범위"):
+        assert not re.search(r"제20항 (?:제1호, )?제[23]호", result[field]), result[field]
+
+
+def test_item_range_stops_at_the_paragraph_boundary(article):
+    """구간은 그 항에 있는 호만 고른다. 제21항의 제2호·제3호는 넣지 않는다."""
+    result = article(SPLIT_ITEMS)(paragraph="제20항 제1호~제3호", when=practice_law.When(date="20260101", kind="사건일"))
+    assert result["반환 범위"] == "제20항 제1호"
+    assert "3. 묘지" not in result["본문"]
+    assert result["인용"].endswith(" 시행) 제10조제20항제1호")
+
+
+def test_item_of_the_joined_paragraph_is_reported_as_absent(article):
+    ask = article(SPLIT_ITEMS)
+    both = ask(paragraph="제20항 제1호, 2")
+    assert both["반환 범위"] == "제20항 제1호"
+    assert both["안내"] == "제2호가 제20항에 없음 — 호 목록: 1"
+    one = ask(paragraph="제20항 제2호")                # 없는 호를 물으면 항 전체를 싣는다
+    assert one["반환 범위"] == "제20항~제22항" and "2. 임야" in one["본문"]
+    assert one["안내"] == "제2호가 없음. 호 목록: 1"
+
+
+@pytest.mark.parametrize(("ho", "text"), [("제1호", "1. 토지"), ("제2호", None)])
+def test_requested_item_in_the_article_argument_stays_in_its_paragraph(article, ho, text):
+    article(SPLIT_ITEMS)
+    result = server.law_article(NAME, f"제10조 제20항 {ho}", DAY)
+    assert result.get("요청 호", "").startswith(text) if text else "요청 호" not in result
+
+
+@pytest.mark.parametrize(("title", "given"), [
+    ("제10조(비과세) 다음 소득은 비과세한다.", "각 호 외의 부분·제1호"),
+    ("제10조(비과세(특례를 포함한다)) 다음 소득은 비과세한다.", "각 호 외의 부분·제1호"),
+    ("제10조(비과세)\n다음 소득은 비과세한다.", "각 호 외의 부분·제1호"),
+    ("제10조(비과세)", "제1호"),                       # 첫 호 앞에 글이 없다
+    ("제10조(비과세(특례를 포함한다))", "제1호"),
+])
+def test_scope_names_the_text_before_the_first_item_on_the_title_line(article, title, given):
+    result = article(f"{title}\n1. 이자\n2. 배당")(keyword="이자")
+    assert ("다음 소득은 비과세한다." in result["본문"]) == ("각 호 외의 부분" in given)
+    assert "1. 이자" in result["본문"] and "2. 배당" not in result["본문"]
+    assert result["확인 범위"] == f"제10조 일부: {given}"
+    assert result["빠진 호"] == ["제10조 제2호"]
+
+
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_delegation_rows_state_the_response_limit(drf, monkeypatch, lang):
+    """위임체계의 줄마다 한도에 꼭 맞는 본문은 전체로, 한 글자 넘는 본문은 앞부분으로 적는다."""
+    monkeypatch.setenv("LAW_OC", "offline")
+    limit = 200
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", limit)
+
+    def text(number, size):
+        head = f"{number}(대상) 신고한다."
+        return head + "가" * (size - len(head))
+    rows = [(NAME, "7", "제10조", limit), (NAME + " 시행령", "8", "제11조", limit + 1), (NAME + " 시행규칙", "9", "제12조", limit - 1)]
+    for name, mst, number, size in rows:
+        drf.edition(name, mst, DAY, **SOURCE)
+        drf.article(mst, number, text(number, size))
+        drf.document(mst)
+    drf.delegations["7"] = [{"조번호": "0010", "시행령조문": {"조번호": "0011"}, "시행규칙조문": {"조번호": "0012"}}]
+    result = server.law_article(NAME, "제10조", DAY, with_delegation=True, lang=lang)
+    chain, body, scope = (("위임체계", "본문", "확인 범위") if lang == "ko" else ("delegation_chain", "text", "verification_scope"))
+    assert len(result[chain]) == 3
+    for row, (_, _, number, size) in zip(result[chain], rows):
+        full = text(number, size)
+        assert row[body] == (full if size <= limit else full[:limit] + CUT)
+        assert row[scope] == (f"{number} 본문" if size <= limit else f"{number} 일부: 앞 {limit}자")
+
+
 def test_response_length_limit_is_stated(article, monkeypatch):
     monkeypatch.setattr(server, "RESP_MAX_CHARS", 30)
     ask = article(CARD)
