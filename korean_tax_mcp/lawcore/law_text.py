@@ -1015,7 +1015,8 @@ def _keyword_detail(body, keyword, jo_label="", fits=None):
         tail_cut = bool(fits) and has_ho and whole < len(lines) and fits("\n".join([before, *lines[:whole], own[whole]]))
         whole += tail_cut
         # 호가 아닌 글(각 호 앞 문장, 호 없는 항, 이어 온 다음 항의 글)이 한도에 잘렸는가
-        text_cut = tail_cut or bool(fits) and (not fits(before) if head_sent else not has_ho and whole < len(lines))
+        # 항이 없는 조의 첫 호 앞 글은 조 제목 줄에 이어져 있기도 하다. 그때는 따로 싣지 않으므로(head_sent) 제목 줄이 잘렸는지를 본다
+        text_cut = tail_cut or bool(fits) and (not fits(before) if head_sent or has_ho and not label else not has_ho and whole < len(lines))
         lost_ids = {id(h) for h in (*unsent, *sent[whole:])}
         lost = [h for h in hos if id(h) in lost_ids]
         live, deleted = _missing_items(hos, lost)
@@ -1023,8 +1024,9 @@ def _keyword_detail(body, keyword, jo_label="", fits=None):
         sent_runs = _ho_runs([h["호"] for h in sent], all_hos)
         for name, labels in order.items():
             ctx_locs += [f"{name} {r}".strip() for r in _ho_runs([ho for p, ho in ctx if p == name], labels)]
-        if live or (text_cut and label):
-            again.append(label or ",".join(live))
+        if live or text_cut:
+            # 항이 없는 조에서 호가 아닌 글은 paragraph로 받을 수 없다. 그 글이 잘리면 빈 값을 넣어 원문 링크로 안내하게 한다
+            again.append(label or ("" if text_cut else ",".join(live)))
         span = _paragraph_span(label, "\n".join([head, *(h["본문"] for h in hos)]))
         if label and span != label:
             # 다시 조회할 수 있는 단위가 묶음뿐이라('제21항'은 지정할 수 없다) 빠진 호도 묶음으로 적는다
@@ -1050,7 +1052,7 @@ def _lookup_again(body, again, lead, fits=None, verb="다시 조회"):
 
     항 전체가 한도에 들면 그 항을, 안 들어도 호마다 나눠 모두 받을 수 있으면 호를 안내한다. 둘 다 아니면 원문 링크로 안내한다.
     뒤 항이 묶여 온 항은 첫 항으로만 지정되고 같은 번호의 호가 겹칠 수 있다. 그래서 나눠 받은 글을 이으면 항의 글과 줄 차례까지 같은지 본다.
-    삭제된 호는 받지 않아도 된다. lead는 항을 다시 조회하라는 문장의 앞머리('빠진 호까지 보려면').
+    삭제된 호는 받지 않아도 된다. again의 빈 값은 paragraph로 지정할 수 없는 글(항이 없는 조의 첫 호 앞 글)이 잘렸다는 뜻이다. lead는 항을 다시 조회하라는 문장의 앞머리('빠진 호까지 보려면').
     """
     def given(spec):
         items = _호_목록_파싱(spec)
@@ -1064,6 +1066,9 @@ def _lookup_again(body, again, lead, fits=None, verb="다시 조회"):
 
     whole, by_item, by_link = [], [], []
     for spec in again:
+        if not spec:
+            by_link.append("이 조")
+            continue
         text = given(spec) or ""
         if sendable(text):
             whole.append(spec)

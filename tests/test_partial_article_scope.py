@@ -328,14 +328,16 @@ def follow(ask, result):
     note, specs = result["안내"], []
     for values in re.findall(r"((?:(?:, )?paragraph='[^']+')+)으로 (?:한 항씩 따로 )?(?:다시 )?조회", note):
         specs += re.findall(r"'([^']+)'", values)
+    given = len(specs)                                       # 여기까지는 안내에 적힌 값 그대로다. 아래는 예로 든 호의 번호만 바꾼 것이라 없는 호도 있다
     for example in re.findall(r"한 번에 다 실리지 않으니 paragraph='([^']+)'처럼", note):
         assert ask(paragraph=example)["반환 범위"] == example     # 예로 든 호가 정말 있는가
         specs += [re.sub(r"제\d+호(?:의\d+)?$", f"제{n}호{branch}", example) for n in range(1, 10) for branch in ("", "의2")
                   if f"제{n}호{branch}(삭제)" not in str(result.get("빠진 호"))]
     answers = [(spec, ask(paragraph=spec)) for spec in specs]
-    texts = [a["본문"] for spec, a in answers if "호" not in spec or a["반환 범위"] == spec]   # 없는 호를 물은 답은 뺀다
+    assert not [spec for spec, a in answers[:given] if "찾지 못함" in a.get("안내", "")]
+    texts = [a["본문"] for i, (spec, a) in enumerate(answers) if i < given or a["반환 범위"] == spec]   # 없는 호를 물은 답은 뺀다
     assert not [text for text in texts if text.endswith(CUT)]
-    linked = re.search(r"((?:(?:, )?제\d+항(?:~제\d+항)?)+)은 paragraph로 나눠 조회해도", note)
+    linked = re.search(r"((?:(?:, )?제\d+항(?:~제\d+항)?)+|이 조)[은는] paragraph로 나눠 조회해도", note)
     if linked:
         for hang in re.findall(r"제\d+항", re.sub(r"~제\d+항", "", linked[1])):
             again = ask(paragraph=hang)["본문"]
@@ -601,6 +603,41 @@ def test_article_with_items_only_over_the_limit(article):
     note = ask(keyword="이자")["안내"]
     assert "paragraph='제2호'처럼 한 호씩" in note
     assert ask(paragraph="제3호")["본문"].endswith("끝")
+
+
+@pytest.mark.parametrize("gap", ["\n", " "])                  # 첫 호 앞 글이 제목 다음 줄에 있는 꼴, 제목 줄에 이어진 꼴
+@pytest.mark.parametrize("items", ["1. 이자\n2. 배당", "1. 삭제 <2020.1.1>"])
+def test_text_before_the_first_item_cut_without_paragraphs_is_sent_to_the_link(article, gap, items):
+    """항이 없는 조의 첫 호 앞 글은 호를 모두 다시 조회해도 오지 않는다."""
+    ask = article(f"제10조(비과세){gap}다음 소득에는 과세하지 아니한다.{LONG}{LONG} 다만, 단서는 따로 정한다.\n{items}")
+    result = ask(keyword="소득")
+    assert result["본문"].endswith(CUT) and "단서는" not in result["본문"]
+    assert "단서는" not in ask(paragraph="제1호~제2호" if "2." in items else "제1호")["본문"]
+    assert follow(ask, result) == ([], "이 조") and "paragraph='" not in result["안내"]
+    assert "단서는 따로 정한다." in ask.open(result["링크"])
+
+
+@pytest.mark.parametrize("gap", ["\n", " "])
+def test_text_before_the_first_item_that_fits_keeps_the_item_guidance(article, monkeypatch, gap):
+    """첫 호 앞 글이 꼭 끝까지 실리면 빠진 호만 다시 조회하면 된다. 한 글자라도 모자라면 링크로 보낸다."""
+    ask = article(f"제10조(비과세){gap}다음 각 호의 소득에는 과세하지 아니한다.\n1. 이자\n2. 배당")
+    full = ask(keyword="소득")["본문"]
+    for short, linked in ((0, ""), (1, "이 조")):
+        monkeypatch.setattr(server, "RESP_MAX_CHARS", full.index("\n1. 이자") - short)
+        result = ask(keyword="소득")
+        assert result["빠진 호"] == ["제10조 제1호~제2호"]
+        texts, where = follow(ask, result)
+        assert where == linked and bool(texts) is not bool(linked)
+        assert linked or "1. 이자" in texts[0] and "2. 배당" in texts[0]
+
+
+@pytest.mark.parametrize("gap", ["\n", " "])
+def test_article_without_paragraphs_or_items_cut_at_the_limit_is_sent_to_the_link(article, gap):
+    ask = article(f"제10조(신고){gap}사업자는 신고한다.{LONG}{LONG} 끝 문장이다.")
+    result = ask(keyword="사업자")
+    assert result["본문"].endswith(CUT) and "빠진 호" not in result
+    assert follow(ask, result) == ([], "이 조")
+    assert ask.open(result["링크"]).rstrip().endswith("끝 문장이다.")
 
 
 @pytest.mark.parametrize("last", [99, 100, 101, 999])
