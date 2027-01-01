@@ -7,13 +7,14 @@
 ```mermaid
 flowchart LR
   Q["AI question in English or Korean<br/>law, article, date, facts"]
-  Q --> A["Statutes<br/>version in force, delegation<br/>addenda, annexes, admin rules"]
-  Q --> B["Rulings and cases<br/>rulings, court and tribunal decisions<br/>basic rules, execution standards"]
-  Q --> C["Base year<br/>bundle per tax type<br/>timing rules"]
-  Q --> D["17 requirement guides<br/>credits, incentives, income types<br/>one-house, succession, VAT exemption"]
-  Q --> E["Transfer pricing<br/>methods, FAR analysis<br/>local file outline, decisions, OECD"]
-  Q --> F["Foreign companies and expats<br/>96 treaties, withholding caps<br/>residency test, permanent establishment"]
-  Q --> G["Compare and verify<br/>statements, options, citations<br/>against the text"]
+  Q --> N["5 tools shown first<br/>find_tool to search or turn on a group<br/>new HTTP protocol: set groups at start"]
+  N --> A["Statutes<br/>version in force, delegation<br/>addenda, annexes, admin rules"]
+  N --> B["Rulings and cases<br/>rulings, court and tribunal decisions<br/>basic rules, execution standards"]
+  N --> C["Base year<br/>bundle per tax type<br/>timing rules"]
+  N --> D["17 requirement guides<br/>credits, incentives, income types<br/>one-house, succession, VAT exemption"]
+  N --> E["Transfer pricing<br/>methods, FAR analysis<br/>local file outline, decisions, OECD"]
+  N --> F["Foreign companies and expats<br/>96 treaties, withholding caps<br/>residency test, permanent establishment"]
+  N --> G["Compare and verify<br/>statements, options, citations<br/>against the text"]
   A -.-> S1[("law.go.kr Open API")]
   B -.-> S2[("taxlaw.nts.go.kr")]
   B -.->|Tax Tribunal| S1
@@ -137,12 +138,13 @@ When answering Korean tax questions, use korean-tax-mcp and korean-tax-calc-mcp 
 5. If two values come out (before/after apportionment, total vs. taxable part, etc.), answer only the one the question asks for.
 ```
 
-## Authorship (Solar Pro 4, Claude, Codex), review (Antigravity, Claude) and evaluation
+## Authorship (Solar Pro 4, Claude, Codex), review (Codex, Claude) and evaluation
 
 **Authorship notice**
 
-- Code: Anthropic Claude and OpenAI Codex write new tools, fixes and cleanups on top of the original skeleton written by Upstage Solar Pro 4.
-- Code review: a model other than the one that wrote the change reviews it. Google Antigravity does this; when Antigravity is unavailable, a different Claude model than the author reviews it in a fresh session. Earlier versions were reviewed by CodeSolar (service since discontinued).
+- Code: the first releases (0.1.0–0.6.0) were written with Anthropic Claude. From 0.7.0 to 0.12.16 (October–November 2026), Upstage Solar Pro 4 (Solar Code CLI) wrote the feature skeletons and Claude fixed and tested them. Since then Claude and OpenAI Codex write new tools, fixes and cleanups.
+- Solar Pro 4 today: it no longer writes code; it is used for verification. In the evaluation below, Solar Pro 4 answers tax questions using only these servers' tools, which checks that the tools return the right evidence. As an optional feature (`UPSTAGE_API_KEY`) it also writes fact comparisons, outcome summaries, English translations and residency reports.
+- Code review: a model other than the one that wrote the change reviews it. OpenAI Codex does this; when Codex wrote the change or is unavailable, a Claude model other than the author reviews it in a fresh session. Google Antigravity also reviewed in December 2026. Until November 2026, CodeSolar, a Solar Pro 4-based PR review tool (since discontinued), did the review.
 - Merge conditions: the review passes and the full test suite passes. Changes that should not alter behavior are merged only when tool output matches the previous version.
 - Answer keys and sources: test answers and result citations come from the original texts of Korean statutes (in-force versions and addenda) from the Ministry of Government Legislation, and from National Tax Service rulings and Tax Tribunal decisions.
 - Per-version changes are in the [CHANGELOG](https://github.com/UpstageAI/korean-tax-mcp/blob/main/CHANGELOG.md).
