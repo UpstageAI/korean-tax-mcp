@@ -77,8 +77,9 @@ from .tools.statutes import TimingTax as TimingTax, _admrul_lines
 RESP_MAX_CHARS = int(get_setting("KOREAN_TAX_MCP_RESP_MAX_CHARS"))
 
 
-def _truncate_text(text, limit=RESP_MAX_CHARS):
-    """일정 길이 초과 응답을 잘라내고 '생략됨, 링크 참조' 표시."""
+def _truncate_text(text, limit=None):
+    """일정 길이 초과 응답을 잘라내고 '생략됨, 링크 참조' 표시. 한도는 '확인 범위'·'빠진 호'가 보는 값과 같게 부를 때 읽는다."""
+    limit = RESP_MAX_CHARS if limit is None else limit
     if len(text) <= limit:
         return text
     return text[:limit] + "\n[이하 생략됨 — 전체 본문은 링크 참조]"
@@ -276,7 +277,8 @@ def _law_article(law_name, article, as_of, with_delegation, with_rules, keyword,
         else:
             out = law._article_body_with_scope(
                 law_name, norm, hang, ef, paragraph or law.article_scope(article), keyword, requested_ho=law.requested_ho(article),
-                annotate=reading.attach_reading_notes, edition=edition
+                annotate=reading.attach_reading_notes, edition=edition,
+                fits=lambda row: len(_formula_body(row)) <= RESP_MAX_CHARS
             )
             out = law_result(out, "조회 실패" if "적용 시행일" in out else "입력")
             if not out.get("error") and out.get("원문 위치"):

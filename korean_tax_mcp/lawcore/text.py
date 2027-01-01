@@ -355,8 +355,10 @@ def _set_body_scope(a, body):
         a["본문 범위"] = scope if re.match(r"제\d+[항호]", scope) else f"앞 {len(given):,}자"
 
 
-def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None, edition=None):
+def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, keyword, *, requested_ho=None, annotate=None, edition=None, fits=None):
     """law_article 본문 반환 — paragraph/keyword 제한, 긴 본문 항 목록 처리.
+
+    fits: 본문을 넣은 결과를 받아 응답 글자 수 한도 안에 드는지 답하는 함수. 한도에 잘릴 호를 '빠진 호'에 넣는 데 쓴다.
 
     keyword 지정 시 항 → 호 → 목 순으로 필터링. 일치한 호 단위만 반환하되
     조 제목·해당 항 머리말 문장(상위 문맥)을 한 줄로 함께 붙인다.
@@ -467,13 +469,17 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                         a["안내"] = f"'{paragraph}'항은 이 조문 본문에서 확인되지 않음 — 항 번호 확인"
                         a["반환 범위"] = "전체"
     elif keyword:
-        hit = _keyword_detail(body, keyword, a.get("조", ""))
+        within = (lambda text: fits({**a, "본문": text})) if fits else None
+        hit = _keyword_detail(body, keyword, a.get("조", ""), within)
         if hit:
             a["본문"], a["일치_위치"], ctx_locs, given, missing, again = hit
             a["본문 범위"] = ", ".join(given)
             if missing:
                 a["빠진 호"] = missing
-            if again:
+            if again and within and not within(a["본문"]):
+                a["안내"] = (f"본문이 응답 글자 수 한도에서 잘렸습니다. 싣지 못한 내용까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요. "
+                           "또 잘리면 한 항이나 한 호씩 나눠 조회하세요.")
+            elif again:
                 a["안내"] = f"keyword가 든 호만 실은 항이 있습니다. 빠진 호까지 보려면 paragraph='{', '.join(again)}'으로 다시 조회하세요."
             a["반환 범위"] = f"keyword 일치: {', '.join(a['일치_위치'])}"
             if ctx_locs:

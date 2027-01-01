@@ -305,6 +305,118 @@ def test_response_length_limit_is_stated(article, monkeypatch):
     assert ask(paragraph="제4항")["확인 범위"] == "제10조 일부: 제4항 가운데 앞 30자"
 
 
+ALL_CUT = ["제2항 제1호~제2호, 제4호, 제3호(삭제)", "제4항 제1호~제2호", "제5항 제1호~제2호"]
+NOT_CUT = ["제2항 제1호~제1호의2, 제4호, 제3호(삭제)", "제4항 제2호", "제5항 제2호"]
+
+
+CUT = "\n[이하 생략됨 — 전체 본문은 링크 참조]"
+
+
+@pytest.mark.parametrize(("last", "short", "sent"), [   # 한도를 last의 끝(0) 또는 한 글자 앞(1)에 둔다. sent = 끝까지 실린 호의 수
+    ("제10조(사용금액 공제)", 0, 0),
+    ("2. 급여액이 7천만원 이하인 경우의 사용분", 1, 0),
+    ("2. 급여액이 7천만원 이하인 경우의 사용분", 0, 1),
+    ("1. 급여액이 7천만원 이하인 경우: 300만원", 1, 1),
+    ("1. 급여액이 7천만원 이하인 경우: 300만원", 0, 2),
+    ("1. 급여액이 7천만원 이하인 경우의 전통시장 사용분", 1, 2),
+    ("1. 급여액이 7천만원 이하인 경우의 전통시장 사용분", 0, 3),
+])
+def test_items_lost_to_the_response_limit_are_missing_items(article, monkeypatch, last, short, sent):
+    ask = article(CARD)
+    full = ask(keyword="7천만원")["본문"]
+    limit = full.index(last) + len(last) - short
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", limit)
+    result = ask(keyword="7천만원")
+    assert result["본문"] == (full[:limit] + CUT if limit < len(full) else full)
+    assert result["빠진 호"] == NOT_CUT[:sent] + ALL_CUT[sent:]
+    assert "paragraph='제2항, 제4항, 제5항'으로 다시 조회" in result["안내"]
+    assert ("한도에서 잘렸습니다" in result["안내"]) == (limit < len(full))
+
+
+def test_limit_counts_the_formula_text_that_is_added_to_the_body(article, monkeypatch):
+    """본문에는 계산식 그림의 설명이 더해져 길어진다. 늘어난 글자까지 세어 잘린 호를 찾는다."""
+    ask = article("제10조(계산)\n① 세액은 다음 계산식에 따른다.\n1. 세액 계산식\n<img src=\"a.gif\" alt=\"과세표준 × 세율 - 누진공제액\"></img>\n2. 세액 공제\n3. 그 밖의 금액")
+    full = ask(keyword="세액")["본문"]
+    assert "누진공제액" in full
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", full.index("2. 세액 공제") + 3)
+    assert ask(keyword="세액")["빠진 호"] == ["제1항 제2호~제3호"]
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", full.index("2. 세액 공제") - 3)
+    assert ask(keyword="세액")["빠진 호"] == ["제1항 제1호~제3호"]
+
+
+def test_paragraph_without_items_lost_to_the_limit_can_be_asked_again(article, monkeypatch):
+    ask = article("제10조(신고)\n① 사업자는 신고한다.\n② 법인도 신고한다.\n③ 납부한다.")
+    full = ask(keyword="신고한다")["본문"]
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", full.index("② 법인"))
+    result = ask(keyword="신고한다")
+    assert "② 법인" not in result["본문"] and "빠진 호" not in result
+    assert "paragraph='제2항'으로 다시 조회" in result["안내"]
+
+
+def test_every_item_sent_but_cut_is_reported(article, monkeypatch):
+    """검색어가 각 호 앞 문장에 있어 호를 모두 골랐어도 한도에 잘린 호는 빠진 호다."""
+    ask = article("제10조(대상)\n① 대상은 다음 각 호와 같다.\n1. 토지\n2. 건물\n3. 삭제 <2020.1.1>\n② 절차를 정한다.")
+    full = ask(keyword="대상은")
+    assert "빠진 호" not in full
+    for last, missing, again in (("1. 토지", "제1항 제2호, 제3호(삭제)", True), ("2. 건물", "제1항 제3호(삭제)", False)):
+        monkeypatch.setattr(server, "RESP_MAX_CHARS", full["본문"].index(last) + len(last))
+        result = ask(keyword="대상은")
+        assert result["빠진 호"] == [missing]
+        assert ("paragraph='제1항'" in result.get("안내", "")) is again
+
+
+JOINED = ("제10조(특례)\n⑲ 신고한다.\n⑳ 다음 각 호와 같다.\n1. 토지\n2. 건물\n<21> 다음 각 호의 자산은 뺀다.\n1. 임야\n2. 묘지\n"
+          "가. 봉분\n나. 비석\n<22> 대장을 갖춘다.\n<23> 서류는 다음과 같다.\n1. 등본\n<24> 기한을 정한다.")
+
+
+@pytest.mark.parametrize(("keyword", "locations"), [
+    ("토지", ["제20항 제1호"]),
+    ("건물", ["제20항 제2호"]),
+    ("자산", ["제21항 각 호 외의 부분"]),
+    ("임야", ["제21항 제1호"]),
+    ("묘지", ["제21항 제2호"]),
+    ("비석", ["제21항 제2호 나목"]),
+    ("대장", ["제22항"]),                         # 호가 없는 항
+    ("서류", ["제23항 각 호 외의 부분"]),
+    ("등본", ["제23항 제1호"]),
+    ("기한", ["제24항"]),
+    ("다음", ["제20항 각 호 외의 부분", "제21항 각 호 외의 부분", "제23항 각 호 외의 부분"]),
+    ("건물 <21> 다음", ["제20항~제21항"]),          # 두 항에 걸친 말
+])
+def test_match_in_a_joined_paragraph_names_that_paragraph(article, keyword, locations):
+    result = article(JOINED)(keyword=keyword)
+    assert result["일치_위치"] == locations
+    assert result["반환 범위"].split(" / ")[0] == f"keyword 일치: {', '.join(locations)}"
+
+
+def test_items_sent_as_context_name_their_own_paragraph(article):
+    result = article(JOINED)(keyword="다음")
+    assert result["맥락_위치"] == ["제20항 제1호~제2호", "제21항 제1호~제2호", "제23항 제1호"]
+
+
+@pytest.mark.parametrize(("keyword", "location"), [("신고", "제20항"), ("납부", "제21항"), ("서류", "제22항 각 호 외의 부분")])
+def test_match_before_the_first_item_of_joined_paragraphs(article, keyword, location):
+    """묶인 앞 항들에 호가 없어 첫 호 앞에 여러 항이 함께 있는 때."""
+    ask = article("제10조(특례)\n① 정한다.\n⑳ 신고한다.\n<21> 납부한다.\n<22> 서류는 다음과 같다.\n1. 등본")
+    assert ask(keyword=keyword)["일치_위치"] == [location]
+
+
+def test_match_in_joined_paragraphs_without_items(article):
+    ask = article("제10조(특례)\n① 정한다.\n⑳ 신고한다.\n<21> 납부한다.")
+    assert ask(keyword="납부")["일치_위치"] == ["제21항"]
+
+
+@pytest.mark.parametrize("last", [99, 100, 101, 999])
+def test_joined_paragraph_numbers_may_have_three_digits(article, last):
+    later = "\n".join(f"<{n}> {n}번째를 정한다." for n in range(21, last + 1))
+    ask = article(f"제10조(특례)\n① 정한다.\n⑳ 신고한다.\n{later}")
+    result = ask(paragraph="제20항")
+    assert f"<{last}> " in result["본문"]
+    assert result["반환 범위"] == f"제20항~제{last}항"
+    assert result["확인 범위"] == f"제10조 일부: 제20항~제{last}항"
+    assert ask(keyword=f"{last}번째")["일치_위치"] == [f"제{last}항"]
+
+
 def test_citation_results_still_use_the_source_label(article):
     ask = article(CARD)
     ask(keyword="7천만원")
