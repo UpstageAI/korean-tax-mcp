@@ -1,5 +1,6 @@
 """조문을 일부만 실은 답이 빠진 호와 실제로 실은 범위를 밝히는지 본다. 네트워크 없이 돈다."""
 import re
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
@@ -34,6 +35,8 @@ def article(drf, monkeypatch):
 
     def load(body, number="제10조"):
         drf.edition(NAME, "7", DAY, **SOURCE)
+        drf.edition(NAME, "6", "20250101", **{**SOURCE, "공포일자": "20241201", "공포번호": "99"})   # 링크가 잘못 가리킬 수 있는 앞 시행본
+        drf.article("6", number, f"{number}(옛 조문)")
         # 법제처 응답처럼 조 제목과 항을 다른 칸에 담는다. 제목 칸에서는 개정 표시가 지워진다
         title, _, text = body.partition("\n")
         drf.article("7", number, title)
@@ -41,6 +44,16 @@ def article(drf, monkeypatch):
 
         def ask(**options):
             return server.law_article(NAME, number, DAY, **options)
+
+        def open_link(url):
+            """링크의 시행본 번호와 시행일로 시험용 원문을 열어 이 조의 글을 돌려준다. 그 시행본이 없는 주소면 실패한다."""
+            parts = urlsplit(url)
+            assert (parts.scheme, parts.netloc, parts.path) == ("https", "www.law.go.kr", "/lsInfoP.do"), url
+            query = dict(parse_qsl(parts.query))
+            assert any((row["법령일련번호"], row["시행일자"]) == (query["lsiSeq"], query["efYd"]) for row in drf.editions[NAME]), url
+            unit = drf.articles[query["lsiSeq"], number]
+            return "\n".join([unit["조문내용"], *(row["항내용"] for row in unit.get("항", []))])
+        ask.open = open_link
         return ask
     return load
 
@@ -311,21 +324,23 @@ def test_response_length_limit_is_stated(article, monkeypatch):
 
 
 def follow(ask, result):
-    """'안내'가 적은 대로 다시 조회한 본문들과, 원문 링크에서 보라고 한 항. 다시 받은 본문은 잘리지 않아야 한다."""
+    """'안내'가 적은 값 그대로 다시 조회한 본문들과, 원문 링크에서 보라고 한 항. 다시 받은 본문은 잘리지 않아야 한다."""
     note, specs = result["안내"], []
-    for group in re.findall(r"paragraph='([^']+)'으로 다시 조회", note):
-        specs += group.split(", ") if "한 항씩 나눠" in note else [group]
-    for hang in re.findall(r"(제\d+항)은 한 번에 다 실리지 않으니 paragraph='\1 제", note):
-        specs += [f"{hang} 제{n}호{branch}" for n in range(1, 10) for branch in ("", "의2")
+    for values in re.findall(r"((?:(?:, )?paragraph='[^']+')+)으로 (?:한 항씩 따로 )?(?:다시 )?조회", note):
+        specs += re.findall(r"'([^']+)'", values)
+    for example in re.findall(r"한 번에 다 실리지 않으니 paragraph='([^']+)'처럼", note):
+        assert ask(paragraph=example)["반환 범위"] == example     # 예로 든 호가 정말 있는가
+        specs += [re.sub(r"제\d+호(?:의\d+)?$", f"제{n}호{branch}", example) for n in range(1, 10) for branch in ("", "의2")
                   if f"제{n}호{branch}(삭제)" not in str(result.get("빠진 호"))]
     answers = [(spec, ask(paragraph=spec)) for spec in specs]
     texts = [a["본문"] for spec, a in answers if "호" not in spec or a["반환 범위"] == spec]   # 없는 호를 물은 답은 뺀다
     assert not [text for text in texts if text.endswith(CUT)]
     linked = re.search(r"((?:(?:, )?제\d+항(?:~제\d+항)?)+)은 paragraph로 나눠 조회해도", note)
     if linked:
-        assert result["링크"].startswith("https://www.law.go.kr/")
         for hang in re.findall(r"제\d+항", re.sub(r"~제\d+항", "", linked[1])):
-            assert ask(paragraph=hang)["본문"].endswith(CUT)   # 다시 조회해도 정말 잘리는 항만 링크로 보낸다
+            again = ask(paragraph=hang)["본문"]
+            assert again.endswith(CUT)                         # 다시 조회해도 정말 잘리는 항만 링크로 보낸다
+            assert again.removesuffix(CUT) in ask.open(result["링크"])
     return texts, linked[1] if linked else ""
 
 
@@ -499,12 +514,14 @@ def test_item_is_whole_when_only_the_next_paragraph_is_cut(article, monkeypatch,
 
 
 def test_next_paragraph_cut_at_the_default_limit(article):
-    ask = article(JOINED + " 기한을 지킨다." * 3000)
+    ask = article(JOINED + " 기한을 지킨다." * 3000 + " 끝 문장이다.")
     result = ask(keyword="다음")
     assert result["본문"].endswith(CUT)
     assert "빠진 호" not in result
     assert "paragraph='" not in result["안내"]
     assert follow(ask, result) == ([], "제20항~제24항")
+    assert "끝 문장이다." not in result["본문"] + ask(paragraph="제20항")["본문"]
+    assert ask.open(result["링크"]).endswith("끝 문장이다.")   # 잘린 제24항의 끝을 링크의 시행본에서 읽는다
 
 
 def test_joined_paragraphs_that_fit_alone_are_asked_again(article):
@@ -540,6 +557,43 @@ def test_what_no_paragraph_value_can_return_is_sent_to_the_link(article, rest):
     result = ask(keyword="토지")
     _, linked = follow(ask, result)
     assert linked == ("제20항~제21항" if "⑳" in rest else "제1항")
+
+
+@pytest.mark.parametrize("keyword", ["부속", "자산"])         # 한도에 들고 호만 빠진 답, 한도에 잘린 답
+def test_same_lines_in_joined_paragraphs_do_not_hide_a_lost_item(article, keyword):
+    """제20항과 제21항에 같은 줄이 있어도 제21항 제1호는 호를 지정해 받을 수 없으므로 링크로 보낸다."""
+    ask = article(f"제10조(특례)\n⑳ 다음과 같다.\n1. 대상 자산\n가. 토지{LONG}\n2. 부속 자산{LONG}\n가. 건물\n"
+                  "<21> 다음은 뺀다.\n1. 대상 자산\n가. 건물")
+    result = ask(keyword=keyword)
+    assert result["본문"].endswith(CUT) == (keyword == "자산")
+    assert "1. 대상 자산\n가. 건물" not in ask(paragraph="제20항 제1호")["본문"] + ask(paragraph="제20항 제2호")["본문"]
+    assert follow(ask, result) == ([], "제20항~제21항")
+    assert ask.open(result["링크"]).endswith("1. 대상 자산\n가. 건물")
+
+
+def test_paragraphs_that_do_not_fit_together_are_given_one_by_one(article, monkeypatch):
+    ask = article(CARD)
+    monkeypatch.setattr(server, "RESP_MAX_CHARS", 170)
+    result = ask(keyword="7천만원")
+    assert "paragraph='제2항', paragraph='제4항', paragraph='제5항'으로 한 항씩 따로 다시 조회하세요." in result["안내"]
+    assert "제2항, 제4항" not in result["안내"]
+    texts, linked = follow(ask, result)
+    assert [text[0] for text in texts] == ["②", "④", "⑤"] and not linked
+
+
+@pytest.mark.parametrize(("fifteen", "sixteen", "note"), [
+    (LONG, "", "paragraph='제15항'으로 조회하세요."),
+    (LONG + LONG, "", "제15항~제16항은 paragraph로 나눠 조회해도 다 실리지 않으니 '링크'의 원문에서 확인하세요."),
+    (f" 다음과 같다.\n1. 토지{LONG}\n2. 건물{LONG}", "", "제15항은 한 번에 다 실리지 않으니 paragraph='제15항 제1호'처럼 한 호씩 조회하세요."),
+    (f" 다음과 같다.\n1. 토지{LONG}", f"\n1. 임야{LONG}", "제15항~제16항은 paragraph로 나눠 조회해도 다 실리지 않으니 '링크'의 원문에서 확인하세요."),
+])
+def test_requested_paragraph_joined_to_a_long_one_is_reachable(article, fifteen, sixteen, note):
+    """제16항이 묶인 제15항이 한도를 넘으면 제15항으로 조회하라고 하지 않는다."""
+    ask = article(f"제10조(특례)\n① 정한다.\n⑮ 신고한다.{fifteen}\n<16>제1항을 적용한다.{sixteen} 끝 문장이다.\n⑰ 납부한다.")
+    result = ask(paragraph="제1항, 제16항")
+    assert result["안내"] == f"제16항은 제15항에 이어져 있어 싣지 못했습니다. {note}"
+    texts, linked = follow(ask, result)
+    assert "끝 문장이다." in (ask.open(result["링크"]) if linked else "\n".join(texts))
 
 
 def test_article_with_items_only_over_the_limit(article):

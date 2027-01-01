@@ -372,6 +372,7 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
     body = re.sub(r"\n{3,}", "\n\n", body)
     paragraph = paragraph or " ".join(filter(None, (hang_from_input, requested_ho)))
     clipped = False
+    within = (lambda text: fits({**a, "본문": text})) if fits else None
 
     ho_spec = _호_목록_파싱(paragraph) if paragraph else None
     if ho_spec and (ho_spec[0] is None or len(ho_spec[1]) > 1
@@ -418,8 +419,9 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                     if absent := [h for h in multi if h not in holder]:
                         notices.append(f"요청한 항 가운데 이 조문 본문에 없는 항: {', '.join(absent)}. 이 조의 항: {', '.join(holder)}")
                     if apart := [h for h in multi if h in holder and holder[h] not in multi]:
-                        held = ", ".join(dict.fromkeys(holder[h] for h in apart))
-                        notices.append(f"{', '.join(apart)}은 {held}에 이어져 있어 싣지 못했습니다. paragraph='{held}'으로 조회하세요.")
+                        held = list(dict.fromkeys(holder[h] for h in apart))
+                        notices.append(f"{', '.join(apart)}은 {', '.join(held)}에 이어져 있어 싣지 못했습니다. "
+                                       + _lookup_again(body, held, "", within, "조회"))
                     if notices:
                         a["안내"] = ". ".join(notices)
                 elif ho is not None:
@@ -470,7 +472,6 @@ def _article_body_with_scope(law_name, norm, hang_from_input, ef, paragraph, key
                         a["안내"] = f"'{paragraph}'항은 이 조문 본문에서 확인되지 않음 — 항 번호 확인"
                         a["반환 범위"] = "전체"
     elif keyword:
-        within = (lambda text: fits({**a, "본문": text})) if fits else None
         hit = _keyword_detail(body, keyword, a.get("조", ""), within)
         if hit:
             a["본문"], a["일치_위치"], ctx_locs, given, missing, again = hit

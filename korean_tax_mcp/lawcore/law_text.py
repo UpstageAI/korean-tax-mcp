@@ -1045,11 +1045,11 @@ def _keyword_detail(body, keyword, jo_label="", fits=None):
     return jo_head + "\n" + "\n".join(chunks), match_locs, ctx_locs, [g for g in given if g], missing, again
 
 
-def _lookup_again(body, again, lead, fits=None):
+def _lookup_again(body, again, lead, fits=None, verb="다시 조회"):
     """again의 항·호를 빠짐없이 다시 받는 방법을 문장으로 적는다. 다시 조회해도 한도에 잘리는 방법은 적지 않는다.
 
     항 전체가 한도에 들면 그 항을, 안 들어도 호마다 나눠 모두 받을 수 있으면 호를 안내한다. 둘 다 아니면 원문 링크로 안내한다.
-    뒤 항이 묶여 온 항은 첫 항으로만 지정되고 같은 번호의 호가 겹칠 수 있어, 나눠 받은 글에 항의 모든 줄이 있는지 본다.
+    뒤 항이 묶여 온 항은 첫 항으로만 지정되고 같은 번호의 호가 겹칠 수 있다. 그래서 나눠 받은 글을 이으면 항의 글과 줄 차례까지 같은지 본다.
     삭제된 호는 받지 않아도 된다. lead는 항을 다시 조회하라는 문장의 앞머리('빠진 호까지 보려면').
     """
     def given(spec):
@@ -1060,7 +1060,7 @@ def _lookup_again(body, again, lead, fits=None):
         return bool(text) and (fits is None or fits(text))
 
     def lines(text):
-        return {_kw_norm(line) for line in text.split("\n")} - {""}
+        return [norm for line in text.split("\n") if (norm := _kw_norm(line))]
 
     whole, by_item, by_link = [], [], []
     for spec in again:
@@ -1072,16 +1072,18 @@ def _lookup_again(body, again, lead, fits=None):
         items = {ho: _추출_호_본문(text, ho) or "" for ho in (_ho_label(*_ho_tuple(n)) for n in _항_내_호_목록(text))}
         deleted = {ho for ho, item in items.items() if _is_deleted_item(item.partition(".")[2])}
         singles = [f"{hang} {ho}".strip() for ho in items if ho not in deleted]
-        pieces = [given(single) for single in singles]
-        if pieces and all(map(sendable, pieces)) and lines(text) <= set().union(*map(lines, [*pieces, *(items[ho] for ho in deleted)])):
+        # 호를 지정하면 항의 첫 줄과 그 번호의 첫 호가 온다. 같은 번호가 또 있거나 첫 호 앞에 줄이 더 있으면 이은 글이 항의 글보다 짧다
+        joined = [*(lines(text.split("\n")[0]) if hang else []), *(line for item in items.values() for line in lines(item))]
+        if singles and all(sendable(given(single)) for single in singles) and joined == lines(text):
             by_item.append((spec if hang else "이 조의 호", singles[0]))
         else:
             by_link.append(_paragraph_span(spec, text) if hang else "이 조의 호")
     out = []
-    if whole:
-        out.append(f"{lead} paragraph='{', '.join(whole)}'으로 다시 조회하세요.")
-        if len(whole) > 1 and not sendable(given(", ".join(whole))):
-            out.append("함께 조회하면 또 잘리니 한 항씩 나눠 조회하세요.")
+    if len(whole) > 1 and not sendable(given(", ".join(whole))):
+        each = ", ".join(f"paragraph='{spec}'" for spec in whole)
+        out.append(f"{lead} {each}으로 한 항씩 따로 {verb}하세요.".lstrip())
+    elif whole:
+        out.append(f"{lead} paragraph='{', '.join(whole)}'으로 {verb}하세요.".lstrip())
     for name, single in by_item:
         out.append(f"{name}{'은' if name.endswith('항') else '는'} 한 번에 다 실리지 않으니 paragraph='{single}'처럼 한 호씩 조회하세요.")
     if by_link:
